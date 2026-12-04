@@ -28,6 +28,7 @@ import {
   type SpeechSettings,
   speechSettingsFrom,
 } from "@/core/speech/listen";
+import { TTS_MODE_KEY, type TtsMode, ttsModeFrom } from "@/core/tts/settings";
 import { images } from "@/db/schema/content";
 import { profiles, profileTracks, unitProgress } from "@/db/schema/learning";
 import {
@@ -198,6 +199,11 @@ export type FirstRunView = {
   discardMode: DiscardMode;
   /** 이름 거부 검사의 금지어(nameForbiddenWords) — 이름 화면이 저장과 같은 순수 함수로 본다. */
   nameForbidden: string[];
+  /**
+   * tts.mode — off 가 아닐 때만 싣는다(음성 인식 안내의 선생님 목소리 문구, AI 음성 spec 설계 6 문구 표 · AC-28q). off 이면 칸이 없어
+   * 화면 자료가 이 칸을 더하기 전과 같다.
+   */
+  ttsMode?: Exclude<TtsMode, "off">;
 };
 
 /** 첫 실행 화면이 쓸 값(설정 · 단계 예시 줄 · 묶음 그림 · 음성 설정). */
@@ -209,11 +215,14 @@ export async function readFirstRunView({
     TARGET_MINUTES_KEY,
     ...SPEECH_SETTING_KEYS,
     DISCARD_MODE_KEY,
+    TTS_MODE_KEY,
   ]);
   const through = z.number().int().min(1).parse(values[THROUGH_KEY]);
   const targetMinutes = z.number().positive().parse(values[TARGET_MINUTES_KEY]);
   const speech = speechSettingsFrom((key) => values[key]);
   const discardMode = discardModeFrom((key) => values[key]);
+  // tts 설정은 음성 설정 목록과 따로, 첫 실행은 tts.mode 하나만 읽는다(AI 음성 plan 정한 것 7). 없거나 꼴이 틀리면 던진다
+  const ttsMode = ttsModeFrom((key) => values[key]);
 
   const startRevision = await currentSeedRevision({ db });
   const levels = {} as Record<Area, LevelExample[]>;
@@ -256,5 +265,6 @@ export async function readFirstRunView({
     speech,
     discardMode,
     nameForbidden: nameForbiddenWords(),
+    ...(ttsMode === "off" ? {} : { ttsMode }),
   };
 }

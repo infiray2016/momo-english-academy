@@ -1,6 +1,13 @@
 // 첫 실행 순수 규칙(plan-p10a 파일별 값 6 · 7, 4절 첫 실행 행 · 3.1 · 3.2 회화 시작 단계 · 12절 머리 · 6.3, C72).
 // 설계 숫자는 TEST_SETTINGS · loadableSettings() 에서 읽는다. 이름은 앱 안 이름(모모 · 토리)과 고시의 보기만 쓴다.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+// 첫 실행 화면 조각의 순수 함수(firstRunVoiceNoticeOf)를 부르려고 화면이 묶는 서버 액션 · 클라이언트 표지를 비운다(discard-screen 시험 꼴)
+vi.mock("client-only", () => ({}));
+vi.mock("next/navigation", () => ({ useRouter: () => ({}) }));
+vi.mock("@/server/actions/first-run", () => ({}));
+
+import { firstRunVoiceNoticeOf } from "@/app/(setup)/first-run/first-run-flow";
 import { firstRunNameStateOf } from "@/core/profile/name-check";
 import { romanizeGivenName } from "@/core/profile/romanize";
 import { GIVEN_NAME_SPELLINGS } from "@/core/profile/romanize-spellings";
@@ -23,6 +30,7 @@ import {
   unitSnapshotOf,
 } from "@/core/profile/start";
 import { AREAS } from "@/core/seed/structure";
+import { TEACHER_TEXT } from "@/core/teacher/name";
 import { loadableSettings } from "../fixtures/seed/loadable";
 import { TEST_SETTINGS, testSettingValues } from "../fixtures/settings";
 
@@ -590,5 +598,22 @@ describe("첫 실행 이름 화면 상태(firstRunNameStateOf)", () => {
       nicknameRejected: false,
     });
     expect(state({ displayName: " " }).ready).toBe(false);
+  });
+});
+
+describe("첫 실행 음성 인식 안내의 선생님 목소리 문구(firstRunVoiceNoticeOf)", () => {
+  // 요청자가 정한 글자 그대로(13절 C228 · AI 음성 spec 설계 6 문구 표). 낱말 · 띄어쓰기 · 끝 마침표까지 같아야 한다
+  const NOTICE =
+    "선생님 목소리는 읽어 줄 글을 Google에 보내 만들어요. 이 글에는 앱에서 설정한 아이 이름이나 닉네임이 포함될 수 있어요. 아이의 마이크 음성은 Google TTS에 보내지 않아요.";
+
+  it("AC-28q 안내 문구 글자 대조: tts.mode 가 off 가 아니면(non_ios · all) 요청자가 정한 글을 그대로 보인다", () => {
+    expect(TEACHER_TEXT.voiceNotice).toBe(NOTICE);
+    expect(firstRunVoiceNoticeOf("non_ios")).toBe(NOTICE);
+    expect(firstRunVoiceNoticeOf("all")).toBe(NOTICE);
+  });
+
+  it("AC-28q 안내 문구: tts.mode 가 off 이거나 화면 자료에 값이 없으면(서버는 off 일 때 싣지 않는다) 문구가 없다", () => {
+    expect(firstRunVoiceNoticeOf("off")).toBeUndefined();
+    expect(firstRunVoiceNoticeOf(undefined)).toBeUndefined();
   });
 });

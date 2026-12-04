@@ -36,6 +36,7 @@ import {
   unitSnapshotOf,
 } from "@/core/profile/start";
 import { AREAS } from "@/core/seed/structure";
+import { TTS_MODE_KEY } from "@/core/tts/settings";
 import { images } from "@/db/schema/content";
 import { profiles, profileTracks, unitProgress } from "@/db/schema/learning";
 import {
@@ -95,10 +96,15 @@ function input(overrides: Partial<FirstRunInput> = {}): FirstRunInput {
 const save = (raw: unknown) => saveFirstRun(raw, { db, now: () => NOW });
 
 async function setThrough(value: number): Promise<void> {
+  await setHouseholdValue(THROUGH_KEY, value);
+}
+
+/** 집 전체 설정 행 하나의 값을 바꾼다. */
+async function setHouseholdValue(key: string, value: unknown): Promise<void> {
   await db
     .update(settings)
     .set({ value })
-    .where(and(eq(settings.key, THROUGH_KEY), isNull(settings.profileId)));
+    .where(and(eq(settings.key, key), isNull(settings.profileId)));
 }
 
 async function vocabWord(): Promise<string> {
@@ -377,6 +383,31 @@ describe("첫 실행 화면 읽기", () => {
     expect(view.nameForbidden).toEqual(nameForbiddenWords());
     expect(view.nameForbidden.length).toBeGreaterThan(0);
     expect(await readHouseholdProfile({ db })).toBeUndefined();
+  });
+
+  it("AC-28q 첫 실행 화면 값: tts.mode off(시드 처음 값)면 선생님 목소리 칸을 싣지 않아 화면 자료가 고치기 전과 같고, off 가 아니면 그 값을 싣는다", async () => {
+    expect(loadable[TTS_MODE_KEY]).toBe("off");
+    const off = await readFirstRunView({ db });
+    expect(Object.keys(off).sort()).toEqual(
+      [
+        "bundles",
+        "discardMode",
+        "levels",
+        "nameForbidden",
+        "speech",
+        "targetMinutes",
+        "through",
+      ].sort(),
+    );
+    expect("ttsMode" in off).toBe(false);
+    for (const mode of ["non_ios", "all"] as const) {
+      await setHouseholdValue(TTS_MODE_KEY, mode);
+      try {
+        expect((await readFirstRunView({ db })).ttsMode).toBe(mode);
+      } finally {
+        await setHouseholdValue(TTS_MODE_KEY, "off");
+      }
+    }
   });
 
   it("첫 실행 화면 값: 묶음 대표 낱말 그림은 그림 카탈로그(images.word)에서 찾고 없는 낱말은 경로 없이 이름표만 둔다", async () => {

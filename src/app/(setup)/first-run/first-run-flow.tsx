@@ -11,6 +11,8 @@
 // AI 음성 묶음 바-1(spec 설계 6 · 13절 C237): 이름 화면의 닉네임 칸은 늘 보이는 선택 칸이고, 칸 이름 · 칸 아래 줄은 C237 확정 글 그대로다.
 // 영어 이름 · 닉네임은 수업 낱말이어도 받고, 꼴 · 금지어에 걸린 칸만 '다음'을 막고 그 칸 아래 상태 줄에 거부 문구를 보인다(firstRunNameStateOf —
 // 저장도 같은 거부 검사를 다시 한다).
+// 같은 묶음의 안내 문구 단계(spec 설계 6 문구 표 · 13절 C228): 음성 인식 안내에 선생님 목소리 문구를 tts.mode 가 off 가 아닐 때만 더한다
+// (firstRunVoiceNoticeOf). off 이면 화면이 이 단계 전과 같다.
 import { ChevronRight, Mic, Settings, ToggleRight } from "lucide-react";
 import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 import {
@@ -48,6 +50,7 @@ import {
   discardNoticeShown,
 } from "@/core/speech/discard-settings";
 import { TEACHER_TEXT } from "@/core/teacher/name";
+import type { TtsMode } from "@/core/tts/settings";
 import {
   clearMicState,
   isIpad,
@@ -163,6 +166,18 @@ export function firstRunDiscardLineOf(
       ? TEXT.iosDeviceName.iPhone
       : TEXT.iosDeviceName.iPad,
   );
+}
+
+/**
+ * 음성 인식 안내의 선생님 목소리 문구(순수, AI 음성 spec 설계 6 문구 표 · 13절 C228): tts.mode 가 off 가 아니면 요청자가 정한 글, off 이거나
+ * 값이 없으면(서버는 off 일 때 화면 자료에 싣지 않는다) 없음. 기기와 무관하다(spec 'tts.mode 가 off 가 아닐 때 보인다').
+ */
+export function firstRunVoiceNoticeOf(
+  mode: TtsMode | undefined,
+): string | undefined {
+  return mode === undefined || mode === "off"
+    ? undefined
+    : TEACHER_TEXT.voiceNotice;
 }
 
 /** 알파벳을 모르면 시작 단계를 고를 수 없는 영역(3.1). */
@@ -759,6 +774,7 @@ export function FirstRunFlow({ view }: { view: FirstRunView }) {
     }
     case "mic": {
       const discardLine = firstRunDiscardLineOf(view.discardMode, verdict);
+      const voiceNotice = firstRunVoiceNoticeOf(view.ttsMode);
       body = (
         <>
           {heading(TEXT.micTitle)}
@@ -777,6 +793,7 @@ export function FirstRunFlow({ view }: { view: FirstRunView }) {
           ) : null}
           <p>{TEXT.micBody}</p>
           {discardLine ? <p data-mic-discard="">{discardLine}</p> : null}
+          {voiceNotice ? <p data-tts-notice="">{voiceNotice}</p> : null}
           <div>
             {/* 확인 전에는 이 화면의 행동이 '마이크 확인'이라 큰 단추, 결과가 나오면 곁 단추(화면 검토 M-7) */}
             {micChecked ? (

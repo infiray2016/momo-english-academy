@@ -356,6 +356,30 @@ async function finishToMic(page: Page) {
   await expect(step(page)).toHaveAttribute("data-first-run-step", "mic");
 }
 
+test("AC-28q 음성 인식 안내의 선생님 목소리 문구: tts.mode off(시드 처음 값)면 보이지 않고, non_ios 이면 요청자가 정한 글 그대로 보인다", async ({
+  page,
+}) => {
+  // 문구는 13절 C228 의 요청자 글자 그대로다(AI 음성 spec 설계 6 문구 표). 낱말 · 띄어쓰기 · 끝 마침표까지 같아야 한다
+  const notice =
+    "선생님 목소리는 읽어 줄 글을 Google에 보내 만들어요. 이 글에는 앱에서 설정한 아이 이름이나 닉네임이 포함될 수 있어요. 아이의 마이크 음성은 Google TTS에 보내지 않아요.";
+  const toMic = async () => {
+    await page.goto("/first-run");
+    await fillPin(page);
+    await page.getByLabel(T.displayName).fill("모모");
+    await next(page).click();
+    await finishToMic(page);
+  };
+  await toMic();
+  await expect(page.locator("[data-tts-notice]")).toHaveCount(0);
+  await expect(page.getByText("Google TTS")).toHaveCount(0);
+  await withHouseholdSetting("tts.mode", "non_ios", async () => {
+    await toMic();
+    await expect(page.locator("[data-tts-notice]")).toHaveText(notice);
+    // toHaveText 는 빈칸을 고르게 펴서 견주므로 글 그대로도 한 번 견준다
+    expect(await page.locator("[data-tts-notice]").textContent()).toBe(notice);
+  });
+});
+
 test("AC-1c 시작 단계 화면에는 1~seed.complete_through_level 단계만 보이고 회화를 5단계로 고르면 회화는 5단계에서 시작한다", async ({
   page,
 }) => {
