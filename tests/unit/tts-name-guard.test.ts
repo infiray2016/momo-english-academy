@@ -336,6 +336,84 @@ describe("AC-28s 놓치는 쪽의 경계(13절 C255 보완 2)", () => {
   });
 });
 
+describe("AC-28s 지나치게 거는 쪽 줄임(13절 C255 보완 3)", () => {
+  const teacher = (text: string) =>
+    noteTeacherText(NAME_GUARD_MEMO_START, text, LEXICON);
+
+  describe("(1) 기능 낱말은 넓힘 규칙 (3)의 증거가 아니다", () => {
+    it.each([
+      [
+        "선생님",
+        "We swim in the sea. Or We swim in the pool.",
+        "We swim in the sea.",
+      ],
+      ["선생님", "Nice 😊 What do you like?", "What is your favorite color?"],
+      ["선생님", "Great job — Now tell me more.", "Now, what did you eat?"],
+      ["아이", "I like pizza What about you", "What do you like?"],
+    ] as const)(
+      "%s 글 '%s' 뒤의 '%s' 는 걸리지 않는다",
+      (who, before, text) => {
+        const memo =
+          who === "아이"
+            ? child(NAME_GUARD_MEMO_START, before)
+            : teacher(before);
+        expect(hit(memo, text)).toBe(false);
+      },
+    );
+
+    it("(ㄷ)의 판정은 그대로다: 'We swim in the sea. Or We swim in the pool.' 그 글은 걸린다", () => {
+      expect(
+        hit(
+          NAME_GUARD_MEMO_START,
+          "We swim in the sea. Or We swim in the pool.",
+        ),
+      ).toBe(true);
+    });
+
+    it.each([
+      ["I play with Rose", "Rose sounds fun!"],
+      ["I went to Sunny School", "Sunny School is big!"],
+      ["I play with Will", "Will is fun!"],
+      ["I play with May", "May is fun!"],
+    ] as const)(
+      "이름이 될 수 있는 낱말은 증거로 남는다(will · may 는 목록에 없다): 아이 글 '%s' 뒤의 '%s' 는 걸린다",
+      (said, text) => {
+        expect(hit(child(NAME_GUARD_MEMO_START, said), text)).toBe(true);
+      },
+    );
+  });
+
+  describe("(2) 세 글자 이하 모두 대문자 면제는 아이가 말한 낱말이 아닐 때만", () => {
+    it.each(["Wow, LEE is fun!", "LEE is fun!"])(
+      "아이가 'my friend is lee' 라고 말한 뒤의 '%s' 는 걸린다",
+      (text) => {
+        expect(
+          hit(child(NAME_GUARD_MEMO_START, "my friend is lee"), text),
+        ).toBe(true);
+      },
+    );
+
+    it("아이가 'my friend is kim' 이라고 말한 뒤의 'Say hi to KIM!' 은 걸린다", () => {
+      expect(
+        hit(child(NAME_GUARD_MEMO_START, "my friend is kim"), "Say hi to KIM!"),
+      ).toBe(true);
+    });
+
+    it.each(["I watch TV.", "AI is fun."])(
+      "아이가 말하지 않은 '%s' 는 걸리지 않는다",
+      (text) => {
+        expect(hit(NAME_GUARD_MEMO_START, text)).toBe(false);
+      },
+    );
+
+    it("아이가 'i watch tv' 라고 말한 뒤의 'You watch TV!' 는 걸리지 않는다(TV 는 아는 낱말이다)", () => {
+      expect(
+        hit(child(NAME_GUARD_MEMO_START, "i watch tv"), "You watch TV!"),
+      ).toBe(false);
+    });
+  });
+});
+
 describe("아는 낱말 사전", () => {
   it("vocab 의 대문자 낱말은 대문자 면제로, 여러 낱말 항목은 낱말마다, 마침표는 떼고 넣는다", () => {
     const lexicon = nameGuardLexiconOf(["Monday", "ice cream", "Mr.", "rose"]);

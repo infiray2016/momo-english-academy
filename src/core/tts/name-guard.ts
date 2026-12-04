@@ -3,12 +3,13 @@
 // 온 요청을 보내기 전에 부른다. 걸린 글과 낱말은 기기 밖으로 나가지 않고 이 모듈도 그것을 돌려주지 않는다(참거짓만). 순수 함수.
 //
 // 이름일 수 있는 낱말: 면제(호칭 · 영어 이름 조각 · 선생님 이름 · I · 호칭 줄임말 · 모두 대문자인 낱말 가운데 아는 낱말이거나 세 글자
-// 이하인 것 · 가족을 부르는 말 · vocab 에서 대문자인 낱말) 밖의 낱말 가운데
+// 이하이면서 아이가 말한 낱말이 아닌 것(C255 보완 3 (2)) · 가족을 부르는 말 · vocab 에서 대문자인 낱말) 밖의 낱말 가운데
 // (ㄱ) 아는 낱말이 아니고, 그 수업의 선생님 문장(지금 문장 포함)이나 아이 인식 글에서 첫머리가 아닌 자리에 대문자로 시작해 쓰인 적이 있다.
 // (ㄴ) 아는 낱말이 아니고 문장 첫머리에 왔으며, 그 수업에서 아이가 말한 낱말이다(한국어로 묻기의 알려 준 표현은 아이가 말한 적이 없어도
 //      첫머리의 모르는 대문자 낱말을 건다).
 // (ㄷ) vocab 에서는 소문자 낱말인데 첫머리가 아닌 자리에 대문자로 쓰였다(Rose · Sunny). 그 수업의 선생님 문장이나 아이 인식 글에서
-//      첫머리가 아닌 자리에 첫 글자만 대문자로 쓰인 적이 있으면 첫머리에서도 건다(13절 C255 보완 2 (3), 모두 대문자는 증거가 아니다).
+//      첫머리가 아닌 자리에 첫 글자만 대문자로 쓰인 적이 있으면 첫머리에서도 건다(13절 C255 보완 2 (3), 모두 대문자와 닫힌 부류의
+//      기능 낱말은 증거가 아니다, C255 보완 3 (1)).
 // 첫머리는 문장의 첫 낱말과 쌍점 · 따옴표 · 괄호 바로 뒤다(쌍반점 뒤 · 호칭 줄임말 뒤 · 낱말 끝 작은따옴표 뒤는 아니다, C255 보완 2 (1) (2)
 // (5)). 낱말 끝에 붙은 작은따옴표는 낱말에서 뗀다. 아이가 반려동물을 소개하는 꼴로 말한 이름은 그 말 뒤로 그 수업 끝까지 걸지 않는다.
 // 어림(비교 실험 대본 2,039 문장)의 셈법은 `.superpowers/sdd/2026-11-10-읽어-주기-AI-음성/fix3 · fix4-name-guard-estimate` 와 같다.
@@ -34,6 +35,32 @@ const HONORIFIC_BEFORE = new RegExp(`${HONORIFIC}\\s*$`, "i");
  * 이상의 모르는 낱말을 모두 대문자로 쓴 것(JIMIN)은 면제하지 않는다.
  */
 const ALL_CAPS_EXEMPT_MAX_LETTERS = 3;
+/**
+ * 닫힌 부류의 기능 낱말(13절 C255 보완 3 (1)): 대명사 · 한정사 · 접속사 · 전치사 · 조동사 · 의문사 · 맞장구 말. 이 목록은 (3)의 증거
+ * (첫머리가 아닌 자리에 첫 글자만 대문자로 쓰인 vocab 낱말)에만 쓴다. (ㄱ)(ㄴ)(ㄷ)의 판정에는 쓰지 않는다. 이름처럼 쓰이는 낱말(will ·
+ * may)은 넣지 않는다.
+ */
+const FUNCTION_WORDS: ReadonlySet<string> = new Set([
+  // 대명사 · 지시
+  ...["i", "you", "we", "they", "he", "she", "it", "me", "us", "them"],
+  ...["him", "her", "my", "your", "our", "their", "its"],
+  ...["this", "that", "these", "those", "there", "here"],
+  // 한정사
+  ...["a", "an", "the", "some", "any", "every", "all", "each"],
+  // 접속사
+  ...["and", "or", "but", "so", "because", "if", "then", "when"],
+  // 전치사
+  ...["in", "on", "at", "to", "of", "for", "with", "from", "by", "about"],
+  ...["after", "before"],
+  // 조동사(be · do · have 포함)
+  ...["is", "are", "am", "was", "were", "be", "do", "does", "did"],
+  ...["have", "has", "had", "can", "could", "would", "should"],
+  // 의문사
+  ...["what", "where", "who", "why", "how", "which"],
+  // 맞장구 말
+  ...["yes", "no", "ok", "okay", "now", "well", "oh", "wow", "let"],
+  ...["please", "thank", "thanks", "hi", "hello"],
+]);
 /** 이름 자리 표시(서버 글에 남아 있을 수 있음 — 낱말로 보지 않는다). */
 const NAME_SLOTS = ["{NAME}", "(이름)"] as const;
 
@@ -213,12 +240,20 @@ function baseOf(word: string): string {
   return normalizeApostrophe(stemOf(word).toLowerCase());
 }
 
-/** 면제하는 모두 대문자 낱말: 아는 낱말(강조해 쓴 LOVE)이거나 세 글자 이하(TV · AI). */
-function isExemptAllCaps(word: string, lexicon: NameGuardLexicon): boolean {
+/**
+ * 면제하는 모두 대문자 낱말: 아는 낱말(강조해 쓴 LOVE)이거나, 세 글자 이하(TV · AI)이면서 그 수업에서 아이가 말한 낱말(said)이 아닌 것
+ * (아이가 말한 LEE · KIM 은 면제하지 않는다, 13절 C255 보완 3 (2)).
+ */
+function isExemptAllCaps(
+  word: string,
+  lexicon: NameGuardLexicon,
+  said: ReadonlySet<string>,
+): boolean {
   return (
     isAllCaps(word) &&
     (isKnown(word, lexicon) ||
-      stemOf(word).length <= ALL_CAPS_EXEMPT_MAX_LETTERS)
+      (stemOf(word).length <= ALL_CAPS_EXEMPT_MAX_LETTERS &&
+        !said.has(baseOf(word))))
   );
 }
 
@@ -265,9 +300,14 @@ function isStartAt(text: string, index: number): boolean {
 
 /**
  * 글에서 첫머리가 아닌 자리에 대문자로 쓰인 낱말(바탕 소문자): 모르는 낱말은 대문자로 시작하면(면제하는 모두 대문자 낱말은 뺌, (ㄱ)의
- * 재료), vocab 의 소문자 낱말은 첫 글자만 대문자일 때((ㄷ)을 첫머리에도 거는 재료, 13절 C255 보완 2 (3)). 이름으로 보지 않는 낱말은 뺀다.
+ * 재료), vocab 의 소문자 낱말은 첫 글자만 대문자이고 기능 낱말이 아닐 때((ㄷ)을 첫머리에도 거는 재료, 13절 C255 보완 2 (3) · 보완 3
+ * (1)). 이름으로 보지 않는 낱말은 뺀다. said 는 그 수업에서 아이가 말한 모르는 낱말이다(모두 대문자 면제를 가른다).
  */
-function properWordsOf(text: string, lexicon: NameGuardLexicon): string[] {
+function properWordsOf(
+  text: string,
+  lexicon: NameGuardLexicon,
+  said: ReadonlySet<string>,
+): string[] {
   const out: string[] = [];
   for (const sentence of sentencesOf(text)) {
     for (const { word, start } of tokensOf(sentence)) {
@@ -275,8 +315,8 @@ function properWordsOf(text: string, lexicon: NameGuardLexicon): string[] {
       const base = baseOf(word);
       if (isNeverName(base, lexicon)) continue;
       const evidence = isKnown(word, lexicon)
-        ? isTitleCase(word)
-        : !isExemptAllCaps(word, lexicon);
+        ? isTitleCase(word) && !FUNCTION_WORDS.has(base)
+        : !isExemptAllCaps(word, lexicon, said);
       if (evidence) out.push(base);
     }
   }
@@ -313,7 +353,7 @@ export function noteTeacherText(
 ): NameGuardMemo {
   return {
     ...memo,
-    proper: withAll(memo.proper, properWordsOf(text, lexicon)),
+    proper: withAll(memo.proper, properWordsOf(text, lexicon, memo.child)),
   };
 }
 
@@ -326,9 +366,10 @@ export function noteChildText(
   const said = Array.from(text.matchAll(WORD), (m) => m[0])
     .filter((word) => !isKnown(word, lexicon))
     .map(baseOf);
+  const child = withAll(memo.child, said);
   return {
-    proper: withAll(memo.proper, properWordsOf(text, lexicon)),
-    child: withAll(memo.child, said),
+    proper: withAll(memo.proper, properWordsOf(text, lexicon, child)),
+    child,
     pets: withAll(memo.pets, petNamesOf(text, lexicon)),
   };
 }
@@ -363,14 +404,14 @@ export function nameGuardHit(
   },
 ): boolean {
   const exempt = exemptNamesOf(people);
-  const proper = withAll(memo.proper, properWordsOf(text, lexicon));
+  const proper = withAll(memo.proper, properWordsOf(text, lexicon, memo.child));
   for (const sentence of sentencesOf(text)) {
     for (const { word, start } of tokensOf(sentence)) {
       const base = baseOf(word);
       if (
         exempt.has(base) ||
         isNeverName(base, lexicon) ||
-        isExemptAllCaps(word, lexicon)
+        isExemptAllCaps(word, lexicon, memo.child)
       )
         continue;
       let flagged: boolean;
