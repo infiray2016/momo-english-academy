@@ -120,6 +120,21 @@ describe("화면에 보내는 몫(값 5 teacherViewOf)", () => {
     expect(text).not.toContain(mina.source.creator);
     expect(text).not.toContain('"Mina"');
   });
+
+  it("AC-2 화면 몫: 명단 목소리 칸의 AI 목소리 묶음(계열 · 목소리 이름)은 화면에 보내지 않고 높이 · 순서만 보낸다", () => {
+    const withAi = {
+      ...mina,
+      voice: {
+        ...mina.voice,
+        ai: { family_a: { en: "en-US-Fake-mina", ko: "ko-KR-Fake-mina" } },
+      },
+    };
+    const view = teacherViewOf(withAi);
+    expect(view.voice).toEqual({ pitch: 1.08, prefer: [] });
+    const text = JSON.stringify(view);
+    expect(text).not.toContain("family_a");
+    expect(text).not.toContain("Fake-mina");
+  });
 });
 
 describe("명단 서버(값 5 seed-lists teachers)", () => {
@@ -129,5 +144,21 @@ describe("명단 서버(값 5 seed-lists teachers)", () => {
     expect(
       keysOf(visibleTeachers(file.teachers, child({ englishName: "Mina" }))),
     ).toEqual(["leo"]);
+  });
+
+  it("AC-15 명단 서버: 시드 목록으로 읽은 명단의 선생님마다 계열 chirp3_hd 의 영어 · 한국어 AI 목소리가 있다(C227)", () => {
+    const file = loadSeedList("teachers");
+    expect(
+      file.teachers.map((t) => [t.key, t.voice.ai?.chirp3_hd?.en ?? null]),
+    ).toEqual([
+      ["mina", "en-US-Chirp3-HD-Sulafat"],
+      ["leo", "en-US-Chirp3-HD-Puck"],
+    ]);
+    expect(
+      file.teachers.map((t) => [t.key, t.voice.ai?.chirp3_hd?.ko ?? null]),
+    ).toEqual([
+      ["mina", "ko-KR-Chirp3-HD-Sulafat"],
+      ["leo", "ko-KR-Chirp3-HD-Puck"],
+    ]);
   });
 });

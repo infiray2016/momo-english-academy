@@ -21,9 +21,11 @@ import {
   type TeacherAssetIo,
   teacherNameHits,
   teacherNamesOf,
+  voiceFamilyRosterProblem,
 } from "@/core/seed/check-teacher";
 import { buildReferenceIndex } from "@/core/seed/reference-index";
 import type { TalkLesson } from "@/core/seed/schema/lesson";
+import { SettingsFileSchema } from "@/core/seed/schema/reference";
 import {
   type TeachersFile,
   TeachersFileSchema,
@@ -46,6 +48,7 @@ import {
   type TextFragment,
 } from "@/core/seed/structure";
 import { exitCodeOf, validateSeed } from "@/core/seed/validate";
+import { TTS_SETTING_KEYS, ttsSettingsFrom } from "@/core/tts/settings";
 import {
   publicAssetFiles,
   readSeedTree,
@@ -68,6 +71,7 @@ import {
   writingLesson,
 } from "../fixtures/seed/builders";
 import { FAKE_CONDITIONS_URL, fakeVrmBytes } from "../fixtures/seed/vrm";
+import { TEST_SETTINGS, testSettingValues } from "../fixtures/settings";
 
 const ref = referenceSet(defaultSettings());
 const { index } = buildReferenceIndex(ref);
@@ -813,6 +817,193 @@ describe("명단 검사", () => {
     expect(missing.errors.map((e) => [e.rule, e.file])).toEqual([
       ["reference-missing", SEED_FILES.teachers],
     ]);
+  });
+});
+
+// 읽어 주기 AI 음성 켜는 판 1 묶음 가(spec 설계 7 '검사' · 5절 명단 자료 · C227 · C229 (1)): 명단의 AI 목소리 묶음 검사와 설정 적재의 계열 검사.
+describe("AI 목소리 묶음(명단 검사 · 적재의 계열 검사)", () => {
+  const ctx = {
+    lexicon: index.lexicon,
+    forbidden: index.forbidden,
+    greetingMaxWords: index.levelSpec("talk", 1)?.sentenceMaxWords,
+  };
+  const FAMILY = "family_a";
+  const OTHER = "family_b";
+  /** 견본 명단에 지어낸 계열 하나의 목소리를 붙인다(실제 목소리 이름이 아닌 지어낸 이름). */
+  const withVoices = (
+    edit?: (r: TeachersFile) => void,
+    family = FAMILY,
+  ): TeachersFile => {
+    const r = teacherRoster();
+    for (const t of r.teachers) {
+      t.voice.ai = {
+        [family]: { en: `en-US-Fake-${t.key}`, ko: `ko-KR-Fake-${t.key}` },
+      };
+    }
+    edit?.(r);
+    return r;
+  };
+  const at = (r: TeachersFile, i: number) => {
+    const t = r.teachers[i];
+    if (!t) throw new Error("명단 없음");
+    return t;
+  };
+  const paths = (r: TeachersFile) =>
+    checkTeacherRoster(r, ctx).map((issue) => issue.path);
+  const seedRoster = () =>
+    TeachersFileSchema.parse(
+      JSON.parse(
+        readFileSync(join(process.cwd(), "seed", SEED_FILES.teachers), "utf8"),
+      ),
+    );
+  const seedSettings = () =>
+    SettingsFileSchema.parse(
+      JSON.parse(
+        readFileSync(join(process.cwd(), "seed", SEED_FILES.settings), "utf8"),
+      ),
+    );
+
+  it("AC-15 저장소 명단의 AI 목소리 묶음은 C227 의 값이다: 미나 Sulafat · 리오 Puck(계열 chirp3_hd, 영어 · 한국어)", () => {
+    const seed = seedRoster();
+    expect(seed.teachers.map((t) => [t.key, t.voice.ai])).toEqual([
+      [
+        "mina",
+        {
+          chirp3_hd: {
+            en: "en-US-Chirp3-HD-Sulafat",
+            ko: "ko-KR-Chirp3-HD-Sulafat",
+          },
+        },
+      ],
+      [
+        "leo",
+        {
+          chirp3_hd: {
+            en: "en-US-Chirp3-HD-Puck",
+            ko: "ko-KR-Chirp3-HD-Puck",
+          },
+        },
+      ],
+    ]);
+    expect(checkTeacherRoster(seed, ctx)).toEqual([]);
+  });
+
+  it("AC-2 명단 검사: 묶음이 없는 명단 · 계열마다 모든 선생님에 두 언어 이름이 있는 명단은 통과한다", () => {
+    expect(paths(teacherRoster())).toEqual([]);
+    expect(paths(withVoices())).toEqual([]);
+    const two = withVoices((r) => {
+      for (const t of r.teachers) {
+        t.voice.ai = {
+          ...t.voice.ai,
+          [OTHER]: { en: `en-GB-Other-${t.key}`, ko: `ko-KR-Other-${t.key}` },
+        };
+      }
+    });
+    expect(paths(two)).toEqual([]);
+  });
+
+  it("AC-2 명단 검사: 한 선생님에만 있는 계열 · 영어 자리의 한국어 이름 · 한국어 자리의 영어 이름은 그 자리마다 거부 하나다", () => {
+    expect(
+      paths(
+        withVoices((r) => {
+          at(r, 1).voice.ai = undefined;
+        }),
+      ),
+    ).toEqual(["teachers.1.voice.ai"]);
+    expect(
+      paths(
+        withVoices((r) => {
+          at(r, 0).voice.ai = {
+            ...at(r, 0).voice.ai,
+            [OTHER]: { en: "en-US-Other-a", ko: "ko-KR-Other-a" },
+          };
+        }),
+      ),
+    ).toEqual(["teachers.1.voice.ai"]);
+    expect(
+      paths(
+        withVoices((r) => {
+          at(r, 0).voice.ai = {
+            [FAMILY]: { en: "ko-KR-Fake-a", ko: "ko-KR-Fake-b" },
+          };
+        }),
+      ),
+    ).toEqual([`teachers.0.voice.ai.${FAMILY}.en`]);
+    expect(
+      paths(
+        withVoices((r) => {
+          at(r, 1).voice.ai = {
+            [FAMILY]: { en: "en-US-Fake-a", ko: "en-US-Fake-b" },
+          };
+        }),
+      ),
+    ).toEqual([`teachers.1.voice.ai.${FAMILY}.ko`]);
+    const issue = checkTeacherRoster(
+      withVoices((r) => {
+        at(r, 1).voice.ai = undefined;
+      }),
+      ctx,
+    )[0];
+    expect(issue?.rule).toBe("teacher-roster");
+    expect(issue?.message).toContain(FAMILY);
+  });
+
+  it("AC-2 규격이 꼴을 거부한다: 빈 목소리 이름 · 한 언어만 있는 계열 · 빈칸 든 이름 · 대문자 계열 키", () => {
+    const bad = (voice: unknown) =>
+      TeachersFileSchema.safeParse({
+        teachers: teacherRoster().teachers.map((t) => ({
+          ...t,
+          voice: { ...t.voice, ai: voice },
+        })),
+      }).success;
+    expect(bad({ [FAMILY]: { en: "en-US-Fake-a", ko: "ko-KR-Fake-a" } })).toBe(
+      true,
+    );
+    expect(bad({ [FAMILY]: { en: "", ko: "ko-KR-Fake-a" } })).toBe(false);
+    expect(bad({ [FAMILY]: { en: "en-US-Fake-a" } })).toBe(false);
+    expect(bad({ [FAMILY]: { en: "en-US Fake", ko: "ko-KR-Fake-a" } })).toBe(
+      false,
+    );
+    expect(bad({ Family: { en: "en-US-Fake-a", ko: "ko-KR-Fake-a" } })).toBe(
+      false,
+    );
+  });
+
+  it("AC-2 적재의 계열 검사: tts.voice_family 가 명단의 모든 선생님에 있는 계열이면 문제 없음, 없는 계열 · 묶음 없는 명단 · 명단 없음 · 글 아닌 값은 까닭 하나다", () => {
+    expect(voiceFamilyRosterProblem(FAMILY, withVoices())).toBeUndefined();
+    expect(voiceFamilyRosterProblem(OTHER, withVoices())).toContain(OTHER);
+    expect(voiceFamilyRosterProblem(FAMILY, teacherRoster())).toContain(FAMILY);
+    expect(voiceFamilyRosterProblem(FAMILY, undefined)).toBeDefined();
+    expect(voiceFamilyRosterProblem(1, withVoices())).toBeDefined();
+    const partial = withVoices((r) => {
+      at(r, 1).voice.ai = undefined;
+    });
+    expect(voiceFamilyRosterProblem(FAMILY, partial)).toContain(
+      at(partial, 1).key,
+    );
+  });
+
+  it("AC-14 · AC-2 저장소의 설정 시드와 시험 설정은 AI 음성 키 열아홉을 다 갖고(tts.mode off), 그 계열이 저장소 명단에 있다", () => {
+    const seed = seedSettings();
+    const seedValues = new Map(seed.settings.map((r) => [r.key, r.value]));
+    expect(TTS_SETTING_KEYS).toHaveLength(19);
+    for (const key of TTS_SETTING_KEYS) {
+      const row = seed.settings.find((r) => r.key === key);
+      expect(row, key).toBeDefined();
+      expect([row?.scope, row?.changeVia], key).toEqual(["household", "seed"]);
+      expect(TEST_SETTINGS[key as keyof typeof TEST_SETTINGS], key).toEqual({
+        scope: "household",
+        value: row?.value,
+      });
+    }
+    const fromSeed = ttsSettingsFrom((key) => seedValues.get(key));
+    const fixtureValues = testSettingValues();
+    expect(ttsSettingsFrom((key) => fixtureValues[key])).toEqual(fromSeed);
+    expect(fromSeed.mode).toBe("off");
+    expect(fromSeed.materialVoice).toBe("");
+    expect(
+      voiceFamilyRosterProblem(fromSeed.voiceFamily, seedRoster()),
+    ).toBeUndefined();
   });
 });
 

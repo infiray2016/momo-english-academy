@@ -35,6 +35,10 @@ import {
 import { jsonb } from "./jsonb";
 import { profiles, sessions } from "./learning";
 
+// 읽어 주기 AI 음성 표 둘(tts_calls · tts_status)은 tts.ts 에 두고 여기서 다시 내보낸다 — 이 모듈을 읽는 스키마 목록
+// (서버 DB · 마이그레이션 생성 · 식별자 대조 · 접근 제어 시험)이 고침 없이 함께 본다(AI 음성 plan 묶음 가).
+export * from "./tts";
+
 const tstz = (name: string) =>
   timestamp(name, { withTimezone: true, mode: "date" });
 const day = (name: string) => date(name, { mode: "string" });

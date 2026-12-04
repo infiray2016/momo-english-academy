@@ -12,6 +12,7 @@ import {
 } from "@/core/ai/combo";
 import { type PriceRowLike, priceBookOf } from "@/core/ai/cost";
 import { learningDayOf } from "@/core/learning-day";
+import { voiceFamilyRosterProblem } from "@/core/seed/check-teacher";
 import type {
   ImageEntry,
   LevelSpec,
@@ -19,6 +20,7 @@ import type {
   UnitSpec,
   VocabEntry,
 } from "@/core/seed/schema/reference";
+import type { TeachersFile } from "@/core/seed/schema/teachers";
 import {
   compareSettings,
   type DbDefaultSetting,
@@ -89,6 +91,8 @@ const STORY_TOPIC_VARIANT = 1;
 const THROUGH_KEY = "seed.complete_through_level";
 const TIMEZONE_KEY = "app.timezone";
 const DAY_START_KEY = "app.day_start_hour";
+/** AI 음성 계열(12절 · 읽어 주기 AI 음성 spec 설계 7 '검사'). 적재가 명단에 있는 계열인지 본다. */
+const TTS_VOICE_FAMILY_KEY = "tts.voice_family";
 
 // ── 보고 ─────────────────────────────────────────────────────────
 
@@ -779,6 +783,8 @@ function settingsChecks(
   plan: SettingsPlan,
   priceRows: readonly PriceRow[],
   levelSpecRows: readonly LevelSpec[],
+  /** 명단(seed/teachers.json). tts.voice_family 의 계열 검사에 쓴다. */
+  roster: TeachersFile | undefined,
   now: Date,
   /** DB 단가 행이 규격에 맞지 않으면 단가표를 믿을 수 없어 조합 검사를 건너뛴다(그 행으로 이미 거부한다). */
   { skipCombos = false }: { skipCombos?: boolean } = {},
@@ -818,6 +824,19 @@ function settingsChecks(
           message: `ai.model · ai.effort · ai.thinking.${v.keyBase} 조합을 6.1 조합 표가 받지 않는다(${reason})`,
         });
       }
+    }
+  }
+  // AI 음성 계열(조합 검사와 같은 자리, C229 (1)): 키가 있으면 명단의 모든 선생님에 있는 계열이어야 한다.
+  // 키가 없는 설정 시드는 여기서 막지 않는다(열아홉 키의 짝은 식별자 대조가, 읽기는 ttsSettingsFrom 이 던져서 본다)
+  const family = values[TTS_VOICE_FAMILY_KEY];
+  if (family !== undefined) {
+    const problem = voiceFamilyRosterProblem(family, roster);
+    if (problem !== undefined) {
+      out.push({
+        rule: "tts-voice-family",
+        key: TTS_VOICE_FAMILY_KEY,
+        message: problem,
+      });
     }
   }
   try {
@@ -1163,6 +1182,7 @@ export async function loadSeedWithKeys(
             settingsPlan,
             [...dbPrices, ...priceInserts],
             levelSpecRows,
+            ref.teachers,
             options.now,
             { skipCombos: invalidPriceKeys.size > 0 },
           ),

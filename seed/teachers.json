@@ -15,7 +15,7 @@
       "color": { "room": "#e8e9d9", "accent": "#386449" },
       "model": { "path": "teachers/mina.9c5152a7.vrm", "bytes": 4728568, "sha256": "9c5152a7a0247fa9c9164482512c889e9bddf14056d8f49ddf751d7ce3565a8a" },
       "portrait": { "path": "teachers/mina.fdc5f7f2.webp", "bytes": 22336 },
-      "voice": { "pitch": 1.08, "prefer": [] },
+      "voice": { "pitch": 1.08, "prefer": [], "ai": { "chirp3_hd": { "en": "en-US-Chirp3-HD-Sulafat", "ko": "ko-KR-Chirp3-HD-Sulafat" } } },
       "source": {
         "creator": "VRoid Project (VRoidプロジェクト)",
         "distributionUrl": "https://opengameart.org/content/vroid-studio-cc0-models",
@@ -43,7 +43,7 @@
       "color": { "room": "#e0e8e8", "accent": "#43667b" },
       "model": { "path": "teachers/leo.45154cde.vrm", "bytes": 5047396, "sha256": "45154cdee6c1d486cfc1cb9509c8776de494b3b3eede0eae1fdff1c1a0e4e7df" },
       "portrait": { "path": "teachers/leo.669c5d28.webp", "bytes": 22180 },
-      "voice": { "pitch": 0.97, "prefer": [] },
+      "voice": { "pitch": 0.97, "prefer": [], "ai": { "chirp3_hd": { "en": "en-US-Chirp3-HD-Puck", "ko": "ko-KR-Chirp3-HD-Puck" } } },
       "source": {
         "creator": "VRoid Project (VRoidプロジェクト)",
         "distributionUrl": "https://opengameart.org/content/vroid-studio-cc0-models",

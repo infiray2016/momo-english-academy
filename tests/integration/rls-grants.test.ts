@@ -1,7 +1,7 @@
 // AC-N5 의 DB 몫 · 더하기만 정적 검사 · 스키마 제약 · DB 연결(plan-p03a 증명 표).
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { getTableName, inArray, is, sql } from "drizzle-orm";
+import { getTableColumns, getTableName, inArray, is, sql } from "drizzle-orm";
 import { PgTable } from "drizzle-orm/pg-core";
 import type { Sql } from "postgres";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -10,11 +10,12 @@ import * as learning from "@/db/schema/learning";
 import { profiles, sessions } from "@/db/schema/learning";
 import * as operations from "@/db/schema/operations";
 import { parentAuth, settings as settingsTable } from "@/db/schema/operations";
+import { ttsCalls, ttsStatus } from "@/db/schema/tts";
 import { createDb, DbNotConfiguredError, getDb, POOL_MAX } from "@/server/db";
 import { createTestDatabase, type TestDatabase } from "./test-db";
 
-/** 5절 'Postgres 테이블은 30개다'(한국어 도움 talk_ko_helps 포함 — 수업 안 한국어로 묻기 묶음 4-가). */
-const SPEC_TABLE_COUNT = 30;
+/** 5절 'Postgres 테이블은 32개다'(한국어 도움 talk_ko_helps · 읽어 주기 AI 음성 tts_calls · tts_status 포함 — C225 (1) · C255). */
+const SPEC_TABLE_COUNT = 32;
 const API_ROLES: string[] = ["anon", "authenticated"];
 const CHECKED_SCHEMAS: string[] = ["public", "drizzle"];
 const MIGRATIONS_DIR = join(process.cwd(), "drizzle");
@@ -71,7 +72,7 @@ async function insertProfile(): Promise<string> {
 }
 
 describe("AC-N5 DB 접근 제어", () => {
-  it("AC-N5 public 의 테이블 30개가 모두 RLS 켜짐이고 스키마의 테이블 목록과 같다", async () => {
+  it("AC-N5 · AC-N3 public 의 테이블 32개가 모두 RLS 켜짐이고 스키마의 테이블 목록과 같다", async () => {
     const rows = await client<{ name: string; rls: boolean }[]>`
       SELECT c.relname AS name, c.relrowsecurity AS rls
       FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
@@ -80,6 +81,10 @@ describe("AC-N5 DB 접근 제어", () => {
     expect(schemaTableNames).toHaveLength(SPEC_TABLE_COUNT);
     // 새 표도 목록에 들어 아래 권한 · 조회 시험이 함께 본다(한국어 도움, 마이그레이션 0010)
     expect(schemaTableNames).toContain("talk_ko_helps");
+    // 읽어 주기 AI 음성 표 둘(마이그레이션 0011, operations 가 다시 내보냄)도 같은 권한 · 조회 시험을 받는다(AC-N3)
+    expect(schemaTableNames).toEqual(
+      expect.arrayContaining(["tts_calls", "tts_status"]),
+    );
     expect(rows.map((r) => r.name).sort()).toEqual(schemaTableNames);
     expect(rows.filter((r) => !r.rls).map((r) => r.name)).toEqual([]);
   });
@@ -241,6 +246,80 @@ describe("스키마 제약", () => {
         }),
       ),
     ).toBe(CHECK_VIOLATION);
+  });
+
+  it("AC-13 스키마: tts_calls 의 칸은 글 없는 메타데이터뿐이고(보낸 글 · 받은 소리 칸 없음) DB 칸도 같다", async () => {
+    const expected = [
+      "id",
+      "profile_id",
+      "session_id",
+      "called_at",
+      "learning_day",
+      "use",
+      "text_kind",
+      "family",
+      "voice",
+      "lang",
+      "rate",
+      "encoding",
+      "chars",
+      "cache_key",
+      "google_ms",
+      "prep_ms",
+      "token_fresh",
+      "result",
+      "error_code",
+    ].sort();
+    expect(
+      Object.values(getTableColumns(ttsCalls))
+        .map((c) => c.name)
+        .sort(),
+    ).toEqual(expected);
+    const rows = await client<{ name: string; type: string }[]>`
+      SELECT column_name AS name, data_type AS type
+      FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'tts_calls'`;
+    expect(rows.map((r) => r.name).sort()).toEqual(expected);
+    // 소리 바이트를 담을 bytea 칸 · 글을 담을 jsonb 칸이 없다
+    expect(
+      rows.filter((r) => r.type === "bytea" || r.type === "jsonb"),
+    ).toEqual([]);
+  });
+
+  it("스키마: tts_status 는 id 1 한 행뿐이다(확인 제약)", async () => {
+    await testDb.db.insert(ttsStatus).values({ id: 1, resting: false });
+    expect(
+      await errorCode(() =>
+        testDb.db.insert(ttsStatus).values({ id: 2, resting: false }),
+      ),
+    ).toBe(CHECK_VIOLATION);
+  });
+
+  it("스키마: 프로필을 지우면 tts_calls 의 profile_id 를 비우고 행은 남는다", async () => {
+    const profileId = await insertProfile();
+    const [row] = await testDb.db
+      .insert(ttsCalls)
+      .values({
+        profileId,
+        calledAt: FIXED_INSTANT,
+        learningDay: "2026-10-16",
+        use: "teacher_en",
+        textKind: "made",
+        family: "family_a",
+        voice: "en-US-Fake-a",
+        lang: "en-US",
+        rate: "0.80",
+        encoding: "mp3",
+        chars: 12,
+        result: "ok",
+      })
+      .returning({ id: ttsCalls.id });
+    await testDb.db.delete(profiles).where(inArray(profiles.id, [profileId]));
+    const [after] = await testDb.db
+      .select({ profileId: ttsCalls.profileId, rate: ttsCalls.rate })
+      .from(ttsCalls)
+      .where(inArray(ttsCalls.id, [row?.id ?? ""]));
+    expect(after).toEqual({ profileId: null, rate: "0.80" });
   });
 
   it("스키마: PIN 행은 하나뿐이다", async () => {

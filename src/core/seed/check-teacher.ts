@@ -3,7 +3,8 @@
 //     영어는 대소문자를 가리지 않고 낱말 경계로, 한국어는 앞 글자가 한글이 아니면 뒤에 무엇이 붙어도 걸고 이름으로 시작하는 보통 낱말만 뺀다(C132 (1)).
 //     회화 영역의 단원 규격 주제 · 단계 규격 can-do 글과 대화 방식(C135)도 본다(C132 (2)). 명단이 검사 입력이라 명단을 늘리면 모든 시드를 다시 본다.
 //     읽기 · 쓰기 · 말하기 글은 이 검사가 보지 않는다(토리는 그 글의 등장인물, C122). {TEACHER} 는 틀 자리 검사(talk-placeholder)가 막는다.
-// (2) 명단 검사: 키 · 이름 겹침, vocab 단어인 영어 이름, 성격 낱말 셋, AI 성격 글 · 이야기 방식 재료(짝 · 한 문장) · 인사 · 소개 · 이름표 대비 · 빼는 낱말.
+// (2) 명단 검사: 키 · 이름 겹침, vocab 단어인 영어 이름, 성격 낱말 셋, AI 성격 글 · 이야기 방식 재료(짝 · 한 문장) · 인사 · 소개 · 이름표 대비 · 빼는 낱말,
+//     AI 목소리 묶음(계열마다 모든 선생님에 영어 · 한국어 이름 · 이름의 언어). 설정 적재의 계열 검사 함수(voiceFamilyRosterProblem)도 여기 둔다.
 // (3) 자산 검사(AC-19k): 모델 · 초상 파일 있음 · 바이트 · 해시 · 크기 상한 · VRM 메타 · 표정 · 뼈 · 원본 없음 · 출처 문서.
 // DB · 파일 시스템을 읽지 않는 순수 함수다(파일 읽기 · 해시는 부르는 쪽이 io 로 넘긴다).
 import { contrastRatio } from "@/core/color/contrast";
@@ -372,7 +373,75 @@ export function checkTeacherRoster(
       }
     }
   });
+  for (const issue of aiVoiceIssues(file)) report(issue.path, issue.message);
   return out;
+}
+
+// ── AI 목소리 묶음 검사(읽어 주기 AI 음성 spec 설계 7 '검사' · 5절 명단 자료 · C227 · C229 (1)) ──
+
+/** 목소리 이름의 언어 몫(Google 목소리 이름 규약 '<언어>-<지역>-…'의 첫 조각, 소문자). */
+const voiceLangOf = (name: string) => (name.split("-")[0] ?? "").toLowerCase();
+/** 묶음의 칸 이름과 그 칸 이름이 가져야 할 언어 몫(칸 이름이 곧 언어다). */
+const AI_VOICE_LANGS = ["en", "ko"] as const;
+
+/** 명단에 적힌 모든 계열 키(처음 나온 차례). */
+function rosterFamiliesOf(file: TeachersFile): string[] {
+  const out = new Set<string>();
+  for (const t of file.teachers)
+    for (const family of Object.keys(t.voice.ai ?? {})) out.add(family);
+  return [...out];
+}
+
+/**
+ * 명단에 적힌 계열마다 모든 선생님에 영어 · 한국어 이름이 다 있는지, 이름의 언어가 칸과 같은지 본다.
+ * 회화는 아이가 고른 선생님이 누구든 같은 길이어야 해서(spec 설계 7 '켜는 조건' — 화면은 명단의 모든 선생님에 이름이 있어야 켠다)
+ * 한 선생님에만 있는 계열도 막는다. 빈 이름 · 한 언어만 있는 묶음은 규격(schema/teachers.ts)이 먼저 막는다.
+ */
+function aiVoiceIssues(
+  file: TeachersFile,
+): { path: string; message: string }[] {
+  const out: { path: string; message: string }[] = [];
+  const families = rosterFamiliesOf(file);
+  file.teachers.forEach((t, i) => {
+    const at = `teachers.${i}.voice.ai`;
+    for (const family of families) {
+      const pair = t.voice.ai?.[family];
+      if (!pair) {
+        out.push({
+          path: at,
+          message: `AI 목소리 계열 ${family} 가 ${t.key} 에 없다(명단에 적힌 계열은 모든 선생님에 영어 · 한국어 이름이 다 있어야 한다)`,
+        });
+        continue;
+      }
+      for (const lang of AI_VOICE_LANGS) {
+        if (voiceLangOf(pair[lang]) !== lang) {
+          out.push({
+            path: `${at}.${family}.${lang}`,
+            message: `AI 목소리 ${pair[lang]} 의 언어가 ${lang} 칸과 다르다`,
+          });
+        }
+      }
+    }
+  });
+  return out;
+}
+
+/**
+ * 설정 적재의 계열 검사(spec 설계 7 '검사' — 6.1 조합 검사와 같은 자리): tts.voice_family 값이 명단의 모든 선생님 AI 목소리 묶음에 있는 계열인가.
+ * 맞으면 undefined, 아니면 까닭 글(값 · 계열 키 · 선생님 키만 — 목소리 이름은 싣지 않는다). 글 자료 목소리 키가 빈 것은 막지 않는다(그 쓰임의 화면만 기기 음성).
+ */
+export function voiceFamilyRosterProblem(
+  family: unknown,
+  roster: TeachersFile | undefined,
+): string | undefined {
+  if (typeof family !== "string" || family === "")
+    return "tts.voice_family 가 글이 아니다";
+  if (!roster) return "명단(seed/teachers.json)이 없어 계열을 확인하지 못했다";
+  const missing = roster.teachers
+    .filter((t) => !t.voice.ai?.[family])
+    .map((t) => t.key);
+  if (missing.length === 0) return undefined;
+  return `tts.voice_family ${family} 가 명단의 AI 목소리 계열이 아니다(없는 선생님: ${missing.join(" · ")})`;
 }
 
 // ── 자산 검사 ────────────────────────────────────────────────────
