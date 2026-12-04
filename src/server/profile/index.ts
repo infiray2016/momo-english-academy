@@ -6,12 +6,12 @@ import "server-only";
 // 시각은 한 시계(now)에서 읽어 순수 함수에 넘긴다. 질의 SQL 안에 now() 를 쓰지 않는다.
 import { randomUUID } from "node:crypto";
 import { hash } from "@node-rs/argon2";
-import { inArray, max, sql } from "drizzle-orm";
+import { inArray, max } from "drizzle-orm";
 import { z } from "zod";
+import { nameRejectionOf } from "@/core/profile/name-check";
 import {
   canDoExample,
   checkFirstRunInput,
-  englishNamePieces,
   firstRunSettingKeys,
   householdRowsOf,
   TOPIC_BUNDLES,
@@ -28,7 +28,7 @@ import {
   type SpeechSettings,
   speechSettingsFrom,
 } from "@/core/speech/listen";
-import { images, vocab } from "@/db/schema/content";
+import { images } from "@/db/schema/content";
 import { profiles, profileTracks, unitProgress } from "@/db/schema/learning";
 import {
   parentAlerts,
@@ -40,6 +40,7 @@ import { now as clockNow } from "@/server/clock";
 import { type Db, type DbOrTx, getDb } from "@/server/db";
 import { dbErrorTag, isUniqueViolation } from "@/server/db/safe-error";
 import { currentSeedRevision, readLevelSpec } from "@/server/seed/read";
+import { loadSeedList } from "@/server/seed-lists";
 import { getSettings, SettingMissingError } from "@/server/settings";
 
 const THROUGH_KEY = "seed.complete_through_level";
@@ -56,45 +57,20 @@ export async function readHouseholdProfile({
   return row;
 }
 
-/** 영어 이름이 vocab 낱말인가(전체 또는 띄어쓰기 · 붙임표 조각 하나, 대소문자 없이). */
-export async function isVocabName(
-  name: string,
-  { db = getDb() }: ProfileReadOptions = {},
-): Promise<boolean> {
-  const pieces = englishNamePieces(name);
-  if (pieces.length === 0) return false;
-  const rows = await db
-    .select({ word: vocab.word })
-    .from(vocab)
-    .where(inArray(sql`lower(${vocab.word})`, pieces))
-    .limit(1);
-  return rows.length > 0;
+/**
+ * 이름 거부 검사의 금지어(seed/lists/forbidden.json 의 영어 낱말 — AI 출력 검사가 쓰는 목록 그대로, 새 목록을 만들지 않는다. AI 음성 spec
+ * 설계 6 '거부하는 값' · C237). 첫 실행 화면 · 첫 실행 저장 · 닉네임을 고치는 서버 액션이 같은 목록을 쓴다. 없거나 규격이 틀리면 던진다.
+ */
+export function nameForbiddenWords(): string[] {
+  return [...loadSeedList("forbidden").words.en];
 }
 
 export type FirstRunOutcome =
   | { ok: true }
   | {
       ok: false;
-      reason: "invalid" | "nickname_required" | "already_done" | "unavailable";
+      reason: "invalid" | "name_rejected" | "already_done" | "unavailable";
     };
-
-/** 이름 확인 결과. DB 오류는 unavailable(오류 글은 이름 · 코드만 로그에). */
-export type VocabNameCheck =
-  | { ok: true; vocabWord: boolean }
-  | { ok: false; reason: "unavailable" };
-
-/** 영어 이름 확인(서버 액션 몫) — DB 오류 글에 실린 이름을 밖으로 내지 않는다(검토 I-1). */
-export async function checkVocabName(
-  name: string,
-  { db = getDb() }: ProfileReadOptions = {},
-): Promise<VocabNameCheck> {
-  try {
-    return { ok: true, vocabWord: await isVocabName(name, { db }) };
-  } catch (error) {
-    console.error(`이름 확인 실패(${dbErrorTag(error)})`);
-    return { ok: false, reason: "unavailable" };
-  }
-}
 
 export type SaveFirstRunDeps = {
   db?: Db;
@@ -114,7 +90,7 @@ async function settingValues(
 }
 
 /**
- * 첫 실행 저장. 입력 확인(Zod · 시작 단계 1~through · 알파벳 규칙) → 영어 이름이 vocab 낱말이면 vocab 이 아닌 별명이 있어야 함
+ * 첫 실행 저장. 입력 확인(Zod · 시작 단계 1~through · 알파벳 규칙) → 영어 이름 · 닉네임 거부 검사(꼴 · 금지어, 걸리면 name_rejected)
  * → PIN 해시(트랜잭션 밖) → 한 트랜잭션: 프로필이 있으면 already_done, 없으면 행을 모두 넣는다.
  */
 export async function saveFirstRun(
@@ -152,13 +128,14 @@ async function saveFirstRunUnsafe(
   if (!checked.ok) return { ok: false, reason: "invalid" };
   const input = checked.value;
 
-  // 별명은 영어 이름이 vocab 낱말일 때만 받는다(4절). 아니면 보낸 별명을 버린다
-  let toriNickname: string | undefined;
-  if (await isVocabName(input.englishName, { db })) {
-    if (!input.toriNickname || (await isVocabName(input.toriNickname, { db })))
-      return { ok: false, reason: "nickname_required" };
-    toriNickname = input.toriNickname;
-  }
+  // 닉네임(별명 칸)은 늘 받는 선택 칸이다. 수업 낱말과 같다는 까닭으로는 거부하지 않고 꼴 · 금지어만 본다(AI 음성 spec 설계 6 · C237)
+  const forbidden = nameForbiddenWords();
+  if (
+    nameRejectionOf(input.englishName, { forbidden }) !== undefined ||
+    (input.toriNickname !== undefined &&
+      nameRejectionOf(input.toriNickname, { forbidden }) !== undefined)
+  )
+    return { ok: false, reason: "name_rejected" };
 
   const pinHash = await hashPin(input.pin);
   const seedRevision = await currentSeedRevision({ db });
@@ -172,16 +149,13 @@ async function saveFirstRunUnsafe(
     const [version] = await tx
       .select({ v: max(settings.version) })
       .from(settings);
-    const rows = householdRowsOf(
-      { ...input, toriNickname },
-      {
-        profileId: randomUUID(),
-        values,
-        seedRevision,
-        settingsVersion: Number(version?.v ?? 0),
-        now: at,
-      },
-    );
+    const rows = householdRowsOf(input, {
+      profileId: randomUUID(),
+      values,
+      seedRevision,
+      settingsVersion: Number(version?.v ?? 0),
+      now: at,
+    });
     await tx.insert(profiles).values(rows.profile);
     await tx.insert(parentAuth).values({
       kind: "pin",
@@ -222,6 +196,8 @@ export type FirstRunView = {
   speech: SpeechSettings;
   /** speech.discard_mode — 음성 인식 안내의 부모 줄(discardNoticeShown, iPad 버리는 듣기 spec 설계 3). */
   discardMode: DiscardMode;
+  /** 이름 거부 검사의 금지어(nameForbiddenWords) — 이름 화면이 저장과 같은 순수 함수로 본다. */
+  nameForbidden: string[];
 };
 
 /** 첫 실행 화면이 쓸 값(설정 · 단계 예시 줄 · 묶음 그림 · 음성 설정). */
@@ -272,5 +248,13 @@ export async function readFirstRunView({
       return path ? { label: p.label, src: `/${path}` } : { label: p.label };
     }),
   }));
-  return { through, targetMinutes, levels, bundles, speech, discardMode };
+  return {
+    through,
+    targetMinutes,
+    levels,
+    bundles,
+    speech,
+    discardMode,
+    nameForbidden: nameForbiddenWords(),
+  };
 }

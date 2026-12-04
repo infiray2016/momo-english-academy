@@ -8,9 +8,14 @@ import "server-only";
 //   회차가 있어도 새 회차(마지막 회차 + 1, 시작 개정 = 지금 최신)를 같은 복사본으로 넣는다 — 새 개정 카드는 그 개정으로 시작한 회차에서만
 //   보이기 때문이다(회화 plan 정한 것 21 · 5절). 열린 옛 회차와 그 회차의 진행 중 세션은 건드리지 않는다. 범위 끝 알림은 넣지 않는다
 //   (진짜 시작이 아니고, 같은 기준 키의 알림이 첫 실행 때 이미 있을 수 있다). 사건의 까닭은 preview_jump 다.
+// - 호칭 칸(AI 음성 spec 설계 6 '이미 만든 프로필의 호칭을 고칠 길' · C237, plan 묶음 바-1): 집 프로필의 닉네임(별명 칸 tori_nickname)을 넣고
+//   고치고 비운다. 1-나 부모 화면 '선생님 목소리' 행이 생기기 전의 프리뷰 길이다. 첫 실행과 같은 거부 검사(꼴 · 금지어)에 더해 고른 선생님의
+//   이름과 같은 닉네임을 받지 않는다. 수업 낱말이라는 까닭으로는 거부하지 않는다. 영어 이름 칸은 고치지 않는다(가림의 재료). 바꾼 호칭은
+//   다음에 여는 수업부터 쓰인다(회화 화면 자료가 수업을 열 때 프로필을 읽는다).
 // 아이 이름 · 오류 글을 로그에 내지 않는다(오류 이름 · 코드만 — dbErrorTag).
 import { and, desc, eq, max } from "drizzle-orm";
 import { z } from "zod";
+import { nameRejectionOf } from "@/core/profile/name-check";
 import {
   firstRunSettingKeys,
   type SettingRead,
@@ -24,14 +29,15 @@ import {
   LEVEL_MIN,
   UNITS_PER_LEVEL,
 } from "@/core/seed/structure";
+import { resolveTeacher } from "@/core/teacher/roster";
 import { profiles, profileTracks, unitProgress } from "@/db/schema/learning";
 import { progressEvents, settings } from "@/db/schema/operations";
 import { type Db, getDb } from "@/server/db";
 import { dbErrorTag } from "@/server/db/safe-error";
-import { readHouseholdProfile } from "@/server/profile";
+import { nameForbiddenWords, readHouseholdProfile } from "@/server/profile";
 import { currentSeedRevision } from "@/server/seed/read";
 import { getSettings } from "@/server/settings";
-import { readHouseholdTeacher } from "@/server/teacher";
+import { readHouseholdTeacher, rosterOf } from "@/server/teacher";
 
 /** 단원 바로 가기 입력에 단계가 없을 때의 단계(가장 낮은 단계 — 지난 꼴의 입력과 같게 읽는다). */
 export const PREVIEW_JUMP_DEFAULT_LEVEL = LEVEL_MIN;
@@ -69,6 +75,8 @@ export type PreviewTrack = {
 export type PreviewProbeView = {
   /** 집 프로필이 고른 선생님(명단 안 키일 때). */
   teacher: { key: string; nameKo: string } | null;
+  /** 호칭 칸: 영어 이름과 닉네임(없으면 null — 닉네임이 있으면 그것이 호칭이다). */
+  callName: { englishName: string; nickname: string | null };
   /** 영역마다 지금 단계 · 단원(배치 전은 null). */
   tracks: PreviewTrack[];
 };
@@ -92,6 +100,10 @@ export async function readPreviewProbe({
     .where(eq(profileTracks.profileId, profile.id));
   return {
     teacher: teacher ? { key: teacher.key, nameKo: teacher.nameKo } : null,
+    callName: {
+      englishName: profile.englishName,
+      nickname: profile.toriNickname,
+    },
     tracks: AREAS.map(
       (area) =>
         rows.find((r) => r.area === area) ?? { area, level: null, unit: null },
@@ -116,6 +128,55 @@ export async function clearTeacherForPreviewFor({
   } catch (error) {
     logFailure("선생님 지우기", error);
     return { ok: false };
+  }
+}
+
+export type NicknameOutcome =
+  | {
+      ok: true;
+      /** 저장된 닉네임(비웠으면 null). */
+      nickname: string | null;
+    }
+  | {
+      ok: false;
+      /** refused 운영 배포 · invalid 입력 꼴 · rejected 거부 검사(꼴 · 금지어 · 고른 선생님 이름) · no_profile · unavailable DB 오류. */
+      reason: "refused" | "invalid" | "rejected" | "no_profile" | "unavailable";
+    };
+
+const NicknameInputSchema = z.strictObject({ nickname: z.string() });
+
+/**
+ * 호칭 칸의 닉네임 넣기 · 고치기 · 비우기(spec 설계 6). 운영 배포면 refused, 꼴이 틀린 입력은 invalid. 앞뒤 빈칸을 뺀 값이 비면 닉네임을
+ * 비우고(호칭은 영어 이름), 아니면 거부 검사(nameRejectionOf — 금지어 · 고른 선생님의 영어 이름)를 지난 값만 넣는다. 이름은 로그에 내지 않는다.
+ */
+export async function saveNicknameForPreviewFor(
+  input: unknown,
+  { db = getDb(), env = process.env }: PreviewDeps = {},
+): Promise<NicknameOutcome> {
+  if (!previewToolsAllowed(env)) return { ok: false, reason: "refused" };
+  const parsed = NicknameInputSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, reason: "invalid" };
+  const nickname = parsed.data.nickname.trim();
+  try {
+    const profile = await readHouseholdProfile({ db });
+    if (!profile) return { ok: false, reason: "no_profile" };
+    if (nickname !== "") {
+      const teacher = resolveTeacher(rosterOf(), profile.teacherKey);
+      const rejection = nameRejectionOf(nickname, {
+        forbidden: nameForbiddenWords(),
+        teacherNames: teacher ? [teacher.nameEn] : [],
+      });
+      if (rejection !== undefined) return { ok: false, reason: "rejected" };
+    }
+    const saved = nickname === "" ? null : nickname;
+    await db
+      .update(profiles)
+      .set({ toriNickname: saved })
+      .where(eq(profiles.id, profile.id));
+    return { ok: true, nickname: saved };
+  } catch (error) {
+    logFailure("호칭 칸 저장", error);
+    return { ok: false, reason: "unavailable" };
   }
 }
 

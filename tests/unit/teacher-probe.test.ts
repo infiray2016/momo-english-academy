@@ -19,6 +19,7 @@ import {
 } from "../../src/app/dev/teacher-probe/probe-text";
 import {
   JumpRow,
+  nicknameLineOf,
   type UnitsByLevel,
 } from "../../src/app/dev/teacher-probe/teacher-probe";
 
@@ -163,5 +164,44 @@ describe("관찰 쪽 단원 바로 가기(회화 plan 정한 것 21)", () => {
     ).toBe(
       "바꿨어요 — 읽기 1단계 · 단원 0 · 회차 1 · 시작 개정 1 · 있던 회차예요",
     );
+  });
+});
+
+describe("관찰 쪽 호칭 칸(AI 음성 plan 묶음 바-1)", () => {
+  it("AC-17 관찰 쪽 호칭 칸 결과 줄: 저장 · 비움은 알림, 거부는 첫 실행과 같은 거부 문구, 운영 배포 · 실패는 오류 줄이다", () => {
+    expect(nicknameLineOf({ ok: true, nickname: "Sky" })).toEqual({
+      tone: "ok",
+      text: PROBE_TEXT.nicknameSaved,
+    });
+    expect(nicknameLineOf({ ok: true, nickname: null })).toEqual({
+      tone: "ok",
+      text: PROBE_TEXT.nicknameCleared,
+    });
+    expect(nicknameLineOf({ ok: false, reason: "rejected" })).toEqual({
+      tone: "error",
+      text: "선생님이 부를 다른 영어 이름(닉네임)을 골라 주세요",
+    });
+    expect(nicknameLineOf({ ok: false, reason: "refused" })?.text).toBe(
+      PROBE_TEXT.jumpRefused,
+    );
+    for (const out of [
+      { ok: false, reason: "unavailable" } as const,
+      { ok: false, reason: "no_profile" } as const,
+      undefined,
+    ])
+      expect(nicknameLineOf(out)).toEqual({
+        tone: "error",
+        text: PROBE_TEXT.nicknameFailed,
+      });
+  });
+
+  it("AC-17 관찰 쪽 호칭 칸 지금 호칭: 닉네임이 있으면 닉네임, 없으면 영어 이름이다", () => {
+    expect(PROBE_TEXT.callNameNow("Momo", null)).toBe(
+      "지금 호칭: Momo(영어 이름) · 닉네임 없음",
+    );
+    expect(PROBE_TEXT.callNameNow("Momo", "Sky")).toBe(
+      "지금 호칭: Sky(닉네임) · 영어 이름: Momo",
+    );
+    expect(PROBE_TEXT.nicknameLabel).toBe("선생님이 부를 닉네임(선택)");
   });
 });

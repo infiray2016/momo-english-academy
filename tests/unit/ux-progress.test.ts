@@ -494,6 +494,7 @@ describe("첫 실행 종이(D-14)", () => {
           bundles: [],
           speech: {} as never,
           discardMode: "off",
+          nameForbidden: [],
         },
       }),
     );

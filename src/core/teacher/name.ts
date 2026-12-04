@@ -98,9 +98,14 @@ export const TEACHER_TEXT = {
   needsSpeaking: "말하기에서 단계를 찾으면 회화 선생님을 만날 수 있어요",
   /** 4절 배치 결과(말하기). */
   meetTeacher: "이제 회화 선생님을 만날 수 있어요",
-  /** 4절 첫 실행 — 이름표 · 별명 안내. */
-  firstRunEnglishName: "선생님이 부를 영어 이름",
-  firstRunNickname: "선생님이 부를 다른 영어 이름(별명)을 골라 주세요",
+  /** 4절 첫 실행 이름 화면의 칸 이름과 칸 아래 줄(AI 음성 spec 설계 6 문구 표 · 13절 C237 (가) 1~4 확정 글 그대로). */
+  firstRunEnglishName: "영어 이름(로마자)",
+  firstRunEnglishNameNote: "닉네임을 비워 두면 선생님이 이 이름으로 불러요",
+  firstRunNickname: "선생님이 부를 닉네임(선택)",
+  firstRunNicknameNote:
+    "닉네임을 넣으면 선생님이 영어 이름 대신 닉네임으로 불러요. 실제 이름 대신 닉네임을 쓰는 것을 권해요",
+  /** 거부한 값일 때(영어 이름 칸 · 닉네임 칸 · 관찰 쪽 호칭 칸 · 부모 화면 칸이 같은 글 — C237 의 4). */
+  firstRunNameRejected: "선생님이 부를 다른 영어 이름(닉네임)을 골라 주세요",
   /** 4절 '선생님을 골라요'. */
   chooseTitle: "선생님을 골라요",
   chooseGreet: "인사 듣기",

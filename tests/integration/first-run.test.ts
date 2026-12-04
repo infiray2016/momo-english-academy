@@ -1,5 +1,7 @@
 // 첫 실행 저장 · 읽기(plan-p10a 파일별 값 8, 4절 첫 실행 행 · 10절 PIN · C61 (2) · C72) — 시험 DB 에 시험용 시드 나무를 넣고 본다.
 // 설계 숫자는 시험 DB 의 설정(loadableSettings) · TEST_SETTINGS 에서 읽는다. PIN 은 실행 때 만든다.
+// AI 음성 plan 묶음 바-1(AC-17): 수업 낱말과 같은 영어 이름 · 닉네임을 받고, 꼴 · 금지어만 거부한다. 관찰 쪽 호칭 칸(닉네임을 고치는 서버
+// 액션)은 쿠키 없이 401, 운영 배포에서 거부, 고른 선생님 이름 · 금지어 거부, 빈 글이면 비운다. 이름은 지어낸 값이다.
 import { randomInt } from "node:crypto";
 import { verify } from "@node-rs/argon2";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
@@ -12,6 +14,20 @@ import {
   it,
   vi,
 } from "vitest";
+
+// next/headers 의 cookies() 와 next/navigation 의 unauthorized() 를 시험에서 바꾼다(요청 문맥이 없다 — teacher.test.ts 와 같은 꼴)
+vi.mock("next/headers", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/headers")>()),
+  cookies: async () => ({ get: () => undefined }),
+}));
+class UnauthorizedSignal extends Error {}
+vi.mock("next/navigation", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/navigation")>()),
+  unauthorized: () => {
+    throw new UnauthorizedSignal("unauthorized");
+  },
+}));
+
 import {
   AVATARS,
   type FirstRunInput,
@@ -29,8 +45,9 @@ import {
   settings,
 } from "@/db/schema/operations";
 import type { Db } from "@/server/db";
+import { saveNicknameForPreviewFor } from "@/server/preview";
 import {
-  checkVocabName,
+  nameForbiddenWords,
   readFirstRunView,
   readHouseholdProfile,
   saveFirstRun,
@@ -205,24 +222,50 @@ describe("첫 실행 저장", () => {
     expect(await db.$count(profileTracks)).toBe(AREAS.length);
   });
 
-  it("첫 실행 저장은 영어 이름이 vocab 낱말이면 별명 없이 거부하고 별명은 vocab 낱말이 아닐 때만 받는다", async () => {
+  it("AC-17 첫 실행 저장은 수업 낱말(vocab)과 같은 영어 이름을 닉네임 없이 받는다", async () => {
     const word = await vocabWord();
     const name = word.charAt(0).toUpperCase() + word.slice(1);
-    expect(await save(input({ englishName: name }))).toEqual({
-      ok: false,
-      reason: "nickname_required",
-    });
-    expect(
-      await save(input({ englishName: name, toriNickname: name })),
-    ).toEqual({ ok: false, reason: "nickname_required" });
-    expect(
-      await save(input({ englishName: name, toriNickname: "Tori" })),
-    ).toEqual({ ok: true });
-    const profile = await readHouseholdProfile({ db });
-    expect(profile).toMatchObject({
+    expect(await save(input({ englishName: name }))).toEqual({ ok: true });
+    expect(await readHouseholdProfile({ db })).toMatchObject({
       englishName: name,
-      toriNickname: "Tori",
+      toriNickname: null,
     });
+  });
+
+  it("AC-17 첫 실행 저장은 수업 낱말과 같은 닉네임도 받고 별명 칸(tori_nickname)에 넣으며 영어 이름 칸은 그대로 둔다", async () => {
+    const word = await vocabWord();
+    const name = word.charAt(0).toUpperCase() + word.slice(1);
+    expect(
+      await save(input({ englishName: "Momo", toriNickname: name })),
+    ).toEqual({ ok: true });
+    expect(await readHouseholdProfile({ db })).toMatchObject({
+      englishName: "Momo",
+      toriNickname: name,
+    });
+  });
+
+  it("AC-17 첫 실행 저장은 금지어 목록의 낱말이 든 영어 이름 · 닉네임과 꼴이 틀린 닉네임을 거부하고 아무것도 넣지 않는다", async () => {
+    const [bad] = nameForbiddenWords().filter((w) => /^[a-z]+$/.test(w));
+    if (!bad) throw new Error("금지어 목록에 한 낱말 영어 낱말이 없다");
+    const cap = bad.charAt(0).toUpperCase() + bad.slice(1);
+    expect(await save(input({ englishName: cap }))).toEqual({
+      ok: false,
+      reason: "name_rejected",
+    });
+    expect(await save(input({ englishName: `Momo-${cap}` }))).toEqual({
+      ok: false,
+      reason: "name_rejected",
+    });
+    expect(await save(input({ toriNickname: `${cap} Tori` }))).toEqual({
+      ok: false,
+      reason: "name_rejected",
+    });
+    expect(await save(input({ toriNickname: "Tori2" }))).toEqual({
+      ok: false,
+      reason: "invalid",
+    });
+    expect(await db.$count(profiles)).toBe(0);
+    expect(await db.$count(parentAuth)).toBe(0);
   });
 
   it("첫 실행 저장의 행: 트랙 넷 · 고른 영역 설정 행 · unit_progress(시작 개정 · 설정 판 · 복사본) · 사건 · 마이크와 범위 끝 알림", async () => {
@@ -330,6 +373,9 @@ describe("첫 실행 화면 읽기", () => {
       TOPIC_BUNDLES[0].pictures.map((p) => p.label),
     );
     expect(view.speech.lang).toBe(loadable["speech.lang"]);
+    // 이름 화면의 거부 검사가 저장과 같은 금지어 목록을 쓴다(AC-17)
+    expect(view.nameForbidden).toEqual(nameForbiddenWords());
+    expect(view.nameForbidden.length).toBeGreaterThan(0);
     expect(await readHouseholdProfile({ db })).toBeUndefined();
   });
 
@@ -431,25 +477,94 @@ describe("DB 오류 때 이름 · PIN 해시를 내지 않음", () => {
       await db.insert(settings).values(row);
     }
   });
+});
 
-  it("이름 확인 중 DB 오류가 나면 unavailable 이고 로그 글에 영어 이름이 없다", async () => {
-    await db.execute(sql.raw("alter table vocab rename to vocab_p10_hidden"));
-    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+describe("관찰 쪽 호칭 칸(닉네임을 고치는 서버 액션 — AC-17)", () => {
+  const PREVIEW = { VERCEL_ENV: "preview" };
+  const PRODUCTION = { VERCEL_ENV: "production" };
+  const saveNick = (input: unknown, env: Record<string, string> = PREVIEW) =>
+    saveNicknameForPreviewFor(input, { db, env });
+  async function nickname(): Promise<string | null | undefined> {
+    return (await readHouseholdProfile({ db }))?.toriNickname;
+  }
+
+  beforeEach(async () => {
+    expect(await save(input({ englishName: "Momo" }))).toEqual({ ok: true });
+  });
+
+  it("AC-17 호칭 칸: 접근 쿠키가 없으면 401 이고 닉네임은 그대로다", async () => {
+    vi.stubEnv("ACCESS_CODE_HASH", "x".repeat(64));
     try {
-      expect(await checkVocabName("Tori", { db })).toEqual({
-        ok: false,
-        reason: "unavailable",
-      });
-      const lines = logged.mock.calls.flat().map(String).join("\n");
-      expect(lines).not.toBe("");
-      expect(leaks(lines, ["Tori", "tori"])).toEqual([]);
+      const { saveNicknameForPreview } = await import(
+        "@/server/actions/teacher-preview"
+      );
+      await expect(
+        saveNicknameForPreview({ nickname: "Sky" }),
+      ).rejects.toBeInstanceOf(UnauthorizedSignal);
+      expect(await nickname()).toBeNull();
     } finally {
-      logged.mockRestore();
-      await db.execute(sql.raw("alter table vocab_p10_hidden rename to vocab"));
+      vi.unstubAllEnvs();
     }
-    expect(await checkVocabName("Tori", { db })).toEqual({
+  });
+
+  it("AC-17 호칭 칸: 운영 배포(VERCEL_ENV=production)에서는 거부하고 쓰지 않는다", async () => {
+    expect(await saveNick({ nickname: "Sky" }, PRODUCTION)).toEqual({
+      ok: false,
+      reason: "refused",
+    });
+    expect(await nickname()).toBeNull();
+  });
+
+  it("AC-17 호칭 칸: 수업 낱말과 같은 닉네임을 받아 별명 칸에 넣고(영어 이름 칸은 그대로), 고치고, 빈 글이면 비운다", async () => {
+    const word = await vocabWord();
+    const name = word.charAt(0).toUpperCase() + word.slice(1);
+    expect(await saveNick({ nickname: ` ${name} ` })).toEqual({
       ok: true,
-      vocabWord: false,
+      nickname: name,
+    });
+    expect(await readHouseholdProfile({ db })).toMatchObject({
+      englishName: "Momo",
+      toriNickname: name,
+    });
+    expect(await saveNick({ nickname: "Sky" })).toEqual({
+      ok: true,
+      nickname: "Sky",
+    });
+    expect(await nickname()).toBe("Sky");
+    expect(await saveNick({ nickname: "  " })).toEqual({
+      ok: true,
+      nickname: null,
+    });
+    expect(await nickname()).toBeNull();
+  });
+
+  it("AC-17 호칭 칸: 꼴이 틀린 값 · 금지어 · 고른 선생님의 이름은 rejected 이고, 입력 꼴이 틀리면 invalid 이며 닉네임을 바꾸지 않는다", async () => {
+    expect(await saveNick({ nickname: "Sky" })).toMatchObject({ ok: true });
+    await db.update(profiles).set({ teacherKey: "mina" });
+    const [bad] = nameForbiddenWords().filter((w) => /^[a-z]+$/.test(w));
+    if (!bad) throw new Error("금지어 목록에 한 낱말 영어 낱말이 없다");
+    for (const value of ["Sky2", "스카이", bad, `Sky-${bad}`, "Mina", "mina"]) {
+      expect(await saveNick({ nickname: value }), value).toEqual({
+        ok: false,
+        reason: "rejected",
+      });
+    }
+    // 고르지 않은 선생님(리오)의 이름은 거부하지 않는다
+    expect(await saveNick({ nickname: "Leo" })).toEqual({
+      ok: true,
+      nickname: "Leo",
+    });
+    for (const raw of [{ nickname: 1 }, { nick: "Sky" }, "Sky", null]) {
+      expect(await saveNick(raw)).toEqual({ ok: false, reason: "invalid" });
+    }
+    expect(await nickname()).toBe("Leo");
+  });
+
+  it("AC-17 호칭 칸: 프로필이 없으면 no_profile 이다", async () => {
+    await db.delete(profiles);
+    expect(await saveNick({ nickname: "Sky" })).toEqual({
+      ok: false,
+      reason: "no_profile",
     });
   });
 });

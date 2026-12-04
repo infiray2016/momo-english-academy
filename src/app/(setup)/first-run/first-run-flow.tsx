@@ -8,6 +8,9 @@
 // '이전' · '다음' 단추 줄은 종이 안 아래에 둔다(큰 단추가 책상 위에 홀로 뜨지 않게). 단추 차례 · 문구는 그대로다.
 // iPad 버리는 듣기(13절 C213, spec 설계 3 · FR-4 · 정본 03 16줄): 음성 인식 안내에 부모 줄 하나를 iOS WebKit 기기이고 speech.discard_mode 가 그
 // 기기에서 켜질 때만 더한다(discardNoticeShown). 문구는 spec 설계 3 초안 그대로다.
+// AI 음성 묶음 바-1(spec 설계 6 · 13절 C237): 이름 화면의 닉네임 칸은 늘 보이는 선택 칸이고, 칸 이름 · 칸 아래 줄은 C237 확정 글 그대로다.
+// 영어 이름 · 닉네임은 수업 낱말이어도 받고, 꼴 · 금지어에 걸린 칸만 '다음'을 막고 그 칸 아래 상태 줄에 거부 문구를 보인다(firstRunNameStateOf —
+// 저장도 같은 거부 검사를 다시 한다).
 import { ChevronRight, Mic, Settings, ToggleRight } from "lucide-react";
 import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 import {
@@ -26,12 +29,12 @@ import {
   StatusLine,
 } from "@/components/board/board";
 import { FamilyBoard } from "@/components/session/family-board";
+import { firstRunNameStateOf } from "@/core/profile/name-check";
 import { romanizeGivenName } from "@/core/profile/romanize";
 import {
   AVATARS,
   type AvatarId,
   type FirstRunInput,
-  isEnglishName,
   isPin,
   type MicResult,
   NAME_MAX_LENGTH,
@@ -57,7 +60,7 @@ import {
 } from "@/lib/speech/browser";
 import type { SpeechPort } from "@/lib/speech/types";
 import { cn } from "@/lib/utils";
-import { checkEnglishName, completeFirstRun } from "@/server/actions/first-run";
+import { completeFirstRun } from "@/server/actions/first-run";
 import type { FirstRunView } from "@/server/profile";
 
 /** 시작 단계 줄: 단추 열 너비(화면 꼴 값 — '고르지 않음' + 체크 표가 22px 글자로 들어가는 너비) · 예시 줄. */
@@ -277,6 +280,18 @@ function SettingsPath({ steps }: { steps: readonly string[] }) {
   );
 }
 
+/**
+ * 이름 칸 아래 상태 줄(거부한 값일 때 문구 — spec 설계 6 문구 표). 칸의 aria-describedby 가 가리키는 id 는 감싸개에 둔다: 상태 줄 안에
+ * 요소를 넣으면 빈 줄에도 경고 그림이 보이기 때문이다.
+ */
+function NameStatus({ id, children }: { id: string; children: string }) {
+  return (
+    <div id={id} className="-mt-2">
+      <StatusLine tone="error">{children}</StatusLine>
+    </div>
+  );
+}
+
 export function FirstRunFlow({ view }: { view: FirstRunView }) {
   const [step, setStep] = useState<Step>("pin");
   const [pin, setPin] = useState("");
@@ -285,9 +300,7 @@ export function FirstRunFlow({ view }: { view: FirstRunView }) {
   const [displayName, setDisplayName] = useState("");
   const [englishName, setEnglishName] = useState("");
   const [englishEdited, setEnglishEdited] = useState(false);
-  const [needNickname, setNeedNickname] = useState(false);
   const [nickname, setNickname] = useState("");
-  const [nicknameRejected, setNicknameRejected] = useState(false);
   const [busy, setBusy] = useState(false);
   const [avatar, setAvatar] = useState<AvatarId | undefined>();
   const [alphabetUnknown, setAlphabetUnknown] = useState<boolean | undefined>();
@@ -341,43 +354,12 @@ export function FirstRunFlow({ view }: { view: FirstRunView }) {
 
   // ── 화면마다 '다음' 조건과 누름 ──
 
-  const nameReady =
-    displayName.trim() !== "" &&
-    isEnglishName(englishShown) &&
-    (!needNickname || isEnglishName(nickname));
-
-  async function submitName() {
-    setBusy(true);
-    try {
-      const checked = await checkEnglishName(
-        needNickname ? nickname : englishShown,
-      );
-      // DB 오류(unavailable)는 저장 실패와 같은 C72 문장(검토 I-1, 새 문구 없음)
-      if (!checked.ok) {
-        setSaveMessage(TEXT.saveFailed);
-        return;
-      }
-      if (!needNickname) {
-        if (checked.vocabWord) {
-          setNeedNickname(true);
-          return;
-        }
-        setNickname("");
-        goNext();
-        return;
-      }
-      if (checked.vocabWord) {
-        setNicknameRejected(true);
-        return;
-      }
-      goNext();
-    } catch {
-      // 요청이 서버에 닿지 않음 — 저장 catch 와 같은 꼴: 기기가 끊겼으면 7절 끊김 문장, 아니면 C72 문장(검토 I-1)
-      setSaveMessage(navigator.onLine ? TEXT.saveFailed : TEXT.offline);
-    } finally {
-      setBusy(false);
-    }
-  }
+  const nameState = firstRunNameStateOf({
+    displayName,
+    englishName: englishShown,
+    nickname,
+    forbidden: view.nameForbidden,
+  });
 
   function submitPin() {
     if (pin !== pinAgain) {
@@ -426,7 +408,7 @@ export function FirstRunFlow({ view }: { view: FirstRunView }) {
       pin,
       displayName: displayName.trim(),
       englishName: englishShown.trim(),
-      ...(needNickname ? { toriNickname: nickname.trim() } : {}),
+      ...(nickname.trim() !== "" ? { toriNickname: nickname.trim() } : {}),
       avatar,
       topicBundle: topic,
       alphabetUnknown,
@@ -439,8 +421,8 @@ export function FirstRunFlow({ view }: { view: FirstRunView }) {
         window.location.assign(HOME_PATH);
         return;
       }
-      if (outcome.reason === "nickname_required") {
-        setNeedNickname(true);
+      // 저장의 거부 검사에 걸림(화면과 같은 함수라 보통 없다) — 이름 화면으로 돌아가 거부된 칸 아래 줄을 보인다
+      if (outcome.reason === "name_rejected") {
         go("name");
         return;
       }
@@ -520,8 +502,7 @@ export function FirstRunFlow({ view }: { view: FirstRunView }) {
       );
       break;
     case "name":
-      canNext = nameReady && !busy;
-      onNext = () => void submitName();
+      canNext = nameState.ready;
       body = (
         <>
           {heading(TEXT.nameTitle)}
@@ -533,51 +514,28 @@ export function FirstRunFlow({ view }: { view: FirstRunView }) {
               maxLength={NAME_MAX_LENGTH}
               // 한글 조합(IME) 중 React 가 값을 되돌려 쓰면 글자가 완성되지 않는 브라우저가 있어 비제어로 둔다(컨트롤러 핫픽스 2026-10-17 23:4x, 요청자 재현)
               defaultValue={displayName}
-              onChange={(e) => {
-                setDisplayName(e.target.value);
-                setNeedNickname(false);
-                setNicknameRejected(false);
-              }}
+              onChange={(e) => setDisplayName(e.target.value)}
               className={inputClass}
             />
           </label>
-          <label className="flex flex-col gap-2">
-            <span>{TEACHER_TEXT.firstRunEnglishName}</span>
-            <input
-              type="text"
-              lang="en"
-              autoComplete="off"
-              autoCapitalize="words"
-              autoCorrect="off"
-              spellCheck={false}
-              maxLength={NAME_MAX_LENGTH}
-              value={englishShown}
-              onChange={(e) => {
-                setEnglishName(e.target.value);
-                // 다 지우면 한글 이름에서 다시 채운다
-                setEnglishEdited(e.target.value !== "");
-                setNeedNickname(false);
-                setNicknameRejected(false);
-              }}
-              className={cn(inputClass, "font-en")}
-            />
-          </label>
-          {needNickname ? (
+          <div className="flex flex-col gap-2">
             <label className="flex flex-col gap-2">
-              <span>{TEACHER_TEXT.firstRunNickname}</span>
+              <span>{TEACHER_TEXT.firstRunEnglishName}</span>
               <input
                 type="text"
                 lang="en"
                 autoComplete="off"
+                autoCapitalize="words"
                 autoCorrect="off"
                 spellCheck={false}
                 maxLength={NAME_MAX_LENGTH}
-                value={nickname}
-                aria-invalid={nicknameRejected || undefined}
-                aria-describedby="nickname-status"
+                value={englishShown}
+                aria-invalid={nameState.englishRejected || undefined}
+                aria-describedby="english-name-note english-name-status"
                 onChange={(e) => {
-                  setNickname(e.target.value);
-                  setNicknameRejected(false);
+                  setEnglishName(e.target.value);
+                  // 다 지우면 한글 이름에서 다시 채운다
+                  setEnglishEdited(e.target.value !== "");
                 }}
                 className={cn(
                   inputClass,
@@ -586,15 +544,41 @@ export function FirstRunFlow({ view }: { view: FirstRunView }) {
                 )}
               />
             </label>
-          ) : null}
-          {needNickname ? (
-            // 별명도 vocab 낱말이면 받지 않고 4절 문장을 다시 보인다(화면 검토 I-1, 새 문구 없음)
-            <StatusLine tone="error" className="-mt-2">
-              <span id="nickname-status">
-                {nicknameRejected ? TEACHER_TEXT.firstRunNickname : ""}
-              </span>
-            </StatusLine>
-          ) : null}
+            <p id="english-name-note">{TEACHER_TEXT.firstRunEnglishNameNote}</p>
+            <NameStatus id="english-name-status">
+              {nameState.englishRejected
+                ? TEACHER_TEXT.firstRunNameRejected
+                : ""}
+            </NameStatus>
+          </div>
+          <div className="flex flex-col gap-2">
+            <label className="flex flex-col gap-2">
+              <span>{TEACHER_TEXT.firstRunNickname}</span>
+              <input
+                type="text"
+                lang="en"
+                autoComplete="off"
+                autoCapitalize="words"
+                autoCorrect="off"
+                spellCheck={false}
+                maxLength={NAME_MAX_LENGTH}
+                value={nickname}
+                aria-invalid={nameState.nicknameRejected || undefined}
+                aria-describedby="nickname-note nickname-status"
+                onChange={(e) => setNickname(e.target.value)}
+                className={cn(
+                  inputClass,
+                  "font-en aria-[invalid=true]:border-4",
+                )}
+              />
+            </label>
+            <p id="nickname-note">{TEACHER_TEXT.firstRunNicknameNote}</p>
+            <NameStatus id="nickname-status">
+              {nameState.nicknameRejected
+                ? TEACHER_TEXT.firstRunNameRejected
+                : ""}
+            </NameStatus>
+          </div>
         </>
       );
       break;

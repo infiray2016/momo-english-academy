@@ -317,7 +317,7 @@ export function checkFirstRunInput(
   return { ok: true, value };
 }
 
-/** 영어 이름의 vocab 확인 조각: 이름 전체와 띄어쓰기 · 붙임표 조각(소문자, 겹침 없이). */
+/** 영어 이름의 조각: 이름 전체와 띄어쓰기 · 붙임표 조각(소문자, 겹침 없이). 거부 검사(name-check)가 금지어 · 선생님 이름과 견준다. */
 export function englishNamePieces(name: string): string[] {
   const whole = name.trim().toLowerCase();
   const pieces = whole.split(/[\s-]+/).filter((p) => p !== "");

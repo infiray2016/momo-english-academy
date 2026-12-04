@@ -1,14 +1,18 @@
 // 첫 실행 e2e(4절 첫 실행 행 · AC-1a · AC-1b · AC-1c, plan-p10a 증명 표 — 차례 2 몫, AC-1b 는 차례 7 · 'AC-1c 주제 변형 수업'은 fix 8 에 더했다).
 // 실제 e2e DB(playwright.config 의 임시 DB, 시험용 시드)를 쓰고 파일마다 집 기록을 비운다. 설계 숫자는 시험 DB 설정 · 구조 상수에서.
 
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { test as plain } from "@playwright/test";
 import { and, eq, gte, isNull } from "drizzle-orm";
+import { PROBE_TEXT } from "../../src/app/dev/teacher-probe/probe-text";
 import {
   AVATARS,
   PIN_LENGTH,
   TOPIC_BUNDLES,
 } from "../../src/core/profile/start";
+import { ForbiddenFileSchema } from "../../src/core/seed/schema/reference";
 import { lessons, vocab } from "../../src/db/schema/content";
 import {
   profiles,
@@ -37,8 +41,13 @@ const T = {
   pinAgain: "한 번 더 넣어 주세요",
   pinMismatch: "PIN 이 서로 달라요. 다시 정해 주세요",
   displayName: "홈에 보일 이름(한글)",
-  englishName: "선생님이 부를 영어 이름",
-  nickname: "선생님이 부를 다른 영어 이름(별명)을 골라 주세요",
+  // 이름 화면의 칸 이름 · 칸 아래 줄 · 거부 문구는 13절 C237 (가) 확정 글 그대로(AI 음성 spec 설계 6 문구 표 — AC-17 글자 대조)
+  englishName: "영어 이름(로마자)",
+  englishNameNote: "닉네임을 비워 두면 선생님이 이 이름으로 불러요",
+  nickname: "선생님이 부를 닉네임(선택)",
+  nicknameNote:
+    "닉네임을 넣으면 선생님이 영어 이름 대신 닉네임으로 불러요. 실제 이름 대신 닉네임을 쓰는 것을 권해요",
+  nameRejected: "선생님이 부를 다른 영어 이름(닉네임)을 골라 주세요",
   alphabetKnown: "알아요",
   levelTitle: "영역마다 시작 단계를 고를 수 있어요",
   micCheck: "마이크 확인",
@@ -402,34 +411,153 @@ test("AC-1c 시작 단계 화면에는 1~seed.complete_through_level 단계만 �
   expect(talk).toMatchObject({ level: TALK_CHOSEN, unit: 1 });
 });
 
-test("AC-1c 영어 이름 칸에 vocab 의 낱말을 넣으면 '선생님이 부를 다른 영어 이름(별명)을 골라 주세요'가 보이고 다른 이름을 받는다", async ({
-  page,
-}) => {
+/** 시드 금지어 목록의 한 낱말 영어 낱말(이름 거부 검사가 쓰는 목록 — 서버와 같은 파일), 첫 글자 대문자. */
+function forbiddenName(): string {
+  const list = ForbiddenFileSchema.parse(
+    JSON.parse(
+      readFileSync(join(process.cwd(), "seed/lists/forbidden.json"), "utf8"),
+    ),
+  );
+  const word = list.words.en.find((w) => /^[a-z]+$/.test(w));
+  if (!word) throw new Error("금지어 목록에 한 낱말 영어 낱말이 없다");
+  return word.charAt(0).toUpperCase() + word.slice(1);
+}
+
+/** 시험 시드 vocab 의 첫 낱말(수업 낱말과 같은 이름), 첫 글자 대문자. */
+async function vocabName(): Promise<string> {
   const [row] = await e2eDb().select({ word: vocab.word }).from(vocab).limit(1);
   const word = row?.word ?? "";
+  return word.charAt(0).toUpperCase() + word.slice(1);
+}
+
+test("AC-17 이름 화면은 닉네임 칸이 늘 보이고 칸 이름 · 칸 아래 줄이 확정 글이며, 수업 낱말과 같은 영어 이름을 닉네임 없이 받는다", async ({
+  page,
+}) => {
+  const word = await vocabName();
+  await page.goto("/first-run");
+  await fillPin(page);
+  await expect(page.getByLabel(T.englishName)).toBeVisible();
+  await expect(page.getByLabel(T.nickname)).toBeVisible();
+  await expect(
+    page.getByText(T.englishNameNote, { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText(T.nicknameNote, { exact: true })).toBeVisible();
+  // 칸 아래 줄은 그 칸의 설명으로 읽힌다
+  await expect(page.getByLabel(T.englishName)).toHaveAccessibleDescription(
+    T.englishNameNote,
+  );
+  await expect(page.getByLabel(T.nickname)).toHaveAccessibleDescription(
+    T.nicknameNote,
+  );
+  await page.getByLabel(T.displayName).fill("모모");
+  await page.getByLabel(T.englishName).fill(word);
+  await expect(page.getByText(T.nameRejected)).toHaveCount(0);
+  await expect(next(page)).toBeEnabled();
+  await finishFrom(page, "name");
+  const [profile] = await e2eDb().select().from(profiles);
+  expect(profile).toMatchObject({ englishName: word, toriNickname: null });
+});
+
+test("AC-17 이름 화면은 금지어가 든 닉네임 · 꼴이 틀린 영어 이름이면 '다음'이 눌리지 않고 그 칸 아래에 거부 문구가 보이며, 고친 닉네임(수업 낱말)을 별명 칸에 저장한다", async ({
+  page,
+}) => {
+  const bad = forbiddenName();
+  const word = await vocabName();
   await page.goto("/first-run");
   await fillPin(page);
   await page.getByLabel(T.displayName).fill("모모");
-  await page.getByLabel(T.englishName).fill(word);
-  await next(page).click();
-  await expect(page.getByLabel(T.nickname)).toBeVisible();
-  await expect(step(page)).toHaveAttribute("data-first-run-step", "name");
-  // 별명도 vocab 낱말이면 받지 않고, 칸 아래 상태 줄에 까닭(4절 문장)을 보이며 칸을 표시한다
-  await page.getByLabel(T.nickname).fill(word);
-  await next(page).click();
-  await expect(step(page)).toHaveAttribute("data-first-run-step", "name");
+  // 꼴이 틀린 영어 이름: '다음'이 꺼지고 영어 이름 칸 아래 줄에 거부 문구
+  await page.getByLabel(T.englishName).fill("Momo2");
+  await expect(next(page)).toBeDisabled();
+  await expect(page.getByLabel(T.englishName)).toHaveAttribute(
+    "aria-invalid",
+    "true",
+  );
   await expect(
-    page.getByRole("status").filter({ hasText: T.nickname }),
-  ).toBeVisible();
+    page.locator("#english-name-status").getByRole("status"),
+  ).toHaveText(T.nameRejected);
+  await expect(page.locator("#nickname-status").getByRole("status")).toHaveText(
+    "",
+  );
+  await page.getByLabel(T.englishName).fill("Momo");
+  await expect(next(page)).toBeEnabled();
+  // 금지어가 든 닉네임: 닉네임 칸 아래 줄에만 거부 문구
+  await page.getByLabel(T.nickname).fill(`${bad} Tori`);
+  await expect(next(page)).toBeDisabled();
   await expect(page.getByLabel(T.nickname)).toHaveAttribute(
     "aria-invalid",
     "true",
   );
-  await page.getByLabel(T.nickname).fill("Tori");
+  await expect(page.locator("#nickname-status").getByRole("status")).toHaveText(
+    T.nameRejected,
+  );
+  await expect(
+    page.locator("#english-name-status").getByRole("status"),
+  ).toHaveText("");
+  await photo(page, "first-run-name-rejected");
+  // 빈 칸에는 거부 문구가 보이지 않는다
+  await page.getByLabel(T.nickname).fill("");
+  await expect(page.getByText(T.nameRejected)).toHaveCount(0);
+  await page.getByLabel(T.nickname).fill(word);
+  await expect(next(page)).toBeEnabled();
   await next(page).click();
   await finishFrom(page, "avatar");
   const [profile] = await e2eDb().select().from(profiles);
-  expect(profile).toMatchObject({ englishName: word, toriNickname: "Tori" });
+  expect(profile).toMatchObject({ englishName: "Momo", toriNickname: word });
+});
+
+test("AC-17 관찰 쪽 호칭 칸: 닉네임을 넣으면 별명 칸에 남고, 고른 선생님 이름 · 금지어는 거부 문구를 보이며 바꾸지 않고, 비우면 영어 이름이 호칭이다", async ({
+  page,
+}) => {
+  const { profileId } = await insertHousehold({ teacherKey: "mina" });
+  const nickname = async () => {
+    const [row] = await e2eDb()
+      .select({ nickname: profiles.toriNickname })
+      .from(profiles)
+      .where(eq(profiles.id, profileId));
+    return row?.nickname;
+  };
+  await page.goto("/dev/teacher-probe");
+  await expect(page.getByTestId("teacher-probe")).toHaveAttribute(
+    "data-ready",
+    "true",
+  );
+  const [profile] = await e2eDb().select().from(profiles);
+  const english = profile?.englishName ?? "";
+  await expect(page.getByTestId("call-name-now")).toHaveText(
+    PROBE_TEXT.callNameNow(english, null),
+  );
+  const field = page.getByLabel(PROBE_TEXT.nicknameLabel);
+  const save = page.getByRole("button", { name: PROBE_TEXT.nicknameSave });
+  // 수업 낱말과 같은 닉네임도 받는다(앞뒤 빈칸은 뺀다)
+  await field.fill(" Sky ");
+  await save.click();
+  await expect(page.getByTestId("call-name-line")).toHaveText(
+    PROBE_TEXT.nicknameSaved,
+  );
+  await expect(page.getByTestId("call-name-now")).toHaveText(
+    PROBE_TEXT.callNameNow(english, "Sky"),
+  );
+  expect(await nickname()).toBe("Sky");
+  // 고른 선생님(미나)의 이름 · 금지어는 거부하고 그대로 둔다
+  for (const rejected of ["Mina", forbiddenName()]) {
+    await field.fill(rejected);
+    await save.click();
+    await expect(page.getByTestId("call-name-line")).toHaveText(
+      PROBE_TEXT.nicknameRejected,
+    );
+    expect(await nickname()).toBe("Sky");
+  }
+  await photo(page, "teacher-probe-call-name");
+  // 비우면 호칭은 영어 이름이다
+  await page.getByRole("button", { name: PROBE_TEXT.nicknameClear }).click();
+  await expect(page.getByTestId("call-name-line")).toHaveText(
+    PROBE_TEXT.nicknameCleared,
+  );
+  await expect(page.getByTestId("call-name-now")).toHaveText(
+    PROBE_TEXT.callNameNow(english, null),
+  );
+  expect(await nickname()).toBeNull();
 });
 
 test("AC-1b 첫 실행에서 읽기 시작 단계를 3으로 고르면 읽기 카드는 배치 평가 없이 읽기 3단계 단원 1의 수업 1로 열리고 고르지 않은 쓰기 · 말하기 카드는 배치 평가로 열린다", async ({

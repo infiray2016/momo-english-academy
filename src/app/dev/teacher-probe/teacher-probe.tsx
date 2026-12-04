@@ -6,6 +6,8 @@
 // '그 단원으로'는 있던 회차를 쓰고, '새 회차로 열기'는 지금 최신 개정으로 시작하는 회차를 새로 연다(회화 plan 정한 것 21 — 새 개정 카드는
 // 그 개정으로 시작한 회차에서만 보인다). 결과 줄에 영역 · 단계 · 단원 · 회차 · 시작 개정 · 새로 열었는지를 적는다.
 // (3) 목소리 목록 표 · '목록 복사' — 요청자가 대화창에 붙여 넣어 리오 · 미나 목소리 순서를 정한다.
+// (5) '호칭' 칸(AI 음성 plan 묶음 바-1 · spec 설계 6): 집 프로필의 닉네임을 넣고 고치고 비운다(다음에 여는 수업부터 호칭이 바뀐다). 거부 검사는
+// 서버 액션이 하고, 거부되면 첫 실행 이름 화면과 같은 문구를 칸 아래 줄에 보인다.
 // (4) '3D 보기'(d8 — plan 값 16, AC-N11 점검표 칸): 명단 선생님을 고르면 회화 세션과 같은 그림 층 보관 조각 · 선생님 창으로 3D 를 불러오고,
 // 그림 층 사건(momo:teacher)으로 불러오기 · 첫 장 ms 와 대신 표시 까닭을, 캔버스 data-teacher-frames · data-teacher-frames-at(적은 때)
 // 차이로 초당 장 수를 잰다.
@@ -19,6 +21,7 @@ import {
   useTeacherLayer,
 } from "@/components/teacher/teacher-layer";
 import { TeacherWindow } from "@/components/teacher/teacher-window";
+import { NAME_MAX_LENGTH } from "@/core/profile/start";
 import type { Area } from "@/core/seed/structure";
 import {
   type LayerFallback,
@@ -30,8 +33,13 @@ import { TEACHER_STATES, type TeacherState } from "@/core/teacher/state";
 import {
   clearTeacherForPreview,
   jumpUnitForPreview,
+  saveNicknameForPreview,
 } from "@/server/actions/teacher-preview";
-import type { PreviewProbeView, PreviewTrack } from "@/server/preview";
+import type {
+  NicknameOutcome,
+  PreviewProbeView,
+  PreviewTrack,
+} from "@/server/preview";
 import {
   jumpLevelOf,
   jumpUnitOf,
@@ -242,6 +250,93 @@ function Probe3d({
   );
 }
 
+/** 호칭 칸 저장 결과의 줄(저장 · 비움 · 거부 · 운영 배포 · 실패). */
+export function nicknameLineOf(out: NicknameOutcome | undefined): Line {
+  if (out?.ok)
+    return {
+      tone: "ok",
+      text:
+        out.nickname === null
+          ? PROBE_TEXT.nicknameCleared
+          : PROBE_TEXT.nicknameSaved,
+    };
+  if (out?.reason === "rejected")
+    return { tone: "error", text: PROBE_TEXT.nicknameRejected };
+  if (out?.reason === "refused")
+    return { tone: "error", text: PROBE_TEXT.jumpRefused };
+  return { tone: "error", text: PROBE_TEXT.nicknameFailed };
+}
+
+/** '호칭' 절: 지금 호칭 · 닉네임 칸 · 저장 · 비우기 · 결과 줄. 칸의 처음 값은 지금 닉네임이다. */
+function CallNameSection({
+  callName,
+  busy,
+  onSave,
+}: {
+  callName: PreviewProbeView["callName"];
+  busy: boolean;
+  onSave: (nickname: string) => Promise<Line>;
+}) {
+  const [value, setValue] = useState(callName.nickname ?? "");
+  const [line, setLine] = useState<Line>(null);
+  const save = async (nickname: string) => {
+    const out = await onSave(nickname);
+    setLine(out);
+    if (out?.tone === "ok") setValue(nickname.trim());
+  };
+  return (
+    <section className={sectionClass} data-testid="probe-call-name">
+      <h2 className="font-semibold text-lg">{PROBE_TEXT.callNameHeading}</h2>
+      <p data-testid="call-name-now">
+        {PROBE_TEXT.callNameNow(callName.englishName, callName.nickname)}
+      </p>
+      <p>{PROBE_TEXT.callNameNote}</p>
+      <label className="flex flex-col gap-1">
+        <span>{PROBE_TEXT.nicknameLabel}</span>
+        <input
+          type="text"
+          lang="en"
+          autoComplete="off"
+          autoCapitalize="words"
+          autoCorrect="off"
+          spellCheck={false}
+          maxLength={NAME_MAX_LENGTH}
+          value={value}
+          aria-invalid={line?.tone === "error" || undefined}
+          aria-describedby="call-name-line"
+          disabled={busy}
+          onChange={(event) => {
+            setValue(event.target.value);
+            setLine(null);
+          }}
+          className="min-h-11 max-w-sm rounded-md border border-neutral-500 bg-white px-3 text-base aria-[invalid=true]:border-2 aria-[invalid=true]:border-red-800"
+        />
+      </label>
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          className={buttonClass}
+          disabled={busy || value.trim() === ""}
+          onClick={() => void save(value)}
+        >
+          {PROBE_TEXT.nicknameSave}
+        </button>
+        <button
+          type="button"
+          className={buttonClass}
+          disabled={busy || callName.nickname === null}
+          onClick={() => void save("")}
+        >
+          {PROBE_TEXT.nicknameClear}
+        </button>
+      </div>
+      <div id="call-name-line">
+        <StatusText line={line} testId="call-name-line" />
+      </div>
+    </section>
+  );
+}
+
 /** 단계마다 고를 수 있는 단원 번호(previewUnitsOf). */
 export type UnitsByLevel = Record<number, number[]>;
 
@@ -422,6 +517,16 @@ export function TeacherProbe({
     });
   }
 
+  async function saveNickname(nickname: string): Promise<Line> {
+    setBusy(true);
+    const out = await saveNicknameForPreview({ nickname }).catch(
+      () => undefined,
+    );
+    setBusy(false);
+    if (out?.ok) router.refresh();
+    return nicknameLineOf(out);
+  }
+
   async function copy() {
     try {
       await navigator.clipboard.writeText(
@@ -461,6 +566,12 @@ export function TeacherProbe({
             </button>
             <StatusText line={teacherLine} testId="teacher-line" />
           </section>
+
+          <CallNameSection
+            callName={view.callName}
+            busy={busy}
+            onSave={saveNickname}
+          />
 
           <section className={sectionClass}>
             <h2 className="font-semibold text-lg">{PROBE_TEXT.jumpHeading}</h2>

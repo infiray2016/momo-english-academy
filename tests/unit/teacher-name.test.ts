@@ -115,9 +115,17 @@ describe("문구 표(값 9)", () => {
       "말하기에서 단계를 찾으면 회화 선생님을 만날 수 있어요",
     );
     expect(TEACHER_TEXT.meetTeacher).toBe("이제 회화 선생님을 만날 수 있어요");
-    expect(TEACHER_TEXT.firstRunEnglishName).toBe("선생님이 부를 영어 이름");
-    expect(TEACHER_TEXT.firstRunNickname).toBe(
-      "선생님이 부를 다른 영어 이름(별명)을 골라 주세요",
+    // 첫 실행 이름 화면 문구는 13절 C237 (가) 확정 글 그대로(AI 음성 spec 설계 6 문구 표)
+    expect(TEACHER_TEXT.firstRunEnglishName).toBe("영어 이름(로마자)");
+    expect(TEACHER_TEXT.firstRunEnglishNameNote).toBe(
+      "닉네임을 비워 두면 선생님이 이 이름으로 불러요",
+    );
+    expect(TEACHER_TEXT.firstRunNickname).toBe("선생님이 부를 닉네임(선택)");
+    expect(TEACHER_TEXT.firstRunNicknameNote).toBe(
+      "닉네임을 넣으면 선생님이 영어 이름 대신 닉네임으로 불러요. 실제 이름 대신 닉네임을 쓰는 것을 권해요",
+    );
+    expect(TEACHER_TEXT.firstRunNameRejected).toBe(
+      "선생님이 부를 다른 영어 이름(닉네임)을 골라 주세요",
     );
     expect([
       TEACHER_TEXT.chooseTitle,

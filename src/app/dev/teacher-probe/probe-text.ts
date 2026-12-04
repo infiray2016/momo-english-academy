@@ -12,6 +12,24 @@ export const PROBE_TEXT = {
   clear: TEACHER_TEXT.probeClear,
   cleared: "지웠어요 · 다음 회화에서 다시 골라요",
   clearFailed: "지우지 못했어요",
+  /**
+   * 호칭 칸(AI 음성 plan 묶음 바-1 · spec 설계 6 '이미 만든 프로필의 호칭을 고칠 길'). 칸 이름과 거부 문구는 첫 실행 이름 화면과 같은 글
+   * (C237 확정 글)이고, 나머지는 관찰 도구의 글이다(부모 화면의 '선생님이 부르는 이름' 행 문구는 1-나가 정한다).
+   */
+  callNameHeading: "호칭(선생님이 부르는 이름)",
+  callNameNow: (englishName: string, nickname: string | null) =>
+    nickname === null
+      ? `지금 호칭: ${englishName}(영어 이름) · 닉네임 없음`
+      : `지금 호칭: ${nickname}(닉네임) · 영어 이름: ${englishName}`,
+  callNameNote:
+    "닉네임을 넣으면 다음에 여는 수업부터 선생님이 닉네임으로 불러요. 비우면 영어 이름으로 불러요(프리뷰 시험용).",
+  nicknameLabel: TEACHER_TEXT.firstRunNickname,
+  nicknameSave: "닉네임 저장",
+  nicknameClear: "닉네임 비우기",
+  nicknameSaved: "저장했어요 · 다음 수업부터 이 닉네임으로 불러요",
+  nicknameCleared: "비웠어요 · 다음 수업부터 영어 이름으로 불러요",
+  nicknameRejected: TEACHER_TEXT.firstRunNameRejected,
+  nicknameFailed: "저장하지 못했어요",
   jumpHeading: "단원 바로 가기",
   jumpNote:
     "단계와 단원을 골라 그 영역의 지금 단원으로 바꿔요. '그 단원으로'는 있던 회차를 쓰고, '새 회차로 열기'는 지금 최신 개정으로 시작하는 회차를 새로 열어요(프리뷰 시험용).",

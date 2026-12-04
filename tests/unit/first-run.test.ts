@@ -1,6 +1,7 @@
 // 첫 실행 순수 규칙(plan-p10a 파일별 값 6 · 7, 4절 첫 실행 행 · 3.1 · 3.2 회화 시작 단계 · 12절 머리 · 6.3, C72).
 // 설계 숫자는 TEST_SETTINGS · loadableSettings() 에서 읽는다. 이름은 앱 안 이름(모모 · 토리)과 고시의 보기만 쓴다.
 import { describe, expect, it } from "vitest";
+import { firstRunNameStateOf } from "@/core/profile/name-check";
 import { romanizeGivenName } from "@/core/profile/romanize";
 import { GIVEN_NAME_SPELLINGS } from "@/core/profile/romanize-spellings";
 import {
@@ -303,7 +304,26 @@ describe("입력 규칙", () => {
     expect(trimmed.ok && trimmed.value.englishName).toBe("Momo");
   });
 
-  it("영어 이름의 vocab 확인 조각은 이름 전체와 띄어쓰기 · 붙임표 조각(소문자)이다", () => {
+  it("AC-17 첫 실행 입력: 닉네임은 영어 이름과 무관하게 늘 받고(수업 낱말과 같은 이름도), 비우면 칸이 없다", () => {
+    const withNick = checkFirstRunInput(
+      input({ englishName: "Sunny", toriNickname: " Sky " }),
+      { through: THROUGH },
+    );
+    expect(withNick.ok && withNick.value).toMatchObject({
+      englishName: "Sunny",
+      toriNickname: "Sky",
+    });
+    const without = checkFirstRunInput(input({ englishName: "Rose" }), {
+      through: THROUGH,
+    });
+    expect(without.ok && without.value.toriNickname).toBeUndefined();
+    expect(
+      checkFirstRunInput(input({ toriNickname: "Sky2" }), { through: THROUGH })
+        .ok,
+    ).toBe(false);
+  });
+
+  it("영어 이름의 조각(거부 검사가 금지어 · 선생님 이름과 견줌)은 이름 전체와 띄어쓰기 · 붙임표 조각(소문자)이다", () => {
     expect(englishNamePieces("Tori")).toEqual(["tori"]);
     expect(englishNamePieces("Mo-Tori Kim")).toEqual([
       "mo-tori kim",
@@ -516,5 +536,59 @@ describe("마이크 결과 칸", () => {
     }
     expect(checked.value.mic.code).toHaveLength(MIC_CODE_MAX);
     expect(checked.value.mic.browser).toHaveLength(MIC_BROWSER_MAX);
+  });
+});
+
+describe("첫 실행 이름 화면 상태(firstRunNameStateOf)", () => {
+  /** 지어낸 금지어(시험용) — 목록은 서버가 시드에서 읽어 화면에 넘긴다. */
+  const forbidden = ["badword"];
+  const state = (over: {
+    displayName?: string;
+    englishName?: string;
+    nickname?: string;
+  }) =>
+    firstRunNameStateOf({
+      displayName: "모모",
+      englishName: "Momo",
+      nickname: "",
+      forbidden,
+      ...over,
+    });
+
+  it("AC-17 이름 화면: 닉네임을 비워도 '다음'이 눌리고, 수업 낱말과 같은 영어 이름 · 닉네임도 받는다", () => {
+    expect(state({})).toEqual({
+      ready: true,
+      englishRejected: false,
+      nicknameRejected: false,
+    });
+    expect(state({ englishName: "Sunny", nickname: "Sky" }).ready).toBe(true);
+    expect(state({ nickname: "   " }).ready).toBe(true);
+  });
+
+  it("AC-17 이름 화면: 꼴 · 금지어에 걸린 칸은 '다음'을 막고 그 칸에만 거부 문구를 보인다", () => {
+    expect(state({ englishName: "Momo2" })).toEqual({
+      ready: false,
+      englishRejected: true,
+      nicknameRejected: false,
+    });
+    expect(state({ nickname: "Badword" })).toEqual({
+      ready: false,
+      englishRejected: false,
+      nicknameRejected: true,
+    });
+    expect(state({ englishName: "Mo-Badword", nickname: "모모" })).toEqual({
+      ready: false,
+      englishRejected: true,
+      nicknameRejected: true,
+    });
+  });
+
+  it("AC-17 이름 화면: 빈 영어 이름 칸은 '다음'을 막지만 거부 문구는 보이지 않고, 한글 이름이 비면 '다음'이 눌리지 않는다", () => {
+    expect(state({ englishName: "" })).toEqual({
+      ready: false,
+      englishRejected: false,
+      nicknameRejected: false,
+    });
+    expect(state({ displayName: " " }).ready).toBe(false);
   });
 });
