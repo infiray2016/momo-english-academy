@@ -214,7 +214,14 @@ export function ttsStatusAfterProbe(
   return { ...rest("outage", at, rules, step), startedAt };
 }
 
-/** 이 상태 바뀜이 쉬는 중에 새로 들어간 것인가(부모 알림을 그 학습일에 한 번 만들 때 서버가 본다). */
-export function ttsRestStarted(before: TtsStatus, after: TtsStatus): boolean {
-  return !before.resting && after.resting;
+/**
+ * 이 상태 바뀜이 쉬는 중에 새로 들어간 것인가(부모 알림을 그 학습일에 한 번 만들 때 서버가 본다). 그 때(at) 쉬는 중이 아니었다가 쉬게
+ * 되었는지를 본다: 지난 학습일의 안전 상한 행이 풀린 때가 지난 채 남아 있어도(before.resting 이 참) 오늘 새로 쉬게 되면 참이다.
+ */
+export function ttsRestStarted(
+  before: TtsStatus,
+  after: TtsStatus,
+  at: Date,
+): boolean {
+  return !ttsRestingAt(before, at) && ttsRestingAt(after, at);
 }

@@ -204,7 +204,24 @@ const ChatReportJsonSchema = z.looseObject({
   ),
 });
 
-/** 보고 꼴 가르기: 이야기 방식 보고를 먼저 보고, 아니면 talk:observe 보고 꼴을 확인한다. */
+/** 바퀴 가운데 하나라도 run.rows 칸을 두었는가(이야기 방식 보고의 표지 — talk:observe 보고의 바퀴에는 run 칸이 없다). */
+function hasChatRows(raw: unknown): boolean {
+  if (typeof raw !== "object" || raw === null) return false;
+  const runs = (raw as { runs?: unknown }).runs;
+  return (
+    Array.isArray(runs) &&
+    runs.some((run: unknown) => {
+      if (typeof run !== "object" || run === null) return false;
+      const inner = (run as { run?: unknown }).run;
+      return typeof inner === "object" && inner !== null && "rows" in inner;
+    })
+  );
+}
+
+/**
+ * 보고 꼴 가르기: 이야기 방식 보고를 먼저 보고, 아니면 talk:observe 보고 꼴을 확인한다. runs[].run.rows 가 있으면 이야기 방식 꼴로 보고,
+ * 깨져 있으면 그 규격의 첫 오류를 알린다(다른 꼴의 오류로 알려지지 않게).
+ */
 export function parseTalkReportJson(
   raw: unknown,
   where: string,
@@ -212,8 +229,16 @@ export function parseTalkReportJson(
   | { ok: true; kind: "chat"; json: ChatReportJson }
   | { ok: true; kind: "observe"; json: ObserveJson }
   | { ok: false; error: string } {
-  if (ChatReportJsonSchema.safeParse(raw).success)
+  const chat = ChatReportJsonSchema.safeParse(raw);
+  if (chat.success)
     return { ok: true, kind: "chat", json: raw as ChatReportJson };
+  if (hasChatRows(raw)) {
+    const issue = chat.error.issues[0];
+    return {
+      ok: false,
+      error: `이야기 방식 보고 꼴이 아니다(${where}): ${issue?.path.join(".") ?? ""} ${issue?.message ?? ""}`,
+    };
+  }
   const observe = parseObserveJson(raw, where);
   return observe.ok
     ? { ok: true, kind: "observe", json: observe.json }

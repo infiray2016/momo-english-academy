@@ -99,7 +99,25 @@ describe("계정 · 권한 오류로 들어감", () => {
       reason: "account",
       nextCheckAt: later(60 * MINUTE),
     });
-    expect(ttsRestStarted(TTS_STATUS_CLEAR, status)).toBe(true);
+    expect(ttsRestStarted(TTS_STATUS_CLEAR, status, T0)).toBe(true);
+    expect(ttsRestStarted(status, status, later(1000))).toBe(false);
+  });
+
+  it("지난 학습일의 안전 상한 행이 풀린 때가 지난 채 남아 있어도 오늘 새로 쉬게 되면 새로 들어간 것이다", () => {
+    const yesterday = ttsStatusAfterChars(
+      TTS_STATUS_CLEAR,
+      { dayChars: RULES.safetyDailyChars, at: later(-24 * 60 * MINUTE) },
+      RULES,
+    );
+    expect(yesterday.resting).toBe(true);
+    expect(ttsRestingAt(yesterday, T0)).toBe(false);
+    const today = ttsStatusAfterCall(
+      yesterday,
+      { result: "account", at: T0 },
+      RULES,
+    );
+    expect(today).toMatchObject({ resting: true, reason: "account" });
+    expect(ttsRestStarted(yesterday, today, T0)).toBe(true);
   });
 });
 

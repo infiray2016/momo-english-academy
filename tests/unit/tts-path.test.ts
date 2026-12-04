@@ -82,7 +82,7 @@ describe("읽기 전 길", () => {
     },
   );
 
-  it("미리 받기는 이름 확인 · 글 길이에 걸린 줄을 보내지 않고, 잠김은 막지 않는다", () => {
+  it("미리 받기는 이름 확인 · 글 길이에 걸린 줄을 보내지 않는다(잠김은 판정 인자에 없다)", () => {
     const base = { lesson: TTS_LESSON_START, text: SENTENCE, nameHit: false };
     expect(ttsMayPrefetch(base)).toBe(true);
     expect(ttsMayPrefetch({ ...base, nameHit: true })).toBe(false);
@@ -146,18 +146,27 @@ describe("준비 기다림", () => {
   });
 
   it("한 문장의 요청은 미리 받기 한 번과 차례 뒤 한 번, 통틀어 두 번까지다", () => {
-    // 미리 받기 → 실패 → 차례 뒤 요청 → 실패: 요청은 두 번이고 셋째는 나가지 않는다.
-    let fetch = line({ status: "fetching", prefetched: true });
-    let requests = 1;
-    fetch = { ...fetch, status: "failed", failure: "error" };
-    let step = ttsWaitStep(fetch, at(TURN_AT));
-    expect(step.kind).toBe("request");
-    requests += 1;
-    fetch = { ...fetch, status: "fetching", turnRequested: true };
-    fetch = { ...fetch, status: "failed", failure: "error" };
-    step = ttsWaitStep(fetch, at(TURN_AT + 200));
-    expect(step).toEqual({ kind: "fallback", why: "error" });
+    // 미리 받기(요청 하나) → 실패 → 차례 뒤 기다림 걸음들 → 실패: 걸음이 내는 요청은 하나뿐이고 셋째는 나가지 않는다.
+    const prefetchFailed = line({
+      status: "failed",
+      prefetched: true,
+      failure: "error",
+    });
+    const turnFetching = {
+      ...prefetchFailed,
+      status: "fetching" as const,
+      turnRequested: true,
+    };
+    const turnFailed = { ...turnFetching, status: "failed" as const };
+    const steps = [
+      ttsWaitStep(prefetchFailed, at(TURN_AT)),
+      ttsWaitStep(turnFetching, at(TURN_AT + 100)),
+      ttsWaitStep(turnFailed, at(TURN_AT + 200)),
+      ttsWaitStep(turnFailed, at(TURN_AT + 300)),
+    ];
+    const requests = 1 + steps.filter((step) => step.kind === "request").length;
     expect(requests).toBe(2);
+    expect(steps.at(-1)).toEqual({ kind: "fallback", why: "error" });
   });
 
   it("다시 요청해도 기다림 상한은 차례가 온 때부터 그대로다", () => {

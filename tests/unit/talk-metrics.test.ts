@@ -989,6 +989,19 @@ describe("이야기 방식 보고(-chat.json, AI 음성 spec 설계 6 · AC-28r)
     ).toBe(false);
   });
 
+  it("AC-28r: runs[].run.rows 가 있는 보고는 이야기 방식 꼴로 보고, 깨졌으면 그 규격의 첫 오류를 알린다", () => {
+    const broken = chatJsonOf([chatRun("a", 1, FOUR)]);
+    const first = broken.runs[0];
+    if (!first) throw new Error("견본 없음");
+    first.run.rows[1] = { speaker: "child" } as never;
+    const result = parseTalkReportJson(broken, "/b.json");
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error).toContain("이야기 방식 보고 꼴이 아니다(/b.json)");
+    expect(result.error).toContain("runs.0.run.rows.1.text");
+    expect(result.error).not.toContain("runs.0.script");
+  });
+
   it("AC-28r: 이야기 방식 보고는 이름 자리 절만 내고, 넷이면 안 · 다섯이면 넘음으로 센다", () => {
     const files: Record<string, unknown> = {
       "/tmp/c-chat.json": chatJsonOf([

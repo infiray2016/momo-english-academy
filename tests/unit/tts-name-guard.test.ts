@@ -185,6 +185,157 @@ describe("면제와 첫머리", () => {
   });
 });
 
+describe("AC-28s 놓치는 쪽의 경계(13절 C255 보완 2)", () => {
+  const people = (text: string, koHelp = false) =>
+    hit(NAME_GUARD_MEMO_START, text, koHelp);
+
+  describe("(1) 호칭 줄임말 뒤의 성", () => {
+    const afterPark = child(NAME_GUARD_MEMO_START, "my teacher is mr park");
+
+    it.each([
+      "I think Mr. Park is nice.",
+      "Mr. Park sounds nice!",
+      "Say hi to Mr. Song!",
+    ])(
+      "아이가 'my teacher is mr park' 이라고 말한 뒤 '%s' 는 걸린다",
+      (text) => {
+        expect(hit(afterPark, text)).toBe(true);
+      },
+    );
+
+    it("호칭 줄임말 뒤에서 문장을 끊지 않아 뒤 낱말이 첫머리가 되지 않는다(Mrs. · Ms. · Dr.)", () => {
+      expect(people("We met Mrs. Moon today.")).toBe(true);
+      expect(people("Ms. Rose is kind.")).toBe(true);
+      expect(people("Dr. Bill can help.")).toBe(true);
+    });
+
+    it.each([
+      "Hello, Ms. Mina!",
+      "Dr. Leo is here.",
+      "Mr. and Mrs. Daniel are here.",
+    ])("호칭 줄임말 자체는 걸리지 않는다: '%s'", (text) => {
+      expect(people(text)).toBe(false);
+      expect(people(text, true)).toBe(false);
+    });
+  });
+
+  describe("(2) 작은따옴표로 감싼 이름", () => {
+    const afterJimin = child(NAME_GUARD_MEMO_START, "my friend is jimin");
+
+    it.each([
+      "'Jimin' is a nice name.",
+      "‘Jimin’ is a nice name.",
+      "Did you say 'Jimin'?",
+      "You can say ‘Jimin’ like that.",
+      "Wow, 'Jimin' is fun.",
+    ])("아이가 'my friend is jimin' 이라고 말한 뒤 '%s' 는 걸린다", (text) => {
+      expect(hit(afterJimin, text)).toBe(true);
+    });
+
+    it("소유꼴 작은따옴표(Chris')도 바탕 낱말로 본다", () => {
+      const afterChris = child(NAME_GUARD_MEMO_START, "my friend is chris");
+      expect(hit(afterChris, "Chris' dog is cute.")).toBe(true);
+      expect(hit(afterChris, "I like Chris’ dog.")).toBe(true);
+    });
+
+    it("소유꼴 작은따옴표 뒤의 낱말은 첫머리가 아니다", () => {
+      expect(people("I like my friends' Rose.")).toBe(true);
+    });
+  });
+
+  describe("(3) 대문자 꼴로 쓰인 적이 있는 vocab 낱말", () => {
+    it("아이 글 'I play with Rose' 뒤의 'Rose sounds fun!' 은 걸린다", () => {
+      const memo = child(NAME_GUARD_MEMO_START, "I play with Rose");
+      expect(hit(memo, "Rose sounds fun!")).toBe(true);
+    });
+
+    it("선생님 문장 'Do you play with Sunny?' 뒤의 'Sunny is fun.' 은 걸린다", () => {
+      const memo = noteTeacherText(
+        NAME_GUARD_MEMO_START,
+        "Do you play with Sunny?",
+        LEXICON,
+      );
+      expect(hit(memo, "Sunny is fun.")).toBe(true);
+    });
+
+    it("남는 한계: 아이 글이 'i play with rose'(소문자뿐)이면 'Rose sounds fun!' 은 걸리지 않는다", () => {
+      const memo = child(NAME_GUARD_MEMO_START, "i play with rose");
+      expect(hit(memo, "Rose sounds fun!")).toBe(false);
+    });
+
+    it("모두 대문자로 쓴 것(강조)은 증거가 아니다: 'I LOVE pizza!' 뒤의 'Love is nice.' 는 걸리지 않는다", () => {
+      const memo = child(NAME_GUARD_MEMO_START, "I LOVE pizza!");
+      expect(hit(memo, "Love is nice.")).toBe(false);
+    });
+
+    it("vocab 대문자 낱말 · 가족을 부르는 말은 뺀다: 'Monday is fun.' · 'Mom is nice.' 는 걸리지 않는다", () => {
+      const monday = child(NAME_GUARD_MEMO_START, "Today is Monday.");
+      expect(hit(monday, "Monday is fun.")).toBe(false);
+      const mom = child(NAME_GUARD_MEMO_START, "I love Mom");
+      expect(hit(mom, "Mom is nice.")).toBe(false);
+    });
+
+    it("가운데 자리의 소문자 vocab 낱말은 그대로 걸리지 않는다(rose 꽃)", () => {
+      const memo = child(NAME_GUARD_MEMO_START, "I play with Rose");
+      expect(hit(memo, "I like the rose in the garden.")).toBe(false);
+    });
+  });
+
+  describe("(4) 모두 대문자인 낱말", () => {
+    it("아이가 jimin 을 말한 뒤의 'Wow, JIMIN is fun!' · 'JIMIN is fun!' 은 걸린다", () => {
+      const memo = child(NAME_GUARD_MEMO_START, "jimin");
+      expect(hit(memo, "Wow, JIMIN is fun!")).toBe(true);
+      expect(hit(memo, "JIMIN is fun!")).toBe(true);
+    });
+
+    it.each(["I LOVE pizza!", "I watch TV.", "Wow, a BIG hug!", "We like AI."])(
+      "아는 낱말이거나 세 글자 이하면 면제한다: '%s' 는 걸리지 않는다",
+      (text) => {
+        expect(people(text)).toBe(false);
+      },
+    );
+  });
+
+  it("(5) 쌍반점 뒤는 첫머리가 아니다: 'I like it; Rose is nice.' 는 걸린다", () => {
+    expect(people("I like it; Rose is nice.")).toBe(true);
+  });
+
+  describe("(6) 반려동물 소개 꼴", () => {
+    it("'Happy is my puppy' 뒤의 'I love Happy so much!' 는 걸리지 않는다(대문자로 시작하면 이름 자리)", () => {
+      expect(petNamesOf("Happy is my puppy", LEXICON)).toEqual(["happy"]);
+      const memo = child(NAME_GUARD_MEMO_START, "Happy is my puppy");
+      expect(hit(memo, "I love Happy so much!")).toBe(false);
+    });
+
+    it("동물 낱말에 소유꼴이 붙으면 꼴이 아니다: 'jimin is my dog's friend' 뒤의 Jimin 은 걸린다", () => {
+      expect(petNamesOf("jimin is my dog's friend", LEXICON)).toEqual([]);
+      expect(petNamesOf("jimin is my dog’s friend", LEXICON)).toEqual([]);
+      const memo = child(NAME_GUARD_MEMO_START, "jimin is my dog's friend");
+      expect(hit(memo, "Jimin is fun!")).toBe(true);
+    });
+
+    it("남는 한계: 동물 낱말 뒤에 다른 이름씨가 이어지는 'Mr. Kim is my dog walker' 의 Kim 은 면제된다", () => {
+      const memo = child(NAME_GUARD_MEMO_START, "Mr. Kim is my dog walker");
+      expect(hit(memo, "Kim is nice.")).toBe(false);
+    });
+  });
+
+  describe("남는 한계와 지금 동작", () => {
+    it("남는 한계: 문장 가운데의 소문자 이름 'You play with jimin.' 은 걸리지 않는다", () => {
+      const memo = child(NAME_GUARD_MEMO_START, "I play with jimin");
+      expect(hit(memo, "You play with jimin.")).toBe(false);
+    });
+
+    it("지금 동작: 한국어 글 가운데의 영어 대문자 낱말은 첫머리가 아니라 (ㄷ)으로 걸린다", () => {
+      expect(people("이건 Apple 이라고 해요.")).toBe(true);
+    });
+
+    it("남는 한계: 한글로 쓴 이름은 낱말로 보지 않는다", () => {
+      expect(people("지민이랑 놀았구나!")).toBe(false);
+    });
+  });
+});
+
 describe("아는 낱말 사전", () => {
   it("vocab 의 대문자 낱말은 대문자 면제로, 여러 낱말 항목은 낱말마다, 마침표는 떼고 넣는다", () => {
     const lexicon = nameGuardLexiconOf(["Monday", "ice cream", "Mr.", "rose"]);

@@ -170,7 +170,7 @@ describe("AI 음성 순수 모듈의 글자", () => {
   /** 계열 · 목소리 이름 글자(명단 값 C227 과 Google 계열 이름). 설정 키 이름을 만드는 첫 판 계열 키 한 줄(settings.ts)만 예외다. */
   const FORBIDDEN = /Chirp|Sulafat|Puck|HD-/;
 
-  it("src/core/tts 에 계열 · 목소리 이름 글자가 없다", () => {
+  it("src/core/tts 에 계열 · 목소리 이름 글자(대소문자를 가려 Chirp · Sulafat · Puck · HD-)가 없다", () => {
     const dir = join(process.cwd(), "src", "core", "tts");
     const files = readdirSync(dir).filter(
       (f) => f.endsWith(".ts") && statSync(join(dir, f)).isFile(),

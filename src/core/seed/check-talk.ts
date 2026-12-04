@@ -134,8 +134,16 @@ const TALK_NAME_FIELDS: readonly RegExp[] = [
  */
 const TALK_NAME_ANSWER_FIELD =
   /^card\.(required|more)\.(\d+)\.(hintKo|hints\.\d+|answerExample)$/;
-/** 이름을 묻는 항목의 질문(영어) 꼴: 낱말 name 이 든다(What's your name? · your friend's name). */
+/**
+ * 이름을 묻는 항목의 질문(영어) 꼴: 틀 자리 {NAME} 을 지운 글에 낱말 name 이 든다(What's your name?). {NAME} 은 아이 자기 호칭으로 채워지는
+ * 자리라 이 판별에 맞지 않게 검사 전에 지운다(isTalkNameQuestion, 'Are you {NAME}?' 은 이름 묻기 질문이 아니다). 낱말 name 이 없는
+ * 꼴(Who are you? · nickname · names)은 이름 묻기 질문으로 보지 않아 그 답 틀의 {NAME} 이 걸린다.
+ */
 const TALK_NAME_QUESTION = /\bname\b/i;
+
+function isTalkNameQuestion(question: string): boolean {
+  return TALK_NAME_QUESTION.test(question.replaceAll(PLACEHOLDER_NAME, " "));
+}
 /**
  * 예 · 아니요 질문의 첫 낱말(조동사 · be, 06:186 — 문법 목록이라 코드에 둔다). 'or' 가 든 고르기 질문은 따로 막는다.
  */
@@ -1160,7 +1168,7 @@ export function talkNamePlaceProblems(
     const question = answer
       ? lesson.card[answer[1] as "required" | "more"][Number(answer[2])]?.en
       : undefined;
-    if (answer && !TALK_NAME_QUESTION.test(question ?? ""))
+    if (answer && !isTalkNameQuestion(question ?? ""))
       out.push({
         path,
         message: `이름 자리 ${PLACEHOLDER_NAME} 는 이름을 묻는 항목(질문 영어에 name)의 답 틀에만 둔다(앱이 이 칸의 ${PLACEHOLDER_NAME} 을 이름 묻기 턴 표지로 읽는다)`,

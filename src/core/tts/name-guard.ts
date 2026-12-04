@@ -2,21 +2,38 @@
 // 다른 사람 · 학교 · 사는 곳의 이름일 수 있는 낱말이 있으면 합성을 요청하지 않고 그 문장만 기기 음성으로 읽는다. 기기가 미리 받기와 차례가
 // 온 요청을 보내기 전에 부른다. 걸린 글과 낱말은 기기 밖으로 나가지 않고 이 모듈도 그것을 돌려주지 않는다(참거짓만). 순수 함수.
 //
-// 이름일 수 있는 낱말: 면제(호칭 · 영어 이름 조각 · 선생님 이름 · I · 모두 대문자인 줄임말 · 가족을 부르는 말 · vocab 에서 대문자인 낱말)
-// 밖의 낱말 가운데
+// 이름일 수 있는 낱말: 면제(호칭 · 영어 이름 조각 · 선생님 이름 · I · 호칭 줄임말 · 모두 대문자인 낱말 가운데 아는 낱말이거나 세 글자
+// 이하인 것 · 가족을 부르는 말 · vocab 에서 대문자인 낱말) 밖의 낱말 가운데
 // (ㄱ) 아는 낱말이 아니고, 그 수업의 선생님 문장(지금 문장 포함)이나 아이 인식 글에서 첫머리가 아닌 자리에 대문자로 시작해 쓰인 적이 있다.
 // (ㄴ) 아는 낱말이 아니고 문장 첫머리에 왔으며, 그 수업에서 아이가 말한 낱말이다(한국어로 묻기의 알려 준 표현은 아이가 말한 적이 없어도
 //      첫머리의 모르는 대문자 낱말을 건다).
-// (ㄷ) vocab 에서는 소문자 낱말인데 첫머리가 아닌 자리에 대문자로 쓰였다(Rose · Sunny).
-// 첫머리는 문장의 첫 낱말과 쌍점 · 따옴표 · 괄호 바로 뒤다. 아이가 반려동물을 소개하는 꼴로 말한 이름은 그 말 뒤로 그 수업 끝까지 걸지 않는다.
+// (ㄷ) vocab 에서는 소문자 낱말인데 첫머리가 아닌 자리에 대문자로 쓰였다(Rose · Sunny). 그 수업의 선생님 문장이나 아이 인식 글에서
+//      첫머리가 아닌 자리에 첫 글자만 대문자로 쓰인 적이 있으면 첫머리에서도 건다(13절 C255 보완 2 (3), 모두 대문자는 증거가 아니다).
+// 첫머리는 문장의 첫 낱말과 쌍점 · 따옴표 · 괄호 바로 뒤다(쌍반점 뒤 · 호칭 줄임말 뒤 · 낱말 끝 작은따옴표 뒤는 아니다, C255 보완 2 (1) (2)
+// (5)). 낱말 끝에 붙은 작은따옴표는 낱말에서 뗀다. 아이가 반려동물을 소개하는 꼴로 말한 이름은 그 말 뒤로 그 수업 끝까지 걸지 않는다.
 // 어림(비교 실험 대본 2,039 문장)의 셈법은 `.superpowers/sdd/2026-11-10-읽어-주기-AI-음성/fix3 · fix4-name-guard-estimate` 와 같다.
 
-/** 낱말 하나(영문자로 시작, 영문자와 작은따옴표). */
-const WORD = /[A-Za-z][A-Za-z'’]*/g;
-/** 문장 나누기(마침표 · 물음표 · 느낌표 뒤 빈칸). */
-const SENTENCE_BREAK = /(?<=[.!?])\s+/;
-/** 이 앞 글로 끝나면 그 낱말은 첫머리다(문장 처음 · 문장 부호 · 쌍점 · 따옴표 · 괄호 바로 뒤). */
-const START_BEFORE = /(^|[.!?:;]\s*|["'“‘(]\s*)$/;
+/** 낱말 하나(영문자로 시작, 영문자와 낱말 안의 작은따옴표 — 끝에 붙은 작은따옴표는 넣지 않는다, 13절 C255 보완 2 (2)). */
+const WORD_SOURCE = "[A-Za-z](?:[A-Za-z]|['’](?=[A-Za-z]))*";
+const WORD = new RegExp(WORD_SOURCE, "g");
+/** 호칭 줄임말(마침표가 문장의 끝이 아니다, 13절 C255 보완 2 (1)). Mr · Mrs 는 vocab 에도 있고 Ms · Dr 는 여기서만 안다. */
+const HONORIFIC_ABBREVIATIONS = ["mr", "mrs", "ms", "dr"] as const;
+const HONORIFIC_SET: ReadonlySet<string> = new Set(HONORIFIC_ABBREVIATIONS);
+const HONORIFIC = `\\b(?:${HONORIFIC_ABBREVIATIONS.join("|")})\\.`;
+/** 문장 나누기(마침표 · 물음표 · 느낌표 뒤 빈칸, 호칭 줄임말의 마침표 뒤는 끊지 않는다). */
+const SENTENCE_BREAK = new RegExp(`(?<=[.!?])(?<!${HONORIFIC})\\s+`, "i");
+/**
+ * 이 앞 글로 끝나면 그 낱말은 첫머리다(문장 처음 · 문장 부호 · 쌍점 · 여는 따옴표 · 괄호 바로 뒤). 쌍반점 뒤는 첫머리가 아니고(C255 보완
+ * 2 (5)), 영문자 바로 뒤의 작은따옴표(소유꼴 Chris')는 여는 따옴표가 아니다.
+ */
+const START_BEFORE = /(^|[.!?:]\s*|(?<![A-Za-z])["'“‘(]\s*)$/;
+/** 이 앞 글로 끝나면 첫머리가 아니다(호칭 줄임말 바로 뒤 — Mr. Park 의 Park). */
+const HONORIFIC_BEFORE = new RegExp(`${HONORIFIC}\\s*$`, "i");
+/**
+ * 모두 대문자인 낱말을 아는 낱말이 아니어도 면제하는 글자 수의 끝(TV · AI 같은 줄임말, 13절 C255 보완 2 (4)의 기술 상수). 네 글자
+ * 이상의 모르는 낱말을 모두 대문자로 쓴 것(JIMIN)은 면제하지 않는다.
+ */
+const ALL_CAPS_EXEMPT_MAX_LETTERS = 3;
 /** 이름 자리 표시(서버 글에 남아 있을 수 있음 — 낱말로 보지 않는다). */
 const NAME_SLOTS = ["{NAME}", "(이름)"] as const;
 
@@ -77,15 +94,18 @@ export const PET_ANIMAL_WORDS = [
   "turtle",
 ] as const;
 const ANIMAL = `(?:${PET_ANIMAL_WORDS.join("|")})`;
-const NAME_TOKEN = "([A-Za-z][A-Za-z'’]*)";
+const NAME_TOKEN = `(${WORD_SOURCE})`;
 /** (1) my 뒤에 동물 낱말, 바로 뒤에 이름(my dog Coco · my cat, Nabi). */
 const PET_MY_ANIMAL_NAME = new RegExp(
   `\\bmy\\s+${ANIMAL}\\s*,?\\s+${NAME_TOKEN}`,
   "gi",
 );
-/** (2) 이름 뒤에 is · 's 와 my 와 동물 낱말(Coco is my dog · Coco's my cat). */
+/**
+ * (2) 이름 뒤에 is · 's 와 my 와 동물 낱말(Coco is my dog · Coco's my cat). 동물 낱말에 소유꼴이 붙으면('Jimin is my dog's friend')
+ * 꼴로 보지 않는다(13절 C255 보완 2 (6)).
+ */
 const PET_NAME_IS_MY_ANIMAL = new RegExp(
-  `\\b([A-Za-z][A-Za-z’']*?)(?:\\s+is|['’]s)\\s+my\\s+${ANIMAL}\\b`,
+  `\\b([A-Za-z][A-Za-z’']*?)(?:\\s+is|['’]s)\\s+my\\s+${ANIMAL}\\b(?!['’])`,
   "gi",
 );
 /** 소개 꼴의 이름 자리에 와도 이름이 아닌 기능 낱말. */
@@ -142,7 +162,9 @@ export type NameGuardPeople = Readonly<{
 
 /** 수업 동안 모으는 재료(기기 안에서 그 수업 동안만, 다음 수업은 빈 것으로 시작한다). */
 export type NameGuardMemo = Readonly<{
-  /** 첫머리가 아닌 자리에 대문자로 쓰인 모르는 낱말(바탕 소문자). */
+  /**
+   * 첫머리가 아닌 자리에 대문자로 쓰인 낱말(바탕 소문자): 모르는 낱말과, 첫 글자만 대문자로 쓰인 vocab 소문자 낱말(13절 C255 보완 2 (3)).
+   */
   proper: ReadonlySet<string>;
   /** 아이가 말한 모르는 낱말(바탕 소문자). */
   child: ReadonlySet<string>;
@@ -165,19 +187,46 @@ function isCapitalized(word: string): boolean {
   return /^[A-Z]/.test(word);
 }
 
-/** 모두 대문자인 낱말(TV · AI · I). */
+/** 줄임 꼴 끝을 뗀 낱말(대소문자 그대로 — TV's → TV). */
+function stemOf(word: string): string {
+  const lower = normalizeApostrophe(word.toLowerCase());
+  for (const clitic of CLITICS) {
+    if (lower.endsWith(clitic) && lower.length > clitic.length)
+      return word.slice(0, -clitic.length);
+  }
+  return word;
+}
+
+/** 모두 대문자인 낱말(TV · AI · I · JIMIN, 줄임 꼴 끝은 보지 않는다). */
 function isAllCaps(word: string): boolean {
-  return word === word.toUpperCase() && word !== word.toLowerCase();
+  const stem = stemOf(word);
+  return stem === stem.toUpperCase() && stem !== stem.toLowerCase();
+}
+
+/** 첫 글자만 대문자인 낱말(Rose · Rose's, 모두 대문자는 아니다). */
+function isTitleCase(word: string): boolean {
+  return isCapitalized(word) && !isAllCaps(word);
 }
 
 /** 이름 견줌에 쓰는 바탕(소문자, 줄임 꼴 끝을 뗀 것 — Jimin's → jimin). */
 function baseOf(word: string): string {
-  const lower = normalizeApostrophe(word.toLowerCase());
-  for (const clitic of CLITICS) {
-    if (lower.endsWith(clitic) && lower.length > clitic.length)
-      return lower.slice(0, -clitic.length);
-  }
-  return lower;
+  return normalizeApostrophe(stemOf(word).toLowerCase());
+}
+
+/** 면제하는 모두 대문자 낱말: 아는 낱말(강조해 쓴 LOVE)이거나 세 글자 이하(TV · AI). */
+function isExemptAllCaps(word: string, lexicon: NameGuardLexicon): boolean {
+  return (
+    isAllCaps(word) &&
+    (isKnown(word, lexicon) ||
+      stemOf(word).length <= ALL_CAPS_EXEMPT_MAX_LETTERS)
+  );
+}
+
+/** 낱말의 뜻과 무관하게 이름으로 보지 않는 것: 호칭 줄임말 · 가족을 부르는 말 · vocab 에서 대문자인 낱말. */
+function isNeverName(base: string, lexicon: NameGuardLexicon): boolean {
+  return (
+    HONORIFIC_SET.has(base) || KIN_WORDS.has(base) || lexicon.capital.has(base)
+  );
 }
 
 function isKnown(word: string, lexicon: NameGuardLexicon): boolean {
@@ -205,30 +254,39 @@ function tokensOf(sentence: string): { word: string; start: boolean }[] {
   for (const slot of NAME_SLOTS) text = text.replaceAll(slot, "");
   return Array.from(text.matchAll(WORD), (match) => ({
     word: match[0],
-    start: START_BEFORE.test(text.slice(0, match.index)),
+    start: isStartAt(text, match.index),
   }));
 }
 
-/** 글에서 고유 명사 꼴의 모르는 낱말(첫머리가 아닌 자리의 대문자, 모두 대문자는 뺌). */
+function isStartAt(text: string, index: number): boolean {
+  const before = text.slice(0, index);
+  return START_BEFORE.test(before) && !HONORIFIC_BEFORE.test(before);
+}
+
+/**
+ * 글에서 첫머리가 아닌 자리에 대문자로 쓰인 낱말(바탕 소문자): 모르는 낱말은 대문자로 시작하면(면제하는 모두 대문자 낱말은 뺌, (ㄱ)의
+ * 재료), vocab 의 소문자 낱말은 첫 글자만 대문자일 때((ㄷ)을 첫머리에도 거는 재료, 13절 C255 보완 2 (3)). 이름으로 보지 않는 낱말은 뺀다.
+ */
 function properWordsOf(text: string, lexicon: NameGuardLexicon): string[] {
   const out: string[] = [];
   for (const sentence of sentencesOf(text)) {
     for (const { word, start } of tokensOf(sentence)) {
-      if (
-        !start &&
-        isCapitalized(word) &&
-        !isAllCaps(word) &&
-        !isKnown(word, lexicon)
-      )
-        out.push(baseOf(word));
+      if (start || !isCapitalized(word)) continue;
+      const base = baseOf(word);
+      if (isNeverName(base, lexicon)) continue;
+      const evidence = isKnown(word, lexicon)
+        ? isTitleCase(word)
+        : !isExemptAllCaps(word, lexicon);
+      if (evidence) out.push(base);
     }
   }
   return out;
 }
 
 /**
- * 아이 인식 글에서 반려동물 소개 꼴로 말한 이름(글자로만 본다 — 꼴이 아니면 없음). 이름 자리의 낱말은 아는 낱말이 아니거나 대문자로
- * 시작하는 낱말이다. 아는 낱말이 첫머리라서 대문자인 것('This is my dog')은 이름으로 보지 않는다.
+ * 아이 인식 글에서 반려동물 소개 꼴로 말한 이름(글자로만 본다 — 꼴이 아니면 없음). 이름 자리의 낱말은 spec 글자대로 아는 낱말이
+ * 아니거나 대문자로 시작하는 낱말이다(첫머리여도, 'Happy is my puppy' 의 Happy, 13절 C255 보완 2 (6)). 'This is my dog' 같은 기능
+ * 낱말은 PET_NAME_STOPWORDS 가 뺀다.
  */
 export function petNamesOf(text: string, lexicon: NameGuardLexicon): string[] {
   const out: string[] = [];
@@ -237,12 +295,7 @@ export function petNamesOf(text: string, lexicon: NameGuardLexicon): string[] {
       const name = match[1];
       if (name === undefined) continue;
       if (PET_NAME_STOPWORDS.has(baseOf(name))) continue;
-      const at =
-        pattern === PET_NAME_IS_MY_ANIMAL
-          ? match.index
-          : match.index + match[0].length - name.length;
-      const start = START_BEFORE.test(text.slice(0, at));
-      if (!isKnown(name, lexicon) || (isCapitalized(name) && !start))
+      if (!isKnown(name, lexicon) || isCapitalized(name))
         out.push(baseOf(name));
     }
   }
@@ -252,7 +305,7 @@ export function petNamesOf(text: string, lexicon: NameGuardLexicon): string[] {
 const withAll = (set: ReadonlySet<string>, words: readonly string[]) =>
   words.length === 0 ? set : new Set([...set, ...words]);
 
-/** 화면에 온 선생님 문장(그때 만든 글 · 고정 글 모두)을 재료에 더한다: 고유 명사 꼴 낱말. */
+/** 화면에 온 선생님 문장(그때 만든 글 · 고정 글 모두)을 재료에 더한다: 첫머리가 아닌 자리에 대문자로 쓰인 낱말. */
 export function noteTeacherText(
   memo: NameGuardMemo,
   text: string,
@@ -264,7 +317,7 @@ export function noteTeacherText(
   };
 }
 
-/** 아이의 인식 글을 재료에 더한다: 고유 명사 꼴 낱말 · 아이가 말한 모르는 낱말 · 반려동물 소개 꼴 이름. */
+/** 아이의 인식 글을 재료에 더한다: 첫머리가 아닌 자리에 대문자로 쓰인 낱말 · 아이가 말한 모르는 낱말 · 반려동물 소개 꼴 이름. */
 export function noteChildText(
   memo: NameGuardMemo,
   text: string,
@@ -316,9 +369,8 @@ export function nameGuardHit(
       const base = baseOf(word);
       if (
         exempt.has(base) ||
-        isAllCaps(word) ||
-        KIN_WORDS.has(base) ||
-        lexicon.capital.has(base)
+        isNeverName(base, lexicon) ||
+        isExemptAllCaps(word, lexicon)
       )
         continue;
       let flagged: boolean;
@@ -327,7 +379,7 @@ export function nameGuardHit(
           proper.has(base) ||
           (start && (memo.child.has(base) || (koHelp && isCapitalized(word))));
       } else {
-        flagged = !start && isCapitalized(word);
+        flagged = start ? proper.has(base) : isCapitalized(word);
       }
       if (flagged && !memo.pets.has(base)) return true;
     }

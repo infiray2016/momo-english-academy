@@ -1402,10 +1402,6 @@ describe("회화 이름 자리 허용 칸(AI 음성 spec 설계 6 · AC-28r)", (
     other.answerExample = `I like ${NAME}.`;
     other.hintKo = `나는 ${NAME} 좋아.`;
     other.hints = other.hints.map(() => `I like ${NAME}.`);
-    const more = lesson.card.more[0];
-    if (!more) throw new Error("더 이야기할 거리 없음");
-    more.en = "Can you tell me your friend's name?";
-    more.answerExample = `${NAME} is my friend.`;
     const problems = talkNamePlaceProblems(lesson);
     expect(problems.map((p) => p.path).sort()).toEqual(
       [
@@ -1415,6 +1411,16 @@ describe("회화 이름 자리 허용 칸(AI 음성 spec 설계 6 · AC-28r)", (
       ].sort(),
     );
     expect(problems[0]?.message).toContain("이름을 묻는 항목");
+  });
+
+  it("AC-28r 질문의 틀 자리 {NAME} 은 이름 묻기 판별에 맞지 않는다('Are you {NAME}?' 의 답 틀 {NAME} 은 걸린다)", () => {
+    const lesson = card(3);
+    const asks = requiredAt(lesson, 0);
+    asks.en = `Are you ${NAME}?`;
+    asks.answerExample = `Yes! My name is ${NAME}.`;
+    const paths = talkNamePlaceProblems(lesson).map((p) => p.path);
+    expect(paths).toContain("card.required.0.answerExample");
+    expect(paths).toContain("card.required.0.en");
   });
 
   it("AC-28r 허용 칸이어도 칸마다 이름 자리는 하나까지다", () => {
