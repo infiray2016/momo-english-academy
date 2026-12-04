@@ -134,7 +134,9 @@ beforeEach(async () => {
     });
   }
 });
-afterEach(() => {
+afterEach(async () => {
+  // 응답 뒤로 넘긴 기록 · 판정이 끝난 뒤에 다음 시험이 표를 비우게 한다(끝나지 않은 일이 다음 시험에 행을 남기지 않게)
+  await Promise.allSettled(scheduled);
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();

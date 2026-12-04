@@ -150,7 +150,11 @@ describe("확인 호출", () => {
   it("AC-28j 확인 호출: 같은 때 겹친 요청 둘 가운데 다음 확인 시각을 먼저 미룬 하나만 Google 을 부른다", async () => {
     await restRow("outage", 1);
     const outcomes = await Promise.all([probe(), probe()]);
-    expect(outcomes.sort()).toEqual(["claimed_elsewhere", "ok"]);
+    // 진 쪽은 때에 따라 둘 가운데 하나다: 조건 붙은 미루기에서 졌거나(claimed_elsewhere), 이긴 쪽이 미룬 뒤에 읽었거나(not_due)
+    expect(outcomes.filter((o) => o === "ok")).toHaveLength(1);
+    expect(["claimed_elsewhere", "not_due"]).toContain(
+      outcomes.find((o) => o !== "ok"),
+    );
     expect(fake.synthCalls).toHaveLength(1);
   });
 
