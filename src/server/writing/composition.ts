@@ -4,7 +4,7 @@ import { and, eq, isNull, or, sql } from "drizzle-orm";
 // 10절 운영(첨삭은 응답 뒤 after()) · 3.7 쓰기 6~12 행, plan-p11b 파일별 값 3 · 5 · 'AI 실패 갈래별 화면 길' 생각 꺼내기 · 첨삭 행 · 위험 2 · 4,
 // 13절 C79 · C80 · C86). 생각 꺼내기 턴 · 초고 제출 · 첨삭(응답 뒤) · 첨삭 상태. AI 는 P9c 공개 함수(@/server/ai)로만 부른다.
 // 같은 시도 id(또는 같은 턴 · 같은 활동의 끝 시도)가 있으면 저장한 결과를 그대로 돌려준다. 아이에게 돌려주는 AI 글의 {NAME} 은 프로필
-// 영어 이름으로 채우고(fillNameDeep — 차례 5 쓰기 확인과 같은 자리), 저장은 가린 글 그대로다(6.1). 아이 글 · AI 글은 로그 · 오류 ·
+// 호칭(callNameOf)으로 채우고(fillNameDeep — 차례 5 쓰기 확인과 같은 자리), 저장은 가린 글 그대로다(6.1). 아이 글 · AI 글은 로그 · 오류 ·
 // 알림 값에 넣지 않는다(이름 · 코드만). 시각은 deps 에서 읽고 질의 SQL 안에 now() 를 쓰지 않는다.
 import { after } from "next/server";
 import { z } from "zod";
@@ -12,6 +12,7 @@ import type { ThinkoutOutput } from "@/core/ai/calls/thinkout";
 import type { WritingFeedbackOutput } from "@/core/ai/calls/writing";
 import { fillNameDeep } from "@/core/ai/mask";
 import { learningDayOf } from "@/core/learning-day";
+import { callNameOf } from "@/core/profile/call-name";
 import { LESSON_SCHEMAS, type LessonOf } from "@/core/seed/schema/lesson";
 import { AI_WAIT_TIMEOUT_MULTIPLE } from "@/core/seed/structure";
 import {
@@ -250,7 +251,10 @@ export async function thinkoutStep(
   try {
     const profile = await readHouseholdProfile({ db });
     if (!profile) return { ok: false, reason: "not_found" };
-    const name = profile.englishName;
+    const name = callNameOf({
+      englishName: profile.englishName,
+      nickname: profile.toriNickname,
+    });
     const [same] = await db
       .select()
       .from(attempts)
@@ -730,7 +734,13 @@ export async function submitRewrite(
     });
     if (activities[activityNo - 1]?.kind !== "rewrite")
       return { ok: false, reason: "not_found" };
-    const model = fillNameDeep(source.value, profile.englishName).modelAnswer;
+    const model = fillNameDeep(
+      source.value,
+      callNameOf({
+        englishName: profile.englishName,
+        nickname: profile.toriNickname,
+      }),
+    ).modelAnswer;
     const outcome: RewriteOutcome = {
       ok: true,
       modelAnswer: model.trim() === "" ? null : model,

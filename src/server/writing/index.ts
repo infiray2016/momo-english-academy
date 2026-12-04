@@ -8,6 +8,7 @@ import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import type { WritingCheckOutput } from "@/core/ai/calls/writing";
 import { fillNameDeep } from "@/core/ai/mask";
+import { callNameOf } from "@/core/profile/call-name";
 import { cleanSentenceRate } from "@/core/scoring/score";
 import { LESSON_SCHEMAS } from "@/core/seed/schema/lesson";
 import { INPUT_VERSION, parseAttemptInput } from "@/core/session/attempt";
@@ -93,7 +94,7 @@ function rotationOf(seed: string, size: number): number {
 }
 
 /**
- * 아이에게 돌려줄 결과. AI 글의 {NAME} 을 프로필 영어 이름으로 채운 뒤(6.1 — 저장한 ai_feedback 은 가린 글 그대로) 아이 문장에서
+ * 아이에게 돌려줄 결과. AI 글의 {NAME} 을 호칭(callNameOf — 닉네임이 있으면 닉네임)으로 채운 뒤(6.1 — 저장한 ai_feedback 은 가린 글 그대로) 아이 문장에서
  * 고칠 곳 자리를 찾는다(아이 문장에는 실제 이름이 있어 채우기 전 글로는 못 찾는다, 검토 review-p11-5-code I-1).
  */
 function outcomeOf(
@@ -169,6 +170,11 @@ export async function checkGuided(
   try {
     const profile = await readHouseholdProfile({ db });
     if (!profile) return { ok: false, reason: "not_found" };
+    // 이름 자리는 호칭으로 채운다(AI 음성 spec 설계 6 · 미결 5 — 닉네임이 있으면 닉네임)
+    const callName = callNameOf({
+      englishName: profile.englishName,
+      nickname: profile.toriNickname,
+    });
 
     // 같은 시도 id 는 저장한 결과 그대로(AI 를 다시 부르지 않음)
     const [same] = await db
@@ -185,7 +191,7 @@ export async function checkGuided(
       if (same.sessionId !== sessionId || same.activityNo !== activityNo)
         return { ok: false, reason: "invalid" };
       return (
-        storedOutcome(same, profile.englishName) ?? {
+        storedOutcome(same, callName) ?? {
           ok: false,
           reason: "invalid",
         }
@@ -247,7 +253,7 @@ export async function checkGuided(
         ),
       );
     for (const earlier of done) {
-      const stored = storedOutcome(earlier, profile.englishName);
+      const stored = storedOutcome(earlier, callName);
       if (stored) return stored;
     }
 
@@ -310,12 +316,10 @@ export async function checkGuided(
         })
         .from(attempts)
         .where(eq(attempts.clientAttemptId, clientAttemptId));
-      const stored = first
-        ? storedOutcome(first, profile.englishName)
-        : undefined;
+      const stored = first ? storedOutcome(first, callName) : undefined;
       if (stored) return stored;
     }
-    return outcomeOf(feedback, clientAttemptId, sentences, profile.englishName);
+    return outcomeOf(feedback, clientAttemptId, sentences, callName);
   } catch (error) {
     console.error(`쓰기 확인 저장 실패(${dbErrorTag(error)})`);
     return { ok: false, reason: "unavailable" };

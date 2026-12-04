@@ -110,6 +110,7 @@ import {
   wrapUpLinesOf,
 } from "@/core/conversation/wrap-up";
 import { learningDayOf } from "@/core/learning-day";
+import { callNameOf } from "@/core/profile/call-name";
 import { TalkLessonSchema } from "@/core/seed/schema/lesson";
 import type { TalkListLine } from "@/core/seed/schema/reference";
 import type { TalkTodayWord } from "@/core/seed/schema/talk";
@@ -1878,7 +1879,10 @@ export async function loadTalkLessonView(
     kind: state.session.kind,
     retry: state.session.kind === "retry",
     title: state.lessonRow.listTitle,
-    englishName: profile.toriNickname ?? profile.englishName,
+    englishName: callNameOf({
+      englishName: profile.englishName,
+      nickname: profile.toriNickname,
+    }),
     card: {
       topic: state.card.topic,
       todayTopicsKo: [...state.card.todayTopicsKo],

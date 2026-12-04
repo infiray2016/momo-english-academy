@@ -16,6 +16,7 @@ import { z } from "zod";
 import type { SpeakingAnswerOutput } from "@/core/ai/calls/speaking";
 import { speakingRulesOf } from "@/core/ai/calls/speaking";
 import { fillNameDeep } from "@/core/ai/mask";
+import { callNameOf } from "@/core/profile/call-name";
 import type { LessonOf } from "@/core/seed/schema/lesson";
 import type { SpeakingLevelSpec } from "@/core/seed/schema/reference";
 import { SPEAKING_JUDGEMENTS } from "@/core/seed/structure";
@@ -133,7 +134,7 @@ function aiQuestionOf(
 
 /**
  * 돌려줄 결과(저장한 끝 시도 · 방금 받은 AI 결과에서 같은 함수로). 합친 판정이 AI 판정과 다르면 AI 피드백 · 문법 지적을 내지 않고,
- * 맞음을 '다시'로 바꾼 때는 시드 바른 답을 들려준다. AI 글의 {NAME} 은 영어 이름으로 채운다(6.1 — 저장은 가린 글 그대로).
+ * 맞음을 '다시'로 바꾼 때는 시드 바른 답을 들려준다. AI 글의 {NAME} 은 호칭(callNameOf)으로 채운다(6.1 — 저장은 가린 글 그대로).
  */
 function outcomeOf(
   feedback: StoredFeedback | undefined,
@@ -219,6 +220,11 @@ export async function evaluateAnswer(
   try {
     const profile = await readHouseholdProfile({ db });
     if (!profile) return { ok: false, reason: "not_found" };
+    // 이름 자리는 호칭으로 채운다(AI 음성 spec 설계 6 · 미결 5 — 닉네임이 있으면 닉네임)
+    const callName = callNameOf({
+      englishName: profile.englishName,
+      nickname: profile.toriNickname,
+    });
     const [row] = await db
       .select({ session: sessions, lesson: lessons })
       .from(sessions)
@@ -290,7 +296,7 @@ export async function evaluateAnswer(
         }
       }
       return (
-        storedOutcome(same, item, profile.englishName) ?? {
+        storedOutcome(same, item, callName) ?? {
           ok: false,
           reason: "invalid",
         }
@@ -312,7 +318,7 @@ export async function evaluateAnswer(
         ),
       );
     for (const earlier of done) {
-      const stored = storedOutcome(earlier, item, profile.englishName);
+      const stored = storedOutcome(earlier, item, callName);
       if (stored) return stored;
     }
 
@@ -363,7 +369,7 @@ export async function evaluateAnswer(
     if (techError !== undefined) {
       const input: QuestionInput = { ...base, techError };
       if (!(await save(input, undefined, null)))
-        return storedAfterRace(db, clientAttemptId, item, profile.englishName);
+        return storedAfterRace(db, clientAttemptId, item, callName);
       return { ok: false, reason: "skipped" };
     }
 
@@ -411,7 +417,7 @@ export async function evaluateAnswer(
         reason: outcome.reason,
       };
       if (!(await save(base, feedback, null)))
-        return storedAfterRace(db, clientAttemptId, item, profile.englishName);
+        return storedAfterRace(db, clientAttemptId, item, callName);
       return { ok: false, reason: "skipped" };
     }
 
@@ -428,8 +434,8 @@ export async function evaluateAnswer(
     const input: QuestionInput = judge ? { ...base, judge } : base;
     const feedback: StoredFeedback = { state: "ok", value: outcome.value };
     if (!(await save(input, feedback, aiAnswerScore(judge?.final ?? ai))))
-      return storedAfterRace(db, clientAttemptId, item, profile.englishName);
-    return outcomeOf(feedback, input, item, profile.englishName);
+      return storedAfterRace(db, clientAttemptId, item, callName);
+    return outcomeOf(feedback, input, item, callName);
   } catch (error) {
     console.error(`말하기 평가 저장 실패(${dbErrorTag(error)})`);
     return { ok: false, reason: "unavailable" };

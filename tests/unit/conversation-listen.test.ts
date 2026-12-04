@@ -170,4 +170,49 @@ describe("이름 묻기 턴 가림(6.1)", () => {
       maskNameAnswer("my name is Momo", { templates: ["I like it."] }),
     ).toBe("my name is Momo");
   });
+
+  it("AC-20 이름 묻기 턴에서 'Sky' 만 말한 답은 이름 자리가 된다(인사말 · 문장 부호는 빼고 보고 그대로 남긴다)", () => {
+    const templates = ["My name is {NAME}.", "I'm {NAME}."];
+    expect(maskNameAnswer("Sky", { templates })).toBe("{NAME}");
+    expect(maskNameAnswer("Sky!", { templates })).toBe("{NAME}!");
+    expect(maskNameAnswer("Hi, Sky.", { templates })).toBe("Hi, {NAME}.");
+    expect(maskNameAnswer("hello sky", { templates })).toBe("hello {NAME}");
+    expect(maskNameAnswer("Bye Sky!", { templates })).toBe("Bye {NAME}!");
+    expect(maskNameAnswer("Hi, Sky!", { templates })).toBe("Hi, {NAME}!");
+  });
+
+  it("13절 C255 보완 1 이름 묻기 턴에서 인사말 · 문장 부호를 뺀 답이 낱말 하나이면 그 낱말이 무엇이든('Yes') 이름 자리가 되고, 인사말만 한 답('Hello')은 그대로다", () => {
+    const templates = ["My name is {NAME}.", "I'm {NAME}."];
+    expect(maskNameAnswer("Yes", { templates })).toBe("{NAME}");
+    expect(maskNameAnswer("Yes.", { templates })).toBe("{NAME}.");
+    expect(maskNameAnswer("Hello", { templates })).toBe("Hello");
+    expect(maskNameAnswer("Hello!", { templates })).toBe("Hello!");
+  });
+
+  it("13절 C255 보완 1 낱말이 둘 이상인 답은 틀 맞춤 규칙만 탄다(맞는 틀이 없으면 그대로)", () => {
+    const templates = ["My name is {NAME}.", "I'm {NAME}."];
+    expect(maskNameAnswer("Yes please", { templates })).toBe("Yes please");
+    expect(maskNameAnswer("Hi, I like Sky.", { templates })).toBe(
+      "Hi, I like Sky.",
+    );
+    expect(maskNameAnswer("My name is Sky.", { templates })).toBe(
+      "My name is {NAME}.",
+    );
+  });
+
+  it("AC-20 이름 묻기 턴 밖의 단답 'Sky!' 와 그 턴의 여러 낱말 · 인사말뿐 · 글자 없는 답은 그대로 둔다", () => {
+    const templates = ["My name is {NAME}.", "I'm {NAME}."];
+    // 이름 묻기 턴 밖(틀에 {NAME} 이 없음)
+    expect(maskNameAnswer("Sky!", { templates: ["I like it."] })).toBe("Sky!");
+    expect(maskNameAnswer("Sky!", { templates: [] })).toBe("Sky!");
+    // 이름 묻기 턴이어도 낱말 하나가 아닌 답
+    expect(maskNameAnswer("I like the sky.", { templates })).toBe(
+      "I like the sky.",
+    );
+    expect(maskNameAnswer("Hi!", { templates })).toBe("Hi!");
+    expect(maskNameAnswer("", { templates })).toBe("");
+    expect(maskNameAnswer("7", { templates })).toBe("7");
+    // 줄인 꼴 하나(I'm)는 두 낱말이다
+    expect(maskNameAnswer("I'm.", { templates })).toBe("I'm.");
+  });
 });

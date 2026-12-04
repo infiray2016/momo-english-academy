@@ -1,5 +1,6 @@
 // 입력 가림(6.1 '아이 이름은 보내지 않는다' · 전화번호 · 주소 형태 가림, AC-N4 · C63 (5), plan-p09b 파일별 값 2).
-// 아이 입력 · 인식 글 · 대화 기록을 AI 로 보내기 전에 이름을 {NAME} 으로, 연락처를 *** 로 바꾼다.
+// 아이 입력 · 인식 글 · 대화 기록을 AI 로 보내기 전에 이름을 {NAME} 으로, 연락처를 *** 로 바꾼다. vocab 낱말인 이름은 이름 문맥에서만
+// 바꾼다(AI 음성 spec 설계 6 '이름 문맥 가림', 13절 C237 · C239 (3)).
 // 순수 모듈이다. 정규식에 뒤보기 · \p{…} 를 쓰지 않는다(tsconfig ES2017, P4a 위험 5).
 import { PLACEHOLDER_NAME } from "@/core/seed/structure";
 
@@ -53,9 +54,21 @@ export type NameSource = {
   /** 한글 이름(홈 화면 이름). */
   displayName: string;
   englishName: string;
-  /** 영어 이름이 vocab 단어와 같을 때의 별명(FR-1). */
+  /** 선생님이 부를 닉네임(profiles.tori_nickname — 있으면 호칭, AI 음성 spec 설계 6). */
   nickname?: string | null;
 };
+
+/**
+ * 이름 문맥 꼴(AI 음성 spec 설계 6 '이름 문맥' (나)(다)(라), 13절 C239 (3)). 언어 사실이라 설정값이 아니다.
+ * introduce: 'my name is X' · 'my name's X' · 'call me X' 의 X. selfAtEnd: 'I'm X' · 'I am X' 에서 X 가 말의 끝 낱말일 때.
+ * greet: 'hi X' · 'hello X' · 'bye X' · 'goodbye X'. 꼴과 X 사이에는 빈칸 · 쉼표가 올 수 있다. (가) 이름 묻기 턴의 답 자리는
+ * `core/conversation/listen.ts` maskNameAnswer 가 맡는다.
+ */
+export const NAME_CONTEXT_FORMS = {
+  introduce: ["my name is", "my name's", "call me"],
+  selfAtEnd: ["i'm", "i am"],
+  greet: ["hi", "hello", "bye", "goodbye"],
+} as const;
 
 export type MaskResult = { text: string; names: number; contacts: number };
 export type Masker = (text: string) => MaskResult;
@@ -125,18 +138,93 @@ export function nameVariantsOf(
 }
 
 /**
+ * 이름 문맥에서만 가릴 낱말(AI 음성 spec 설계 6 '거는 낱말'): 호칭(닉네임)과 영어 이름의 변형(이름 전체와 빈칸 · 붙임표 조각, 두 글자 이상)
+ * 가운데 isVocabWord 가 참인 것(긴 것부터, 대소문자 없이 겹침을 뺀다). 한글 변형은 들지 않는다. vocab 낱말이 아닌 변형은
+ * nameVariantsOf 가 맡아 어디서나 가린다.
+ */
+export function nameContextWordsOf(
+  source: NameSource,
+  isVocabWord: (variant: string) => boolean,
+): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const variant of englishVariants([
+    source.englishName,
+    source.nickname ?? "",
+  ])) {
+    const key = variant.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    if (Array.from(variant).length < MIN_VARIANT_LENGTH) continue;
+    if (!isVocabWord(variant)) continue;
+    out.push(variant);
+  }
+  return out
+    .map((variant, index) => ({ variant, index }))
+    .sort(
+      (a, b) =>
+        Array.from(b.variant).length - Array.from(a.variant).length ||
+        a.index - b.index,
+    )
+    .map(({ variant }) => variant);
+}
+
+/** 영어 변형의 낱말 몸: 글자 사이에 공백 · 하이픈이 있어도 맞는다. */
+function englishBody(variant: string): string {
+  return Array.from(variant.replace(/[\s-]+/g, ""))
+    .map((ch) => ch.replace(REGEX_SPECIAL, "\\$&"))
+    .join("[\\s-]*");
+}
+
+/**
  * 영어 변형의 정규식: 글자 사이에 공백 · 하이픈이 있어도 맞고 대소문자를 가리지 않는다.
  * 앞뒤가 영문자가 아닐 때만 맞는다 — 앞 글자는 뒤보기 대신 잡아서(1번 묶음) 되돌려 넣는다.
  */
 function englishPattern(variant: string): RegExp {
-  const letters = Array.from(variant.replace(/[\s-]+/g, "")).map((ch) =>
-    ch.replace(REGEX_SPECIAL, "\\$&"),
-  );
-  const body = letters.join("[\\s-]*");
   return new RegExp(
-    `(^|[^${LATIN_LETTER}])(${body})(?![${LATIN_LETTER}])`,
+    `(^|[^${LATIN_LETTER}])(${englishBody(variant)})(?![${LATIN_LETTER}])`,
     "gi",
   );
+}
+
+/** 꼴 글(소문자 · 빈칸)의 정규식 조각: 빈칸은 한 칸 이상, 작은따옴표는 곧은 것과 굽은 것. */
+function formSource(form: string): string {
+  return form
+    .split(" ")
+    .map((word) => word.replace(REGEX_SPECIAL, "\\$&").replace("'", "['’]"))
+    .join("\\s+");
+}
+
+/** 꼴과 이름 사이(빈칸 · 쉼표). */
+const FORM_GAP = "[\\s,]+";
+
+/**
+ * 이름 문맥 정규식 셋(낱말 하나마다). 1번 묶음은 앞 글자(뒤보기 대신), 2번 묶음은 꼴과 사이, 3번 묶음은 이름이다 — 1 · 2번을 되돌려 넣는다.
+ * selfAtEnd 는 이름 뒤에 영문자 · 숫자가 더 없을 때(말의 끝 낱말)만 맞는다.
+ */
+function nameContextPatterns(word: string): RegExp[] {
+  const body = englishBody(word);
+  const lead = `(^|[^${LATIN_LETTER}])`;
+  const alt = (forms: readonly string[]) =>
+    `(?:${[...forms]
+      .sort((a, b) => b.length - a.length)
+      .map(formSource)
+      .join("|")})`;
+  const notLetter = `(?![${LATIN_LETTER}])`;
+  return [
+    new RegExp(
+      `${lead}(${alt(NAME_CONTEXT_FORMS.introduce)}${FORM_GAP})(${body})${notLetter}`,
+      "gi",
+    ),
+    new RegExp(
+      `${lead}(${alt(NAME_CONTEXT_FORMS.greet)}${FORM_GAP})(${body})${notLetter}`,
+      "gi",
+    ),
+    new RegExp(
+      `${lead}(${alt(NAME_CONTEXT_FORMS.selfAtEnd)}${FORM_GAP})(${body})(?=[^${LATIN_LETTER}0-9]*$)`,
+      "gi",
+    ),
+  ];
 }
 
 function compileContact({ source, keepsPrefix }: ContactPattern): {
@@ -149,6 +237,8 @@ function compileContact({ source, keepsPrefix }: ContactPattern): {
 /**
  * 가림 함수. 연락처를 먼저, 이름을 뒤에(긴 변형부터) 바꾼다(이름이 든 전자 우편이 통째로 가려지게). 한글 변형은 글 그대로 찾는다(조사가 붙어도 바꾼다).
  * 연락처는 BUILTIN_CONTACT_PATTERNS 와 넘긴 시드 contact 정규식을 모두 CONTACT_MASK 로.
+ * 마지막으로 vocab 낱말인 이름 변형(nameContextWordsOf)을 이름 문맥 꼴(NAME_CONTEXT_FORMS)에서만 바꾼다 — 꼴 밖의 같은 낱말('I like the sky')은
+ * 그대로 두어 '말했다'로 센다(AI 음성 spec 설계 6 · AC-20). 이 글은 AI 요청 · 회화 아이 행에만 쓰이고 앱이 채점하는 일치율은 가리기 전 글로 본다(spec:426).
  */
 export function createMasker({
   names,
@@ -160,6 +250,9 @@ export function createMasker({
   contactPatterns: readonly string[];
 }): Masker {
   const variants = nameVariantsOf(names, isVocabWord);
+  const contextPatterns = nameContextWordsOf(names, isVocabWord).flatMap(
+    nameContextPatterns,
+  );
   const contacts = [
     ...BUILTIN_CONTACT_PATTERNS,
     ...contactPatterns.map((source) => ({ source, keepsPrefix: false })),
@@ -186,6 +279,12 @@ export function createMasker({
           return `${before}${PLACEHOLDER_NAME}`;
         });
       }
+    }
+    for (const pattern of contextPatterns) {
+      text = text.replace(pattern, (_m, before: string, form: string) => {
+        nameCount += 1;
+        return `${before}${form}${PLACEHOLDER_NAME}`;
+      });
     }
     return { text, names: nameCount, contacts: contactCount };
   };

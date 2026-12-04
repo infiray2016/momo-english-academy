@@ -21,6 +21,7 @@ import {
   type LessonKindRef,
   type StartJudgement,
 } from "@/core/lesson-list/state";
+import { callNameOf } from "@/core/profile/call-name";
 import { sessionScoreOf } from "@/core/scoring/score";
 import { LESSON_SCHEMAS, type LessonOf } from "@/core/seed/schema/lesson";
 import type { Area } from "@/core/seed/structure";
@@ -1214,7 +1215,7 @@ export type SessionView = {
       input: "word-box" | "slot";
       sentences: string[] | null;
     } | null;
-    /** 쓰기 6~12 첫 세션 자료(plan-p11b 값 7 · 9). 그 밖 null. AI 글의 {NAME} 은 영어 이름으로 채움. */
+    /** 쓰기 6~12 첫 세션 자료(plan-p11b 값 7 · 9). 그 밖 null. AI 글의 {NAME} 은 호칭(callNameOf)으로 채움. */
     composition: CompositionView | null;
     /** 쓰기 6~12 둘째 세션 자료(칭찬 · 교정 · 초고 글, 모범 답안은 고쳐 쓰기를 낸 뒤에만 — AC-4c · 위험 9). 그 밖 null. */
     rewrite: RewriteView | null;
@@ -1384,7 +1385,7 @@ function rewriteViewOf(
 
 /**
  * 쓰기 6~12 첫 세션 화면 자료(plan-p11b 값 7 · 9): 분량 줄(단계 규격 amount — 낱말 범위 먼저, 없으면 문장, 둘 다 없으면 던짐),
- * 생각 꺼내기 끝 시도(요약 · 낱말 · 틀 또는 실패) · 마지막 진행 질문, 가장 늦은 초고 진행 시도 글. AI 글은 영어 이름으로 채운다.
+ * 생각 꺼내기 끝 시도(요약 · 낱말 · 틀 또는 실패) · 마지막 진행 질문, 가장 늦은 초고 진행 시도 글. AI 글은 호칭(callNameOf)으로 채운다.
  */
 function compositionViewOf(
   ctx: SessionContext,
@@ -1616,11 +1617,16 @@ export async function loadSessionView(
   const aiResting = aiNeeded && restingToday;
   const aiQuestionsResting = aiQuestions && restingToday;
 
+  // AI 글의 이름 자리는 호칭으로 채운다(AI 음성 spec 설계 6 · 미결 5 — 닉네임이 있으면 닉네임)
+  const callName = callNameOf({
+    englishName: profile.englishName,
+    nickname: profile.toriNickname,
+  });
   const composition =
     row.session.writingPart === "rewrite"
       ? null
-      : compositionViewOf(ctx, tried, profile.englishName);
-  const rewrite = rewriteViewOf(ctx, tried, profile.englishName);
+      : compositionViewOf(ctx, tried, callName);
+  const rewrite = rewriteViewOf(ctx, tried, callName);
   const teacher = lesson.teach ? await readHouseholdTeacher({ db }) : null;
   const teaching = lesson.teach
     ? {

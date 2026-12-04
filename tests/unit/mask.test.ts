@@ -1,4 +1,6 @@
 // 6.1 이름 바꾸기 · 가림 · AC-N4(P9 몫)(plan-p09b 증명 표). 이름은 지어낸 이름, 전화번호는 견본 꼴만 쓴다.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   speakingAnswerSpec,
@@ -13,10 +15,13 @@ import {
   createMasker,
   fillName,
   fillNameDeep,
+  NAME_CONTEXT_FORMS,
+  nameContextWordsOf,
   nameVariantsOf,
   TWO_SYLLABLE_SURNAMES,
 } from "@/core/ai/mask";
 import { buildAiRequest } from "@/core/ai/request";
+import { saidWordsOf } from "@/core/conversation/said";
 import { PLACEHOLDER_NAME } from "@/core/seed/structure";
 import { MODEL_PRICES_FIXTURE } from "../fixtures/ai/model-prices";
 import {
@@ -289,6 +294,189 @@ describe("AC-N4 가림", () => {
         name: false,
         masked: true,
       });
+    }
+  });
+});
+
+// ── 이름 문맥 가림(AI 음성 spec 설계 6 '호칭과 같은 글자의 학습 낱말' · spec:422-426 · AC-20 단위, 13절 C237 · C239 (3)) ──
+
+const REPO_ROOT = join(import.meta.dirname, "../..");
+
+/** 호칭이 vocab 낱말(sky)인 프로필(지어낸 이름). 영어 이름 Momo 는 vocab 낱말이 아니다. */
+const SKY_NAMES = {
+  displayName: "가나다",
+  englishName: "Momo",
+  nickname: "Sky",
+};
+const vocabOf =
+  (...words: string[]) =>
+  (variant: string) =>
+    words.includes(variant.toLowerCase());
+const skyMasker = () =>
+  createMasker({
+    names: SKY_NAMES,
+    isVocabWord: vocabOf("sky"),
+    contactPatterns: [],
+  });
+
+describe("AC-20 이름 문맥 가림", () => {
+  it("AC-20 호칭이 vocab 낱말(sky)인 프로필의 가림 함수는 'My name is Sky' · 'I'm Sky' · 'Call me Sky' · 'Hi Sky' 의 Sky 를 이름 자리로 바꾼다", () => {
+    const masker = skyMasker();
+    const cases: [string, string][] = [
+      ["My name is Sky", `My name is ${PLACEHOLDER_NAME}`],
+      ["I'm Sky", `I'm ${PLACEHOLDER_NAME}`],
+      ["Call me Sky", `Call me ${PLACEHOLDER_NAME}`],
+      ["Hi Sky", `Hi ${PLACEHOLDER_NAME}`],
+      // 대소문자 · 쉼표 · 끝 문장 부호 · 줄인 꼴 · 다른 인사말
+      ["my name's sky.", `my name's ${PLACEHOLDER_NAME}.`],
+      ["My name’s Sky!", `My name’s ${PLACEHOLDER_NAME}!`],
+      ["I am SKY.", `I am ${PLACEHOLDER_NAME}.`],
+      ["Hello, Sky!", `Hello, ${PLACEHOLDER_NAME}!`],
+      ["bye sky", `bye ${PLACEHOLDER_NAME}`],
+      ["Goodbye, Sky. See you!", `Goodbye, ${PLACEHOLDER_NAME}. See you!`],
+      // 선생님 부름을 따라 한 말(spec 설계 6 경우 (2))
+      ["Hi Sky! I like the sky.", `Hi ${PLACEHOLDER_NAME}! I like the sky.`],
+    ];
+    for (const [input, expected] of cases)
+      expect(masker(input).text, input).toBe(expected);
+    expect(masker("Hi Sky, my name is Sky")).toEqual({
+      text: `Hi ${PLACEHOLDER_NAME}, my name is ${PLACEHOLDER_NAME}`,
+      names: 2,
+      contacts: 0,
+    });
+  });
+
+  it("AC-20 'I like the sky' · 'The sky is blue' · 단답 'Sky!' 처럼 이름 문맥 밖의 vocab 낱말은 그대로 둔다", () => {
+    const masker = skyMasker();
+    for (const input of [
+      "I like the sky",
+      "The sky is blue",
+      "Sky!",
+      "sky",
+      // 'I'm X' 는 X 가 말의 끝 낱말일 때만이다
+      "I'm Sky and I like dogs.",
+      // 낱말 경계 밖(다른 낱말 안 · 앞 낱말 끝의 hi)
+      "Look at this sky.",
+      "Hi Skyler!",
+      "My name is Skyblue.",
+    ])
+      expect(masker(input), input).toEqual({
+        text: input,
+        names: 0,
+        contacts: 0,
+      });
+  });
+
+  it("AC-20 이름 꼴과 낱말 쓰임이 같은 글(닉네임 Happy 의 'I'm happy')은 이름 문맥으로 보아 가리고, 꼴 밖의 'I am very happy' · 'I'm happy today' 는 그대로다", () => {
+    const masker = createMasker({
+      names: { displayName: "가나다", englishName: "Momo", nickname: "Happy" },
+      isVocabWord: vocabOf("happy"),
+      contactPatterns: [],
+    });
+    expect(masker("I'm happy.").text).toBe(`I'm ${PLACEHOLDER_NAME}.`);
+    expect(masker("I am very happy.").text).toBe("I am very happy.");
+    expect(masker("I'm happy today.").text).toBe("I'm happy today.");
+  });
+
+  it("AC-20 vocab 낱말이 아닌 이름 변형은 지금처럼 어디서나 가리고, vocab 낱말인 영어 이름 · 조각도 이름 문맥에서 가린다", () => {
+    // 호칭 Sky(vocab) · 영어 이름 Momo(vocab 아님)
+    expect(skyMasker()("Momo likes the sky").text).toBe(
+      `${PLACEHOLDER_NAME} likes the sky`,
+    );
+    // 영어 이름 자체가 vocab 낱말(Rose)이고 닉네임이 없는 프로필
+    const rose = createMasker({
+      names: { displayName: "가나다", englishName: "Rose", nickname: null },
+      isVocabWord: vocabOf("rose"),
+      contactPatterns: [],
+    });
+    expect(rose("My name is Rose.").text).toBe(
+      `My name is ${PLACEHOLDER_NAME}.`,
+    );
+    expect(rose("I like the rose.").text).toBe("I like the rose.");
+    // 여러 조각 이름: 이름 전체와 vocab 아닌 조각은 어디서나, vocab 조각(Sunny)은 이름 문맥에서만
+    const sunny = createMasker({
+      names: {
+        displayName: "가나다",
+        englishName: "Sunny Kim",
+        nickname: null,
+      },
+      isVocabWord: vocabOf("sunny"),
+      contactPatterns: [],
+    });
+    expect(sunny("I am Sunny Kim.").text).toBe(`I am ${PLACEHOLDER_NAME}.`);
+    expect(sunny("Kim is here. It is sunny.").text).toBe(
+      `${PLACEHOLDER_NAME} is here. It is sunny.`,
+    );
+    expect(sunny("Hi Sunny!").text).toBe(`Hi ${PLACEHOLDER_NAME}!`);
+  });
+
+  it("AC-20 가린 글을 다시 가려도 같다(회화 요청이 저장한 아이 글을 한 번 더 가리는 자리)", () => {
+    const masker = skyMasker();
+    for (const input of ["My name is Sky.", "Hi Sky! I like the sky."]) {
+      const once = masker(input).text;
+      expect(masker(once)).toEqual({ text: once, names: 0, contacts: 0 });
+    }
+  });
+
+  it("AC-20 이름 문맥 꼴 목록은 spec:423 의 (나)(다)(라) 그대로다(모듈 상수)", () => {
+    expect(NAME_CONTEXT_FORMS).toEqual({
+      introduce: ["my name is", "my name's", "call me"],
+      selfAtEnd: ["i'm", "i am"],
+      greet: ["hi", "hello", "bye", "goodbye"],
+    });
+    // 이름 문맥에서만 가릴 낱말: 호칭 · 영어 이름의 변형 가운데 vocab 낱말인 것(두 글자 이상, 한글 변형은 들지 않음)
+    expect(nameContextWordsOf(SKY_NAMES, vocabOf("sky", "momo"))).toEqual([
+      "Momo",
+      "Sky",
+    ]);
+    expect(
+      nameContextWordsOf(
+        { displayName: "가나다", englishName: "Sunny Kim", nickname: "A" },
+        vocabOf("sunny", "a"),
+      ),
+    ).toEqual(["Sunny"]);
+  });
+});
+
+describe("AC-20 '말했다'와 앱 채점", () => {
+  const lexicon = {
+    unitWords: ["sky", "see"],
+    lemmaOf: (surface: string) =>
+      ["sky", "see"].includes(surface.toLowerCase())
+        ? surface.toLowerCase()
+        : undefined,
+    homophones: [] as string[][],
+  };
+  const saidOf = (heard: string) =>
+    saidWordsOf({ aiWords: ["sky"], heard, hintKind: "none", ...lexicon });
+
+  it("AC-20 '말했다'는 판정 함수를 바꾸지 않고 가린 글로 센다: 이름을 대는 꼴의 Sky 는 AI 가 sky 를 돌려줘도 세지 않고, 'I can see the sky' 는 지금처럼 센다", () => {
+    const masker = skyMasker();
+    // (나) 이름을 대는 꼴 — 가린 글에 sky 가 없어 세지 않는다(가리기 전 글이면 세어졌다)
+    expect(saidOf("My name is Sky.")).toEqual(["sky"]);
+    expect(saidOf(masker("My name is Sky.").text)).toEqual([]);
+    expect(saidOf(masker("Hi Sky!").text)).toEqual([]);
+    // (다) 낱말로 쓴 말 — 가림이 글을 바꾸지 않으므로 결과가 가리기 전과 같다
+    for (const heard of ["I can see the sky.", "The sky is blue.", "Sky!"]) {
+      expect(masker(heard).text).toBe(heard);
+      expect(saidOf(masker(heard).text)).toEqual(saidOf(heard));
+      expect(saidOf(heard)).toEqual(["sky"]);
+    }
+  });
+
+  it("AC-20 앱이 채점하는 일치율 모듈(따라 말하기 · 말하기 질문 답 · 단계 평가 허용 답 · 세션 시도)과 판정 함수는 가림 함수를 가져오지 않는다(가리기 전 글로 본다)", () => {
+    for (const path of [
+      "src/core/speech/match-rate.ts",
+      "src/core/speaking/judge.ts",
+      "src/core/answer/check.ts",
+      "src/core/session/attempt.ts",
+      "src/core/session/spare-outcome.ts",
+      "src/core/conversation/said.ts",
+      "src/core/conversation/listen.ts",
+    ]) {
+      const source = readFileSync(join(REPO_ROOT, path), "utf8");
+      expect(source, path).not.toContain("@/core/ai/mask");
+      expect(source, path).not.toContain("maskerFor");
     }
   });
 });
