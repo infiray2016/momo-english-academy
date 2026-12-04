@@ -843,6 +843,12 @@ describe("AI 목소리 묶음(명단 검사 · 적재의 계열 검사)", () => 
     edit?.(r);
     return r;
   };
+  /** 견본 명단에서 AI 목소리 묶음을 뺀 명단(선택 칸이 아예 없는 경우). */
+  const noVoices = (): TeachersFile => {
+    const r = teacherRoster();
+    for (const t of r.teachers) delete t.voice.ai;
+    return r;
+  };
   const at = (r: TeachersFile, i: number) => {
     const t = r.teachers[i];
     if (!t) throw new Error("명단 없음");
@@ -889,7 +895,7 @@ describe("AI 목소리 묶음(명단 검사 · 적재의 계열 검사)", () => 
   });
 
   it("AC-28b 명단 검사: 묶음이 없는 명단 · 계열마다 모든 선생님에 두 언어 이름이 있는 명단은 통과한다", () => {
-    expect(paths(teacherRoster())).toEqual([]);
+    expect(paths(noVoices())).toEqual([]);
     expect(paths(withVoices())).toEqual([]);
     const two = withVoices((r) => {
       for (const t of r.teachers) {
@@ -972,7 +978,7 @@ describe("AI 목소리 묶음(명단 검사 · 적재의 계열 검사)", () => 
   it("AC-28b 적재의 계열 검사: tts.voice_family 가 명단의 모든 선생님에 있는 계열이면 문제 없음, 없는 계열 · 묶음 없는 명단 · 명단 없음 · 글 아닌 값은 까닭 하나다", () => {
     expect(voiceFamilyRosterProblem(FAMILY, withVoices())).toBeUndefined();
     expect(voiceFamilyRosterProblem(OTHER, withVoices())).toContain(OTHER);
-    expect(voiceFamilyRosterProblem(FAMILY, teacherRoster())).toContain(FAMILY);
+    expect(voiceFamilyRosterProblem(FAMILY, noVoices())).toContain(FAMILY);
     expect(voiceFamilyRosterProblem(FAMILY, undefined)).toBeDefined();
     expect(voiceFamilyRosterProblem(1, withVoices())).toBeDefined();
     const partial = withVoices((r) => {

@@ -493,6 +493,15 @@ describe("설정값 시드 적재(AC-7e · AC-7g · AC-8i · 5절)", () => {
     expect(await testDb.db.select().from(settings)).toEqual(before);
   });
 
+  it("AC-28b 설정값 시드의 tts.voice_family 가 명단에 없는 계열이면 적재 전체가 실패하고 한 행도 넣지 않는다", async () => {
+    // 견본 명단(teacherRoster)의 계열은 시험 설정의 tts.voice_family 와 같다. 명단에 없는 계열로 바꾸면 적재의 계열 검사가 막는다
+    const other = withSetting(loadableSeed(), "tts.voice_family", "family_b");
+    const report = await load(other);
+    expect(report.outcome).toBe("refused");
+    expect(report.violations.map((v) => v.rule)).toEqual(["tts-voice-family"]);
+    expect(Object.values(await rowCounts()).every((n) => n === 0)).toBe(true);
+  });
+
   it("5절 설정값 시드: DB 의 unit.max_remedial(고급)이 새 seed.remedial_per_unit 보다 크면 3.2 관계 표로 적재 전체가 실패한다", async () => {
     const seeded = settingNumber(
       loadableSettings(),

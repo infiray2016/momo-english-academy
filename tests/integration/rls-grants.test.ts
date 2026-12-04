@@ -72,7 +72,7 @@ async function insertProfile(): Promise<string> {
 }
 
 describe("AC-N5 DB 접근 제어", () => {
-  it("AC-N5 · AC-N3 public 의 테이블 32개가 모두 RLS 켜짐이고 스키마의 테이블 목록과 같다", async () => {
+  it("AC-N5 · AC-N32 public 의 테이블 32개가 모두 RLS 켜짐이고 스키마의 테이블 목록과 같다", async () => {
     const rows = await client<{ name: string; rls: boolean }[]>`
       SELECT c.relname AS name, c.relrowsecurity AS rls
       FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
@@ -81,7 +81,7 @@ describe("AC-N5 DB 접근 제어", () => {
     expect(schemaTableNames).toHaveLength(SPEC_TABLE_COUNT);
     // 새 표도 목록에 들어 아래 권한 · 조회 시험이 함께 본다(한국어 도움, 마이그레이션 0010)
     expect(schemaTableNames).toContain("talk_ko_helps");
-    // 읽어 주기 AI 음성 표 둘(마이그레이션 0011, operations 가 다시 내보냄)도 같은 권한 · 조회 시험을 받는다(AC-N3)
+    // 읽어 주기 AI 음성 표 둘(마이그레이션 0011, operations 가 다시 내보냄)도 같은 권한 · 조회 시험을 받는다(AC-N32)
     expect(schemaTableNames).toEqual(
       expect.arrayContaining(["tts_calls", "tts_status"]),
     );
