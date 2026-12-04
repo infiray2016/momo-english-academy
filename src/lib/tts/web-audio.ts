@@ -1,0 +1,241 @@
+// 받아 온 소리를 내는 소리 출력(Web Audio — AI 음성 spec 설계 3 '재생 길' · '발화 감시' (2) · (3), plan 정한 것 2 · 3, 묶음 라).
+// 문서마다 소리 출력(AudioContext) 하나를 문서 단위 객체(document.ts)가 가진다. 받은 바이트는 그대로 두고 재생할 때 사본을 풀어 낸다
+// (풀기가 넘긴 버퍼를 떼어 가므로 사본을 넘긴다 — 같은 줄을 다시 들을 수 있게). 기기 저장소에는 아무것도 쓰지 않는다.
+// 시작은 재생을 부른 뒤 소리 출력의 시계가 실제로 나아간 때다(출력이 조용히 죽어 있으면 소리 없이도 시작으로 보는 한계는 spec 설계 4 의 A6).
+// 시작 상한(tts.start_timeout_ms)을 넘기거나 풀지 못하면 소리를 내지 않고 멈춘 채 끝내고, 그 문장을 기기 음성으로 읽는 일은 음성 접점이 한다.
+// 소리 통로 꼴(navigator.audioSession)은 건드리지 않는다(C109). 화면 안에서만 쓴다(window 를 함수 안에서만 읽는다).
+
+/** 소리 출력의 최소 형(lib.dom AudioContext 에서 쓰는 만큼 — 시험의 가짜 소리 출력 fake-audio.ts 가 같은 꼴을 채운다). */
+export type AudioContextLike = {
+  readonly state: string;
+  readonly currentTime: number;
+  readonly destination: unknown;
+  resume(): Promise<void>;
+  decodeAudioData(data: ArrayBuffer): Promise<AudioBufferLike>;
+  createBufferSource(): BufferSourceLike;
+};
+
+export type AudioBufferLike = { readonly duration: number };
+
+export type BufferSourceLike = {
+  buffer: AudioBufferLike | null;
+  onended: (() => void) | null;
+  connect(destination: unknown): unknown;
+  start(): void;
+  stop(): void;
+};
+
+/**
+ * 재생 하나의 끝: ended(끝 알림) · no-end(시작 뒤 '소리 길이 + speech.speak_end_timeout_extra_seconds' 안에 끝 알림 없음 — 끝 알림
+ * 없음) · decode(풀지 못함) · start(시작 상한 안에 시계가 나아가지 않음) · stopped(부르는 쪽이 멈춤). decode · start 는 소리가 나지 않은 채
+ * 끝난 것이다(소리를 멈춰 두었다).
+ */
+export type TtsPlayResult = "ended" | "no-end" | "decode" | "start" | "stopped";
+
+export type TtsPlayOptions = {
+  /** tts.start_timeout_ms — 재생을 부른 때부터 시계가 나아가기까지의 상한(풀기 시간 포함). */
+  startTimeoutMs: number;
+  /** speech.speak_end_timeout_extra_seconds(ms) — 끝 상한에서 소리 길이에 더하는 여유. */
+  endExtraMs: number;
+  /** 실제로 시작한 때 한 번(멈춘 뒤에는 부르지 않는다). */
+  onStart(): void;
+};
+
+export type TtsPlayback = {
+  readonly result: Promise<TtsPlayResult>;
+  /** 멈춘다(끝난 뒤에는 아무 일도 하지 않는다). 결과는 stopped. */
+  stop(): void;
+};
+
+export interface TtsAudioOutput {
+  /** 누름 처리 안에서 동기로 부른다: 소리 출력이 없으면 만들고, 깨어 있지 않으면 resume 한다. 실패는 삼킨다. */
+  wake(): void;
+  /** 소리 출력이 깨어 있는가(있고 state 가 running). */
+  isAwake(): boolean;
+  play(bytes: ArrayBuffer, options: TtsPlayOptions): TtsPlayback;
+  /** 시작한 재생이 소리를 내는 중인가(읽는 중 — spec 설계 4 '접점이 지킬 약속'). */
+  playing(): boolean;
+  /** 재생을 불렀으나 아직 시작하지 않은 것이 있는가(풀기 · 깨우기 기다림). */
+  preparing(): boolean;
+}
+
+/** 다음 화면 틀에 한 번 부름(돌려준 함수로 취소). 소리 출력의 시계가 나아갔는지 볼 때 쓴다. */
+export type FrameScheduler = (callback: () => void) => () => void;
+
+const MS_PER_SECOND = 1000;
+const RUNNING = "running";
+const CLOSED = "closed";
+
+type AudioWindow = Window & {
+  AudioContext?: new () => AudioContextLike;
+  webkitAudioContext?: new () => AudioContextLike;
+};
+
+function nativeContext(): AudioContextLike | undefined {
+  if (typeof window === "undefined") return undefined;
+  const w = window as AudioWindow;
+  const Ctor = w.AudioContext ?? w.webkitAudioContext;
+  return typeof Ctor === "function" ? new Ctor() : undefined;
+}
+
+const nativeFrame: FrameScheduler = (callback) => {
+  const id = window.requestAnimationFrame(() => callback());
+  return () => window.cancelAnimationFrame(id);
+};
+
+/**
+ * 소리 출력 하나(문서마다 하나 — document.ts). 만들기는 처음 깨우거나 재생할 때다. createContext · frame 은 시험이 넘긴다.
+ */
+export function createTtsAudioOutput(
+  deps: {
+    createContext?: () => AudioContextLike | undefined;
+    frame?: FrameScheduler;
+  } = {},
+): TtsAudioOutput {
+  const createContext = deps.createContext ?? nativeContext;
+  const frame = deps.frame ?? nativeFrame;
+  let context: AudioContextLike | undefined;
+  let playingCount = 0;
+  let preparingCount = 0;
+
+  function ensure(): AudioContextLike | undefined {
+    if (context === undefined || context.state === CLOSED) {
+      try {
+        context = createContext();
+      } catch {
+        context = undefined;
+      }
+    }
+    return context;
+  }
+
+  function resume(ctx: AudioContextLike) {
+    if (ctx.state === RUNNING) return;
+    try {
+      ctx.resume().catch(() => {});
+    } catch {
+      // 깨우지 못함 — 시작 상한이 받는다
+    }
+  }
+
+  function wake() {
+    const ctx = ensure();
+    if (ctx !== undefined) resume(ctx);
+  }
+
+  function play(bytes: ArrayBuffer, options: TtsPlayOptions): TtsPlayback {
+    let settle: (result: TtsPlayResult) => void = () => {};
+    const result = new Promise<TtsPlayResult>((resolve) => {
+      settle = resolve;
+    });
+    let done = false;
+    let started = false;
+    let source: BufferSourceLike | undefined;
+    let startTimer: number | undefined;
+    let endTimer: number | undefined;
+    let cancelFrame: (() => void) | undefined;
+    preparingCount += 1;
+
+    const finish = (why: TtsPlayResult) => {
+      if (done) return;
+      done = true;
+      if (startTimer !== undefined) window.clearTimeout(startTimer);
+      if (endTimer !== undefined) window.clearTimeout(endTimer);
+      cancelFrame?.();
+      if (started) playingCount -= 1;
+      else preparingCount -= 1;
+      if (source !== undefined) {
+        // 끝 알림 뒤의 stop 은 아무 일도 없다. 끝나지 않은 소리는 여기서 멈춘다(기기 음성으로 바뀐 문장에 받아 온 소리가 섞이지 않게).
+        source.onended = null;
+        try {
+          source.stop();
+        } catch {
+          // 시작 전 · 이미 멈춤
+        }
+      }
+      settle(why);
+    };
+
+    const begin = (durationSeconds: number) => {
+      if (done || started) return;
+      started = true;
+      preparingCount -= 1;
+      playingCount += 1;
+      if (startTimer !== undefined) window.clearTimeout(startTimer);
+      startTimer = undefined;
+      endTimer = window.setTimeout(
+        () => finish("no-end"),
+        Math.ceil(durationSeconds * MS_PER_SECOND) + options.endExtraMs,
+      );
+      options.onStart();
+    };
+
+    startTimer = window.setTimeout(() => {
+      startTimer = undefined;
+      if (!started) finish("start");
+    }, options.startTimeoutMs);
+
+    const ctx = ensure();
+    if (ctx === undefined) {
+      // 소리 출력을 만들 수 없는 브라우저: 시작하지 못한 것과 같다(같은 차례 밖에서 알린다)
+      queueMicrotask(() => finish("start"));
+      return { result, stop: () => finish("stopped") };
+    }
+    resume(ctx);
+
+    let decoded: Promise<AudioBufferLike>;
+    try {
+      decoded = ctx.decodeAudioData(bytes.slice(0));
+    } catch {
+      decoded = Promise.reject(new Error("decode"));
+    }
+    decoded.then(
+      (buffer) => {
+        if (done) return;
+        let node: BufferSourceLike;
+        try {
+          node = ctx.createBufferSource();
+          node.buffer = buffer;
+          node.connect(ctx.destination);
+        } catch {
+          finish("decode");
+          return;
+        }
+        source = node;
+        const origin = ctx.currentTime;
+        node.onended = () => {
+          // 아주 짧은 소리는 시계를 보기 전에 끝날 수 있다: 시계가 나아갔으면 시작한 것으로 본다
+          if (!started && ctx.currentTime > origin) begin(buffer.duration);
+          if (started) finish("ended");
+        };
+        try {
+          node.start();
+        } catch {
+          finish("start");
+          return;
+        }
+        const check = () => {
+          cancelFrame = undefined;
+          if (done || started) return;
+          if (ctx.state === RUNNING && ctx.currentTime > origin) {
+            begin(buffer.duration);
+            return;
+          }
+          cancelFrame = frame(check);
+        };
+        check();
+      },
+      () => finish("decode"),
+    );
+
+    return { result, stop: () => finish("stopped") };
+  }
+
+  return {
+    wake,
+    isAwake: () => context !== undefined && context.state === RUNNING,
+    play,
+    playing: () => playingCount > 0,
+    preparing: () => preparingCount > 0,
+  };
+}

@@ -10,6 +10,7 @@ import type {
 } from "@/core/speech/listen";
 import type { SpeakHeard } from "@/core/speech/pace";
 import type { SpeakSkipReason } from "@/core/teacher/voice";
+import type { TtsFallbackWhy } from "@/core/tts/path";
 
 /**
  * 읽어 주기 결과. cancelled 는 앱이나 다른 읽어 주기 · 듣기가 끊은 때다. ended 의 heard 는 감시 결과(R-48 — 들려줌 · 끝 알림 없음 ·
@@ -18,7 +19,11 @@ import type { SpeakSkipReason } from "@/core/teacher/voice";
  */
 export type SpeakOutcome =
   | { kind: "ended"; heard: SpeakHeard }
-  | { kind: "cancelled" }
+  /**
+   * fetching 은 준비 기다림 감싸개(lib/tts/gate)가 소리를 기다리는 동안 끊긴 읽기다(AI 음성 plan 정한 것 11 — 소리가 한 번도 나지 않은 채
+   * 끊김). 감싸개가 없는 읽기(끔 · 켜지 않은 기기)에는 없다.
+   */
+  | { kind: "cancelled"; fetching?: true }
   /** started 는 시작 알림(onstart) 뒤에 난 오류인가(R-48 — 시작 전 오류는 들려주지 못함, pace speakHeardOutcomeOf). */
   | { kind: "error"; code: string; started: boolean }
   | { kind: "unsupported" }
@@ -41,6 +46,20 @@ export type SpeakOptions = {
   pitch?: number;
   voicePrefer?: readonly string[];
   onStart?: () => void;
+  /**
+   * AI 음성 표지(AI 음성 plan 접점 다 — 켜는 판 1). kind 는 글의 갈래(고정 글 · 그때 만든 글), named 는 채우기 전 글에 이름 자리({NAME})가
+   * 있었는가('호칭 든 글'), teacher 는 그 읽기의 선생님 키('인사 듣기'의 후보마다 — 없으면 틀의 선생님), koHelp 는 한국어로 묻기의 알려 준
+   * 표현(이름 확인 (ㄴ)의 예외). 없으면 고정 글 · 호칭 없음 · 틀의 선생님이다. 음성 접점은 이 칸을 읽지 않는다(감싸개만 읽는다).
+   */
+  tts?: SpeakTts;
+};
+
+/** 읽기 선택 칸의 AI 음성 표지(접점 다). */
+export type SpeakTts = {
+  kind: "fixed" | "made";
+  named: boolean;
+  teacher?: string;
+  koHelp?: true;
 };
 
 /** 마이크 확인 결과(plan-p02 나-5). */
@@ -274,6 +293,17 @@ export type SpeechTraceEntry =
       voice: string | undefined;
       rate?: number;
       pitch?: number;
+      /**
+       * AI 음성 길(켜는 판 1 — 준비 기다림 감싸개를 거친 읽기와 기계가 부른 줄의 받아 온 소리만): ai · device. 끔 · 켜지 않은 기기 ·
+       * AI 음성으로 읽지 않는 줄에는 아래 넷이 모두 없다(기록이 고치기 전과 같다). 소리 시작 시각은 뒤따르는 speak-event start 의 at 이다.
+       */
+      path?: "ai" | "device";
+      /** 대신 음성의 까닭(path device 일 때). 글은 없다. */
+      why?: TtsFallbackWhy;
+      /** 화면이 그 문장의 읽기를 부른 때(감싸개가 받은 때, performance.now ms). */
+      calledAt?: number;
+      /** 그 문장의 소리를 받은 때(path ai). */
+      receivedAt?: number;
     }
   | {
       at: number;

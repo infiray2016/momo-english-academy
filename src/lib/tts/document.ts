@@ -1,0 +1,515 @@
+// 문서 단위 객체(AI 음성 spec 설계 1 '미리 받기' · 설계 3 '문서 단위 객체' · '보관', plan 정한 것 2 · 3 · 접점 라, 묶음 라).
+// 문서마다 하나다. 소리 요청과 미리 받기, 받은 바이트의 보관(기기 메모리만), 줄마다의 준비 상태(없음 · 가져오는 중 · 준비됨 · 실패), 기기
+// 음성을 부른 수, 소리 출력 하나를 가진다. 미리 받기는 음성 접점의 메서드가 아니다: 화면(묶음 마)이 이 객체의 prefetch 를 부르고, 준비 기다림
+// 감싸개(gate.ts)가 whenReady → arm 뒤 안쪽 읽기를 부르며, 음성 접점(browser.ts)이 claim 으로 걸린 소리를 찾는다.
+// 수업마다 바뀌는 상태(이어진 대신 음성 · '쉬는 중' 응답 · 이름 확인 재료)는 beginLesson 이 비운다. 받은 바이트와 소리 출력은 문서가 열린 동안 남는다.
+// 기기 저장소(IndexedDB · Cache Storage · localStorage)에는 아무것도 쓰지 않는다(FR-13 · AC-28m). 이름 확인에 걸린 글은 요청하지 않는다(C237).
+import type { DeviceVerdict } from "@/core/speech/device";
+import type { VoiceUse } from "@/core/teacher/voice";
+import { normalizeTtsText, type TtsTextKind } from "@/core/tts/key";
+import { type TtsFallbackUnit, ttsOnDevice } from "@/core/tts/mode";
+import {
+  NAME_GUARD_MEMO_START,
+  type NameGuardLexicon,
+  type NameGuardMemo,
+  type NameGuardPeople,
+  nameGuardHit,
+  nameGuardLexiconOf,
+  noteChildText,
+  noteTeacherText,
+} from "@/core/tts/name-guard";
+import {
+  TTS_LESSON_START,
+  type TtsFallbackWhy,
+  type TtsLessonState,
+  type TtsLineResult,
+  ttsLessonAfterLine,
+  ttsLessonOnResting,
+  ttsLessonRequests,
+  ttsMayPrefetch,
+  ttsWaitStep,
+} from "@/core/tts/path";
+import { ttsRateText } from "@/core/tts/rate";
+import type { TtsClientSettings, TtsMode } from "@/core/tts/settings";
+import {
+  requestTtsAudio,
+  type TtsFetched,
+  type TtsRequestBody,
+} from "./request";
+import { createTtsAudioOutput, type TtsAudioOutput } from "./web-audio";
+
+/**
+ * 기기 메모리에 두는 받은 소리의 전체 크기 상한(바이트). 기술 상수다(spec AC-N6 · 정본 AC-N35 의 '기기 메모리 소리 크기 상한', C255 ㄴ2):
+ * MP3 로 55자 문장이 15~20KB 라(spec 설계 1 '실측') 한 수업(60줄 안팎)은 1MB 남짓이다. 넘으면 오래 쓰지 않은 준비된 줄부터 버린다
+ * (버린 줄은 다시 읽을 차례가 오면 다시 받는다). 3D 선생님과 메모리를 함께 쓰므로 수업 열 개 남짓으로 둔다.
+ */
+export const TTS_MEMORY_MAX_BYTES = 16 * 1024 * 1024;
+
+/** 읽을 줄 하나(줄 열쇠는 글 · 쓰임 · 언어 · 선생님 · 빠르기 — 접점 라). koHelp 는 이름 확인에만 쓴다. */
+export type TtsLine = Readonly<{
+  text: string;
+  use: VoiceUse;
+  lang: string;
+  teacher?: string | undefined;
+  /** 소수 둘째 자리로 맞춘 합성 빠르기(core/tts/rate ttsRateOf). */
+  rate: number;
+  kind: TtsTextKind;
+  koHelp?: boolean | undefined;
+}>;
+
+/** 수업을 열 때 넘기는 값(회화 틀 · 감싸개). */
+export type TtsLessonContext = Readonly<{
+  settings: TtsClientSettings;
+  /** 대신 음성의 단위(core/tts/mode ttsFallbackUnit). */
+  unit: TtsFallbackUnit;
+  /** 아는 낱말을 빈칸으로 이은 글(접점 사 knownWords — vocab 대문자 낱말은 대문자 그대로). */
+  knownWords: string;
+  /** 이름 확인의 면제 이름(호칭 · 영어 이름 · 명단의 선생님 이름 · 글의 등장인물). */
+  people: NameGuardPeople;
+  sessionId?: string | undefined;
+}>;
+
+/** 감싸개가 안쪽 읽기 앞에 거는 그 읽기의 길. */
+export type TtsArm =
+  | {
+      path: "ai";
+      line: TtsLine;
+      /** 화면이 그 문장의 읽기를 부른 때(performance.now ms). */
+      calledAt: number;
+      /** 음성 접점이 길을 굳힌 때(시작함 → ai, 풀기 · 시작 실패 → device) 한 번. */
+      onPath?: ((result: TtsLineResult) => void) | undefined;
+    }
+  | { path: "device"; why: TtsFallbackWhy; calledAt: number }
+  /** 이 판에서 AI 음성으로 읽지 않는 읽기(한국어 줄 · 글 자료 · 빠르기 없음): 지금 길 그대로, 기록 칸도 없다. */
+  | { path: "plain" };
+
+/** 음성 접점이 claim 으로 받는 것. */
+export type TtsClaim =
+  | {
+      path: "ai";
+      bytes: ArrayBuffer;
+      /** tts.start_timeout_ms. */
+      startTimeoutMs: number;
+      /** 감싸개를 거친 읽기만 있다(기계가 스스로 부른 줄은 없음). */
+      calledAt?: number | undefined;
+      receivedAt: number;
+      onPath?: ((result: TtsLineResult) => void) | undefined;
+    }
+  | { path: "device"; why: TtsFallbackWhy; calledAt: number }
+  | { path: "plain" };
+
+/** 준비 기다림의 끝: 준비됨 · 대신 음성(까닭) · 끊김(부르는 쪽이 끊음). */
+export type TtsReady =
+  | { ok: true }
+  | { ok: false; why: TtsFallbackWhy }
+  | { ok: false; cancelled: true };
+
+export interface TtsDocument {
+  /** 수업을 연다: 수업 상태 · 이름 확인 재료를 비우고 준비되지 않은 줄을 지운다. 소리 출력을 만들어 깨워 본다(누름 밖이면 실패할 수 있다). */
+  beginLesson(ctx: TtsLessonContext): void;
+  /** 미리 받기(동시 요청 tts.prefetch_concurrency 까지, 넣은 차례대로). 멈춘 수업 · 글 길이 · 이름 확인에 걸린 그때 만든 글은 보내지 않는다. */
+  prefetch(line: TtsLine): void;
+  /** 준비 기다림(감시 첫 단): deadline 은 읽을 차례가 온 때 + tts.fetch_timeout_ms. signal 이 끊으면 가져오는 중인 요청도 끊는다. */
+  whenReady(
+    line: TtsLine,
+    options: { deadline: number; signal?: AbortSignal | undefined },
+  ): Promise<TtsReady>;
+  /** 그 줄의 소리가 지금 준비돼 있는가(감싸개가 누름 안에서 곧바로 읽을 때). */
+  peekReady(line: TtsLine): boolean;
+  /** 안쪽 읽기 바로 앞에 그 글의 길을 건다. */
+  arm(text: string, arm: TtsArm): void;
+  /** 걸어 둔 것이 아직 그것이면 걷는다(안쪽 읽기가 claim 하지 않고 끝난 때). */
+  disarm(text: string, arm: TtsArm): void;
+  /** 음성 접점용: 걸린 길을 꺼낸다. 걸린 것이 없으면 그 글의 준비된 소리를 찾는다(기계가 스스로 부른 줄, spec 설계 4). */
+  claim(text: string): TtsClaim | undefined;
+  /** 누름 처리 안에서: 소리 출력을 깨운다. */
+  wake(): void;
+  isAwake(): boolean;
+  readonly output: TtsAudioOutput;
+  /** 이름 확인 재료: 아이 인식 글 · 화면에 온 선생님 문장. */
+  noteChild(text: string): void;
+  noteTeacher(text: string): void;
+  /** 그때 만든 글이 이름 확인에 걸리는가. 수업을 열지 않았으면 참(보내지 않는 쪽). */
+  nameHit(text: string, koHelp?: boolean): boolean;
+  /** 지금 수업 상태. */
+  lesson(): TtsLessonState;
+  /** 문장 하나의 길이 굳은 뒤 수업 상태를 고친다(이어진 대신 음성 · 수업 단위). */
+  afterLine(result: TtsLineResult): void;
+  /** 기기 음성을 부른 수(켜는 판 2 의 iOS 규칙 몫, 잠금 풀기 포함). */
+  noteDevice(): void;
+  deviceCalls(): number;
+}
+
+type LineState = {
+  line: TtsLine;
+  status: "none" | "fetching" | "ready" | "failed";
+  prefetched: boolean;
+  turnRequested: boolean;
+  failure?: "resting" | "error" | undefined;
+  bytes?: ArrayBuffer | undefined;
+  receivedAt?: number | undefined;
+  inflight?:
+    | { controller: AbortController; mode: "prefetch" | "turn" }
+    | undefined;
+  listeners: Set<() => void>;
+};
+
+/** 줄 열쇠(글 · 쓰임 · 언어 · 선생님 · 빠르기). */
+function keyOf(line: TtsLine): string {
+  return JSON.stringify([
+    normalizeTtsText(line.text),
+    line.use,
+    line.lang,
+    line.teacher ?? "",
+    ttsRateText(line.rate),
+  ]);
+}
+
+export function createTtsDocument(
+  deps: {
+    output?: TtsAudioOutput;
+    request?: (
+      body: TtsRequestBody,
+      options: { signal: AbortSignal },
+    ) => Promise<TtsFetched>;
+    now?: () => number;
+  } = {},
+): TtsDocument {
+  const output = deps.output ?? createTtsAudioOutput();
+  const request =
+    deps.request ??
+    ((body: TtsRequestBody, options: { signal: AbortSignal }) =>
+      requestTtsAudio(body, options));
+  const now = deps.now ?? (() => performance.now());
+
+  const lines = new Map<string, LineState>();
+  const armed = new Map<string, TtsArm>();
+  let queue: string[] = [];
+  let activePrefetch = 0;
+  let storedBytes = 0;
+  let ctx: TtsLessonContext | undefined;
+  let lexicon: { words: string; lexicon: NameGuardLexicon } | undefined;
+  let lesson: TtsLessonState = TTS_LESSON_START;
+  let memo: NameGuardMemo = NAME_GUARD_MEMO_START;
+  let lessonId = 0;
+  let deviceCount = 0;
+
+  function stateOf(line: TtsLine): LineState {
+    const key = keyOf(line);
+    let state = lines.get(key);
+    if (state === undefined) {
+      state = {
+        line,
+        status: "none",
+        prefetched: false,
+        turnRequested: false,
+        listeners: new Set(),
+      };
+      lines.set(key, state);
+    }
+    return state;
+  }
+
+  function notify(state: LineState) {
+    for (const listener of [...state.listeners]) listener();
+  }
+
+  /** 최근에 쓴 줄을 뒤로(버리는 차례가 오래 쓰지 않은 것부터가 되게). */
+  function touch(state: LineState) {
+    const key = keyOf(state.line);
+    if (lines.get(key) !== state) return;
+    lines.delete(key);
+    lines.set(key, state);
+  }
+
+  function dropLine(key: string, state: LineState) {
+    if (lines.get(key) !== state) return;
+    if (state.inflight !== undefined) {
+      if (state.inflight.mode === "prefetch") activePrefetch -= 1;
+      state.inflight.controller.abort();
+      state.inflight = undefined;
+    }
+    if (state.bytes !== undefined) storedBytes -= state.bytes.byteLength;
+    lines.delete(key);
+  }
+
+  function evict() {
+    if (storedBytes <= TTS_MEMORY_MAX_BYTES) return;
+    for (const [key, state] of [...lines]) {
+      if (storedBytes <= TTS_MEMORY_MAX_BYTES) break;
+      if (state.status === "ready" && state.listeners.size === 0)
+        dropLine(key, state);
+    }
+  }
+
+  function bodyOf(line: TtsLine): TtsRequestBody {
+    return {
+      text: normalizeTtsText(line.text),
+      use: line.use,
+      lang: line.lang,
+      ...(line.teacher === undefined ? {} : { teacher: line.teacher }),
+      rate: line.rate,
+      kind: line.kind,
+      ...(ctx?.sessionId === undefined ? {} : { sessionId: ctx.sessionId }),
+    };
+  }
+
+  function startFetch(state: LineState, mode: "prefetch" | "turn") {
+    const controller = new AbortController();
+    const inflight = { controller, mode };
+    state.inflight = inflight;
+    state.status = "fetching";
+    state.failure = undefined;
+    if (mode === "prefetch") {
+      state.prefetched = true;
+      activePrefetch += 1;
+    } else {
+      state.turnRequested = true;
+    }
+    const startedIn = lessonId;
+    request(bodyOf(state.line), { signal: controller.signal }).then(
+      (fetched) => {
+        // 끊었거나(줄을 지움) 다른 요청이 이어받았으면 버린다(끊은 뒤 늦게 온 소리를 쓰지 않는다)
+        if (state.inflight !== inflight) return;
+        state.inflight = undefined;
+        if (mode === "prefetch") activePrefetch -= 1;
+        if (fetched.ok) {
+          state.status = "ready";
+          state.bytes = fetched.bytes;
+          state.receivedAt = now();
+          storedBytes += fetched.bytes.byteLength;
+          touch(state);
+        } else if (fetched.failure === "aborted") {
+          state.status = "none";
+        } else {
+          state.status = "failed";
+          state.failure = fetched.failure;
+          // '쉬는 중' 답(미리 받기의 답 포함)이면 그 수업이 끝날 때까지 요청하지 않는다
+          if (fetched.failure === "resting" && startedIn === lessonId) {
+            lesson = ttsLessonOnResting(lesson);
+            queue = [];
+          }
+        }
+        notify(state);
+        evict();
+        pump();
+      },
+    );
+  }
+
+  function pump() {
+    const limit = ctx?.settings.prefetchConcurrency ?? 0;
+    while (activePrefetch < limit && queue.length > 0) {
+      if (!ttsLessonRequests(lesson)) {
+        queue = [];
+        return;
+      }
+      const key = queue.shift();
+      const state = key === undefined ? undefined : lines.get(key);
+      if (state === undefined || state.status !== "none" || state.prefetched)
+        continue;
+      startFetch(state, "prefetch");
+    }
+  }
+
+  function nameHit(text: string, koHelp = false): boolean {
+    if (ctx === undefined || lexicon === undefined) return true;
+    return nameGuardHit(text, {
+      memo,
+      lexicon: lexicon.lexicon,
+      people: ctx.people,
+      koHelp,
+    });
+  }
+
+  function beginLesson(next: TtsLessonContext) {
+    lessonId += 1;
+    ctx = next;
+    if (lexicon?.words !== next.knownWords) {
+      lexicon = {
+        words: next.knownWords,
+        lexicon: nameGuardLexiconOf(next.knownWords.split(/\s+/)),
+      };
+    }
+    lesson = TTS_LESSON_START;
+    memo = NAME_GUARD_MEMO_START;
+    queue = [];
+    armed.clear();
+    // 준비된 소리는 문서가 열린 동안 남기고, 나머지(가져오는 중 · 실패 · 셈)는 새 수업에서 처음부터 센다
+    for (const [key, state] of [...lines]) {
+      if (state.status !== "ready") dropLine(key, state);
+    }
+    output.wake();
+  }
+
+  function prefetch(line: TtsLine) {
+    if (ctx === undefined) return;
+    const text = normalizeTtsText(line.text);
+    const hit = line.kind === "made" && nameHit(line.text, line.koHelp);
+    if (!ttsMayPrefetch({ lesson, text, nameHit: hit })) return;
+    const state = stateOf(line);
+    if (state.status !== "none" || state.prefetched) return;
+    const key = keyOf(line);
+    if (!queue.includes(key)) queue.push(key);
+    pump();
+  }
+
+  function whenReady(
+    line: TtsLine,
+    {
+      deadline,
+      signal,
+    }: { deadline: number; signal?: AbortSignal | undefined },
+  ): Promise<TtsReady> {
+    return new Promise<TtsReady>((resolve) => {
+      if (signal?.aborted) {
+        resolve({ ok: false, cancelled: true });
+        return;
+      }
+      const key = keyOf(line);
+      const state = stateOf(line);
+      let finished = false;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const finish = (ready: TtsReady) => {
+        if (finished) return;
+        finished = true;
+        if (timer !== undefined) clearTimeout(timer);
+        state.listeners.delete(step);
+        signal?.removeEventListener("abort", onAbort);
+        resolve(ready);
+      };
+      function step() {
+        if (finished) return;
+        const next = ttsWaitStep(state, { now: now(), deadline });
+        if (next.kind === "play") {
+          touch(state);
+          finish({ ok: true });
+        } else if (next.kind === "fallback") {
+          finish({ ok: false, why: next.why });
+        } else if (next.kind === "request") {
+          if (lesson.stopped !== null) {
+            finish({ ok: false, why: lesson.stopped });
+            return;
+          }
+          startFetch(state, "turn");
+          step();
+        } else {
+          state.listeners.add(step);
+        }
+      }
+      // 끊김: 기다림과 가져오는 중인 요청을 함께 끊고 그 줄을 처음 상태로(다시 듣기에서 새로 받는다)
+      const onAbort = () => {
+        state.listeners.delete(step);
+        if (state.listeners.size === 0 && state.status !== "ready")
+          dropLine(key, state);
+        finish({ ok: false, cancelled: true });
+      };
+      signal?.addEventListener("abort", onAbort, { once: true });
+      timer = setTimeout(step, Math.max(0, deadline - now()));
+      step();
+    });
+  }
+
+  function claim(text: string): TtsClaim | undefined {
+    const key = normalizeTtsText(text);
+    const arm = armed.get(key);
+    if (arm !== undefined) {
+      armed.delete(key);
+      if (arm.path !== "ai") return arm;
+      const state = lines.get(keyOf(arm.line));
+      if (state?.bytes === undefined || ctx === undefined)
+        return { path: "plain" };
+      return {
+        path: "ai",
+        bytes: state.bytes,
+        startTimeoutMs: ctx.settings.startTimeoutMs,
+        calledAt: arm.calledAt,
+        receivedAt: state.receivedAt ?? arm.calledAt,
+        onPath: arm.onPath,
+      };
+    }
+    // 기계가 스스로 부른 줄(감싸개를 거치지 않음): 멈추지 않은 수업에서 깨어 있는 소리 출력으로 같은 글의 준비된 소리를 쓴다
+    if (ctx === undefined || lesson.stopped !== null || !output.isAwake())
+      return undefined;
+    for (const state of lines.values()) {
+      if (
+        state.status === "ready" &&
+        state.bytes !== undefined &&
+        normalizeTtsText(state.line.text) === key
+      ) {
+        touch(state);
+        return {
+          path: "ai",
+          bytes: state.bytes,
+          startTimeoutMs: ctx.settings.startTimeoutMs,
+          receivedAt: state.receivedAt ?? now(),
+        };
+      }
+    }
+    return undefined;
+  }
+
+  return {
+    beginLesson,
+    prefetch,
+    whenReady,
+    peekReady: (line) => lines.get(keyOf(line))?.status === "ready",
+    arm: (text, arm) => {
+      armed.set(normalizeTtsText(text), arm);
+    },
+    disarm: (text, arm) => {
+      const key = normalizeTtsText(text);
+      if (armed.get(key) === arm) armed.delete(key);
+    },
+    claim,
+    wake: () => output.wake(),
+    isAwake: () => output.isAwake(),
+    output,
+    noteChild: (text) => {
+      if (lexicon !== undefined)
+        memo = noteChildText(memo, text, lexicon.lexicon);
+    },
+    noteTeacher: (text) => {
+      if (lexicon !== undefined)
+        memo = noteTeacherText(memo, text, lexicon.lexicon);
+    },
+    nameHit,
+    lesson: () => lesson,
+    afterLine: (result) => {
+      if (ctx === undefined) return;
+      lesson = ttsLessonAfterLine(lesson, result, {
+        unit: ctx.unit,
+        streakMax: ctx.settings.fallbackStreakMax,
+      });
+      if (lesson.stopped !== null) queue = [];
+    },
+    noteDevice: () => {
+      deviceCount += 1;
+    },
+    deviceCalls: () => deviceCount,
+  };
+}
+
+let current: TtsDocument | undefined;
+
+/** 이 문서의 문서 단위 객체(처음 부를 때 만든다). */
+export function ttsDocument(): TtsDocument {
+  current ??= createTtsDocument();
+  return current;
+}
+
+/** 이미 만든 문서 단위 객체(없으면 만들지 않는다 — 문서 단위 잠금 풀기가 쓴다). */
+export function peekTtsDocument(): TtsDocument | undefined {
+  return current;
+}
+
+/**
+ * 회화 틀이 음성 접점 · 감싸개에 넘길 문서 단위 객체: 이 기기에서 AI 음성을 쓸 때만(core/tts/mode ttsOnDevice — tts.mode off 와 non_ios 의
+ * iOS · iPadOS WebKit 판정이면 없음). 없으면 만들지도 않으므로 끔 · iOS 의 음성 접점과 문서 단위 잠금 풀기는 고치기 전과 같다(AC-28h (가)).
+ */
+export function ttsDocumentFor(
+  mode: TtsMode,
+  verdict: Pick<DeviceVerdict, "name">,
+): TtsDocument | undefined {
+  return ttsOnDevice(mode, verdict) ? ttsDocument() : undefined;
+}

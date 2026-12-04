@@ -27,6 +27,7 @@ vi.mock("@/lib/attempt-queue", () => ({
 vi.mock("@/lib/speech/unlock", () => ({
   unlockSpeechInDocument: calls.unlock,
 }));
+vi.mock("client-only", () => ({}));
 
 import { useLessonStart } from "@/app/(child)/[area]/lessons/use-lesson-start";
 import type * as UnlockModule from "@/lib/speech/unlock";
@@ -129,5 +130,72 @@ describe("문서 단위 잠금 풀기(src/lib/speech/unlock.ts — 가짜 접점
         } as never,
       }),
     ).toBe(false);
+  });
+});
+
+describe("문서 단위 잠금 풀기의 소리 출력 깨우기(AI 음성 plan 어긋남 14 · 정본 AC-28g · AC-28h (가))", () => {
+  async function real() {
+    return vi.importActual<typeof UnlockModule>("@/lib/speech/unlock");
+  }
+  const target = () => {
+    const spoken: string[] = [];
+    class FakeUtterance {
+      volume = 1;
+      constructor(readonly text: string) {}
+    }
+    return {
+      spoken,
+      target: {
+        speechSynthesis: { speak: () => spoken.push(" ") },
+        SpeechSynthesisUtterance:
+          FakeUtterance as unknown as typeof SpeechSynthesisUtterance,
+      },
+    };
+  };
+
+  it("AC-28g iOS 밖이고 문서 단위 객체가 이미 있으면 같은 누름 안에서 소리 출력도 깨우고, 기기 음성 풀기는 그대로 한다", async () => {
+    const { unlockSpeechInDocument, wakeTtsOutsideIos } = await real();
+    const wake = vi.fn();
+    const { spoken, target: t } = target();
+    expect(
+      unlockSpeechInDocument(t, () =>
+        wakeTtsOutsideIos({ wake } as never, () => false),
+      ),
+    ).toBe(true);
+    expect(wake).toHaveBeenCalledTimes(1);
+    expect(spoken).toEqual([" "]);
+  });
+
+  it("AC-28h iOS · iPadOS WebKit 이면 문서 단위 객체가 있어도 깨우지 않고, 객체가 없으면 기기를 읽지도 만들지도 않는다", async () => {
+    const { wakeTtsOutsideIos } = await real();
+    const wake = vi.fn();
+    wakeTtsOutsideIos({ wake } as never, () => true);
+    const isIos = vi.fn(() => false);
+    wakeTtsOutsideIos(undefined, isIos);
+    expect(wake).not.toHaveBeenCalled();
+    expect(isIos).not.toHaveBeenCalled();
+  });
+
+  it("AC-28h 기본 연결: tts.mode off 와 iPad 판정에서는 문서 단위 객체를 만들지 않으므로 잠금 풀기가 고치기 전과 같다(소리 출력 0)", async () => {
+    vi.resetModules();
+    const created = vi.fn();
+    vi.stubGlobal("AudioContext", created);
+    const { ttsDocumentFor, peekTtsDocument } =
+      await vi.importActual<typeof import("@/lib/tts/document")>(
+        "@/lib/tts/document",
+      );
+    expect(ttsDocumentFor("off", { name: "macOS Chrome 146" })).toBeUndefined();
+    expect(
+      ttsDocumentFor("non_ios", { name: "iPad Safari 27.0" }),
+    ).toBeUndefined();
+    expect(peekTtsDocument()).toBeUndefined();
+    const { unlockSpeechInDocument } = await real();
+    const { spoken, target: t } = target();
+    expect(unlockSpeechInDocument(t)).toBe(true);
+    expect(spoken).toEqual([" "]);
+    expect(created).not.toHaveBeenCalled();
+    expect(ttsDocumentFor("non_ios", { name: "macOS Chrome 146" })).toBe(
+      peekTtsDocument(),
+    );
   });
 });
