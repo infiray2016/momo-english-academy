@@ -1005,7 +1005,17 @@ export function teacherRoster(): TeachersFile {
           "Hello! I'm Mina. It's nice to meet you. Let's learn English together!",
         color: { room: "#e8e9d9", accent: "#386449" },
         ...teacherAssets("mina"),
-        voice: { pitch: 1.08, prefer: [] },
+        // AI 목소리 묶음(읽어 주기 AI 음성, C227): 시험 설정(tests/fixtures/settings.ts)의 tts.voice_family 와 짝이 맞아야 적재가 선다
+        voice: {
+          pitch: 1.08,
+          prefer: [],
+          ai: {
+            chirp3_hd: {
+              en: "en-US-Chirp3-HD-Sulafat",
+              ko: "ko-KR-Chirp3-HD-Sulafat",
+            },
+          },
+        },
         source: { ...TEACHER_SOURCE },
       },
       {
@@ -1021,7 +1031,16 @@ export function teacherRoster(): TeachersFile {
         greetingEn: "Hey! I'm Leo. I'm happy you're here.",
         color: { room: "#e0e8e8", accent: "#43667b" },
         ...teacherAssets("leo"),
-        voice: { pitch: 0.97, prefer: [] },
+        voice: {
+          pitch: 0.97,
+          prefer: [],
+          ai: {
+            chirp3_hd: {
+              en: "en-US-Chirp3-HD-Puck",
+              ko: "ko-KR-Chirp3-HD-Puck",
+            },
+          },
+        },
         source: { ...TEACHER_SOURCE },
       },
     ],
