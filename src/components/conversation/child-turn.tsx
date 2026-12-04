@@ -22,6 +22,8 @@
 // discard 가 없으면(끔 · 켜지 않은 기기) 지금 그대로다.
 // 화면 · 문구 판정(2026-11-07): 켠 기기의 말하기 단추는 세 상태 글을 겹쳐 너비가 그대로(I-1, SpeakButton steady)이고, 안내 줄은 단추 묶음 바로
 // 아래(단추 쪽 정렬, M-3)이며, 짧은 말 말풍선이나 안내 줄이 나타나면 아이 차례를 움직임 없이 화면 안으로 옮긴다(I-2 — 방향이 바뀌어도).
+// AI 음성(읽어 주기 AI 음성 spec 설계 1 '누른 때 받는 줄', 묶음 마): 틀이 tts 를 넘긴 때만(켠 기기) 힌트 글이 보일 때 그 소리를 미리 받고, 힌트
+// 듣기는 그때 만든 글 표지(이름 자리가 있으면 '호칭 든 글')를 싣고 누른 단추가 소리 시작까지 눌린 표시를 보인다(새 문구 없음). 없으면 지금 그대로다.
 import { Volume2 } from "lucide-react";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { CHILD_SIZE } from "@/components/activities/common";
@@ -59,6 +61,7 @@ import {
   talkEndRuleFor,
 } from "@/core/conversation/listen";
 import type { ChildSaid } from "@/core/conversation/log";
+import { ttsMarkOf } from "@/core/conversation/tts-turn";
 import type { SpeechEvent, SpeechVerdict } from "@/core/speaking/judge";
 import { speechEventOf } from "@/core/speaking/judge";
 import type { DiscardView } from "@/core/speech/discard";
@@ -74,6 +77,7 @@ import type {
   ListenCallbacks,
   ListenHandle,
   RecognizerInfo,
+  SpeakOptions,
   SpeakOutcome,
   SpeechPort,
 } from "@/lib/speech/types";
@@ -84,6 +88,7 @@ import {
 import { cn } from "@/lib/utils";
 import type { HintView } from "@/server/conversation";
 import { chatHintLoadingMinHOf, HintLoadingDots } from "./hint-loading-dots";
+import { TTS_PRESSED_CLASS } from "./tori";
 
 export const CHILD_TURN_TEXT = {
   speak: "말하기",
@@ -370,7 +375,44 @@ export type ChildTurnProps = {
   onHintAutoOpen?: (() => void) | undefined;
   /** 수업 안 한국어로 묻기(그 차례에 받을 때만). 없으면 지금 그대로다. */
   koAsk?: ChildKoAsk | undefined;
+  /** AI 음성 몫(켠 기기에서만 틀이 넘긴다 — 묶음 마). 없으면 지금 그대로다. */
+  tts?: ChildTts | undefined;
 };
+
+/** 아이 차례가 쓰는 AI 음성 몫: 그 읽기의 소리를 미리 받는다(읽기와 같은 글 · 선택 칸 — 줄 열쇠가 같다). */
+export type ChildTts = {
+  prefetch(text: string, options: SpeakOptions): void;
+};
+
+/** 힌트 듣기의 읽기 선택 칸(AI 음성 몫이 있으면 그때 만든 글 표지 — 채우기 전 글에 이름 자리가 있으면 '호칭 든 글'). */
+export function hintSpeakOptionsOf(
+  rawText: string,
+  rate: number,
+  ttsOn: boolean,
+): SpeakOptions {
+  return ttsOn ? { rate, tts: ttsMarkOf({ rawText, kind: "made" }) } : { rate };
+}
+
+/** 힌트 글이 보일 때 그 소리를 미리 받는다(켜지 않은 기기는 그리지 않는다 — 화면 꼴 없음). */
+function HintPrefetch({
+  tts,
+  text,
+  englishName,
+  rate,
+}: {
+  tts: ChildTts;
+  text: string;
+  englishName: string;
+  rate: number;
+}) {
+  useEffect(() => {
+    tts.prefetch(
+      fillName(text, englishName),
+      hintSpeakOptionsOf(text, rate, true),
+    );
+  }, [tts, text, englishName, rate]);
+  return null;
+}
 
 /** 이야기 방식 힌트 단 하나 받기(틀이 서버 액션과 응답 읽기를 감싼다 — 실패도 응답 꼴로 돌려준다). */
 export type ChatHintFetch = (args: {
@@ -519,6 +561,7 @@ export function listenHint({
   rate,
   stopReading,
   onSpoken,
+  options,
 }: {
   speech: SpeechPort | undefined;
   text: string;
@@ -526,11 +569,13 @@ export function listenHint({
   stopReading: () => void;
   /** 그 읽기가 끝난 뒤(끝 · 끊김 · 오류 모두) — 버리는 듣기의 소리 끝 알림(spec 설계 2 '힌트 듣기' 행). */
   onSpoken?: () => void;
+  /** AI 음성을 켠 기기의 읽기 선택 칸(표지 · 시작 알림). 없으면 { rate } 그대로. */
+  options?: SpeakOptions;
 }): void {
   if (!speech) return;
   stopReading();
   speech.unlockFromGesture();
-  const spoken = speech.speak(text, { rate });
+  const spoken = speech.speak(text, options ?? { rate });
   if (onSpoken) void spoken.then(onSpoken, onSpoken);
 }
 
@@ -677,6 +722,8 @@ export function ChildTurn(props: ChildTurnProps) {
     onSend,
   } = props;
   const [pressed, setPressed] = useState(0);
+  /** AI 음성: 누른 힌트 듣기 단추의 글(소리 시작까지 눌린 표시 — 켜지 않은 기기는 늘 없음). */
+  const [hintPressed, setHintPressed] = useState<string | null>(null);
   const [revealed, setRevealed] = useState<Record<number, string>>({});
   const [listening, setListening] = useState(false);
   /** 이 듣기에서 소리가 들어왔는가(U4-2). */
@@ -1168,35 +1215,68 @@ export function ChildTurn(props: ChildTurnProps) {
     ? !chatHintCanPressOf(chatTiers)
     : opened >= hints.length;
   /** 힌트 문장 듣기 단추(두 꼴이 같이 쓴다 — 누름 처리의 첫 줄에서 조용함 입력). */
-  const hintListenButton = (text: string) => (
-    <button
-      type="button"
-      data-hint-listen=""
-      aria-label={CHILD_TURN_TEXT.listenHint}
-      // 듣는 동안은 끈다(누르면 듣기가 안내 없이 끝남 — 7절 말하기 버튼 행(분석 A2 · N3)). 한국어 질문 처리 중(보냄 · 기다림 · 표현 답의 쉼)도
-      // 끈다 — 누르면 읽기 줄이 걸어 둔 표현을 지운다(코드 검토 rev-b5a I-2)
-      disabled={listening || koBusy}
-      onClick={() => {
-        props.onInput?.("hint_listen");
-        listenHint({
-          speech,
-          text: fillName(text, props.englishName),
-          rate: props.rate,
-          // 선생님이 읽는 중이면 읽기 줄을 멈춘다(검토 A I-1)
-          stopReading: props.onHintListen,
-          // 버리는 듣기: 힌트 읽기가 끝나면 소리 끝(spec 설계 2 '힌트 듣기' 행)
-          ...(props.discard ? { onSpoken: props.discard.soundEnd } : {}),
-        });
-      }}
-      className={cn(
-        FOCUS_RING,
-        CHILD_SIZE.target,
-        "inline-flex items-center justify-center rounded-full border-2 border-ink bg-paper",
-      )}
-    >
-      <Volume2 aria-hidden className="size-6" />
-    </button>
-  );
+  const hintListenButton = (text: string) => {
+    const tts = props.tts;
+    const pressedHere = hintPressed === text;
+    return (
+      <button
+        type="button"
+        data-hint-listen=""
+        aria-label={CHILD_TURN_TEXT.listenHint}
+        {...(pressedHere ? { "data-tts-pressed": "", "aria-busy": true } : {})}
+        // 듣는 동안은 끈다(누르면 듣기가 안내 없이 끝남 — 7절 말하기 버튼 행(분석 A2 · N3)). 한국어 질문 처리 중(보냄 · 기다림 · 표현 답의 쉼)도
+        // 끈다 — 누르면 읽기 줄이 걸어 둔 표현을 지운다(코드 검토 rev-b5a I-2)
+        disabled={listening || koBusy}
+        onClick={() => {
+          props.onInput?.("hint_listen");
+          // AI 음성: 누른 단추가 소리 시작까지 눌린 표시(끝 · 끊김 · 오류에서도 거둔다)
+          if (tts) setHintPressed(text);
+          const settle = () =>
+            setHintPressed((now) => (now === text ? null : now));
+          listenHint({
+            speech,
+            text: fillName(text, props.englishName),
+            rate: props.rate,
+            // 선생님이 읽는 중이면 읽기 줄을 멈춘다(검토 A I-1)
+            stopReading: props.onHintListen,
+            // 버리는 듣기: 힌트 읽기가 끝나면 소리 끝(spec 설계 2 '힌트 듣기' 행). AI 음성은 눌린 표시도 거둔다
+            ...(props.discard || tts
+              ? {
+                  onSpoken: () => {
+                    props.discard?.soundEnd();
+                    if (tts) settle();
+                  },
+                }
+              : {}),
+            ...(tts
+              ? {
+                  options: {
+                    ...hintSpeakOptionsOf(text, props.rate, true),
+                    onStart: settle,
+                  },
+                }
+              : {}),
+          });
+        }}
+        className={cn(
+          FOCUS_RING,
+          CHILD_SIZE.target,
+          "inline-flex items-center justify-center rounded-full border-2 border-ink bg-paper",
+          pressedHere && TTS_PRESSED_CLASS,
+        )}
+      >
+        <Volume2 aria-hidden className="size-6" />
+        {tts ? (
+          <HintPrefetch
+            tts={tts}
+            text={text}
+            englishName={props.englishName}
+            rate={props.rate}
+          />
+        ) : null}
+      </button>
+    );
+  };
   /** 이야기 방식 힌트 단(응답의 단 목록으로 — 받는 중 점 셋 · 실패 한 줄과 다시 받기, spec 설계 7). */
   const chatTierList =
     chatHint && chatTiers.slots.length > 0 ? (

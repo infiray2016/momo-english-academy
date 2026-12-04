@@ -8,6 +8,8 @@
 // 회화는 새 꼴 카드 세션만 연다(회화 plan 정한 것 1 · 2 — 묶음 12 가 옛 갈래를 지움): 화면 자료(loadTalkLessonView)와 틀(TalkLessonFrame).
 // 옛 꼴 카드 세션은 자료 읽기가 끝맺음 없이 중단으로 닫고 undefined 를 돌려주어 갈 곳(수업 목록)으로 간다. 자료 읽기가 던지면(DB · 시드 결함)
 // 오류 이름을 남기고 오류 쪽으로 간다(묶음 11 재검토 N-5 — 소리 없이 삼키지 않는다).
+// AI 음성(읽어 주기 AI 음성 plan 접점 사 · 어긋남 10, 묶음 마): 회화 틀에 세션 쪽 AI 음성 자료(server/tts/config loadTalkTtsView)를 따로 넘긴다.
+// tts.mode off 이면 null 이라 틀이 고치기 전과 같다. 키가 없으면 자료 읽기처럼 오류 이름을 남기고 던진다.
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { TalkLessonFrame } from "@/components/conversation/talk-frame";
@@ -25,6 +27,7 @@ import {
 } from "@/server/conversation";
 import { readHouseholdProfile } from "@/server/profile";
 import { loadSessionView, readSessionPlace } from "@/server/session";
+import { loadTalkTtsView, type TalkTtsView } from "@/server/tts/config";
 import { SessionFrame } from "./session-frame";
 
 export default async function SessionPage(props: PageProps<"/session/[id]">) {
@@ -32,18 +35,20 @@ export default async function SessionPage(props: PageProps<"/session/[id]">) {
   await requireAccess();
   const { id } = await props.params;
   await connection();
-  if (!(await readHouseholdProfile())) redirect("/first-run");
+  const profile = await readHouseholdProfile();
+  if (!profile) redirect("/first-run");
   const area = await readTalkSessionArea({ sessionId: id });
   if (area?.area === "talk") {
     const talk = area.open ? await talkViewOf(id) : undefined;
     if (!talk) go(sessionDestinationOf(id, { area: "talk", completed: false }));
+    const tts = await talkTtsOf(profile.englishName);
     return (
       <TeacherLayerHost
         key={id}
         teacher={talk.teacher}
         settings={talk.teacherSettings}
       >
-        <TalkLessonFrame key={talk.version} view={talk} />
+        <TalkLessonFrame key={talk.version} view={talk} tts={tts} />
       </TeacherLayerHost>
     );
   }
@@ -66,6 +71,18 @@ async function talkViewOf(
   } catch (error) {
     console.error(
       `회화 화면 자료 읽기 실패(${error instanceof Error ? error.name : "Error"})`,
+    );
+    throw error;
+  }
+}
+
+/** 회화 틀의 AI 음성 자료(tts.mode off 이면 null). 던지면 오류 이름만 남기고 다시 던진다(글 · 이름은 남기지 않는다). */
+async function talkTtsOf(englishName: string): Promise<TalkTtsView | null> {
+  try {
+    return await loadTalkTtsView({ englishName });
+  } catch (error) {
+    console.error(
+      `회화 AI 음성 자료 읽기 실패(${error instanceof Error ? error.name : "Error"})`,
     );
     throw error;
   }

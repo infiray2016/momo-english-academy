@@ -14,6 +14,10 @@
 // 글 없는 듣기 단추(따라 할 말 하나 · 선택지 ①②)로 그 줄만 다시 읽는다. 1단계 선택지 둘 사이에는 'Or'. 말풍선을 누르면 지금 턴을 소리 줄까지
 // 다시 읽는다. 보낸 뒤 talk.wait_line_seconds 안에 첫 문장이 없으면 맞장구 한 줄을 선생님 목소리로 읽고(useWaitLine — 읽기 줄에 먼저 넣으니
 // 첫 문장은 그 뒤), 맞장구는 말풍선 글 · 기록에 넣지 않는다. 읽기 줄은 줄마다 무엇을 읽었는지(w)를 받아 감시가 끝낸 발화를 알린다(onSpoken).
+// AI 음성(읽어 주기 AI 음성 plan 정한 것 12 · 14 · '이야기 방식과 만나는 자리' 4 · 5, 묶음 마): 회화 틀이 tts 몫을 넘긴 때만(켠 기기) 읽기 줄이
+// 항목마다 갈래 · '호칭 든 글' 표지를 읽기 선택 칸 tts 로 싣고, 넣을 때 미리 받기(그때 만든 글은 곧바로, 고정 글은 tts.prefetch_lines 줄 앞까지)를
+// 걸며, 맞장구를 소리를 기다리는 줄 머리 앞에 끼운다(cutIn). 말풍선은 글이 온 뒤에도 첫 소리까지 점 셋을 글 끝에 둔다(soundWait). tts 몫이
+// 없으면(끔 · iOS · 켜지 않은 기기) 읽기 선택 칸과 차례가 고치기 전과 같다(AC-28n).
 import { Volume2 } from "lucide-react";
 import Image from "next/image";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -28,12 +32,20 @@ import { fillName } from "@/core/ai/mask";
 import type { PictureInfo } from "@/core/answer/display";
 import type { ClientSpeakEntry } from "@/core/conversation/client-listen";
 import {
+  ttsItemMarkOf,
+  ttsPrefetchIndicesOf,
+} from "@/core/conversation/tts-turn";
+import {
   createSleeper,
   pauseLeftMs,
   speakHeardOutcomeOf,
 } from "@/core/speech/pace";
 import { TEACHER_TEXT } from "@/core/teacher/name";
-import type { SpeakOutcome, SpeechPort } from "@/lib/speech/types";
+import type {
+  SpeakOptions,
+  SpeakOutcome,
+  SpeechPort,
+} from "@/lib/speech/types";
 import { cn } from "@/lib/utils";
 
 /** 이름 자리 없는 말풍선 글(이름 자리 글은 TEACHER_TEXT). */
@@ -220,6 +232,27 @@ export function ToriWaiting({
         </p>
       ) : null}
     </div>
+  );
+}
+
+/**
+ * AI 음성을 켠 기기에서 누른 듣기 단추가 소리 시작까지 보이는 눌린 표시(spec 설계 1 '누른 때 받는 줄' — 새 문구 없음, 화면 꼴 값). 힌트 듣기 ·
+ * 따라 말하기의 듣기 · '인사 듣기'가 같이 쓴다. 표지 data-tts-pressed 와 aria-busy 를 함께 둔다.
+ */
+export const TTS_PRESSED_CLASS = "translate-y-0.5 ring-4 ring-ink/30";
+
+/** 글이 온 뒤 첫 소리를 기다리는 점 셋(말풍선 글 끝 — spec 설계 2 '말풍선'. 글은 없고 '생각하고 있어요' 줄도 띄우지 않는다). */
+function SoundWaitDots() {
+  return (
+    <span data-tori-sound-wait="" aria-hidden className="flex gap-3 py-2">
+      {DOTS.map((i) => (
+        <span
+          key={i}
+          className="size-4 rounded-full bg-ink motion-safe:animate-bounce"
+          style={{ animationDelay: `${i * DOT_DELAY_MS}ms` }}
+        />
+      ))}
+    </span>
   );
 }
 
@@ -596,6 +629,7 @@ export function LessonToriBubble({
   onAllTyped,
   answerTip,
   onAnswerTipShown,
+  soundWait = false,
 }: {
   content: LessonBubbleContent;
   level: number;
@@ -630,6 +664,11 @@ export function LessonToriBubble({
   onAllTyped?: (done: boolean) => void;
   answerTip?: boolean;
   onAnswerTipShown?: () => void;
+  /**
+   * AI 음성을 켠 기기에서 글은 왔고 그 차례의 첫 소리가 아직이다(talk-frame 첫 소리 기다림 칸). 참이면 점 셋을 말풍선 글 끝에 둔다. 없으면 지금
+   * 그대로다.
+   */
+  soundWait?: boolean;
 }) {
   const english = lessonShownEnglishOf(content);
   const ko = lessonShownKoOf(content);
@@ -737,6 +776,7 @@ export function LessonToriBubble({
                 </span>
               ))}
             </span>
+            {soundWait ? <SoundWaitDots /> : null}
           </button>
         )}
         {sounds.length > 0 || ko.length > 0 ? (
@@ -865,9 +905,54 @@ export function LessonToriBubble({
 }
 
 /**
+ * 읽기 줄의 AI 음성 몫(회화 틀이 켠 기기에서만 넘긴다 — 읽어 주기 AI 음성 plan 정한 것 12 · '이야기 방식과 만나는 자리' 4 · 5). 미리 받기와
+ * 붙잡기는 읽기와 같은 글(이름 자리를 채운 글) · 같은 선택 칸으로 부르므로 줄 열쇠가 같다.
+ */
+export type SpeakQueueTts = {
+  /** tts.prefetch_lines. */
+  prefetchLines: number;
+  /** tts.fetch_timeout_ms(맞장구를 끼운 줄 머리의 기다림 상한을 그 문장이 줄 머리에 온 때부터 잰다). */
+  fetchTimeoutMs: number;
+  /** 그 읽기의 소리를 미리 받는다(문서 단위 객체 — 이름 확인 · 멈춘 수업은 객체가 거른다). */
+  prefetch(text: string, options: SpeakOptions): void;
+  /** 감싸개가 소리를 기다리는 읽기가 있는가. */
+  isFetching(): boolean;
+  /** 그 읽기의 소리가 deadline 까지 준비되면 참(기다리는 동안 그 줄 요청을 붙잡는다 — 끊긴 감싸개 기다림이 요청을 버리지 않게). */
+  hold(
+    text: string,
+    options: SpeakOptions,
+    deadline: number,
+    signal: AbortSignal,
+  ): Promise<boolean>;
+  /** 한 항목의 소리가 시작한 때(모든 항목 — 틀의 첫 소리 기다림을 끈다). */
+  onSound(item: SpeakItem): void;
+};
+
+/** 줄 머리에서 소리를 기다리는 읽기(맞장구 끼우기의 재료). */
+type SpeakHead = {
+  item: SpeakItem;
+  text: string;
+  options: SpeakOptions;
+  /** 그 항목이 줄 머리에 온 때(읽기를 부른 때, performance.now). */
+  at: number;
+};
+
+/** 맞장구를 끼운 상태: 줄 머리 문장을 다시 넣었고(head) 맞장구(wait)를 먼저 읽는다. */
+type SpeakCut = {
+  head: SpeakItem;
+  wait: SpeakItem;
+  controller: AbortController;
+  /** 줄 머리의 첫 기다림(끊긴 것)을 받았다. */
+  headCut: boolean;
+  /** 맞장구가 소리를 기다리는 동안 줄 머리 소리가 먼저 준비돼 맞장구를 버린다. */
+  dropWait: boolean;
+};
+
+/**
  * 읽어 주기 줄(문장마다 차례대로 — 한 번에 하나, plan 위험 3). 빠르기는 단계 구간의 speech.rate.<구간>, 앞 문장이 끝난 뒤
  * speech.sentence_pause_ms 만큼 쉬고 다음 문장을 읽는다(C125 — 쉼은 앞 문장이 끝난 때부터 재므로 늦게 온 문장은 덜 기다린다).
  * 줄을 비우면 읽기와 쉼을 멈춘다. speaking 은 줄에 남은 글이 있거나 읽는 중 · 쉬는 중이면 참.
+ * tts 가 있으면(AI 음성을 켠 기기) 항목마다 표지를 싣고 미리 받으며, cutIn 으로 맞장구를 소리를 기다리는 줄 머리 앞에 끼운다. 없으면 지금 그대로다.
  */
 export function useSpeakQueue(
   speech: SpeechPort | undefined,
@@ -877,6 +962,7 @@ export function useSpeakQueue(
     englishName,
     onSpoken,
     onStarted,
+    tts,
   }: {
     rate: number;
     pauseMs: number;
@@ -885,6 +971,8 @@ export function useSpeakQueue(
     onSpoken?: (item: SpeakItem, outcome: SpeakOutcome) => void;
     /** 한 항목의 소리가 시작한 때(음성 접점의 시작 알림 — 한국어 도움 답이 아이 차례를 여는 때, 정한 것 11). 없으면 부르지 않는다. */
     onStarted?: (item: SpeakItem) => void;
+    /** AI 음성 몫(켠 기기에서만). 없으면 지금 그대로. */
+    tts?: SpeakQueueTts | undefined;
   },
 ) {
   const queue = useRef<SpeakItem[]>([]);
@@ -892,6 +980,8 @@ export function useSpeakQueue(
   spoken.current = onSpoken;
   const startedRef = useRef(onStarted);
   startedRef.current = onStarted;
+  const ttsRef = useRef(tts);
+  ttsRef.current = tts;
   const generation = useRef(0);
   /** 늘 지금 음성 접점으로 읽는다(처리기가 보낸 때의 함수를 쥐고 있어도 — 재검토 N-1). */
   const port = useRef(speech);
@@ -904,6 +994,33 @@ export function useSpeakQueue(
   const [sleeper] = useState(createSleeper);
   /** 이 줄에서 앞 문장이 끝난 때(performance.now — 끝나지 않았거나 끊겼으면 없음). */
   const endedAt = useRef<number | undefined>(undefined);
+  /** 지금 읽는 항목(AI 음성 몫이 있을 때만 — 맞장구 끼우기). */
+  const head = useRef<SpeakHead | undefined>(undefined);
+  const cut = useRef<SpeakCut | undefined>(undefined);
+
+  /** 항목의 읽기 선택 칸(AI 음성 몫이 있으면 표지를 싣는다 — 미리 받기와 읽기가 같은 값을 쓴다). */
+  const optionsOf = useCallback(
+    (item: SpeakItem): SpeakOptions =>
+      ttsRef.current ? { rate, tts: ttsItemMarkOf(item) } : { rate },
+    [rate],
+  );
+
+  /** 아직 읽지 않은 항목 가운데 지금 미리 받을 것(그때 만든 글은 모두, 고정 글은 tts.prefetch_lines 줄 앞까지). */
+  const prefetchAhead = useCallback(() => {
+    const t = ttsRef.current;
+    if (!t) return;
+    const waiting = queue.current;
+    const marks = waiting.map((item) => ttsItemMarkOf(item));
+    for (const i of ttsPrefetchIndicesOf(marks, t.prefetchLines)) {
+      const item = waiting[i];
+      if (item) t.prefetch(fillName(item.text, englishName), optionsOf(item));
+    }
+  }, [englishName, optionsOf]);
+
+  const endCut = useCallback(() => {
+    cut.current?.controller.abort();
+    cut.current = undefined;
+  }, []);
 
   const pump = useCallback(async () => {
     if (running.current || !port.current) return;
@@ -912,6 +1029,7 @@ export function useSpeakQueue(
     const mine = generation.current;
     while (queue.current.length > 0 && mine === generation.current) {
       const item = queue.current.shift() as SpeakItem;
+      prefetchAhead();
       const wait = Math.max(
         pauseLeftMs({
           endedAt: endedAt.current,
@@ -923,13 +1041,43 @@ export function useSpeakQueue(
       if (!(await sleeper.sleep(wait)) || mine !== generation.current) return;
       const current = port.current;
       if (!current) break;
-      const outcome = await current.speak(fillName(item.text, englishName), {
-        rate,
-        // 시작 알림은 듣는 쪽이 있을 때만 건다(한국어로 묻지 않는 수업의 읽기는 지금 그대로)
-        ...(item.ko !== undefined && startedRef.current
-          ? { onStart: () => startedRef.current?.(item) }
-          : {}),
-      });
+      const text = fillName(item.text, englishName);
+      const t = ttsRef.current;
+      let options: SpeakOptions;
+      if (t) {
+        // AI 음성: 모든 항목의 시작 알림을 틀에 알린다(첫 소리 기다림) — 한국어 도움 답은 지금처럼 그 걸이도 부른다
+        options = {
+          ...optionsOf(item),
+          onStart: () => {
+            ttsRef.current?.onSound(item);
+            if (item.ko !== undefined) startedRef.current?.(item);
+          },
+        };
+        head.current = { item, text, options, at: performance.now() };
+      } else {
+        options = {
+          rate,
+          // 시작 알림은 듣는 쪽이 있을 때만 건다(한국어로 묻지 않는 수업의 읽기는 지금 그대로)
+          ...(item.ko !== undefined && startedRef.current
+            ? { onStart: () => startedRef.current?.(item) }
+            : {}),
+        };
+      }
+      const outcome = await current.speak(text, options);
+      head.current = undefined;
+      const c = cut.current;
+      if (c && item === c.head && !c.headCut) {
+        // 맞장구를 앞에 끼우려고 끊은 줄 머리의 첫 기다림: 다시 넣었으니 알리지 않는다
+        c.headCut = true;
+        endedAt.current = undefined;
+        continue;
+      }
+      if (c && item === c.wait && c.dropWait && outcome.kind === "cancelled") {
+        // 줄 머리 소리가 먼저 준비돼 버린 맞장구(소리가 나지 않았다): 알리지 않는다
+        endedAt.current = undefined;
+        continue;
+      }
+      if (c && item === c.head) endCut();
       endedAt.current =
         outcome.kind === "ended" ? performance.now() : undefined;
       spoken.current?.(item, outcome);
@@ -937,7 +1085,7 @@ export function useSpeakQueue(
     if (mine !== generation.current) return;
     running.current = false;
     setSpeaking(false);
-  }, [rate, pauseMs, englishName, sleeper]);
+  }, [rate, pauseMs, englishName, sleeper, optionsOf, prefetchAhead, endCut]);
 
   const enqueue = useCallback(
     (texts: readonly (string | SpeakItem)[]) => {
@@ -949,19 +1097,21 @@ export function useSpeakQueue(
           )
           .filter((t) => t.text.trim() !== ""),
       );
+      prefetchAhead();
       void pump();
     },
-    [pump],
+    [pump, prefetchAhead],
   );
   const cancel = useCallback(() => {
     generation.current += 1;
     queue.current = [];
     running.current = false;
     endedAt.current = undefined;
+    endCut();
     sleeper.cancel();
     setSpeaking(false);
     port.current?.cancelSpeaking();
-  }, [sleeper]);
+  }, [sleeper, endCut]);
   const replay = useCallback(
     (texts: readonly (string | SpeakItem)[]) => {
       cancel();
@@ -969,12 +1119,47 @@ export function useSpeakQueue(
     },
     [cancel, enqueue],
   );
+  /**
+   * 맞장구를 줄 머리 앞에 끼운다(AI 음성 plan 정한 것 12): 줄 머리 문장이 소리를 기다리는 중이면 그 기다림을 끊고 맞장구 → 그 문장 차례로 다시
+   * 넣는다. 그 문장의 요청은 붙잡아 두고(hold — 줄 머리에 온 때 + tts.fetch_timeout_ms 까지), 맞장구가 소리를 기다리는 동안 그 문장 소리가 먼저
+   * 준비되면 맞장구를 버린다. 끼우지 못하면(AI 음성 몫 없음 · 기다리는 중 아님 · 이미 끼움) 거짓.
+   */
+  const cutIn = useCallback((wait: SpeakItem): boolean => {
+    const t = ttsRef.current;
+    const h = head.current;
+    if (!t || !h || !running.current || cut.current || !t.isFetching())
+      return false;
+    const controller = new AbortController();
+    const c: SpeakCut = {
+      head: h.item,
+      wait,
+      controller,
+      headCut: false,
+      dropWait: false,
+    };
+    cut.current = c;
+    void t
+      .hold(h.text, h.options, h.at + t.fetchTimeoutMs, controller.signal)
+      .then((ready) => {
+        if (!ready || cut.current !== c || !c.headCut) return;
+        if (head.current?.item === c.wait && ttsRef.current?.isFetching()) {
+          c.dropWait = true;
+          port.current?.cancelSpeaking();
+        }
+      });
+    queue.current.unshift(wait, h.item);
+    // 감싸개의 기다림을 끊는다(그 읽기는 { cancelled, fetching } 로 끝나고 위 차례대로 다시 읽힌다)
+    port.current?.cancelSpeaking();
+    return true;
+  }, []);
   useEffect(() => {
     disposed.current = false;
     return () => {
       disposed.current = true;
       generation.current += 1;
       queue.current = [];
+      cut.current?.controller.abort();
+      cut.current = undefined;
       sleeper.cancel();
     };
   }, [sleeper]);
@@ -986,5 +1171,5 @@ export function useSpeakQueue(
     () => running.current || queue.current.length > 0,
     [],
   );
-  return { enqueue, cancel, replay, speaking, isSpeaking };
+  return { enqueue, cancel, replay, speaking, isSpeaking, cutIn };
 }

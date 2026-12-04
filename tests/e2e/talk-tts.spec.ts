@@ -1,0 +1,269 @@
+// 회화 수업의 AI 음성(읽어 주기 AI 음성 켜는 판 1 — plan 정한 것 9 · 증명 AC-28a · AC-28e · AC-28h (가) · AC-28k · AC-28m · AC-28n · AC-28s,
+// 묶음 마). 가짜 합성 끝점(page.route)과 가짜 소리 출력(installFakeAudio 초기 스크립트)으로 돈다 — 실제 Google · 서버 합성 끝점은 부르지 않는다.
+// 수업은 talk-chat.spec 과 같은 3단계 단원 1 견본을 이야기 방식(프리뷰 기본, C253)으로 연다. 켜는 시험은 tts.mode non_ios 를 시험 동안만 두고
+// 사용자 에이전트를 데스크톱으로 바꾼다(e2e 기본 기기는 iPad 꼴 — 그대로면 iOS 판정이라 켜지지 않는다, 그것이 AC-28h (가) 시험이다).
+// 이 Mac 은 e2e DB 가 뜨지 않아 CI 에서 돈다(로컬에서 돌려 보지 않은 시험 — 묶음 마 보고에 기대값이 서는 코드 경로를 적음).
+import type { Page } from "@playwright/test";
+import { type FakeRule, messageBody } from "../fixtures/ai/fake-anthropic";
+import { closeE2eDb, resetHousehold, withHouseholdSetting } from "./db";
+import { pushFakeAi, resetFakeAi } from "./fake-ai";
+import { expect, speechPage, test } from "./fixtures";
+import {
+  insertTalkLesson,
+  openTalkSession,
+  saidRun,
+  skipStartPrep,
+  speechRecord,
+  TALK_MODEL_LOW,
+  talkHousehold,
+  talkLessonCard,
+  talkScript,
+} from "./talk";
+import {
+  cacheStorageNames,
+  DESKTOP_USER_AGENT,
+  fakeAudioRecord,
+  installTts,
+  TTS_MODE_KEY,
+  type TtsAnswer,
+  type TtsRequestSeen,
+} from "./tts";
+
+const T = { start: "시작!", micOk: "알겠어요" } as const;
+const LONG = 240_000;
+const STREAM_END_MS = 30_000;
+const LEVEL = 3;
+const LEAD_MODE_KEY = "talk.lead_mode";
+/** 이야기 방식 대화 호출을 가르는 글(talk-chat.spec CHAT_MARK 와 같은 글). */
+const CHAT_MARK = "Output JSON only, with the fields in this order.";
+/** 첫 문장 소리를 늦출 때의 늦춤(ms, 시험 값 — tts.fetch_timeout_ms 2500 안이라 AI 음성으로 읽힌다, 점 셋이 보일 틈). */
+const FIRST_SOUND_DELAY_MS = 1500;
+
+/** 화면에 보이는 문장(문장 하나씩 단언 — talk-chat.spec SHOWN 과 같은 꼴). */
+const SHOWN = {
+  opening: ["Hi Momo!", "I went to the lake today."],
+  friend: ["You play with Jimin!", "That is fun."],
+} as const;
+
+test.beforeEach(async () => {
+  await resetHousehold();
+  await resetFakeAi();
+});
+test.afterEach(resetFakeAi);
+test.afterAll(closeE2eDb);
+
+/** 이야기 방식 대화 호출 응답(talk-chat.spec chatReply 와 같은 꼴). */
+function chatReply(say: string, sayKo = ""): FakeRule {
+  return {
+    when: { bodyIncludes: CHAT_MARK },
+    reply: {
+      kind: "stream",
+      body: messageBody({
+        model: TALK_MODEL_LOW,
+        json: { listen_sentence: "", say, say_ko: sayKo, wrap_up: false },
+      }),
+      chunks: 4,
+    },
+    times: 1,
+  };
+}
+
+const bubble = (page: Page) => page.locator("[data-tori-bubble]");
+
+async function expectLines(page: Page, lines: readonly string[]) {
+  for (const line of lines)
+    await expect(bubble(page)).toContainText(line, { timeout: STREAM_END_MS });
+}
+
+async function untilChildTurn(page: Page) {
+  await expect(page.locator("[data-child-turn]")).toBeVisible({
+    timeout: STREAM_END_MS,
+  });
+  await expect(
+    page.locator("[data-talk-panel][data-talk-reading]"),
+  ).toHaveCount(0, { timeout: STREAM_END_MS });
+}
+
+/** 이야기 방식 수업을 열어 '시작!' · 마이크 안내까지(설정 tts.mode 는 부르는 쪽이 그 동안 둔다). */
+async function openChatLesson(page: Page, sessionId: string): Promise<void> {
+  await withHouseholdSetting(LEAD_MODE_KEY, "chat", async () => {
+    await page.goto(`/session/${sessionId}`);
+    await expect(page.locator("[data-talk-start]")).toBeVisible();
+  });
+  await page.getByRole("button", { name: T.start }).click();
+  await expect(page.locator("[data-mic-notice]")).toBeVisible();
+  await page.getByRole("button", { name: T.micOk }).click();
+}
+
+async function chatLessonSession(
+  teacherKey: string | null = "mina",
+): Promise<string> {
+  const profileId = await talkHousehold(LEVEL, { teacherKey });
+  await skipStartPrep(profileId, LEVEL);
+  const row = await insertTalkLesson({
+    level: LEVEL,
+    lesson: talkLessonCard(LEVEL),
+  });
+  return openTalkSession(profileId, row);
+}
+
+const requestTexts = (seen: readonly TtsRequestSeen[]) =>
+  seen.map((r) => r.text);
+
+test.describe("회화 AI 음성 — 켬(iOS 밖 기기, 이야기 방식)", () => {
+  test.use({ userAgent: DESKTOP_USER_AGENT });
+
+  test("AC-28a · AC-28e · AC-28k · AC-28m · AC-28s 선생님 문장마다 선생님 영어 소리 요청(고른 선생님 키 · 화면 글과 같은 글)이 나가 AI 음성으로 읽히고, 아이가 말한 친구 이름이 든 문장은 요청 없이 기기 음성 · 다음 문장은 다시 AI 음성", async ({
+    context,
+  }) => {
+    test.setTimeout(LONG);
+    const sessionId = await chatLessonSession();
+    const page = await speechPage(
+      context,
+      talkScript([saidRun("I play with jimin"), saidRun("Yes")]),
+    );
+    const seen = await installTts(page);
+    await pushFakeAi([
+      chatReply(SHOWN.opening.join(" "), "안녕 모모! 나는 오늘 호수에 갔어."),
+      chatReply(SHOWN.friend.join(" "), "지민이랑 노는구나! 재밌겠다."),
+    ]);
+    await withHouseholdSetting(TTS_MODE_KEY, "non_ios", async () => {
+      await openChatLesson(page, sessionId);
+      // 수업 첫 말(입구 start — 그때 만든 글): 문장마다 요청 하나, 글은 화면 글과 글자까지 같다
+      await expectLines(page, SHOWN.opening);
+      await untilChildTurn(page);
+      for (const line of SHOWN.opening) {
+        const asked = seen.filter((r) => r.text === line);
+        expect(asked.length).toBeGreaterThanOrEqual(1);
+        expect(asked.length).toBeLessThanOrEqual(2);
+        for (const r of asked) {
+          expect(r.use).toBe("teacher_en");
+          expect(r.teacher).toBe("mina");
+          expect(["made", "named"]).toContain(r.kind);
+          expect(r.sessionId).toBe(sessionId);
+        }
+      }
+      // AI 음성으로 읽혔다: 소리 출력이 돌았고 기기 음성은 그 문장을 읽지 않았다
+      const audio = await fakeAudioRecord(page);
+      expect(audio.contexts).toBeGreaterThanOrEqual(1);
+      expect(audio.sounded).toBeGreaterThanOrEqual(SHOWN.opening.length);
+      const spokenBefore = (await speechRecord(page)).spoken;
+      for (const line of SHOWN.opening)
+        expect(spokenBefore).not.toContain(line);
+
+      // 아이가 'I play with jimin' → 선생님 'You play with Jimin! That is fun.': 친구 이름 문장은 요청 0 · 기기 음성, 다음 문장은 요청이 나간다
+      await page.locator("[data-child-turn] [data-speak]").click();
+      await expectLines(page, SHOWN.friend);
+      await untilChildTurn(page);
+      expect(requestTexts(seen).some((t) => /jimin/i.test(t))).toBe(false);
+      expect((await speechRecord(page)).spoken).toContain(SHOWN.friend[0]);
+      expect(requestTexts(seen)).toContain(SHOWN.friend[1]);
+
+      // 받은 소리를 기기 저장소에 두지 않는다
+      expect(await cacheStorageNames(page)).toEqual([]);
+    });
+  });
+
+  test("AC-28e 글이 온 뒤에도 그 차례의 첫 소리까지 말풍선 글 끝의 점 셋이 남고, 소리가 시작하면 사라진다('생각하고 있어요' 줄 없음)", async ({
+    context,
+  }) => {
+    test.setTimeout(LONG);
+    const sessionId = await chatLessonSession();
+    const page = await speechPage(context, talkScript([saidRun("Yes")]));
+    // 수업 첫 문장의 소리만 늦게 답한다(가져오는 중 — 기다림 상한 안)
+    const answer = (r: TtsRequestSeen): TtsAnswer =>
+      r.text === SHOWN.opening[0]
+        ? { kind: "audio", delayMs: FIRST_SOUND_DELAY_MS }
+        : { kind: "audio" };
+    await installTts(page, { answer });
+    await pushFakeAi([chatReply(SHOWN.opening.join(" "))]);
+    await withHouseholdSetting(TTS_MODE_KEY, "non_ios", async () => {
+      await openChatLesson(page, sessionId);
+      await expect(bubble(page)).toContainText(SHOWN.opening[0], {
+        timeout: STREAM_END_MS,
+      });
+      const dots = bubble(page).locator("[data-tori-sound-wait]");
+      await expect(dots).toBeVisible();
+      await expect(page.locator("[data-wait-line]")).toHaveCount(0);
+      await expect(dots).toHaveCount(0, { timeout: STREAM_END_MS });
+      await untilChildTurn(page);
+    });
+  });
+});
+
+test.describe("회화 AI 음성 — '선생님을 골라요'의 인사 듣기(켬)", () => {
+  test.use({ userAgent: DESKTOP_USER_AGENT });
+
+  test("AC-28a '인사 듣기'는 화면이 뜰 때 후보마다 그 후보의 선생님 키로 인사를 받고, 누르면 그 소리로 읽으며 누른 단추에 소리 시작까지 눌린 표시", async ({
+    context,
+  }) => {
+    test.setTimeout(LONG);
+    const sessionId = await chatLessonSession(null);
+    const page = await speechPage(context, talkScript([]));
+    const seen = await installTts(page);
+    await withHouseholdSetting(TTS_MODE_KEY, "non_ios", async () => {
+      await page.goto(`/session/${sessionId}`);
+      const cards = page.locator("[data-teacher-card]");
+      await expect(cards.first()).toBeVisible();
+      const keys = await cards.evaluateAll((els) =>
+        els.map((el) => el.getAttribute("data-teacher-card") ?? ""),
+      );
+      await expect
+        .poll(() => new Set(seen.map((r) => r.teacher)).size)
+        .toBe(keys.length);
+      for (const r of seen) {
+        expect(r.use).toBe("teacher_en");
+        expect(keys).toContain(r.teacher);
+        expect(r.kind).toBe("fixed");
+      }
+      const before = (await fakeAudioRecord(page)).sounded;
+      await cards.first().locator("[data-teacher-greet]").click();
+      await expect
+        .poll(async () => (await fakeAudioRecord(page)).sounded)
+        .toBeGreaterThan(before);
+      await expect(page.locator("[data-tts-pressed]")).toHaveCount(0);
+      // 인사는 기기 음성으로 읽지 않았다(받아 둔 소리)
+      const greeting = seen.find((r) => r.teacher === keys[0])?.text ?? "";
+      expect((await speechRecord(page)).spoken).not.toContain(greeting);
+    });
+  });
+});
+
+test.describe("회화 AI 음성 — 끔 · iOS 판정(지금 그대로)", () => {
+  test("AC-28n tts.mode off(처음 적재 값)이면 소리 요청이 0 이고 소리 출력을 만들지 않으며 선생님 문장은 기기 음성으로 읽는다", async ({
+    context,
+  }) => {
+    test.setTimeout(LONG);
+    const sessionId = await chatLessonSession();
+    const page = await speechPage(context, talkScript([saidRun("Yes")]));
+    const seen = await installTts(page);
+    await pushFakeAi([chatReply(SHOWN.opening.join(" "))]);
+    await openChatLesson(page, sessionId);
+    await expectLines(page, SHOWN.opening);
+    await untilChildTurn(page);
+    expect(seen).toHaveLength(0);
+    expect((await fakeAudioRecord(page)).contexts).toBe(0);
+    const spoken = (await speechRecord(page)).spoken;
+    for (const line of SHOWN.opening) expect(spoken).toContain(line);
+    await expect(page.locator("[data-tori-sound-wait]")).toHaveCount(0);
+  });
+
+  test("AC-28h (가) tts.mode non_ios 여도 iPad 판정(e2e 기본 기기)이면 소리 요청이 0 이고 기기 음성 그대로다", async ({
+    context,
+  }) => {
+    test.setTimeout(LONG);
+    const sessionId = await chatLessonSession();
+    const page = await speechPage(context, talkScript([saidRun("Yes")]));
+    const seen = await installTts(page);
+    await pushFakeAi([chatReply(SHOWN.opening.join(" "))]);
+    await withHouseholdSetting(TTS_MODE_KEY, "non_ios", async () => {
+      await openChatLesson(page, sessionId);
+      await expectLines(page, SHOWN.opening);
+      await untilChildTurn(page);
+    });
+    expect(seen).toHaveLength(0);
+    expect((await fakeAudioRecord(page)).contexts).toBe(0);
+    const spoken = (await speechRecord(page)).spoken;
+    for (const line of SHOWN.opening) expect(spoken).toContain(line);
+  });
+});

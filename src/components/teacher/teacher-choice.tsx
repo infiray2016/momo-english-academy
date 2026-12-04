@@ -12,8 +12,11 @@
 // 듣기', 오른쪽 칸에 이름 · 성격 칩 · 소개. '인사 듣기'는 누름 자리와 같은 격자 칸에 겹쳐 놓을 뿐 누름 자리 밖 단추다(단추 안에 단추를
 // 넣지 않음 — 누름 자리 왼쪽 칸은 그 자리만큼 비워 둔다). 보일 선생님이 하나면 장 하나를 가운데에 같은 크기로(M-7).
 // 장 안 초상은 회화 선생님 창을 줄인 둥근 창 꼴(위 반원 · 방 색 바탕, UI · UX spec 설계 5.5 — plan 묶음 4-가)이고 같은 초상 파일이다.
+// AI 음성(읽어 주기 AI 음성 spec 설계 1 '누른 때 받는 줄' · plan '이야기 방식과 만나는 자리' 세 방식 공통, 묶음 마): 회화 틀이 tts 를 넘긴 때만
+// (켠 기기) 이 화면이 뜰 때 후보마다 인사를 미리 받고, '인사 듣기'는 그 후보의 선생님 키를 싣고(선생님을 고르기 전이라 틀의 선생님이 없다)
+// 누른 단추가 소리 시작까지 눌린 표시를 보인다(새 문구 없음). 없으면 지금 그대로다.
 import { Check, Volume2 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CHILD_SIZE } from "@/components/activities/common";
 import {
   BigButton,
@@ -22,9 +25,11 @@ import {
   SmallButton,
   StatusLine,
 } from "@/components/board/board";
+import { TTS_PRESSED_CLASS } from "@/components/conversation/tori";
+import { ttsMarkOf } from "@/core/conversation/tts-turn";
 import { TEACHER_TEXT } from "@/core/teacher/name";
 import type { TeacherView } from "@/core/teacher/roster";
-import type { SpeechPort } from "@/lib/speech/types";
+import type { SpeakOptions, SpeechPort } from "@/lib/speech/types";
 import { cn } from "@/lib/utils";
 import { chooseTeacher } from "@/server/actions/teacher";
 import { TeacherPortrait } from "./teacher-portrait";
@@ -32,11 +37,42 @@ import { TeacherPortrait } from "./teacher-portrait";
 /** 장 안 초상 지름(px, plan 값 10): 세로 · 가로(눕힌 장 — 화면 검토 1 I-1). */
 const PORTRAIT_PX = { portrait: 160, landscape: 128 } as const;
 
+/** '선생님을 골라요'가 쓰는 AI 음성 몫: 그 읽기의 소리를 미리 받는다(읽기와 같은 글 · 선택 칸 — 줄 열쇠가 같다). */
+export type TeacherChoiceTts = {
+  prefetch(text: string, options: SpeakOptions): void;
+};
+
+/**
+ * '인사 듣기'의 읽기 선택 칸(선생님 높이 · 목소리 순서 — 값 12). AI 음성을 켠 기기면 그 후보의 키를 실은 고정 글 표지를 더한다(인사는 명단의
+ * 글이다). 켜지 않은 기기는 지금 그대로다.
+ */
+export function greetOptionsOf(
+  teacher: Pick<TeacherView, "key" | "greetingEn" | "voice">,
+  rate: number,
+  ttsOn: boolean,
+): SpeakOptions {
+  return {
+    rate,
+    pitch: teacher.voice.pitch,
+    voicePrefer: teacher.voice.prefer,
+    ...(ttsOn
+      ? {
+          tts: ttsMarkOf({
+            rawText: teacher.greetingEn,
+            kind: "fixed",
+            teacher: teacher.key,
+          }),
+        }
+      : {}),
+  };
+}
+
 export function TeacherChoice({
   choices,
   speech,
   rate,
   onChosen,
+  tts,
 }: {
   /** 그 아이에게 보일 선생님(명단 차례). */
   choices: TeacherView[];
@@ -45,8 +81,18 @@ export function TeacherChoice({
   /** 세션 단계 구간의 읽어 주기 빠르기(speech.rate.<구간>, C125). */
   rate: number;
   onChosen: () => void;
+  /** AI 음성 몫(켠 기기에서만 회화 틀이 넘긴다). 없으면 지금 그대로다. */
+  tts?: TeacherChoiceTts | undefined;
 }) {
   const [chosenKey, setChosenKey] = useState<string | null>(null);
+  /** AI 음성: 누른 '인사 듣기'의 후보 키(소리 시작까지 눌린 표시 — 켜지 않은 기기는 늘 없음). */
+  const [greeting, setGreeting] = useState<string | null>(null);
+  // AI 음성: 이 화면이 뜰 때 후보마다 인사를 미리 받는다(spec 설계 1 '누른 때 받는 줄')
+  useEffect(() => {
+    if (!tts) return;
+    for (const teacher of choices)
+      tts.prefetch(teacher.greetingEn, greetOptionsOf(teacher, rate, true));
+  }, [tts, choices, rate]);
   const [retry, setRetry] = useState(false);
   const [busy, setBusy] = useState(false);
   const chosen = choices.find((t) => t.key === chosenKey);
@@ -55,11 +101,23 @@ export function TeacherChoice({
     if (!speech) return;
     // 이 누름이 읽어 주기를 연다(iPad Safari — 7절). 선생님 높이 · 목소리 순서로(값 12)
     speech.unlockFromGesture();
-    void speech.speak(teacher.greetingEn, {
-      rate,
-      pitch: teacher.voice.pitch,
-      voicePrefer: teacher.voice.prefer,
-    });
+    if (!tts) {
+      void speech.speak(
+        teacher.greetingEn,
+        greetOptionsOf(teacher, rate, false),
+      );
+      return;
+    }
+    // AI 음성: 누른 단추가 소리 시작까지 눌린 표시(끝 · 끊김 · 오류에서도 거둔다)
+    setGreeting(teacher.key);
+    const settle = () =>
+      setGreeting((now) => (now === teacher.key ? null : now));
+    void speech
+      .speak(teacher.greetingEn, {
+        ...greetOptionsOf(teacher, rate, true),
+        onStart: settle,
+      })
+      .finally(settle);
   }
 
   async function go() {
@@ -169,8 +227,14 @@ export function TeacherChoice({
                 </span>
               </button>
               <SmallButton
-                className="lg:relative lg:col-start-1 lg:row-start-1 lg:self-end lg:justify-self-center lg:px-4"
+                className={cn(
+                  "lg:relative lg:col-start-1 lg:row-start-1 lg:self-end lg:justify-self-center lg:px-4",
+                  greeting === teacher.key && TTS_PRESSED_CLASS,
+                )}
                 data-teacher-greet=""
+                {...(greeting === teacher.key
+                  ? { "data-tts-pressed": "", "aria-busy": true }
+                  : {})}
                 aria-label={TEACHER_TEXT.chooseGreetLabel(teacher.nameKo)}
                 disabled={!speech}
                 onClick={() => greet(teacher)}

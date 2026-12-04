@@ -17,6 +17,9 @@
 // 말할 차례(못 들었어요 · 끊긴 연결)에는 그 낱말 · 줄의 들려줄 말을 층이 버림 안에서 한 번 더 읽게 한다(again). '버림부터'에서 쉬는 중이면
 // (view.reopenIdle) 들려줄 말을 같은 쉼에서 한 번만 다시 읽는다. 마이크 안 잡힘은 '잠깐만요, 마이크를 다시 켤게요'와 누름 없는 듣기로 잇는다.
 // env.discard 가 없으면(끔 · 켜지 않은 기기) 지금 그대로다.
+// AI 음성(읽어 주기 AI 음성 spec 설계 1 '따라 말하기 화면의 줄' · plan '이야기 방식과 만나는 자리' 세 방식 공통, 묶음 마): 틀이 env.tts 를 넘긴
+// 때만(켠 기기) 읽기마다 갈래 · '호칭 든 글' 표지를 싣고(짧은 준비 쪽지의 들려줄 말은 고정 글, 정리의 되짚을 말 · 끝인사는 그때 만든 글), 그
+// 화면이 뜰 때 그 줄을 미리 받으며, 누른 다시 듣기 단추는 소리가 시작할 때까지 눌린 표시를 보인다(새 문구 없음). 없으면 지금 그대로다.
 import { Volume2 } from "lucide-react";
 import {
   type ReactNode,
@@ -43,6 +46,7 @@ import {
   type TalkSpeechSettings,
   talkEndRuleFor,
 } from "@/core/conversation/listen";
+import { type TtsTurnKind, ttsMarkOf } from "@/core/conversation/tts-turn";
 import { LEVEL_MIN, TALK_LOW_BAND } from "@/core/seed/structure";
 import {
   RESULT_PHRASES,
@@ -59,7 +63,11 @@ import { bestMatchRate } from "@/core/speech/match-rate";
 import { createSleeper, speakInTurn } from "@/core/speech/pace";
 import { TEACHER_TEXT } from "@/core/teacher/name";
 import { createSpeakSettle } from "@/lib/speech/speak-settle";
-import type { ListenHandle, SpeechPort } from "@/lib/speech/types";
+import type {
+  ListenHandle,
+  SpeakOptions,
+  SpeechPort,
+} from "@/lib/speech/types";
 import { cn } from "@/lib/utils";
 import { saveLessonFollowAlong } from "@/server/actions/conversation";
 import type { PrepWordView, TalkLessonPrep } from "@/server/conversation";
@@ -72,7 +80,7 @@ import {
   type TurnDiscard,
 } from "./child-turn";
 import { SilentModeNote } from "./silent-mode-note";
-import { type BubbleContent, ToriBubble } from "./tori";
+import { type BubbleContent, ToriBubble, TTS_PRESSED_CLASS } from "./tori";
 
 /** 시작 단추(처음 회화 안내 글은 이름 자리라 TEACHER_TEXT.intro — 3.3 글 그대로, 문장마다 한 줄). */
 export const TALK_START_TEXT = {
@@ -183,6 +191,13 @@ export type FollowEnv = {
   saveFollow: FollowSaver;
   /** 버리는 듣기 층(켠 기기에서만 틀이 넘긴다 — iPad 버리는 듣기 spec 설계 3). 없으면 지금 그대로다. */
   discard?: FollowDiscard | undefined;
+  /** AI 음성 몫(켠 기기에서만 틀이 넘긴다 — 묶음 마). 없으면 지금 그대로다. */
+  tts?: FollowTts | undefined;
+};
+
+/** 따라 말하기가 쓰는 AI 음성 몫: 그 읽기의 소리를 미리 받는다(읽기와 같은 글 · 선택 칸 — 줄 열쇠가 같다). */
+export type FollowTts = {
+  prefetch(text: string, options: SpeakOptions): void;
 };
 
 /**
@@ -305,8 +320,10 @@ export function lessonFollowSaver(
 function useSayer(
   env: Pick<
     FollowEnv,
-    "speech" | "rate" | "englishName" | "settings" | "discard"
+    "speech" | "rate" | "englishName" | "settings" | "discard" | "tts"
   >,
+  /** 이 화면 줄의 갈래(AI 음성 표지 — 짧은 준비 쪽지는 고정 글, 정리는 그때 만든 글). */
+  kind: TtsTurnKind,
 ) {
   const port = useRef(env.speech);
   port.current = env.speech;
@@ -324,25 +341,62 @@ function useSayer(
     createSpeakSettle({ gapMs: () => gapMs.current, onReady: setSettled }),
   );
   const { rate, englishName } = env;
+  const ttsOn = env.tts !== undefined;
+  const ttsRef = useRef(env.tts);
+  ttsRef.current = env.tts;
+  /** 누른 다시 듣기가 소리 시작을 기다리는 중(AI 음성 — 눌린 표시). 켜지 않은 기기는 늘 거짓. */
+  const [pressed, setPressed] = useState(false);
   const pauseMs = env.settings.speech.sentencePauseMs;
+  /** 읽기 선택 칸(AI 음성 몫이 있으면 표지를 싣는다 — 미리 받기와 같은 값). */
+  const optionsOf = useCallback(
+    (text: string): SpeakOptions =>
+      ttsOn ? { rate, tts: ttsMarkOf({ rawText: text, kind }) } : { rate },
+    [rate, kind, ttsOn],
+  );
+  /** 이 화면 줄을 미리 받는다(화면이 뜰 때 — 켜지 않은 기기는 아무것도 하지 않는다). */
+  const prefetch = useCallback(
+    (texts: readonly string[]) => {
+      const t = ttsRef.current;
+      if (!t) return;
+      for (const text of texts)
+        t.prefetch(fillName(text, englishName), optionsOf(text));
+    },
+    [englishName, optionsOf],
+  );
   const say = useCallback(
-    async (texts: readonly string[]): Promise<boolean> => {
+    async (
+      texts: readonly string[],
+      { press = false }: { press?: boolean } = {},
+    ): Promise<boolean> => {
       generation.current += 1;
       sleeper.cancel();
       const mine = generation.current;
       speakingRef.current = true;
       setSpeaking(true);
       settle.began();
+      const waitPress = press && ttsOn;
+      if (waitPress) setPressed(true);
       await speakInTurn(texts, {
         speak: async (text) => {
           const current = port.current;
           if (!current) return { kind: "cancelled" };
-          return current.speak(fillName(text, englishName), { rate });
+          return current.speak(
+            fillName(text, englishName),
+            waitPress
+              ? {
+                  ...optionsOf(text),
+                  onStart: () => {
+                    if (mine === generation.current) setPressed(false);
+                  },
+                }
+              : optionsOf(text),
+          );
         },
         pauseMs,
         sleeper,
         alive: () => mine === generation.current,
       });
+      if (waitPress) setPressed(false);
       if (mine !== generation.current) return false;
       speakingRef.current = false;
       setSpeaking(false);
@@ -351,7 +405,7 @@ function useSayer(
       discard.current?.soundEnd();
       return true;
     },
-    [rate, englishName, pauseMs, sleeper, settle],
+    [englishName, pauseMs, sleeper, settle, optionsOf, ttsOn],
   );
   const cancel = useCallback(() => {
     generation.current += 1;
@@ -375,7 +429,15 @@ function useSayer(
   const waiting = speaking || !settled;
   /** 지금 읽는 중인가(렌더를 기다리지 않는 값 — 다시 읽기 셈이 읽는다). */
   const busy = useCallback(() => speakingRef.current, []);
-  return { say, cancel, speaking, waiting, busy };
+  return { say, cancel, speaking, waiting, busy, prefetch, pressed };
+}
+
+/** 눌린 다시 듣기 단추의 표지와 꼴(AI 음성 — 소리 시작까지, 새 문구 없음). 누르지 않았으면 없음. */
+function pressedMark(pressed: boolean): {
+  "data-tts-pressed"?: "";
+  "aria-busy"?: true;
+} {
+  return pressed ? { "data-tts-pressed": "", "aria-busy": true } : {};
 }
 
 /** 한 번 듣기(따라 말하기 — 끝 조용함은 회화 따라 말하기 규칙). 듣는 중에 다시 누르면 듣기를 끝낸다. */
@@ -597,7 +659,8 @@ function WrapCard({
 }) {
   const texts = lines.map((l) => l.en);
   const target = texts.join(" ");
-  const sayer = useSayer(env);
+  // 정리의 되짚을 말 · 끝인사는 서버가 보낸 줄이라 그때 만든 글로 둔다(plan 정한 것 14 — 확실하지 않은 줄)
+  const sayer = useSayer(env, "made");
   const { tryFollow, listening, soundIn, capAt, message } = useFollowTry(env);
   useFollowCardWord(env, target);
   const [phrase, setPhrase] = useState<ResultPhrase | undefined>();
@@ -613,6 +676,8 @@ function WrapCard({
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: 줄마다 한 번(key 로 새로 그림)
   useEffect(() => {
+    // AI 음성: 화면이 뜰 때 그 줄을 받기 시작한다(spec 설계 1 — 켜지 않은 기기는 아무것도 하지 않는다)
+    sayer.prefetch(texts);
     void sayer.say(texts).then((ok) => {
       if (ok) setRead(true);
     });
@@ -873,7 +938,8 @@ function PrepCard({
   onSaved?: () => void;
   onNext: () => void;
 }) {
-  const sayer = useSayer(env);
+  // 짧은 준비 쪽지의 들려줄 말은 시드 낱말의 줄이라 고정 글(수업을 열 때 필수 목록으로도 받는다)
+  const sayer = useSayer(env, "fixed");
   const { tryFollow, listening, soundIn, capAt, message } = useFollowTry(env);
   useFollowCardWord(env, card.say);
   const [phrase, setPhrase] = useState<ResultPhrase | undefined>();
@@ -889,6 +955,7 @@ function PrepCard({
   // 들어올 때 선생님이 들려줄 말을 읽는다(3.3 짧은 준비 '말하기')
   // biome-ignore lint/correctness/useExhaustiveDependencies: 차례마다 한 번(key 로 새로 그림)
   useEffect(() => {
+    sayer.prefetch([card.say]);
     void sayer.say([card.say]);
     return () => {
       window.clearTimeout(timer.current);
@@ -998,15 +1065,17 @@ function PrepCard({
           type="button"
           data-prep-replay=""
           aria-label={TEACHER_TEXT.replay(env.teacherName)}
+          {...pressedMark(sayer.pressed)}
           disabled={listening}
           onClick={() => {
             env.speech?.unlockFromGesture();
-            void sayer.say([card.say]);
+            void sayer.say([card.say], { press: true });
           }}
           className={cn(
             FOCUS_RING,
             CHILD_SIZE.target,
             "inline-flex items-center justify-center rounded-full border-2 border-ink bg-paper disabled:opacity-50",
+            sayer.pressed && TTS_PRESSED_CLASS,
           )}
         >
           <Volume2 aria-hidden className="size-6" />

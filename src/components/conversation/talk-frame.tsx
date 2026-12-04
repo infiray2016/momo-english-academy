@@ -19,6 +19,14 @@
 // 턴을 보낸 뒤 끝 줄까지 서버 기다림을 알리고, 쉬는 안내 · 막힘 · 마무리 · 홈은 새 화면 줄보다 먼저 떠남을 보낸다(끝나는 화면은 층을 닫아 그 뒤
 // 읽기가 버림을 다시 열지 않게). 버림 안 짧은 말은 시드 목록(talkShortLines)에서 자리마다 돌려 고르고, 아이 차례 칸 위에 선생님 줄 꼴로
 // 보이며(1~4단계 뜻) 대화 기록 · talk_turns 에 넣지 않는다. 따라 말하기의 다시 말할 차례는 짧은 말 대신 그 들려줄 말을 읽힌다.
+// AI 음성(읽어 주기 AI 음성 plan 정한 것 1 · 3 · 11 · 12 · 14 · 접점 라 · 마 · 사 · '이야기 방식과 만나는 자리', 13절 C223 · C228 · C229 · C237 ·
+// C255, 묶음 마): 세션 쪽 서버 화면이 넘긴 tts 자료가 켬이고 쉬는 중이 아니며 이 기기에서 AI 음성을 쓰면(core/tts/mode ttsOnDevice — tts.mode
+// non_ios 의 iOS · iPadOS WebKit 판정은 아님) 문서 단위 객체를 음성 접점에 넘기고 사슬을 음성 접점 → 버리는 듣기 층 → 준비 기다림 감싸개 →
+// 선생님 감싸개로 잇는다(감싸개 하나가 수업 하나 — 만들 때 수업 상태를 비운다). 수업을 열 때 필수 목록을 미리 받고, 읽기 줄 · 따라 말하기 · 힌트 ·
+// '인사 듣기'에 표지와 미리 받기를 넘기며, 이름 확인 재료(화면에 온 선생님 문장 · 아이 인식 글 하나씩)를 넘긴다. 글이 온 뒤에도 그 차례의 첫
+// 소리까지 '생각'과 점 셋을 잇고, talk.wait_line_seconds 가 찼는데 줄 머리 소리가 아직이면 맞장구를 앞에 끼운다. 가져오는 중 누름은 그 차례에
+// 소리 줄이 있으면 들려주지 못함으로 적는다. tts 자료가 없거나(off) 켜지 않은 기기면 사슬 · 읽기 선택 칸 · 요청이 고치기 전과 같다(AC-28n).
+// 이 판의 회화 화면 쓰임은 선생님 영어 하나라 그때 만든 한국어 글(한국어 도움 답의 sayKo · 뜻 줄)은 합성에 보내지 않는다(C255 보완 2).
 import { useRouter } from "next/navigation";
 import {
   type ReactNode,
@@ -93,6 +101,13 @@ import {
   talkLogOf,
   talkLogWithKoOf,
 } from "@/core/conversation/log";
+import {
+  ttsFetchPressHitchOf,
+  ttsRequiredListOf,
+  ttsSoundWaitOnFirstLine,
+  ttsThinkingOf,
+  ttsWaitCutInOf,
+} from "@/core/conversation/tts-turn";
 import { waitLineOf } from "@/core/conversation/wait-line";
 import { TALK_LOW_BAND } from "@/core/seed/structure";
 import {
@@ -143,6 +158,8 @@ import {
   type TalkTurnBody,
   type TalkTurnResult,
 } from "@/lib/talk-stream";
+import { type TtsDocument, ttsDocumentFor } from "@/lib/tts/document";
+import { type TtsGatedPort, ttsGate, ttsLineFor } from "@/lib/tts/gate";
 import { cn } from "@/lib/utils";
 import {
   advanceTalkLesson,
@@ -169,6 +186,7 @@ import type {
   TalkLessonLine,
   TalkLessonNext,
 } from "@/server/conversation/lesson-turn";
+import type { TalkTtsView } from "@/server/tts/config";
 import {
   type ChatHintFetch,
   type ChildKoAsk,
@@ -187,6 +205,7 @@ import {
   LessonWrapUp,
   lessonFollowSaver,
   PrepNote,
+  prepNoteCardOf,
   prepWithDone,
   TalkPaper,
   TalkStart,
@@ -216,9 +235,11 @@ import {
   LessonToriBubble,
   lessonBubbleStep,
   lessonShownEnglishOf,
+  lessonSoundsOf,
   lessonSpeakItemsOf,
   playedSoundsOf,
   type SpeakItem,
+  type SpeakQueueTts,
   soundlessOf,
   useReducedMotion,
   useSpeakQueue,
@@ -1252,9 +1273,46 @@ function ShortLineBubble({
   );
 }
 
-/** 새 꼴 카드 회화 틀. 선생님이 바뀌면 틀을 새로 그려 음성 접점을 그 선생님 목소리로 감싼다(옛 틀과 같음). */
-export function TalkLessonFrame({ view }: { view: TalkLessonView }) {
-  return <TalkLessonFrameBody key={view.teacher?.key ?? ""} view={view} />;
+/**
+ * 새 꼴 카드 회화 틀. 선생님이 바뀌면 틀을 새로 그려 음성 접점을 그 선생님 목소리로 감싼다(옛 틀과 같음). tts 는 세션 쪽 AI 음성 자료(plan 접점
+ * 사 — tts.mode off 이면 null, 없으면 지금 그대로).
+ */
+export function TalkLessonFrame({
+  view,
+  tts = null,
+}: {
+  view: TalkLessonView;
+  tts?: TalkTtsView | null;
+}) {
+  return (
+    <TalkLessonFrameBody key={view.teacher?.key ?? ""} view={view} tts={tts} />
+  );
+}
+
+/**
+ * 이 판을 열 때 이미 온 글(이름 확인 재료 — 문서 단위 객체가 수업마다 재료를 비우므로 다시 그린 틀이 다시 넣는다). 선생님 문장은 이름 자리를
+ * 채운 글(읽기 글과 같게), 아이 인식 글은 행마다 하나씩.
+ */
+function ttsOpeningNotesOf(view: TalkLessonView): {
+  teacher: string[];
+  child: string[];
+} {
+  const teacher: string[] = [];
+  const child: string[] = [];
+  for (const row of view.log) {
+    if (row.speaker === "teacher")
+      for (const line of row.lines)
+        teacher.push(fillName(line.en, view.englishName));
+    else if (row.text) child.push(row.text);
+  }
+  for (const line of view.current?.lines ?? [])
+    teacher.push(fillName(line.en, view.englishName));
+  return { teacher, child };
+}
+
+/** 이 수업에서 AI 음성을 쓸 자료인가(켬 · 쉬는 중 아님 — 기기 판정은 음성 접점을 만들 때 ttsDocumentFor 가 한다). */
+function ttsUsable(tts: TalkTtsView | null): TalkTtsView | null {
+  return tts?.on === true && !tts.resting ? tts : null;
 }
 
 /**
@@ -1354,7 +1412,13 @@ function openingKoOf(view: TalkLessonView) {
   };
 }
 
-function TalkLessonFrameBody({ view }: { view: TalkLessonView }) {
+function TalkLessonFrameBody({
+  view,
+  tts,
+}: {
+  view: TalkLessonView;
+  tts: TalkTtsView | null;
+}) {
   const router = useRouter();
   const teacherName = view.teacher?.nameKo;
   const lowLevel = view.spec.band === TALK_LOW_BAND;
@@ -1593,10 +1657,71 @@ function TalkLessonFrameBody({ view }: { view: TalkLessonView }) {
     setKoNotice(undefined);
     setKoCarried([]);
   }
+  // ── AI 음성(묶음 마 — 켠 기기에서만 값이 생긴다. 없으면 아래 몫이 모두 넘어가 지금 그대로) ──
+  /** 이 수업에서 쓸 AI 음성 자료(켬 · 쉬는 중 아님). 처음 그릴 때의 값이다(감싸개 하나가 수업 하나). */
+  const ttsData = useRef(ttsUsable(tts));
+  /** 문서 단위 객체 · 준비 기다림 감싸개(음성 접점을 만들 때 이 기기에서 AI 음성을 쓰면 생긴다). */
+  const [ttsDoc, setTtsDoc] = useState<TtsDocument | undefined>();
+  const ttsGateRef = useRef<TtsGatedPort | undefined>(undefined);
+  /** 글은 왔고 그 차례의 첫 소리가 아직(보낸 때 — '생각' · 점 셋 · 맞장구 끼우기, spec 설계 2). 켜지 않은 기기는 늘 없음. */
+  const [soundWaitSince, setSoundWaitSince] = useState<number | null>(null);
+  /** 이 차례에 소리가 한 번이라도 났는가(첫 소리 기다림 · 가져오는 중 누름 판정). 턴을 보낼 때 비운다. */
+  const soundStartedTurn = useRef(false);
+  /**
+   * 읽기 · 미리 받기 줄의 열쇠 재료(감싸개와 같은 값 — 틀의 선생님 키 · tts.rate_factor · speech.lang). 이 틀 동안 바뀌지 않는다(선생님이 바뀌거나
+   * 판이 바뀌면 틀을 새로 그린다).
+   */
+  const ttsLineContext = useRef(
+    ttsData.current
+      ? {
+          teacherKey: view.teacher?.key,
+          settings: ttsData.current.settings,
+          speech: view.settings.speech,
+        }
+      : undefined,
+  );
+  /** 읽기 하나의 소리를 미리 받는다(이 판에서 AI 음성으로 읽지 않는 읽기면 아무것도 하지 않는다). */
+  const ttsPrefetch = useCallback(
+    (text: string, options: SpeakOptions) => {
+      const context = ttsLineContext.current;
+      if (!ttsDoc || !context) return;
+      const line = ttsLineFor(text, options, context);
+      if (line) ttsDoc.prefetch(line);
+    },
+    [ttsDoc],
+  );
+  const soundStartedRef = useRef<() => void>(() => {});
+  soundStartedRef.current = () => {
+    soundStartedTurn.current = true;
+    setSoundWaitSince(null);
+  };
+  const queueTts = useMemo<SpeakQueueTts | undefined>(() => {
+    const t = ttsData.current;
+    if (!ttsDoc || !t) return undefined;
+    return {
+      prefetchLines: t.settings.prefetchLines,
+      fetchTimeoutMs: t.settings.fetchTimeoutMs,
+      prefetch: ttsPrefetch,
+      isFetching: () => ttsGateRef.current?.isFetching() ?? false,
+      hold: async (text, options, deadline, signal) => {
+        const context = ttsLineContext.current;
+        const line = context && ttsLineFor(text, options, context);
+        if (!line) return false;
+        return (await ttsDoc.whenReady(line, { deadline, signal })).ok;
+      },
+      onSound: () => soundStartedRef.current(),
+    };
+  }, [ttsDoc, ttsPrefetch]);
+  /** 하위 조각(따라 말하기 · 힌트 · '인사 듣기')에 넘기는 AI 음성 몫(켠 기기에서만). */
+  const childTts = useMemo(
+    () => (ttsDoc ? { prefetch: ttsPrefetch } : undefined),
+    [ttsDoc, ttsPrefetch],
+  );
   const queue = useSpeakQueue(speech, {
     rate,
     pauseMs: view.settings.speech.sentencePauseMs,
     englishName: view.englishName,
+    tts: queueTts,
     onStarted: (item) => {
       const sound =
         item.koKey === undefined ? undefined : koSounds.current.get(item.koKey);
@@ -1605,6 +1730,22 @@ function TalkLessonFrameBody({ view }: { view: TalkLessonView }) {
       koOpenIfDue();
     },
     onSpoken: (item, outcome) => {
+      // AI 음성: 그 읽기가 끝났으면 첫 소리 기다림도 끝(소리가 시작하지 못한 결과 · 끊김 — spec 설계 2 '선생님 창')
+      if (ttsDoc) setSoundWaitSince(null);
+      // 감싸개가 소리를 기다리는 동안 끊긴 읽기(가져오는 중 누름 — plan 정한 것 11): 들은 도움 · 소리 줄 셈에 넣지 않고, 그 차례의 첫 소리 전이고
+      // 소리 줄이 있으면 들려주지 못함으로 적는다. 감싸개가 없으면 이 표지가 없다(지금 그대로)
+      const fetchCut =
+        outcome.kind === "cancelled" && outcome.fetching === true;
+      const press = ttsFetchPressHitchOf({
+        outcome,
+        soundStarted: soundStartedTurn.current,
+        turnHasSound: lessonSoundsOf(bubble).length > 0,
+      });
+      if (press) hitchLog.record(press);
+      if (fetchCut) {
+        if (item.ko !== undefined) koSpoken(item, outcome);
+        return;
+      }
       const hitch = speakHitchOf(item.w, outcome);
       if (hitch) hitchLog.record(hitch);
       // 한국어 도움 답의 소리: 1~3단계 표현은 말풍선의 셈에 넣지 않는다(글 없는 답 — 들려주지 못함 안내는 곁 말풍선이 맡는다)
@@ -1747,6 +1888,38 @@ function TalkLessonFrameBody({ view }: { view: TalkLessonView }) {
   const shortLines = useRef(view.talkShortLines);
   const englishNameRef = useRef(view.englishName);
   const rateRef = useRef(rate);
+  const teacherKeyRef = useRef(view.teacher?.key);
+  const sessionIdRef = useRef(view.sessionId);
+  /** 이름 확인 재료로 다시 넣을, 이 판을 열 때 이미 온 글(대화 기록 · 지금 말풍선의 선생님 문장, 아이 인식 글 — 한 행씩). */
+  /**
+   * 이 판을 열 때의 AI 음성 재료(켠 자료일 때만 처음 그릴 때 한 번 만든다 — 끔이면 없음): 이름 확인 재료로 다시 넣을 이미 온 글(대화 기록 · 지금
+   * 말풍선의 선생님 문장, 아이 인식 글 한 행씩)과 수업을 열 때의 필수 목록 재료(spec 설계 1).
+   */
+  const [ttsOpening] = useState(() =>
+    ttsData.current
+      ? {
+          notes: ttsOpeningNotesOf(view),
+          required: {
+            current: view.current
+              ? lessonSpokenItemsOf(lessonBubbleOf(view.current), view.level)
+              : [],
+            waitLines: view.waitLines,
+            prepSays: (view.prep?.words ?? []).map(
+              (w) =>
+                prepNoteCardOf(w, { level: view.level, band: view.spec.band })
+                  .say,
+            ),
+            shortLines: [
+              view.talkShortLines.again[0],
+              view.talkShortLines.mic[0],
+            ]
+              .filter((l): l is TalkShortLine => l !== undefined)
+              .map((l) => l.en),
+          },
+        }
+      : null,
+  );
+  const ttsOpeningRef = useRef(ttsOpening);
   /** 자리마다 다음에 고를 짧은 말 차례(돌려 쓰기). */
   const shortCount = useRef<Record<DiscardSoundNeed, number>>({
     again: 0,
@@ -1763,9 +1936,15 @@ function TalkLessonFrameBody({ view }: { view: TalkLessonView }) {
     (need: DiscardSoundNeed) => DiscardSoundLine | undefined
   >(() => undefined);
   useEffect(() => {
+    // AI 음성: 이 기기에서 쓰면 문서 단위 객체를 음성 접점에 넘긴다(끔 · iOS 판정 · 켜지 않은 자료면 없음 — 넘기지 않아 고치기 전과 같다)
+    const ttsOn = ttsData.current;
+    const doc = ttsOn
+      ? ttsDocumentFor(ttsOn.settings.mode, readDeviceVerdict())
+      : undefined;
     const created = createBrowserSpeech({
       settings: speechSettings.current,
       onTrace: listenLog.record,
+      ...(doc ? { tts: doc } : {}),
     });
     const voice = teacherVoice.current;
     const options: SpeakOptions = {
@@ -1821,7 +2000,51 @@ function TalkLessonFrameBody({ view }: { view: TalkLessonView }) {
       return lineOf(line);
     };
     layer?.setSoundSource((need) => soundSource.current(need));
-    const port = layer?.port ?? created;
+    const inner = layer?.port ?? created;
+    // 준비 기다림 감싸개(버리는 듣기 층 바깥 · 선생님 감싸개 안쪽 — plan 정한 것 1). 만들 때 그 수업 상태를 비운다
+    const gate =
+      doc && ttsOn
+        ? ttsGate(inner, {
+            document: doc,
+            settings: ttsOn.settings,
+            teacherKey: teacherKeyRef.current,
+            verdict: created.device(),
+            knownWords: ttsOn.knownWords,
+            people: {
+              callName: englishNameRef.current,
+              englishName: ttsOn.exempt.englishName,
+              names: ttsOn.exempt.names,
+            },
+            speech: speechSettings.current,
+            sessionId: sessionIdRef.current,
+          })
+        : undefined;
+    const port = gate ?? inner;
+    ttsGateRef.current = gate;
+    const opening = ttsOpeningRef.current;
+    if (doc && gate && ttsOn && opening) {
+      // 이름 확인 재료: 다시 그린 틀(판이 바뀜)도 그 수업에서 이미 온 선생님 문장 · 아이 인식 글을 다시 넣는다(재료는 수업마다 비워지므로)
+      for (const text of opening.notes.teacher) doc.noteTeacher(text);
+      for (const text of opening.notes.child) doc.noteChild(text);
+      // 수업을 열 때의 필수 목록(spec 설계 1): 지금 말풍선 → 맞장구 → 짧은 준비 → 짧은 말(버리는 듣기 층이 있을 때만 읽히므로 그때만)
+      const context = ttsLineContext.current ?? {
+        teacherKey: teacherKeyRef.current,
+        settings: ttsOn.settings,
+        speech: speechSettings.current,
+      };
+      for (const { text, mark } of ttsRequiredListOf({
+        ...opening.required,
+        shortLines: layer ? opening.required.shortLines : [],
+      })) {
+        const line = ttsLineFor(
+          fillName(text, englishNameRef.current),
+          { rate: rateRef.current, tts: mark },
+          context,
+        );
+        if (line) doc.prefetch(line);
+      }
+    }
+    setTtsDoc(gate ? doc : undefined);
     setDiscardLayer(layer);
     setSpeech(
       voice
@@ -1833,11 +2056,20 @@ function TalkLessonFrameBody({ view }: { view: TalkLessonView }) {
         : port,
     );
     return () => {
+      ttsGateRef.current = undefined;
+      gate?.dispose();
       layer?.dispose();
       created.dispose();
     };
   }, [listenLog]);
   useEffect(() => discardLayer?.subscribe(setDiscardView), [discardLayer]);
+  // 이름 확인 재료(AI 음성): 정리의 되짚을 말 · 끝인사가 화면에 오면 넣는다. 켜지 않은 기기는 문서 단위 객체가 없어 아무것도 하지 않는다
+  useEffect(() => {
+    if (!ttsDoc || !wrap) return;
+    for (const line of wrap.lines)
+      ttsDoc.noteTeacher(fillName(line.en, view.englishName));
+    ttsDoc.noteTeacher(fillName(wrap.farewell.en, view.englishName));
+  }, [ttsDoc, wrap, view.englishName]);
   turnNow.current = turnKey;
   followScene.current = stage === "wrap" || phase === "prep";
   // 소리 끝(접점 표 '소리 끝'): 아이 차례로 넘긴 뒤 · 아이 차례와 정리에서 다시 읽은 뒤 읽기 줄이 빈 때 알린다(talkSoundEndDue)
@@ -2066,6 +2298,22 @@ function TalkLessonFrameBody({ view }: { view: TalkLessonView }) {
     line: waitLineOf(view.waitLines, teacherTurnNo.current + 1),
     onDue: (line) => queue.enqueue([{ text: line, w: "wait" }]),
   });
+  // AI 음성(켠 기기만 — 끔이면 soundWaitSince 가 늘 없어 걸리지 않는다): 보낸 뒤 talk.wait_line_seconds 가 찼을 때 글은 왔는데 그 차례의 첫 소리가
+  // 아직이고 줄 머리가 소리를 기다리면 맞장구를 그 앞에 끼운다(plan 정한 것 12 · spec 설계 2 '맞장구')
+  useWaitLine({
+    waitingSince: quietWaiting ? null : soundWaitSince,
+    seconds: view.settings.talk.waitLineSeconds,
+    line: waitLineOf(view.waitLines, teacherTurnNo.current + 1),
+    onDue: (line) => {
+      if (
+        ttsWaitCutInOf({
+          soundWaiting: true,
+          fetching: ttsGateRef.current?.isFetching() ?? false,
+        })
+      )
+        queue.cutIn({ text: line, w: "wait" });
+    },
+  });
 
   /** 지금 말풍선을 대화 기록에 올린다(다음 선생님 말풍선이 그 아래 새로 그려질 때). */
   function pushBubbleToLog() {
@@ -2264,6 +2512,8 @@ function TalkLessonFrameBody({ view }: { view: TalkLessonView }) {
     // 마무리(끝인사)는 떠남 — 끝인사 줄을 넣기 전에(기계 검토 6절 8)
     leaveDiscard(discardRef.current, { close: true });
     setCloseLine(farewell);
+    // 이름 확인 재료(AI 음성 — 켜지 않은 기기는 문서 단위 객체가 없다)
+    ttsDoc?.noteTeacher(fillName(farewell.en, view.englishName));
     pushBubbleToLog();
     setTurnKey((k) => k + 1);
     bubbleLines.current = 1;
@@ -2362,6 +2612,11 @@ function TalkLessonFrameBody({ view }: { view: TalkLessonView }) {
     discardRef.current?.serverWait(true);
     const waitDone = () => discardRef.current?.serverWait(false);
     let first = true;
+    /** 보낸 때(첫 소리 기다림 · 맞장구의 기준 — 되풀이마다 새로). */
+    let sentAt = performance.now();
+    // 새 차례: 첫 소리 기다림과 이 차례의 소리 셈을 비운다(켜지 않은 기기는 늘 없음)
+    soundStartedTurn.current = false;
+    setSoundWaitSince(null);
     /** 받은 선생님 줄 수(조용함 요청의 실패 갈래 — chatQuietFailOf). */
     let lines = 0;
     /** 보낸 때의 선생님 행 번호(끊긴 조용함 요청의 이어 하기 — chatQuietResumeOf). */
@@ -2413,11 +2668,20 @@ function TalkLessonFrameBody({ view }: { view: TalkLessonView }) {
           performance.now(),
         );
       setWaitingSince(null);
+      // AI 음성: 그 차례의 첫 소리가 아직이면 '생각' · 점 셋을 첫 소리까지 잇는다(켜지 않은 기기는 없음 — 지금처럼 글에서 풀림)
+      if (!soundStartedTurn.current)
+        setSoundWaitSince(
+          ttsSoundWaitOnFirstLine({ ttsOn: ttsDoc !== undefined, sentAt }),
+        );
     };
+    /** 화면에 온 선생님 문장을 이름 확인 재료로(읽기 줄에 넣기 전 — 그 문장의 이름 확인이 재료를 본다). */
+    const noteTeacher = (en: string) =>
+      ttsDoc?.noteTeacher(fillName(en, view.englishName));
     const handlers = {
       onSentence: (en: string) => {
         lineIn();
         firstLine();
+        noteTeacher(en);
         bubbleLines.current += 1;
         setBubble((b) => lessonBubbleStep(b, { t: "s", en }));
         queue.enqueue([{ text: en, w: "tori" }]);
@@ -2429,6 +2693,7 @@ function TalkLessonFrameBody({ view }: { view: TalkLessonView }) {
       onAdd: (line: Extract<TalkLessonLine, { t: "add" }>) => {
         lineIn();
         firstLine();
+        noteTeacher(line.en);
         bubbleLines.current += 1;
         setBubble((b) => lessonBubbleStep(b, line));
         queue.enqueue([{ text: line.en, w: "card" }]);
@@ -2486,6 +2751,7 @@ function TalkLessonFrameBody({ view }: { view: TalkLessonView }) {
         pendingSend.current = null;
         retryAction.current = null;
         setWaitingSince(null);
+        noteTeacher(line.en);
         bubbleLines.current = 1;
         setBubble({
           lines: [{ t: "s", en: line.en }],
@@ -2528,7 +2794,8 @@ function TalkLessonFrameBody({ view }: { view: TalkLessonView }) {
     let result: TalkTurnResult;
     if (quiet === "timer") {
       // 한 번만 보낸다(되풀이가 같은 조용함을 두 번 부르지 않게). 선생님 생각 표시는 켜되 말풍선은 첫 줄까지 그대로
-      setWaitingSince(performance.now());
+      sentAt = performance.now();
+      setWaitingSince(sentAt);
       result = await sendTalkLessonTurn(body, handlers, {
         signal: controller.signal,
       });
@@ -2539,7 +2806,8 @@ function TalkLessonFrameBody({ view }: { view: TalkLessonView }) {
         onAttempt: () => {
           first = true;
           resetForAttempt();
-          setWaitingSince(performance.now());
+          sentAt = performance.now();
+          setWaitingSince(sentAt);
         },
       });
     }
@@ -2794,6 +3062,10 @@ function TalkLessonFrameBody({ view }: { view: TalkLessonView }) {
 
   function onChildSend(send: ChildSend) {
     setFlash(false);
+    // 이름 확인 재료: 아이 인식 글을 인식 결과 하나씩(이어 붙이지 않는다 — 13절 C255 보완 3 (4)). 켜지 않은 기기는 문서 단위 객체가 없다
+    if (send.input.text) ttsDoc?.noteChild(send.input.text);
+    if (send.recognizer?.alternative)
+      ttsDoc?.noteChild(send.recognizer.alternative);
     // 지금 말풍선과 보낸 아이 말을 기록에 올린다(인식 글 · '잘 모르겠어요' · '못 들었어요' — 4절 대화 기록, 바로 보낸 턴도)
     pushBubbleToLog();
     setLog((l) =>
@@ -2999,11 +3271,12 @@ function TalkLessonFrameBody({ view }: { view: TalkLessonView }) {
       clientListen: takeClientListen,
     }),
     discard: followDiscard,
+    ...(childTts ? { tts: childTts } : {}),
   };
 
   const teacherState = teacherStateOf({
     listening,
-    thinking: waitingSince !== null || koWaitingSince !== null,
+    thinking: ttsThinkingOf({ waitingSince, koWaitingSince, soundWaitSince }),
     speaking: speakingNow || shortSpeaking,
     praiseUntil: praiseClock?.until ?? null,
     now: praiseClock?.now ?? 0,
@@ -3202,6 +3475,7 @@ function TalkLessonFrameBody({ view }: { view: TalkLessonView }) {
         speech={speech}
         rate={rate}
         onChosen={() => router.refresh()}
+        tts={childTts}
       />
     );
   } else if (!started) {
@@ -3345,6 +3619,7 @@ function TalkLessonFrameBody({ view }: { view: TalkLessonView }) {
                 level={view.level}
                 englishName={view.englishName}
                 teacherName={teacherName}
+                soundWait={soundWaitSince !== null}
                 waiting={waitingSince}
                 waitSeconds={view.settings.ui.waitHintSeconds}
                 // 이야기 방식: 조용함 요청 뒤 말풍선 아래 기다림 칸 · 막힌 뒤 설명의 한 줄 자리(C243 보완 7 (3) · (4))
@@ -3449,6 +3724,7 @@ function TalkLessonFrameBody({ view }: { view: TalkLessonView }) {
                   key={`${turnKey}:${position.talkCount}:${position.childTurns}`}
                   sessionId={view.sessionId}
                   speech={speech}
+                  tts={childTts}
                   level={view.level}
                   lowLevel={lowLevel}
                   englishName={view.englishName}
