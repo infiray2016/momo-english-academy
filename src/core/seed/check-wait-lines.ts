@@ -1,6 +1,8 @@
 // 회화 앱 맞장구 목록 검사(회화 plan 정한 것 20, 시드 목록 lists/talk-wait-lines.json). 맞장구는 선생님 목소리로 모든 단계에서 읽으므로
 // 금지어(6.4) · '선생님 이름'(6.4 · C130 — 명단 이름 · 옛 이름) · 물음표(아이가 답할 차례가 아니다) · 1단계 문장 길이 상한(3.6, 가장 낮은
-// 단계에도 읽는다) · 겹친 줄(대소문자 무시)을 본다. DB · 파일을 읽지 않는 순수 함수다.
+// 단계에도 읽는다) · 겹친 줄(대소문자 무시) · 틀 자리({NAME} 꼴 — 되풀이되는 줄은 아이를 이름으로 부르지 않는다, AI 음성 spec 설계 6 ·
+// AC-18)를 본다. DB · 파일을 읽지 않는 순수 함수다.
+import { TALK_LIST_NAME_PLACE_PROBLEM } from "@/core/seed/check-talk-lists";
 import { type TeacherNames, teacherNameHits } from "@/core/seed/check-teacher";
 import type { SeedIssue } from "@/core/seed/issue";
 import type {
@@ -8,7 +10,12 @@ import type {
   TalkWaitLinesFile,
 } from "@/core/seed/schema/reference";
 import { SEED_FILES } from "@/core/seed/structure";
-import { forbiddenHits, sentenceWords, splitSentences } from "@/core/seed/text";
+import {
+  forbiddenHits,
+  placeholdersIn,
+  sentenceWords,
+  splitSentences,
+} from "@/core/seed/text";
 
 export type TalkWaitLinesContext = {
   forbidden: ForbiddenFile;
@@ -41,6 +48,8 @@ export function checkTalkWaitLines(
       );
     if (line.includes("?"))
       problems.push("물음표가 있다(맞장구는 아이가 답할 차례가 아니다)");
+    if (placeholdersIn(line).length > 0)
+      problems.push(TALK_LIST_NAME_PLACE_PROBLEM);
     if (ctx.maxWords !== undefined)
       for (const sentence of splitSentences(line)) {
         const words = sentenceWords(sentence);

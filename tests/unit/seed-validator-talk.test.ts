@@ -1,18 +1,31 @@
 // 회화 카드 새 꼴 검사(회화 plan 묶음 3 — 6.3 회화 카드 행 · 6.4 회화 시나리오 카드 · 회화 카드 목표 · 회화 필수 질문 · 회화 짧은 준비 ·
 // 더 이야기할 거리 · 회화 단원 덮기 · 회화 미션 · 역할 바꾸기 행, C189). 증명: AC-15m(거부 목록 · 안 거부 목록 · 일부 단원 경고) · AC-7a(완전성 몫).
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { SeedIssue } from "@/core/seed/check-lesson";
 import {
   checkTalkCard,
   checkTalkUnit,
+  TALK_NAME_PER_FIELD_MAX,
   TALK_SCENE_OPENER_EXEMPT,
+  talkNamePlaceProblems,
 } from "@/core/seed/check-talk";
+import {
+  checkTalkLists,
+  TALK_LIST_NAME_PLACE_PROBLEM,
+} from "@/core/seed/check-talk-lists";
+import { checkTalkWaitLines } from "@/core/seed/check-wait-lines";
 import { buildReferenceIndex } from "@/core/seed/reference-index";
 import { type TalkLesson, TalkLessonSchema } from "@/core/seed/schema/lesson";
 import {
   type SettingRow,
+  TalkCueLinesFileSchema,
   type TalkLevelSpec,
   TalkLevelSpecSchema,
+  TalkShortLinesFileSchema,
+  TalkSituationLinesFileSchema,
+  TalkWaitLinesFileSchema,
   type UnitGoal,
 } from "@/core/seed/schema/reference";
 import {
@@ -23,6 +36,8 @@ import {
 import {
   bandKey,
   lessonFilePath,
+  PLACEHOLDER_NAME,
+  SEED_FILES,
   TALK_SAME_QUESTION_MAX,
   TALK_SEGMENTS,
   TALK_SPEC_SEGMENTS,
@@ -1292,5 +1307,149 @@ describe("회화 장면 여는 질문(06:186 · C206, AC-15ze (가))", () => {
         level === 4 ? [] : ["card.safeLines.0.en"],
       );
     }
+  });
+});
+
+// ── 이름 자리 허용 칸 · 되풀이 목록(AI 음성 spec 설계 6 '시드 검증 규칙' · AC-18) ──
+
+const SEED_ROOT = join(import.meta.dirname, "..", "..", "seed");
+const readSeed = (path: string): unknown =>
+  JSON.parse(readFileSync(join(SEED_ROOT, path), "utf8"));
+const namePaths = (issues: SeedIssue[]) => pathsOf(issues, "talk-name-place");
+const NAME = PLACEHOLDER_NAME;
+
+describe("회화 이름 자리 허용 칸(AI 음성 spec 설계 6 · AC-18)", () => {
+  it("AC-18 견본 카드(1 · 3 · 4 · 5단계)와 지금 시드의 회화 카드는 이름 자리 규칙에 걸리지 않는다", () => {
+    for (const level of [1, 3, 4, 5] as const)
+      expect(namePaths(check(card(level), level)), `${level}단계`).toEqual([]);
+    const files = ["lessons/talk/3/1.json", "lessons/talk/4/1.json"];
+    let named = 0;
+    for (const file of files) {
+      const raw = readSeed(file) as { lessons: unknown[] };
+      for (const one of raw.lessons) {
+        const lesson = TalkLessonSchema.parse(one);
+        expect(talkNamePlaceProblems(lesson), file).toEqual([]);
+        named += JSON.stringify(lesson).split(NAME).length - 1;
+      }
+    }
+    // 지금 시드에 이름 자리가 실제로 있어 규칙이 헛돌지 않는다(인사 질문 · 끝인사 · 안전한 끝인사)
+    expect(named).toBeGreaterThan(0);
+  });
+
+  it("AC-18 인사 질문 · 끝인사 · 안전한 끝인사 · 이름 묻기 답 틀 칸에는 이름 자리를 둘 수 있다", () => {
+    const low = card(3);
+    if (!("questions" in low.card.greeting)) throw new Error("인사 질문 없음");
+    const greet = low.card.greeting.questions[0];
+    if (!greet) throw new Error("인사 질문 없음");
+    greet.question.en = `Hello, ${NAME}! How are you?`;
+    greet.question.ko = `안녕, ${NAME}! 잘 지냈어?`;
+    low.card.farewell = { en: `Bye, ${NAME}!`, ko: `안녕, ${NAME}!` };
+    low.card.safetyFarewell = { en: `Bye for now, ${NAME}!` };
+    const item = requiredAt(low, 0);
+    item.answerExample = `My name is ${NAME}.`;
+    item.hints = item.hints.map(() => `My name is ${NAME}.`);
+    item.hintKo = `내 이름은 ${NAME}.`;
+    expect(namePaths(check(low, 3))).toEqual([]);
+    const high = card(4);
+    if (!("firstLine" in high.card.greeting)) throw new Error("첫 말 없음");
+    high.card.greeting.firstLine.en = `Hi, ${NAME}! How are you?`;
+    expect(namePaths(check(high, 4))).toEqual([]);
+  });
+
+  it("AC-18 허용 칸 밖(질문 · 쉬운 질문 · 뜻 · 장면 여는 질문 · 정리 · 안전한 대사 · 칭찬 · 들려줄 말 · 더 이야기할 거리 질문)의 이름 자리를 거부한다", () => {
+    const lesson = card(3);
+    const item = requiredAt(lesson, 0);
+    item.en = `${NAME}, ${item.en}`;
+    item.easyQuestion.en = `${NAME}, ${item.easyQuestion.en}`;
+    item.ko = `${NAME}, ${item.ko ?? "뜻"}`;
+    const more = lesson.card.more[0];
+    if (more) more.en = `${NAME}, ${more.en}`;
+    const closing = lesson.card.closingLines[0];
+    if (closing) closing.en = `Good job, ${NAME}!`;
+    const safe = lesson.card.safeLines[0];
+    if (safe) safe.en = `Okay, ${NAME}!`;
+    lesson.card.praiseLines = [`Great, ${NAME}!`];
+    const word = lesson.card.todayWords[0];
+    if (word) word.modelLine = `${NAME}, ${word.modelLine}`;
+    expect(namePaths(check(lesson, 3)).sort()).toEqual(
+      [
+        "card.required.0.en",
+        "card.required.0.easyQuestion.en",
+        "card.required.0.ko",
+        ...(more ? ["card.more.0.en"] : []),
+        ...(closing ? ["card.closingLines.0.en"] : []),
+        ...(safe ? ["card.safeLines.0.en"] : []),
+        "card.praiseLines.0",
+        ...(word ? ["card.todayWords.0.modelLine"] : []),
+      ].sort(),
+    );
+    const opener = withOpener(3, (o) => {
+      o.question.en = `${NAME}, do we like it?`;
+    });
+    expect(namePaths(check(opener, 3))).toEqual([
+      "card.sceneOpener.question.en",
+    ]);
+  });
+
+  it("AC-18 허용 칸이어도 칸마다 이름 자리는 하나까지다", () => {
+    expect(TALK_NAME_PER_FIELD_MAX).toBe(1);
+    const lesson = card(4);
+    lesson.card.farewell = { en: `Bye, ${NAME}! See you, ${NAME}!` };
+    const problems = talkNamePlaceProblems(lesson);
+    expect(problems.map((p) => p.path)).toEqual(["card.farewell.en"]);
+    expect(problems[0]?.message).toContain("2개다");
+  });
+});
+
+describe("되풀이 목록의 이름 자리(AI 음성 spec 설계 6 · AC-18)", () => {
+  const nameIssues = (issues: SeedIssue[]) =>
+    issues
+      .filter((i) => i.message.includes(TALK_LIST_NAME_PLACE_PROBLEM))
+      .map((i) => `${i.file}:${i.path}`);
+  const lists = () => ({
+    talkCueLines: TalkCueLinesFileSchema.parse(
+      readSeed(SEED_FILES.talkCueLines),
+    ),
+    talkShortLines: TalkShortLinesFileSchema.parse(
+      readSeed(SEED_FILES.talkShortLines),
+    ),
+    talkSituationLines: TalkSituationLinesFileSchema.parse(
+      readSeed(SEED_FILES.talkSituationLines),
+    ),
+  });
+  const ctx = { maxWordsAt: () => undefined };
+  const waitFile = () =>
+    TalkWaitLinesFileSchema.parse(readSeed(SEED_FILES.talkWaitLines));
+  const waitCtx = {
+    forbidden: { words: { en: [], ko: [] }, patterns: [] },
+    teacherNames: { en: [], ko: [] },
+  } as unknown as Parameters<typeof checkTalkWaitLines>[1];
+
+  it("AC-18 지금 시드의 신호 말 · 상황 줄 · 짧은 말 · 맞장구에는 이름 자리가 없다", () => {
+    expect(nameIssues(checkTalkLists(lists(), ctx))).toEqual([]);
+    expect(nameIssues(checkTalkWaitLines(waitFile(), waitCtx))).toEqual([]);
+  });
+
+  it("AC-18 신호 말 · 상황 줄 · 짧은 말 · 맞장구에 이름 자리(영어 · 뜻)가 있으면 거부한다", () => {
+    const files = lists();
+    const cue = files.talkCueLines.introduce?.["1"]?.long[0];
+    const short = files.talkShortLines.again?.["1-3"]?.[0];
+    const situation = files.talkSituationLines.lines.nospeech?.[0];
+    if (!cue || !short || !situation) throw new Error("목록 줄 없음");
+    cue.en = `${NAME}, ${cue.en}`;
+    short.ko = `${NAME}, ${short.ko}`;
+    situation.en = `${situation.en} ${NAME}!`;
+    expect(nameIssues(checkTalkLists(files, ctx)).sort()).toEqual(
+      [
+        `${SEED_FILES.talkCueLines}:introduce.1.long.0.en`,
+        `${SEED_FILES.talkShortLines}:again.1-3.0.en`,
+        `${SEED_FILES.talkSituationLines}:lines.nospeech.0.en`,
+      ].sort(),
+    );
+    const wait = waitFile();
+    wait.lines = [...wait.lines, `Okay, ${NAME}!`];
+    expect(nameIssues(checkTalkWaitLines(wait, waitCtx))).toEqual([
+      `${SEED_FILES.talkWaitLines}:lines.${wait.lines.length - 1}`,
+    ]);
   });
 });

@@ -13,6 +13,8 @@
 //     낱말(each: eat · beach — 귀띔이 앞 표제어 쪽으로만 난다)은 경고로 알린다(13절 C217 보완 · 코드 검토 rev-content-1 M-3).
 // (7) 한국어 도움 대신 줄(수업 안 한국어로 묻기 plan 정한 것 15 · spec 설계 4 [M-4]): 꼴 둘마다 줄 수, 줄마다 한국어(한글이 있음) · 라틴 글자
 //     없음 · {NAME} 같은 틀 자리 없음 · 글자 수(빈칸 뺌)가 talk.ko_ask_reply_max_chars 안. 글자 수 상한은 설정값이라 맥락으로 받는다.
+// (8) 이름 자리(AI 음성 spec 설계 6 '시드 검증 규칙' · AC-18): 되풀이되는 줄(신호 말 · 상황 줄 · 짧은 말)에는 {NAME} 같은 틀 자리를 두지
+//     않는다 — 이름 자리는 카드의 인사 질문 · 끝인사 · 안전한 끝인사 · 이름 묻기 답 틀에만 둔다(check-talk). 맞장구는 check-wait-lines 가 본다.
 // 꼴 수(셋 이상 · 하나 이상 · 둘 이상)는 시드 꼴 검사 상수이고 설정값이 아니다(06:187). 한국어 뜻 · 빈 목록 · 겹침은 Zod 규격이 먼저 막는다.
 // DB · 파일을 읽지 않는 순수 함수다.
 import {
@@ -69,6 +71,12 @@ export const TALK_SITUATION_LINES_MIN = 3;
  * 시드 꼴 검사 상수다.
  */
 export const TALK_ASK_AGAIN_LINES_MIN = 5;
+/**
+ * 되풀이되는 줄의 틀 자리 문제 글(8 — 신호 말 · 상황 줄 · 짧은 말 · 맞장구가 같은 글을 쓴다). 이름 자리는 카드의 인사 질문 · 끝인사 ·
+ * 안전한 끝인사 · 이름 묻기 답 틀에만 둔다(AI 음성 spec 설계 6).
+ */
+export const TALK_LIST_NAME_PLACE_PROBLEM =
+  "틀 자리({NAME} 꼴)가 있다(되풀이되는 줄은 아이를 이름으로 부르지 않는다 — 이름 자리는 카드의 인사 질문 · 끝인사 · 안전한 끝인사 · 이름 묻기 답 틀에만)";
 /** 그 자리의 상황 줄 수 하한(되묻기 자리만 다섯, 그 밖은 셋). */
 export function situationLinesMinOf(place: TalkSituationPlace): number {
   return place === TALK_ASK_AGAIN_PLACE
@@ -248,6 +256,11 @@ export function checkTalkLists(
     phrasesIn(en, madeUp).map(
       (p) => `지어낸 경험 꼴 '${p}' 에 걸린다(C211 (1))`,
     );
+  /** 되풀이되는 줄(영어 · 한국어 뜻)에 거는 틀 자리 검사(8). */
+  const namePlaceProblems = (line: TalkListLine): string[] =>
+    placeholdersIn(`${line.en} ${line.ko}`).length > 0
+      ? [TALK_LIST_NAME_PLACE_PROBLEM]
+      : [];
 
   // (1) 신호 말
   const cue = files.talkCueLines;
@@ -280,6 +293,7 @@ export function checkTalkLists(
                 : []),
               ...lineRangeProblems(line.en, level, ctx, allowed),
               ...madeUpProblems(line.en),
+              ...namePlaceProblems(line),
             ];
             if (problems.length > 0)
               push(
@@ -342,6 +356,7 @@ export function checkTalkLists(
             (p) => `상황 금지 구 '${p}' 에 걸린다`,
           ),
           ...madeUpProblems(line.en),
+          ...namePlaceProblems(line),
           ...(sameAsNospeech
             ? ["들리지 않음 자리의 줄과 같은 문장이다(두 자리의 말을 가른다)"]
             : []),
@@ -420,6 +435,7 @@ export function checkTalkLists(
               : []),
             ...lineRangeProblems(line.en, level, ctx, allowed),
             ...madeUpProblems(line.en),
+            ...namePlaceProblems(line),
           ];
           if (problems.length > 0)
             push(

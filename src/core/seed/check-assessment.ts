@@ -40,6 +40,7 @@ import {
   type Area,
   bandInfo,
   cellKey,
+  PLACEHOLDER_NAME,
   READING_QUESTION_TYPES,
   STORIES_PER_BAND,
   STORY_KO_BANDS,
@@ -51,7 +52,7 @@ import {
   WRITING_ITEM_TYPES,
   YES_NO_AUXILIARIES,
 } from "@/core/seed/structure";
-import { splitSentences } from "@/core/seed/text";
+import { placeholdersIn, splitSentences } from "@/core/seed/text";
 
 // ── 글 견주기 ────────────────────────────────────────────────────
 
@@ -513,6 +514,22 @@ function hasSameOrderRun(
   return false;
 }
 
+/**
+ * 회화 평가 카드 장 하나의 부르는 꼴 수 상한(AI 음성 spec 설계 6 '시드 검증 규칙' · plan 어긋남 15 — 시드 꼴 검사 상수). 2026-12-04 시드
+ * (회화 1단계 장 여섯)는 둘인 장 둘 · 하나인 장 넷이다.
+ */
+export const TALK_TEST_NAME_CALLS_MAX = 2;
+
+/**
+ * 장 하나의 부르는 꼴 수: 선생님이 말하는 영어 글(첫 줄 · 턴 질문)의 이름 자리 {NAME} 수. 아이 답 틀(허용 답 · 영어 틀 · 영어 문장 · 뜻)의
+ * {NAME} 은 이름 묻기 답 자리라 세지 않고, 한국어 뜻은 영어 글을 옮긴 것이라 세지 않는다.
+ */
+export function talkTestNameCallsOf(sheet: TalkTestSheet): number {
+  return [sheet.firstLine.en, ...sheet.turns.map((t) => t.question.en)]
+    .flatMap(placeholdersIn)
+    .filter((p) => p === PLACEHOLDER_NAME).length;
+}
+
 function checkTalkForms(
   file: LevelTestFile & { area: "talk" },
   ctx: LevelTestContext,
@@ -558,6 +575,14 @@ function checkTalkForms(
         );
       }
       seen.add(sheet.sheet);
+      const calls = talkTestNameCallsOf(sheet);
+      if (calls > TALK_TEST_NAME_CALLS_MAX) {
+        report(
+          "talk-test-name-calls",
+          path,
+          `선생님이 이름을 부르는 꼴(첫 줄 · 질문의 ${PLACEHOLDER_NAME})이 ${calls}개다(장마다 ${TALK_TEST_NAME_CALLS_MAX}개까지)`,
+        );
+      }
       if (sheet.turns.length !== perSheet) {
         report(
           "talk-test-count",

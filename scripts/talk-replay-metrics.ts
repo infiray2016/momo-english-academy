@@ -10,11 +10,19 @@
 // 자리 재현(talk:observe --anchored)으로 받은 차례는 앞 상태가 실제 수업 기록이라 어긋남이 없다: 모든 차례가 같은 자리이고, (나)는 새 응답의 첫
 // 낱말을 기록에서 그 앞의 가장 가까운 AI 반응의 첫 낱말과 견준다(차례들이 서로 이어지지 않으므로). 기준선(--baseline)도 자리 재현이면 차례별로
 // '실제 수업 ↔ 기준선 ↔ 지금' 선생님 말을 나란히 낸다.
+// 이름 자리 지표 셋(AI 음성 spec 설계 6 '재생 대본 지표' · AC-18 · plan 어긋남 16): 한 선생님 차례에 이름 자리({NAME})는 하나 이하 · 연달아
+// 두 차례에 이름 자리가 있지 않음 · 수업 하나에서 이름 자리가 든 선생님 차례 수가 문턱 이하. 문턱은 기준 표(NAME_SPOT_LIMITS)에 둔다. 같은
+// 셈을 기존 · 새 방식 보고(RunReport), 이야기 방식 보고의 행(-chat.json), 재생 대본의 실제 수업 기록(대본 칸 lessonBefore · anchor)에 건다.
 // 순수 함수만 둔다(파일 · 네트워크 없음).
 import { normalizeSpoken } from "../src/core/conversation/spoken";
 import { isQuestionSentence } from "../src/core/conversation/stream";
 import type { TalkCard } from "../src/core/seed/schema/talk";
-import { splitSentences, tokenize } from "../src/core/seed/text";
+import { PLACEHOLDER_NAME } from "../src/core/seed/structure";
+import {
+  placeholdersIn,
+  splitSentences,
+  tokenize,
+} from "../src/core/seed/text";
 import {
   ANCHORED_NOTICE,
   CHILD_DONT_KNOW_TEXT,
@@ -109,6 +117,11 @@ export type ReplayTurn = {
     verdict: HeardVerdict;
     stuck: boolean;
   } | null;
+  /**
+   * 이 아이 차례 뒤 선생님 차례마다의 이름 자리 수(차례 차례대로): AI 글과 앱이 붙인 줄을 합친 응답 한 덩이, 앱 다음 차례가 있으면 그것을
+   * 따로 하나 더. 이름 자리 지표가 읽는다.
+   */
+  names: number[];
 };
 
 function wordsIn(text: string): string[] {
@@ -228,12 +241,217 @@ export function replayTurnsOf(run: RunReport, kit: ReplayKit): ReplayTurn[] {
               stuck: t.stuck?.app ?? false,
             }
           : null,
+      names: teacherTurnTextsOf(t).map(nameSpotsIn),
     });
     before = [t.teacher, ...t.attach, ...t.appAfter].join(" ");
     // 앱 다음 차례(대화 첫 질문 등)가 뒤따르면 그 질문이 '자리'다 — 소리 줄은 그 앞의 것이라 견주지 않는다
     beforeSound = t.appAfter.length > 0 ? "" : soundOf(t);
   }
   return out;
+}
+
+// ── 이름 자리(AI 음성 spec 설계 6 · AC-18) ──────────────────────
+
+/**
+ * 이름 자리 지표의 기준 표(spec 설계 6 '재생 대본 지표' · plan 어긋남 16). max 는 판정 문턱(이하면 안)이고 선생님이 맞출 목표가 아니다.
+ * baseline 은 요청자 iPad 수업(2026-11-08, 대본 replay-lesson-1108)의 실제 값이다(이름 자리는 인사 질문 한 곳). perLesson 의 문턱 2 는
+ * 잠정이고 실측 뒤 조정한다. 지표가 문턱을 넘으면 회화 턴 고정부에 '이름은 인사하거나 부르는 자리에만 쓴다'를 더하는 것을 내용 고침 묶음과
+ * 차례를 두어 정한다(spec 설계 6 '지표가 문턱을 넘으면').
+ */
+export const NAME_SPOT_LIMITS = [
+  {
+    key: "perTurn",
+    label: "한 선생님 차례의 이름 자리 수(가장 많은 차례)",
+    max: 1,
+    baseline: 1,
+    provisional: false,
+  },
+  {
+    key: "consecutive",
+    label: "이름 자리가 든 선생님 차례가 연달아 둘인 곳",
+    max: 0,
+    baseline: 0,
+    provisional: false,
+  },
+  {
+    key: "perLesson",
+    label: "수업 하나에서 이름 자리가 든 선생님 차례 수(가장 많은 수업)",
+    max: 2,
+    baseline: 1,
+    provisional: true,
+  },
+] as const;
+export type NameSpotKey = (typeof NAME_SPOT_LIMITS)[number]["key"];
+
+/** 글의 이름 자리({NAME}) 수. 한국어 뜻 글은 영어 글을 옮긴 것이라 부르는 쪽이 넘기지 않는다. */
+export function nameSpotsIn(text: string): number {
+  return placeholdersIn(text).filter((p) => p === PLACEHOLDER_NAME).length;
+}
+
+/** 보고 한 줄 뒤의 선생님 차례 글: AI 글 + 앱이 붙인 줄이 한 덩이, 앱 다음 차례(있으면)가 또 하나. */
+function teacherTurnTextsOf(
+  t: Pick<TurnRecord, "teacher" | "attach" | "appAfter">,
+): string[] {
+  const reply = [t.teacher, ...t.attach].join(" ");
+  return t.appAfter.length > 0 ? [reply, t.appAfter.join(" ")] : [reply];
+}
+
+/**
+ * lessons 센 수업 · turns 선생님 차례 · named 이름 자리가 든 차례 · over 이름 자리가 perTurn 문턱보다 많은 차례 · maxPerTurn 한 차례의
+ * 가장 많은 이름 자리 · consecutive 이름 자리가 든 차례가 연달아 둘인 곳 · perLessonMax 수업 하나의 이름 자리 든 차례 수 가운데 가장 큰 값.
+ */
+export type NameSpotTally = {
+  lessons: number;
+  turns: number;
+  named: number;
+  over: number;
+  maxPerTurn: number;
+  consecutive: number;
+  perLessonMax: number;
+};
+
+export function emptyNameSpotTally(): NameSpotTally {
+  return {
+    lessons: 0,
+    turns: 0,
+    named: 0,
+    over: 0,
+    maxPerTurn: 0,
+    consecutive: 0,
+    perLessonMax: 0,
+  };
+}
+
+function limitOf(key: NameSpotKey): number {
+  return NAME_SPOT_LIMITS.find((l) => l.key === key)?.max ?? 0;
+}
+
+/** 수업 하나를 센다. counts 는 선생님 차례마다의 이름 자리 수(차례 차례대로)다. */
+export function nameSpotTallyOf(counts: readonly number[]): NameSpotTally {
+  const perTurn = limitOf("perTurn");
+  let consecutive = 0;
+  counts.forEach((n, i) => {
+    if (i > 0 && n > 0 && (counts[i - 1] ?? 0) > 0) consecutive += 1;
+  });
+  const named = counts.filter((n) => n > 0).length;
+  return {
+    lessons: 1,
+    turns: counts.length,
+    named,
+    over: counts.filter((n) => n > perTurn).length,
+    maxPerTurn: Math.max(0, ...counts),
+    consecutive,
+    perLessonMax: named,
+  };
+}
+
+export function addNameSpotTally(
+  a: NameSpotTally,
+  b: NameSpotTally,
+): NameSpotTally {
+  return {
+    lessons: a.lessons + b.lessons,
+    turns: a.turns + b.turns,
+    named: a.named + b.named,
+    over: a.over + b.over,
+    maxPerTurn: Math.max(a.maxPerTurn, b.maxPerTurn),
+    consecutive: a.consecutive + b.consecutive,
+    perLessonMax: Math.max(a.perLessonMax, b.perLessonMax),
+  };
+}
+
+/** 기준 표의 지표마다 값 · 문턱 · 판정(값이 문턱 이하면 안). 센 수업이 없으면 판정하지 않는다(ok null). */
+export function nameSpotVerdictOf(t: NameSpotTally): {
+  key: NameSpotKey;
+  value: number;
+  max: number;
+  ok: boolean | null;
+}[] {
+  const value: Record<NameSpotKey, number> = {
+    perTurn: t.maxPerTurn,
+    consecutive: t.consecutive,
+    perLesson: t.perLessonMax,
+  };
+  return NAME_SPOT_LIMITS.map((l) => ({
+    key: l.key,
+    value: value[l.key],
+    max: l.max,
+    ok: t.lessons === 0 ? null : value[l.key] <= l.max,
+  }));
+}
+
+/** 기존 · 새 방식 보고 한 바퀴의 선생님 차례별 이름 자리 수(앱 첫 차례부터). 자리 재현 바퀴는 차례가 이어지지 않아 null 이다. */
+export function nameTurnsOfRun(
+  run: Pick<RunReport, "opening" | "turns" | "anchored">,
+): number[] | null {
+  if (run.anchored === true) return null;
+  return [
+    ...(run.opening.length > 0 ? [nameSpotsIn(run.opening.join(" "))] : []),
+    ...run.turns.flatMap((t) => teacherTurnTextsOf(t).map(nameSpotsIn)),
+  ];
+}
+
+/** 이야기 방식 보고의 행(-chat.json 의 run.rows, 서버 꼴): 선생님 행 하나가 선생님 차례 하나다. */
+export function nameTurnsOfChatRows(
+  rows: readonly { speaker: string; text: string | null }[],
+): number[] {
+  return rows
+    .filter((r) => r.speaker !== "child")
+    .map((r) => nameSpotsIn(r.text ?? ""));
+}
+
+/**
+ * 재생 대본에 옮긴 실제 수업 기록(대본 칸): 첫 차례의 lessonBefore 가 수업 첫 말이고, 차례마다 anchor.teachers 의 행이 선생님 차례다(그 차례에
+ * 기록이 없으면 다음 차례의 lessonBefore 를 쓴다). 소리 줄 표시(〈 〉)의 글은 아이가 따라 할 말이라 이름 자리가 없다.
+ */
+export function nameTurnsOfReplayScript(script: {
+  steps: readonly {
+    lessonBefore?: string;
+    anchor?: { teachers: readonly { text: string }[] };
+  }[];
+}): number[] {
+  const { steps } = script;
+  const first = steps[0]?.lessonBefore;
+  return [
+    ...(first !== undefined ? [nameSpotsIn(first)] : []),
+    ...steps.flatMap((step, i) => {
+      const rows = step.anchor?.teachers ?? [];
+      if (rows.length > 0) return rows.map((r) => nameSpotsIn(r.text));
+      const next = steps[i + 1]?.lessonBefore;
+      return next !== undefined ? [nameSpotsIn(next)] : [];
+    }),
+  ];
+}
+
+/** 이야기 방식 보고(-chat.json 의 runs)의 이름 자리 셈: 대본마다 바퀴를 합친 값과 합계. 행이 없는 바퀴는 건너뛴다. */
+export function nameSpotOfChatReports(
+  reports: readonly {
+    script: string;
+    run: { rows?: readonly { speaker: string; text: string | null }[] };
+  }[],
+): {
+  total: NameSpotTally;
+  scripts: { name: string; tally: NameSpotTally }[];
+} {
+  const byScript = new Map<string, NameSpotTally>();
+  for (const r of reports) {
+    if (!r.run.rows) continue;
+    const one = nameSpotTallyOf(nameTurnsOfChatRows(r.run.rows));
+    byScript.set(
+      r.script,
+      addNameSpotTally(byScript.get(r.script) ?? emptyNameSpotTally(), one),
+    );
+  }
+  const scripts = [...byScript]
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .map(([name, tally]) => ({ name, tally }));
+  return {
+    total: scripts.reduce(
+      (sum, s) => addNameSpotTally(sum, s.tally),
+      emptyNameSpotTally(),
+    ),
+    scripts,
+  };
 }
 
 // ── 셈 ───────────────────────────────────────────────────────────
@@ -271,6 +489,8 @@ export type ReplayTally = {
   card: { den: number; num: number; ai: number; app: number };
   /** 고정 입력 재생의 어긋남: den 실제 수업의 앞 말이 적힌 차례 · num 앞 질문이 실제 수업과 다른 차례. */
   drift: { den: number; num: number };
+  /** 이름 자리 지표 셋의 재료(자리 재현 바퀴는 세지 않는다 — lessons 에 들지 않음). */
+  name: NameSpotTally;
 };
 
 export function emptyReplayTally(): ReplayTally {
@@ -288,6 +508,7 @@ export function emptyReplayTally(): ReplayTally {
     support: { den: 0, num: 0, button: 0, speech: 0, stages: {} },
     card: { den: 0, num: 0, ai: 0, app: 0 },
     drift: { den: 0, num: 0 },
+    name: emptyNameSpotTally(),
   };
 }
 
@@ -338,16 +559,26 @@ export function addReplayTally(a: ReplayTally, b: ReplayTally): ReplayTally {
       den: a.drift.den + b.drift.den,
       num: a.drift.num + b.drift.num,
     },
+    name: addNameSpotTally(a.name, b.name),
   };
 }
 
 /**
  * 한 바퀴를 센다. 연달아 같은 첫 낱말은 그 바퀴의 AI 반응 줄에서 이웃한 둘을 견준다(사이의 받침 차례는 건너뛴다). 자리 재현 차례는 이웃한 새
- * 응답이 아니라 기록의 앞 AI 반응(prevFirstWord)과 견준다 — 가장 긴 줄은 같으면 2 다.
+ * 응답이 아니라 기록의 앞 AI 반응(prevFirstWord)과 견준다 — 가장 긴 줄은 같으면 2 다. opening(앱 첫 차례 글)을 주면 이름 자리 지표의 첫
+ * 선생님 차례로 센다. 자리 재현 차례가 하나라도 있으면 이름 자리 지표는 세지 않는다(차례가 이어지지 않는다).
  */
-export function tallyReplay(turns: readonly ReplayTurn[]): ReplayTally {
+export function tallyReplay(
+  turns: readonly ReplayTurn[],
+  opening: readonly string[] = [],
+): ReplayTally {
   const t = emptyReplayTally();
   t.runs = 1;
+  if (!turns.some((turn) => turn.anchored))
+    t.name = nameSpotTallyOf([
+      ...(opening.length > 0 ? [nameSpotsIn(opening.join(" "))] : []),
+      ...turns.flatMap((turn) => turn.names),
+    ]);
   let prev: string | null = null;
   let streak = 0;
   for (const turn of turns) {
@@ -440,7 +671,7 @@ export function replayMetricsOf(
       anchored: run.anchored === true || had?.anchored === true,
       tally: addReplayTally(
         had?.tally ?? emptyReplayTally(),
-        tallyReplay(rows),
+        tallyReplay(rows, run.opening),
       ),
     });
     turns.push({ script: name, round: run.round, replay, turns: rows, run });
@@ -637,6 +868,46 @@ function anchoredTableOf(
   return out;
 }
 
+const verdictCell = (ok: boolean | null) =>
+  ok === null ? "센 수업 없음" : ok ? "문턱 안" : "문턱 넘음";
+
+/** 이름 자리 지표 한 덩이의 값 글(대본마다 표의 칸). */
+function nameSpotRowOf(name: string, t: NameSpotTally): string {
+  const v = nameSpotVerdictOf(t);
+  const all = v.every((x) => x.ok !== false);
+  return `| ${cell(name)} | ${t.lessons} | ${fractionText(t.named, t.turns)} | ${t.maxPerTurn} | ${t.consecutive} | ${t.perLessonMax} | ${t.lessons === 0 ? verdictCell(null) : verdictCell(all)} |`;
+}
+
+/**
+ * 이름 자리 지표 셋의 절(기준 표 · 합계 판정 · 대본마다). talk:metrics 의 지표 절과 이야기 방식 보고 셈이 같이 쓴다. base 는 기준선 보고의 합계.
+ */
+export function nameSpotMarkdown(
+  total: NameSpotTally,
+  scripts: readonly { name: string; tally: NameSpotTally }[],
+  base: NameSpotTally | null,
+): string[] {
+  const now = nameSpotVerdictOf(total);
+  const was = base ? nameSpotVerdictOf(base) : null;
+  return [
+    "### 이름 자리 지표 셋(AI 음성 spec 설계 6 · AC-18)",
+    "",
+    `읽는 법. 선생님 차례는 아이 차례 사이에 선생님 쪽에서 나간 말 한 덩이다(AI 글과 앱이 붙인 줄을 합친다. 앱 첫 차례 · 앱 다음 차례는 따로 한 차례다. 이야기 방식 보고는 선생님 행 하나가 한 차례다). 이름 자리는 영어 글의 ${PLACEHOLDER_NAME} 이다. 자리 재현 바퀴는 차례가 이어지지 않아 세지 않는다. 문턱 이하이면 '문턱 안'이다. '잠정' 문턱은 실측 뒤 조정한다. 기준선은 요청자 iPad 수업(2026-11-08)의 값이다.`,
+    "",
+    "| 지표 | 문턱 | 기준선(11-08 수업) | 지금 | 판정 | 기준선 보고 |",
+    "|---|---|---|---|---|---|",
+    ...NAME_SPOT_LIMITS.map((l, i) => {
+      const x = now[i];
+      const y = was?.[i];
+      return `| ${l.label} | ${l.max} 이하${l.provisional ? "(잠정)" : ""} | ${l.baseline} | ${x ? x.value : "—"} | ${verdictCell(x?.ok ?? null)} | ${y && y.ok !== null ? y.value : "—"} |`;
+    }),
+    "",
+    "| 대본 | 수업 | 이름 자리가 든 차례 ÷ 선생님 차례 | 한 차례 최대 | 연달아 둘 | 수업 하나 최대 | 판정 |",
+    "|---|---|---|---|---|---|---|",
+    ...scripts.map((s) => nameSpotRowOf(s.name, s.tally)),
+    "",
+  ];
+}
+
 /** 지표 표 끝에 붙이는 절(합계 · 대본마다 · 재생 대본의 차례별 선생님 말). base 는 --baseline 보고의 같은 셈. */
 export function replayMarkdown(
   now: ReplayMetrics,
@@ -688,6 +959,11 @@ export function replayMarkdown(
       return `| ${s.name}${s.anchored ? "(자리 재현)" : s.replay ? "(고정 입력 재생)" : ""} | ${s.tally.runs} | ${cell(v.heard)} | ${cell(v.shape)} | ${cell(v.firstWords)} | ${cell(v.support)} | ${cell(v.card)} | ${cell(v.drift)} |`;
     }),
     "",
+    ...nameSpotMarkdown(
+      now.total.name,
+      now.scripts.map((s) => ({ name: s.name, tally: s.tally.name })),
+      base ? base.total.name : null,
+    ),
   ];
   for (const r of now.turns.filter((x) => x.run.anchored === true))
     out.push(...anchoredTableOf(r, base));
@@ -722,6 +998,7 @@ export function replayJson(now: ReplayMetrics, base: ReplayMetrics | null) {
     scripts: now.scripts,
     baselineTotal: base?.total ?? null,
     baselineScripts: base?.scripts ?? null,
+    nameVerdict: nameSpotVerdictOf(now.total.name),
     turns: now.turns.map(({ script, round, replay, turns }) => ({
       script,
       round,

@@ -1,21 +1,27 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   checkLevelTestFile,
   checkPlacementFile,
   checkStoryFile,
   lessonCorpus,
+  TALK_TEST_NAME_CALLS_MAX,
+  talkTestNameCallsOf,
 } from "@/core/seed/check-assessment";
 import type { SeedIssue } from "@/core/seed/check-lesson";
 import { buildReferenceIndex } from "@/core/seed/reference-index";
-import type {
-  LevelTestFile,
-  PlacementFile,
+import {
+  type LevelTestFile,
+  LevelTestFileSchema,
+  type PlacementFile,
 } from "@/core/seed/schema/assessment";
 import type { LessonFile, TalkLesson } from "@/core/seed/schema/lesson";
 import {
   AREAS,
   cellKey,
   levelTestFilePath,
+  PLACEHOLDER_NAME,
   placementFilePath,
   storyFilePath,
   TALK_TEST_SAME_QUESTIONS_MAX,
@@ -440,6 +446,66 @@ describe("완전성 · 단계 평가 · 배치 · 이야기", () => {
         turns.pop();
       }),
     ).toContain("talk-test-count");
+  });
+
+  it("AC-18 회화 평가 카드: 장마다 부르는 꼴(첫 줄 · 질문의 {NAME})은 둘까지이고, 답 틀 · 뜻의 {NAME} 은 세지 않는다", () => {
+    expect(TALK_TEST_NAME_CALLS_MAX).toBe(2);
+    const NAME = PLACEHOLDER_NAME;
+    const corpus = lessonCorpus("talk", talkUnitCards(ref, 1));
+    const ctx = { file: levelTestFilePath("talk", 1), index, corpus };
+    const base = talkLevelTest(ref);
+    const nameIssues = (file: LevelTestFile) =>
+      checkLevelTestFile(file, ctx)
+        .filter((i) => i.rule === "talk-test-name-calls")
+        .map((i) => i.path);
+    expect(nameIssues(base)).toEqual([]);
+    const edit = (calls: number, frames = false) => {
+      const copy = structuredClone(base);
+      const sheet =
+        copy.forms[0] && "sheets" in copy.forms[0]
+          ? copy.forms[0].sheets[0]
+          : undefined;
+      if (!sheet) throw new Error("장 없음");
+      // 견본 첫 줄에 하나가 있다 — 질문 앞 부름으로 나머지를 채운다
+      sheet.turns.slice(0, calls - 1).forEach((t) => {
+        t.question = { ...t.question, en: `${NAME}, ${t.question.en}` };
+      });
+      if (frames)
+        for (const t of sheet.turns) {
+          t.question = { ...t.question, ko: `${NAME}, ${t.question.ko ?? ""}` };
+          t.sentenceEn = `My name is ${NAME}.`;
+          t.childKo = `내 이름은 ${NAME}.`;
+        }
+      expect(talkTestNameCallsOf(sheet)).toBe(calls);
+      return nameIssues(copy);
+    };
+    expect(edit(2)).toEqual([]);
+    expect(edit(2, true)).toEqual([]);
+    expect(edit(3)).toEqual(["forms.0.sheets.0"]);
+  });
+
+  it("AC-18 지금 시드의 회화 1단계 평가 카드는 장마다 부르는 꼴이 둘 · 하나 · 둘 · 하나 · 하나 · 하나라 상한 안이다", () => {
+    const file = LevelTestFileSchema.parse(
+      JSON.parse(
+        readFileSync(
+          join(
+            import.meta.dirname,
+            "..",
+            "..",
+            "seed",
+            "level-tests",
+            "talk",
+            "1.json",
+          ),
+          "utf8",
+        ),
+      ),
+    );
+    const counts = file.forms.flatMap((form) =>
+      "sheets" in form ? form.sheets.map(talkTestNameCallsOf) : [],
+    );
+    expect(counts).toEqual([2, 1, 2, 1, 1, 1]);
+    expect(counts.every((n) => n <= TALK_TEST_NAME_CALLS_MAX)).toBe(true);
   });
 
   it("6.4 배치 평가: 범위 밖 문항 번호와 읽기 · 쓰기 예비 문항 · 듣기가 아닌 예비 문항을 거부하고 빠진 문항은 완전성에서 실패한다", () => {

@@ -1,6 +1,8 @@
 // 실제 입력 지표 넷(talk-replay-metrics — 13절 C217 (4) · AC-15zl): 요청자 iPad 수업(2026-11-08)의 차례를 표본으로 옮겨 못 알아들음 ·
 // 같은 꼴 반응 · 도움 차례 비율 · 카드 글 그대로 붙임의 분자 · 분모가 분석 보고(task-ana-lesson-content-report.md 2.1 · 3.2)의 손셈과
 // 같은지 본다. 카드 글은 살아 있는 시드를 읽지 않고 이 파일의 고정 표본을 쓴다(카드가 개정돼도 셈의 증명이 흔들리지 않게).
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import type { TalkLessonOutput } from "@/core/ai/calls/talk-lesson";
 import {
@@ -18,13 +20,24 @@ import {
   type TurnRecord,
 } from "../../scripts/talk-observe";
 import {
+  addNameSpotTally,
   addReplayTally,
   cardLinesOf,
+  emptyNameSpotTally,
   emptyReplayTally,
   firstWordsText,
   fractionText,
   heardHintLineOf,
   heardVerdictOf,
+  NAME_SPOT_LIMITS,
+  nameSpotMarkdown,
+  nameSpotOfChatReports,
+  nameSpotsIn,
+  nameSpotTallyOf,
+  nameSpotVerdictOf,
+  nameTurnsOfChatRows,
+  nameTurnsOfReplayScript,
+  nameTurnsOfRun,
   type ReplayKit,
   replayJson,
   replayMarkdown,
@@ -836,5 +849,215 @@ describe("자리 재현(talk:observe --anchored)", () => {
     expect(replayMarkdown(now, null)).toContain(
       "깐 상태가 기록과 다른 차례(도구가 그 자리에서 셈한 아이 행 칸): 차례 4(targets)",
     );
+  });
+});
+
+describe("이름 자리 지표 셋(AI 음성 spec 설계 6 · AC-18)", () => {
+  const ok = (counts: number[]) =>
+    nameSpotVerdictOf(nameSpotTallyOf(counts)).map((v) => [v.key, v.ok]);
+
+  it("AC-18: 기준 표는 한 차례 하나 이하 · 연달아 둘 없음 · 수업 하나에 둘 이하(잠정)이고, 기준선은 11-08 수업의 한 곳이다", () => {
+    expect(
+      NAME_SPOT_LIMITS.map((l) => [l.key, l.max, l.baseline, l.provisional]),
+    ).toEqual([
+      ["perTurn", 1, 1, false],
+      ["consecutive", 0, 0, false],
+      ["perLesson", 2, 1, true],
+    ]);
+  });
+
+  it("AC-18: 이름 자리는 영어 글의 {NAME} 만 센다(다른 틀 자리 · 빈칸은 세지 않음)", () => {
+    expect(nameSpotsIn("Hi, {NAME}! Bye, {NAME}!")).toBe(2);
+    expect(nameSpotsIn("Hi {CHILD}! I'm ___.")).toBe(0);
+    expect(nameSpotsIn("")).toBe(0);
+  });
+
+  it("AC-18: 한 차례에 둘 · 연달아 두 차례 · 수업 하나에 셋은 각각 문턱을 넘는다", () => {
+    expect(ok([1, 0, 0, 1])).toEqual([
+      ["perTurn", true],
+      ["consecutive", true],
+      ["perLesson", true],
+    ]);
+    expect(ok([2, 0])).toEqual([
+      ["perTurn", false],
+      ["consecutive", true],
+      ["perLesson", true],
+    ]);
+    expect(ok([1, 1, 0])).toEqual([
+      ["perTurn", true],
+      ["consecutive", false],
+      ["perLesson", true],
+    ]);
+    expect(ok([1, 0, 1, 0, 1])).toEqual([
+      ["perTurn", true],
+      ["consecutive", true],
+      ["perLesson", false],
+    ]);
+    expect(nameSpotTallyOf([2, 1, 0, 1])).toEqual({
+      lessons: 1,
+      turns: 4,
+      named: 3,
+      over: 1,
+      maxPerTurn: 2,
+      consecutive: 1,
+      perLessonMax: 3,
+    });
+    // 센 수업이 없으면 판정하지 않는다
+    expect(nameSpotVerdictOf(emptyNameSpotTally()).map((v) => v.ok)).toEqual([
+      null,
+      null,
+      null,
+    ]);
+  });
+
+  it("AC-18: 수업을 합치면 수는 더하고 '수업 하나 최대' · '한 차례 최대'는 큰 쪽이다(수업마다 문턱을 본다)", () => {
+    const two = addNameSpotTally(
+      nameSpotTallyOf([1, 0, 1]),
+      nameSpotTallyOf([1, 0, 0]),
+    );
+    expect(two).toMatchObject({
+      lessons: 2,
+      turns: 6,
+      named: 3,
+      maxPerTurn: 1,
+      perLessonMax: 2,
+    });
+    expect(nameSpotVerdictOf(two).every((v) => v.ok)).toBe(true);
+  });
+
+  it("AC-18: 11-08 재생 대본의 실제 수업 기록은 문턱 안이다(이름 자리는 수업 첫 말 한 곳)", () => {
+    const script = JSON.parse(
+      readFileSync(
+        join(
+          process.cwd(),
+          "tests/fixtures/talk-observe/replay-lesson-1108.json",
+        ),
+        "utf8",
+      ),
+    );
+    const counts = nameTurnsOfReplayScript(script);
+    expect(counts[0]).toBe(1);
+    const tally = nameSpotTallyOf(counts);
+    expect(tally).toMatchObject({
+      named: 1,
+      maxPerTurn: 1,
+      consecutive: 0,
+      perLessonMax: 1,
+    });
+    expect(nameSpotVerdictOf(tally).every((v) => v.ok)).toBe(true);
+    // 기준 표의 기준선 값과 같다
+    expect(nameSpotVerdictOf(tally).map((v) => v.value)).toEqual(
+      NAME_SPOT_LIMITS.map((l) => l.baseline),
+    );
+  });
+
+  it("AC-18: 재생 대본은 차례에 기록이 없으면 다음 차례의 lessonBefore 를 선생님 차례로 쓴다", () => {
+    expect(
+      nameTurnsOfReplayScript({
+        steps: [
+          { lessonBefore: "Hi, {NAME}!" },
+          {
+            lessonBefore: "Good, {NAME}! What do you like?",
+            anchor: { teachers: [{ text: "Nice!" }, { text: "Bye, {NAME}!" }] },
+          },
+        ],
+      }),
+    ).toEqual([1, 1, 0, 1]);
+  });
+
+  it("AC-18: 보고 한 바퀴는 앱 첫 차례 · 응답(AI 글 + 붙인 줄) · 앱 다음 차례를 차례로 세고, 지표 절의 셈과 같다", () => {
+    const run = runOf([
+      turn(1, {
+        teacher: "Good to hear!",
+        appAfter: ["{NAME}, can you swim?"],
+      }),
+      turn(2, { teacher: "Yes!", attach: ["Bye, {NAME}!"] }),
+    ]);
+    expect(nameTurnsOfRun(run)).toEqual([1, 0, 1, 1]);
+    const now = replayMetricsOf([run], kitFor);
+    expect(now.total.name).toEqual(nameSpotTallyOf([1, 0, 1, 1]));
+    expect(now.total.name.consecutive).toBe(1);
+    // 실제 수업 표본(11-08 차례 23)은 앱 첫 차례 한 곳뿐이다
+    const lesson = replayMetricsOf([runOf(LESSON)], kitFor).total.name;
+    expect(lesson).toMatchObject({
+      lessons: 1,
+      named: 1,
+      maxPerTurn: 1,
+      consecutive: 0,
+      perLessonMax: 1,
+    });
+  });
+
+  it("AC-18: 자리 재현 바퀴는 차례가 이어지지 않아 이름 자리 지표에 들지 않는다", () => {
+    const anchored = runOf(
+      [
+        turn(1, {
+          teacher: "Hi, {NAME}! Hi, {NAME}!",
+          anchored: { lessonAfter: "", prevFirstWord: null, check: [] },
+        }),
+      ],
+      { anchored: true },
+    );
+    expect(nameTurnsOfRun(anchored)).toBeNull();
+    expect(replayMetricsOf([anchored], kitFor).total.name.lessons).toBe(0);
+  });
+
+  it("AC-18: 이야기 방식 보고는 선생님 행 하나가 한 차례다(짧은 준비 앞뒤의 선생님 행은 두 차례)", () => {
+    const rows = [
+      { speaker: "tori", text: "Hi {NAME}! I'm Mina." },
+      { speaker: "child", text: "I am good." },
+      { speaker: "tori", text: "Oh, good! Do you like Wednesday?" },
+      { speaker: "tori", text: "Welcome back, {NAME}! Do you like Wednesday?" },
+      { speaker: "child", text: null },
+      { speaker: "tori", text: "Bye, {NAME}!" },
+    ];
+    expect(nameTurnsOfChatRows(rows)).toEqual([1, 0, 1, 1]);
+    const out = nameSpotOfChatReports([
+      { script: "l3-chat", run: { rows } },
+      { script: "l3-chat", run: {} },
+      { script: "a-other", run: { rows: rows.slice(0, 2) } },
+    ]);
+    expect(out.scripts.map((s) => [s.name, s.tally.lessons])).toEqual([
+      ["a-other", 1],
+      ["l3-chat", 1],
+    ]);
+    expect(out.total).toMatchObject({
+      lessons: 2,
+      consecutive: 1,
+      perLessonMax: 3,
+    });
+  });
+
+  it("AC-18: talk:metrics 지표 절에 기준 표 · 판정 · 대본마다 줄이 붙고, JSON 에 판정이 실린다", () => {
+    const now = replayMetricsOf([runOf(LESSON)], kitFor);
+    const md = replayMarkdown(now, now);
+    expect(md).toContain("### 이름 자리 지표 셋(AI 음성 spec 설계 6 · AC-18)");
+    expect(md).toContain(
+      "| 수업 하나에서 이름 자리가 든 선생님 차례 수(가장 많은 수업) | 2 이하(잠정) | 1 | 1 | 문턱 안 | 1 |",
+    );
+    expect(md).toContain(
+      "| 한 선생님 차례의 이름 자리 수(가장 많은 차례) | 1 이하 | 1 | 1 | 문턱 안 | 1 |",
+    );
+    expect(md).toContain("| replay-lesson-1108 | 1 | 1/");
+    expect(md).toMatch(
+      /\| replay-lesson-1108 \| 1 \| 1\/\d+\(\d+%\) \| 1 \| 0 \| 1 \| 문턱 안 \|/,
+    );
+    const over = nameSpotMarkdown(
+      nameSpotTallyOf([2, 1]),
+      [{ name: "x", tally: nameSpotTallyOf([2, 1]) }],
+      null,
+    ).join("\n");
+    expect(over).toContain(
+      "| 한 선생님 차례의 이름 자리 수(가장 많은 차례) | 1 이하 | 1 | 2 | 문턱 넘음 | — |",
+    );
+    expect(over).toContain("| x | 1 | 2/2 | 2 | 1 | 2 | 문턱 넘음 |");
+    expect(replayJson(now, null).nameVerdict.map((v) => v.ok)).toEqual([
+      true,
+      true,
+      true,
+    ]);
+    // 바퀴를 더해도 빈 셈과 더한 값은 그대로다(이름 자리 칸 포함)
+    const one = tallyReplay(replayTurnsOf(runOf(LESSON), KIT), ["Hi, {NAME}!"]);
+    expect(addReplayTally(emptyReplayTally(), one)).toEqual(one);
   });
 });
