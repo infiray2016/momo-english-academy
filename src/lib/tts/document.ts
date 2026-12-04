@@ -5,6 +5,7 @@
 // 수업마다 바뀌는 상태(이어진 대신 음성 · '쉬는 중' 응답 · 이름 확인 재료)는 beginLesson 이 비운다. 받은 바이트와 소리 출력은 문서가 열린 동안 남는다.
 // 기기 저장소(IndexedDB · Cache Storage · localStorage)에는 아무것도 쓰지 않는다(FR-13 · AC-28m). 이름 확인에 걸린 글은 요청하지 않는다(C237).
 import type { DeviceVerdict } from "@/core/speech/device";
+import { isIosWebkit } from "@/core/speech/listen";
 import type { VoiceUse } from "@/core/teacher/voice";
 import { normalizeTtsText, type TtsTextKind } from "@/core/tts/key";
 import { type TtsFallbackUnit, ttsOnDevice } from "@/core/tts/mode";
@@ -32,6 +33,7 @@ import {
 } from "@/core/tts/path";
 import { ttsRateText } from "@/core/tts/rate";
 import type { TtsClientSettings, TtsMode } from "@/core/tts/settings";
+import { registerTtsDocument } from "./peek";
 import {
   requestTtsAudio,
   type TtsFetched,
@@ -547,5 +549,9 @@ export function ttsDocumentFor(
 ): TtsDocument | undefined {
   // 브라우저가 아니면(서버 렌더) 만들지 않는다: 모듈 하나라 서버 인스턴스에서는 가정끼리 공유되기 때문이다(이름 확인 재료 · 호칭 · 받은 소리)
   if (typeof window === "undefined") return undefined;
-  return ttsOnDevice(mode, verdict) ? ttsDocument() : undefined;
+  if (!ttsOnDevice(mode, verdict)) return undefined;
+  const document = ttsDocument();
+  // 수업 목록의 잠금 풀기가 무거운 모듈 없이 깨울 수 있게 가벼운 보기에 iOS 판정과 함께 둔다(묶음 라 고침 2)
+  registerTtsDocument(document, isIosWebkit(verdict));
+  return document;
 }

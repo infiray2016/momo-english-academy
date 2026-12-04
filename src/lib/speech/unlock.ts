@@ -6,10 +6,9 @@
 // 발화 결과 · 감시 · 음성 접점 상태는 건드리지 않는다(접점의 unlocked 셈과 따로 — 세션 틀의 첫 누름은 그대로 접점을 푼다).
 // AI 음성(켜는 판 1 — plan 어긋남 14): iOS · iPadOS WebKit 밖 기기이고 이 문서에 문서 단위 객체가 이미 있을 때만 같은 누름 안에서 소리 출력도
 // 깨운다(앞 회화 수업이 만든 것). 없으면 만들지 않고, iOS 기기에서는 깨우지 않는다(소리 출력을 만들지 않음 — 켜는 판 2 의 조합 표 몫).
-import { describeDevice } from "@/core/speech/device";
-import { isIosWebkit } from "@/core/speech/listen";
-import { peekTtsDocument } from "@/lib/tts/document";
-import { deviceFacts } from "./browser";
+// 수업 목록 묶음에 음성 접점 · 문서 단위 객체 · 듣기 규칙 모듈이 실리지 않게 가벼운 보기만 가져온다(묶음 라 고침 2). iOS 판정은 문서 단위
+// 객체를 만들 때(ttsDocumentFor) 음성 접점과 같은 함수 · 같은 재료로 한 값을 등록해 둔 것을 읽는다.
+import { peekTtsIos, peekTtsWakeable } from "@/lib/tts/peek";
 
 /** 소리 없는 글(browser.ts UNLOCK_TEXT 와 같은 값 — 기록 대본 listen-log 가 읽기로 보지 않는 글). */
 const UNLOCK_TEXT = " ";
@@ -57,8 +56,8 @@ export function unlockSpeechInDocument(
 
 /** 문서 단위 객체가 이미 있고 iOS · iPadOS WebKit 밖 기기이면 소리 출력을 깨운다(없으면 기기를 읽지도 않는다). */
 export function wakeTtsOutsideIos(
-  document = peekTtsDocument(),
-  isIos: () => boolean = () => isIosWebkit(describeDevice(deviceFacts())),
+  document = peekTtsWakeable(),
+  isIos: () => boolean = peekTtsIos,
 ): void {
   if (document === undefined || isIos()) return;
   document.wake();

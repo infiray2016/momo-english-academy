@@ -3,11 +3,7 @@
 // window · document · navigator 는 함수 안에서만 읽는다.
 // 서버 구성 요소가 가져오면 빌드가 막는다(Next 가 설치 없이 안에서 처리, 16.4.2 문서 05-server-and-client-components).
 import "client-only";
-import {
-  type DeviceFacts,
-  type DeviceVerdict,
-  describeDevice,
-} from "@/core/speech/device";
+import { type DeviceVerdict, describeDevice } from "@/core/speech/device";
 import {
   type CancelReason,
   classifyRecognitionError,
@@ -27,6 +23,8 @@ import { speakHeardOf, speakWatchOf } from "@/core/speech/pace";
 import { pickVoice, voiceFor, voiceUseOf } from "@/core/teacher/voice";
 import type { TtsFallbackWhy } from "@/core/tts/path";
 import type { TtsClaim, TtsDocument } from "@/lib/tts/document";
+// 기기 사실 · 창 읽기는 가벼운 모듈로 옮겼다(묶음 라 고침 2). 마이크 상태 · 관찰 쪽이 여기서 가져오므로 deviceFacts 는 그대로 내보낸다.
+import { deviceFacts, speechWindow, synthesisAvailable } from "./device-facts";
 import {
   type DiscardCallbacks,
   type DiscardCloseBy,
@@ -92,15 +90,6 @@ type BrowserSpeechOptions = {
 /** 기기 음성 읽기의 기록 칸(AI 음성 길 — 감싸개가 대신 음성으로 보낸 읽기와 받아 온 소리가 시작하지 못한 읽기). */
 type DeviceTtsTrace = { why: TtsFallbackWhy; calledAt?: number | undefined };
 
-type SpeechWindow = Window & {
-  SpeechRecognition?: unknown;
-  webkitSpeechRecognition?: unknown;
-};
-
-function speechWindow(): SpeechWindow {
-  return window as SpeechWindow;
-}
-
 function nativeRecognitionCtor(): RecognitionCtor | undefined {
   const w = speechWindow();
   const ctor =
@@ -119,16 +108,8 @@ function synthesisStateOf(): "speaking" | "pending" | "idle" | undefined {
   return "idle";
 }
 
-function synthesisAvailable(): boolean {
-  return (
-    typeof window.speechSynthesis === "object" &&
-    window.speechSynthesis !== null &&
-    typeof window.SpeechSynthesisUtterance === "function"
-  );
-}
-
 // 지금 목소리 고르기는 순수 함수 쪽(core/teacher/voice)으로 옮겼다. 관찰 페이지가 여기서 가져오므로 그대로 내보낸다.
-export { pickVoice };
+export { deviceFacts, pickVoice };
 
 /** 인식 객체 결과 목록 전체의 첫 후보를 확정 · 중간 가리지 않고 잇는다. */
 function resultsOf(
@@ -231,22 +212,6 @@ function alternativesOf(value: number | undefined): number | undefined {
 
 function collectedText(state: ListenState): string {
   return [...state.pieces, state.currentText].filter((t) => t !== "").join(" ");
-}
-
-/**
- * 이 브라우저의 기기 사실(P2a describeDevice 의 입력). 렌더 뒤 · 누름 처리 안에서만 부른다(window 를 읽는다).
- * 음성 접점(device())과 기기 마이크 상태(src/lib/mic-state.ts)가 같이 쓴다(한 벌, 검토 review-p10-2-code M-3).
- */
-export function deviceFacts(): DeviceFacts {
-  const w = speechWindow();
-  return {
-    userAgent: navigator.userAgent,
-    maxTouchPoints: navigator.maxTouchPoints ?? 0,
-    hasStandardRecognition: typeof w.SpeechRecognition === "function",
-    hasWebkitRecognition: typeof w.webkitSpeechRecognition === "function",
-    hasSynthesis: synthesisAvailable(),
-    isSecureContext: window.isSecureContext,
-  };
 }
 
 export function createBrowserSpeech(options: BrowserSpeechOptions): SpeechPort {

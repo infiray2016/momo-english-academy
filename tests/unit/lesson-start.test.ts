@@ -1,6 +1,8 @@
 // 수업 고르기의 첫 화면 읽어 주기 잠금 풀기(가르치고 배우는 수업 plan 정한 것 11 · 위험 4 · 묶음 마-2, 정본 15절 AC-3i 의 첫 화면 몫 ·
 // AC-N20). 문서 단위 잠금 풀기(src/lib/speech/unlock.ts)를 가짜 읽어 주기 접점으로 보고, 수업 고르기(useLessonStart().start)가 누름 처리
 // 안 — 첫 await 앞 — 에서 그것을 부르는지 본다. 고르기 훅은 정적 그림으로 한 번 그려 start 를 꺼낸다(효과 · 상태 갱신은 돌지 않음).
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -211,5 +213,76 @@ describe("문서 단위 잠금 풀기의 소리 출력 깨우기(AI 음성 plan 
     const made = ttsDocumentFor("non_ios", { name: "macOS Chrome 146" });
     expect(made).toBeDefined();
     expect(made).toBe(peekTtsDocument());
+  });
+});
+
+describe("문서 단위 잠금 풀기는 가벼운 모듈만 가져온다(AI 음성 묶음 라 고침 2 — 수업 목록 묶음 크기)", () => {
+  /** 파일이 값으로 가져오는 모듈(import type 은 빼고). */
+  function valueImportsOf(file: string): string[] {
+    const text = readFileSync(join(process.cwd(), file), "utf8");
+    return Array.from(
+      text.matchAll(/^import\s+(?!type\b)[^;]*?from\s+"([^"]+)";/gm),
+      (m) => m[1] ?? "",
+    );
+  }
+
+  it("AC-28h unlock.ts 와 그것이 가져오는 lib 모듈은 음성 접점(browser.ts) · lib/tts 의 무거운 모듈을 값으로 가져오지 않는다", () => {
+    const heavy =
+      /(^|\/)browser$|lib\/tts\/(document|gate|web-audio|request)$|\.\/(document|gate|web-audio|request)$/;
+    const files = [
+      "src/lib/speech/unlock.ts",
+      "src/lib/speech/device-facts.ts",
+      "src/lib/tts/peek.ts",
+    ];
+    for (const file of files) {
+      expect(
+        valueImportsOf(file).filter((m) => heavy.test(m)),
+        file,
+      ).toEqual([]);
+    }
+    // 잠금 풀기는 가벼운 보기 하나만 가져온다(음성 접점 · 문서 단위 객체 · 듣기 규칙 모듈 core/speech/listen 모두 없음)
+    expect(valueImportsOf("src/lib/speech/unlock.ts")).toEqual([
+      "@/lib/tts/peek",
+    ]);
+  });
+
+  it("AC-28h 음성 접점 · 마이크 상태가 쓰는 deviceFacts 는 가벼운 모듈로 옮긴 같은 함수다(iOS 판정의 재료가 같다)", async () => {
+    const browser = await vi.importActual<
+      typeof import("@/lib/speech/browser")
+    >("@/lib/speech/browser");
+    const facts = await vi.importActual<
+      typeof import("@/lib/speech/device-facts")
+    >("@/lib/speech/device-facts");
+    expect(browser.deviceFacts).toBe(facts.deviceFacts);
+  });
+
+  it("AC-28h 문서 단위 객체를 만들면 가벼운 보기(peek)에도 같은 객체가 등록된다", async () => {
+    vi.resetModules();
+    vi.stubGlobal("window", globalThis);
+    const doc =
+      await vi.importActual<typeof import("@/lib/tts/document")>(
+        "@/lib/tts/document",
+      );
+    const peek =
+      await vi.importActual<typeof import("@/lib/tts/peek")>("@/lib/tts/peek");
+    expect(peek.peekTtsWakeable()).toBeUndefined();
+    expect(
+      doc.ttsDocumentFor("non_ios", { name: "iPad Safari 27.0" }),
+    ).toBeUndefined();
+    expect(peek.peekTtsWakeable()).toBeUndefined();
+    const made = doc.ttsDocumentFor("non_ios", { name: "macOS Chrome 146" });
+    if (made === undefined) throw new Error("객체 없음");
+    expect(peek.peekTtsWakeable()).toBe(made);
+    expect(peek.peekTtsIos()).toBe(false);
+    expect(doc.peekTtsDocument()).toBe(made);
+    // 켜는 판 2(all)의 iPad 처럼 iOS 판정으로 만든 객체는 그 판정을 함께 등록해, 잠금 풀기가 깨우지 않는다(같은 함수 isIosWebkit)
+    expect(doc.ttsDocumentFor("all", { name: "iPad Safari 27.0" })).toBe(made);
+    expect(peek.peekTtsIos()).toBe(true);
+    const unlock = await vi.importActual<typeof UnlockModule>(
+      "@/lib/speech/unlock",
+    );
+    const wake = vi.spyOn(made, "wake");
+    unlock.wakeTtsOutsideIos();
+    expect(wake).not.toHaveBeenCalled();
   });
 });
