@@ -856,14 +856,26 @@ describe("이름 자리 지표 셋(AI 음성 spec 설계 6 · AC-18)", () => {
   const ok = (counts: number[]) =>
     nameSpotVerdictOf(nameSpotTallyOf(counts)).map((v) => [v.key, v.ok]);
 
-  it("AC-18: 기준 표는 한 차례 하나 이하 · 연달아 둘 없음 · 수업 하나에 둘 이하(잠정)이고, 기준선은 11-08 수업의 한 곳이다", () => {
+  it("AC-18: 기준 표는 한 차례 하나 이하 · 연달아 둘 없음 · 수업 하나에 넷 이하(잠정)이고, 기준선은 11-08 수업의 한 곳이다", () => {
     expect(
       NAME_SPOT_LIMITS.map((l) => [l.key, l.max, l.baseline, l.provisional]),
     ).toEqual([
       ["perTurn", 1, 1, false],
       ["consecutive", 0, 0, false],
-      ["perLesson", 2, 1, true],
+      ["perLesson", 4, 1, true],
     ]);
+  });
+
+  it("AC-18: 수업 하나의 문턱 경계는 넷이면 안이고 다섯이면 넘는다(고정된 자리 셋 + 대화 중 부름 하나)", () => {
+    // 인사 · 다시 맞이하는 말 · 대화 중 부름 · 끝인사
+    expect(nameSpotVerdictOf(nameSpotTallyOf([1, 0, 1, 0, 1, 0, 1]))).toEqual([
+      { key: "perTurn", value: 1, max: 1, ok: true },
+      { key: "consecutive", value: 0, max: 0, ok: true },
+      { key: "perLesson", value: 4, max: 4, ok: true },
+    ]);
+    expect(
+      nameSpotVerdictOf(nameSpotTallyOf([1, 0, 1, 0, 1, 0, 1, 0, 1]))[2],
+    ).toEqual({ key: "perLesson", value: 5, max: 4, ok: false });
   });
 
   it("AC-18: 이름 자리는 영어 글의 {NAME} 만 센다(다른 틀 자리 · 빈칸은 세지 않음)", () => {
@@ -872,7 +884,7 @@ describe("이름 자리 지표 셋(AI 음성 spec 설계 6 · AC-18)", () => {
     expect(nameSpotsIn("")).toBe(0);
   });
 
-  it("AC-18: 한 차례에 둘 · 연달아 두 차례 · 수업 하나에 셋은 각각 문턱을 넘는다", () => {
+  it("AC-18: 한 차례에 둘 · 연달아 두 차례 · 수업 하나에 다섯은 각각 문턱을 넘는다", () => {
     expect(ok([1, 0, 0, 1])).toEqual([
       ["perTurn", true],
       ["consecutive", true],
@@ -888,7 +900,7 @@ describe("이름 자리 지표 셋(AI 음성 spec 설계 6 · AC-18)", () => {
       ["consecutive", false],
       ["perLesson", true],
     ]);
-    expect(ok([1, 0, 1, 0, 1])).toEqual([
+    expect(ok([1, 0, 1, 0, 1, 0, 1, 0, 1])).toEqual([
       ["perTurn", true],
       ["consecutive", true],
       ["perLesson", false],
@@ -1033,7 +1045,10 @@ describe("이름 자리 지표 셋(AI 음성 spec 설계 6 · AC-18)", () => {
     const md = replayMarkdown(now, now);
     expect(md).toContain("### 이름 자리 지표 셋(AI 음성 spec 설계 6 · AC-18)");
     expect(md).toContain(
-      "| 수업 하나에서 이름 자리가 든 선생님 차례 수(가장 많은 수업) | 2 이하(잠정) | 1 | 1 | 문턱 안 | 1 |",
+      "수업이 끝인사까지 갔는지에 따라 값이 달라진다(11-08 대본과 기존 방식 보고는 끝인사 전에 끝난다).",
+    );
+    expect(md).toContain(
+      "| 수업 하나에서 이름 자리가 든 선생님 차례 수(가장 많은 수업) | 4 이하(잠정) | 1 | 1 | 문턱 안 | 1 |",
     );
     expect(md).toContain(
       "| 한 선생님 차례의 이름 자리 수(가장 많은 차례) | 1 이하 | 1 | 1 | 문턱 안 | 1 |",

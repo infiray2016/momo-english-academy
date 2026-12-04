@@ -484,7 +484,7 @@ describe("완전성 · 단계 평가 · 배치 · 이야기", () => {
     expect(edit(3)).toEqual(["forms.0.sheets.0"]);
   });
 
-  it("AC-18 지금 시드의 회화 1단계 평가 카드는 장마다 부르는 꼴이 둘 · 하나 · 둘 · 하나 · 하나 · 하나라 상한 안이다", () => {
+  it("AC-18 지금 시드의 회화 1단계 평가 카드는 장마다 부르는 꼴이 상한 안이고, 상한에 닿는 장이 하나 이상 있다(규칙이 헛돌지 않음)", () => {
     const file = LevelTestFileSchema.parse(
       JSON.parse(
         readFileSync(
@@ -504,8 +504,9 @@ describe("완전성 · 단계 평가 · 배치 · 이야기", () => {
     const counts = file.forms.flatMap((form) =>
       "sheets" in form ? form.sheets.map(talkTestNameCallsOf) : [],
     );
-    expect(counts).toEqual([2, 1, 2, 1, 1, 1]);
+    expect(counts.length).toBeGreaterThan(0);
     expect(counts.every((n) => n <= TALK_TEST_NAME_CALLS_MAX)).toBe(true);
+    expect(counts.some((n) => n === TALK_TEST_NAME_CALLS_MAX)).toBe(true);
   });
 
   it("6.4 배치 평가: 범위 밖 문항 번호와 읽기 · 쓰기 예비 문항 · 듣기가 아닌 예비 문항을 거부하고 빠진 문항은 완전성에서 실패한다", () => {

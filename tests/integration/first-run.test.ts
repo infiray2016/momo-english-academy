@@ -560,6 +560,33 @@ describe("관찰 쪽 호칭 칸(닉네임을 고치는 서버 액션 — AC-17)"
     expect(await nickname()).toBe("Leo");
   });
 
+  it("AC-17 호칭 칸: 닉네임 저장이 DB 오류로 실패하면 unavailable 이고 로그 글에 닉네임이 없으며 닉네임은 그대로다", async () => {
+    await db.execute(
+      sql.raw(`create or replace function nick_fail() returns trigger language plpgsql as $$
+        begin raise exception 'nick test failure'; end $$`),
+    );
+    await db.execute(
+      sql.raw(
+        "create trigger nick_fail before update on profiles for each row execute function nick_fail()",
+      ),
+    );
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      expect(await saveNick({ nickname: "Skyla" })).toEqual({
+        ok: false,
+        reason: "unavailable",
+      });
+      const lines = logged.mock.calls.flat().map(String).join("\n");
+      expect(lines).toContain("호칭 칸 저장");
+      expect(lines.toLowerCase()).not.toContain("skyla");
+    } finally {
+      logged.mockRestore();
+      await db.execute(sql.raw("drop trigger if exists nick_fail on profiles"));
+      await db.execute(sql.raw("drop function if exists nick_fail()"));
+    }
+    expect(await nickname()).toBeNull();
+  });
+
   it("AC-17 호칭 칸: 프로필이 없으면 no_profile 이다", async () => {
     await db.delete(profiles);
     expect(await saveNick({ nickname: "Sky" })).toEqual({

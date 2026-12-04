@@ -115,17 +115,27 @@ export const TALK_SCENE_OPENER_MAX_SENTENCES = 2;
 export const TALK_NAME_PER_FIELD_MAX = 1;
 /**
  * 회화 카드에서 이름 자리 {NAME} 을 둘 수 있는 칸(AI 음성 spec 설계 6 '시드 검증 규칙' · AC-18, 경로는 수업 객체 기준): 인사 질문(1~3단계
- * 인사 질문 턴의 칸 전부 · 4단계부터 선생님 첫 말) · 끝인사 · 안전한 끝인사, 그리고 필수 질문 · 더 이야기할 거리의 답 틀 칸(한국어 뜻 힌트 ·
- * 영어 힌트 단 · 답 예시 — 아이 답의 {NAME} 은 이름 묻기 답 틀이다, 앱이 이 칸으로 이름 묻기 턴을 가린다 lesson-turn maskNameAnswer). 그 밖의
- * 칸(질문 · 쉬운 질문 · 장면 여는 질문 · 정리 · 안전한 대사 · 칭찬 · 들려줄 말 · 미션 · 역할 바꾸기 …)은 선생님이 되풀이해 부르는 자리가
- * 되므로 막는다. 되풀이 목록(짧은 말 · 맞장구 · 신호 말 · 상황 줄)은 목록 검사(check-talk-lists · check-wait-lines)가 막는다.
+ * 인사 질문 턴의 칸 전부 · 4단계부터 선생님 첫 말) · 끝인사 · 안전한 끝인사, 그리고 이름을 묻는 필수 질문 · 더 이야기할 거리의 답 틀
+ * 칸(TALK_NAME_ANSWER_FIELD). 그 밖의 칸(질문 · 쉬운 질문 · 장면 여는 질문 · 정리 · 안전한 대사 · 칭찬 · 들려줄 말 · 미션 · 역할 바꾸기 …)은
+ * 선생님이 되풀이해 부르는 자리가 되므로 막는다. 되풀이 목록(짧은 말 · 맞장구 · 신호 말 · 상황 줄)은 목록 검사(check-talk-lists ·
+ * check-wait-lines)가 막는다.
  */
 const TALK_NAME_FIELDS: readonly RegExp[] = [
   /^card\.greeting\./,
   /^card\.farewell\./,
   /^card\.safetyFarewell\./,
-  /^card\.(required|more)\.\d+\.(hintKo|hints\.\d+|answerExample)$/,
 ];
+/**
+ * 필수 질문 · 더 이야기할 거리의 답 틀 칸(한국어 뜻 힌트 · 영어 힌트 단 · 답 예시). 이 칸의 {NAME} 은 '이 턴은 이름 묻기 턴이다'라는 표지다:
+ * 앱은 이 칸에 {NAME} 이 있으면 그 턴을 이름 묻기 턴으로 보고 아이의 한 낱말 답을 무엇이든 이름 자리로 가린다(lesson-turn 의
+ * maskNameAnswer, 13절 C255 보완 1). 그래서 이름을 묻지 않는 항목의 답 틀에 {NAME} 이 들어가면 아이가 한 낱말로 답한 단원 단어가 AI 에
+ * {NAME} 으로 간다. 이를 막으려고 항목 질문(영어)에 name 이 있을 때만 허용한다(TALK_NAME_QUESTION). 쓸 수 있는 말(usablePhrases)도 앱은
+ * 힌트 단의 재료로 읽지만 일부러 허용 칸에 넣지 않았다: 이름 묻기 답 틀은 위 세 칸이면 충분하고, 검증이 더 엄하게 걸리는 쪽이라 해가 없다.
+ */
+const TALK_NAME_ANSWER_FIELD =
+  /^card\.(required|more)\.(\d+)\.(hintKo|hints\.\d+|answerExample)$/;
+/** 이름을 묻는 항목의 질문(영어) 꼴: 낱말 name 이 든다(What's your name? · your friend's name). */
+const TALK_NAME_QUESTION = /\bname\b/i;
 /**
  * 예 · 아니요 질문의 첫 낱말(조동사 · be, 06:186 — 문법 목록이라 코드에 둔다). 'or' 가 든 고르기 질문은 따로 막는다.
  */
@@ -1146,7 +1156,16 @@ export function talkNamePlaceProblems(
       (p) => p === PLACEHOLDER_NAME,
     ).length;
     if (names === 0) continue;
-    if (!TALK_NAME_FIELDS.some((re) => re.test(path)))
+    const answer = TALK_NAME_ANSWER_FIELD.exec(path);
+    const question = answer
+      ? lesson.card[answer[1] as "required" | "more"][Number(answer[2])]?.en
+      : undefined;
+    if (answer && !TALK_NAME_QUESTION.test(question ?? ""))
+      out.push({
+        path,
+        message: `이름 자리 ${PLACEHOLDER_NAME} 는 이름을 묻는 항목(질문 영어에 name)의 답 틀에만 둔다(앱이 이 칸의 ${PLACEHOLDER_NAME} 을 이름 묻기 턴 표지로 읽는다)`,
+      });
+    else if (!answer && !TALK_NAME_FIELDS.some((re) => re.test(path)))
       out.push({
         path,
         message: `이름 자리 ${PLACEHOLDER_NAME} 를 둘 수 없는 칸이다(인사 질문 · 끝인사 · 안전한 끝인사 · 이름 묻기 답 틀에만 둔다)`,

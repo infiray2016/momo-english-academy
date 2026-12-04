@@ -5,6 +5,7 @@
 // 자동 셈은 사람 판정의 보조이고 사람 판정 칸은 비워 둔다(□).
 // 표 끝에는 실제 입력 지표 넷(못 알아들음 · 같은 꼴 반응 · 도움 차례 비율 · 카드 글 그대로 붙임 — 13절 C217 (4) · AC-15zl, 셈은
 // talk-replay-metrics)을 붙인다. 재생 대본(대본 칸 replay)은 차례별 선생님 말 표도 함께 낸다.
+// 이야기 방식 보고(-chat.json)는 차례 · 시드 재료가 없어 이름 자리 지표 셋(AI 음성 spec 설계 6 · AC-18)만 낸다.
 // 사용: pnpm talk:metrics <보고 json> [--baseline <json>] [--chance-alert <0~1>] [--out <폴더>]
 import {
   existsSync,
@@ -43,6 +44,9 @@ import {
 import {
   type CardLine,
   cardLinesOf,
+  nameSpotMarkdown,
+  nameSpotOfChatReports,
+  nameSpotVerdictOf,
   replayJson,
   replayMarkdown,
   replayMetricsOf,
@@ -167,6 +171,85 @@ export function parseObserveJson(
       error: `talk:observe JSON 보고 꼴이 아니다(${where}): ${parsed.error.issues[0]?.path.join(".") ?? ""} ${parsed.error.issues[0]?.message ?? ""}`,
     };
   return { ok: true, json: raw as ObserveJson };
+}
+
+/** 이야기 방식 보고(talk:observe 의 -chat.json, 지표가 읽는 칸만): 대본 칸이 글이고 바퀴마다 서버 꼴 행(run.rows)을 둔다. */
+export type ChatReportJson = {
+  date: string;
+  effort: string;
+  rounds: number;
+  runs: {
+    script: string;
+    round: number;
+    run: { rows?: { speaker: string; text: string | null }[] };
+  }[];
+};
+
+const ChatReportJsonSchema = z.looseObject({
+  date: z.string(),
+  effort: z.string(),
+  rounds: z.int().min(1),
+  runs: z.array(
+    z.looseObject({
+      script: z.string(),
+      round: z.int().min(1),
+      run: z.looseObject({
+        rows: z
+          .array(
+            z.looseObject({ speaker: z.string(), text: z.string().nullable() }),
+          )
+          .optional(),
+      }),
+    }),
+  ),
+});
+
+/** 보고 꼴 가르기: 이야기 방식 보고를 먼저 보고, 아니면 talk:observe 보고 꼴을 확인한다. */
+export function parseTalkReportJson(
+  raw: unknown,
+  where: string,
+):
+  | { ok: true; kind: "chat"; json: ChatReportJson }
+  | { ok: true; kind: "observe"; json: ObserveJson }
+  | { ok: false; error: string } {
+  if (ChatReportJsonSchema.safeParse(raw).success)
+    return { ok: true, kind: "chat", json: raw as ChatReportJson };
+  const observe = parseObserveJson(raw, where);
+  return observe.ok
+    ? { ok: true, kind: "observe", json: observe.json }
+    : observe;
+}
+
+/** 이야기 방식 보고의 표 · JSON: 이름 자리 지표 셋만(나머지 지표는 talk:observe 보고의 차례 · 시드 재료가 있어야 센다). */
+export function chatMetricsFilesOf({
+  json,
+  baseline,
+  meta,
+}: {
+  json: ChatReportJson;
+  baseline: ChatReportJson | null;
+  meta: Omit<MetricsMeta, "chanceAlert">;
+}): { markdown: string; json: string } {
+  const now = nameSpotOfChatReports(json.runs);
+  const base = baseline ? nameSpotOfChatReports(baseline.runs).total : null;
+  const markdown = [
+    `# 회화 대본 지표(이야기 방식 보고 · talk:metrics · ${meta.date} · effort ${meta.effort} · 바퀴 ${meta.rounds})`,
+    "",
+    `보고: ${meta.source} · 기준선: ${meta.baseline ?? "없음"}`,
+    "",
+    "이야기 방식 보고는 차례 · 시드 재료가 없어 이름 자리 지표 셋만 낸다.",
+    "",
+    ...nameSpotMarkdown(now.total, now.scripts, base),
+  ].join("\n");
+  const out = {
+    kind: "chat",
+    ...meta,
+    name: now,
+    nameVerdict: nameSpotVerdictOf(now.total),
+    baselineName: base,
+    baselineNameVerdict: base ? nameSpotVerdictOf(base) : null,
+  };
+  return { markdown, json: `${JSON.stringify(out, null, 2)}\n` };
 }
 
 // ── 재료(시드 · 프롬프트) ─────────────────────────────────────────
@@ -1861,6 +1944,11 @@ export type TalkMetricsIo = {
   kitFor: (run: RunReport) => MetricsKit | null;
 };
 
+const KIND_TEXT = {
+  chat: "이야기 방식 보고",
+  observe: "talk:observe 보고",
+} as const;
+
 /** 파일 이름 앞부분(보고 JSON 이름에서 .json 을 뗀 것). */
 export function metricsBaseOf(report: string, out: string | null): string {
   const stem = basename(report).replace(/\.json$/, "");
@@ -1881,22 +1969,44 @@ export function runTalkMetrics(
         error: `${what} JSON 을 읽지 못했다: ${path}`,
       };
     }
-    return parseObserveJson(raw, path);
+    return parseTalkReportJson(raw, path);
   };
   const report = read(args.report, "보고");
   if (!report.ok) {
     io.log(`talk-metrics: ${report.error}`);
     return EXIT_INPUT;
   }
-  let baseline: ObserveJson | null = null;
-  if (args.baseline !== null) {
-    const b = read(args.baseline, "기준선");
-    if (!b.ok) {
-      io.log(`talk-metrics: ${b.error}`);
-      return EXIT_INPUT;
-    }
-    baseline = b.json;
+  const b = args.baseline !== null ? read(args.baseline, "기준선") : null;
+  if (b && !b.ok) {
+    io.log(`talk-metrics: ${b.error}`);
+    return EXIT_INPUT;
   }
+  if (b && b.kind !== report.kind) {
+    io.log(
+      `talk-metrics: 보고와 기준선의 꼴이 다르다(보고 ${KIND_TEXT[report.kind]} · 기준선 ${KIND_TEXT[b.kind]}). 섞어 세지 않는다: ${args.baseline}`,
+    );
+    return EXIT_INPUT;
+  }
+  const base = metricsBaseOf(args.report, args.out);
+  if (report.kind === "chat") {
+    const chat = chatMetricsFilesOf({
+      json: report.json,
+      baseline: b?.kind === "chat" ? b.json : null,
+      meta: {
+        source: args.report,
+        date: report.json.date,
+        effort: report.json.effort,
+        rounds: report.json.rounds,
+        baseline: args.baseline,
+      },
+    });
+    io.write(`${base}-metrics.md`, chat.markdown);
+    io.write(`${base}-metrics.json`, chat.json);
+    io.log(chat.markdown);
+    io.log(`talk-metrics: ${base}-metrics.md · ${base}-metrics.json`);
+    return EXIT_OK;
+  }
+  const baseline = b?.kind === "observe" ? b.json : null;
   const files = metricsFilesOf({
     json: report.json,
     baseline,
@@ -1910,7 +2020,6 @@ export function runTalkMetrics(
     },
     kitFor: io.kitFor,
   });
-  const base = metricsBaseOf(args.report, args.out);
   io.write(`${base}-metrics.md`, files.markdown);
   io.write(`${base}-metrics.json`, files.json);
   io.write(`${base}-review.md`, files.review);

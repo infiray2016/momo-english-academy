@@ -19,6 +19,7 @@ import {
   offbandIn,
   parseMetricsArgs,
   parseObserveJson,
+  parseTalkReportJson,
   promptExampleSentences,
   ratioText,
   reviewMarkdown,
@@ -935,5 +936,142 @@ describe("명령", () => {
         io,
       ),
     ).toBe(2);
+  });
+});
+
+describe("이야기 방식 보고(-chat.json, AI 음성 spec 설계 6 · AC-18)", () => {
+  // 시험 안에 직접 적은 작은 견본(실제 실험 보고 파일을 쓰지 않는다). 지어낸 아이 말이다.
+  const row = (speaker: string, text: string | null) => ({ speaker, text });
+  const chatRun = (script: string, round: number, texts: string[]) => ({
+    script,
+    round,
+    level: 3,
+    unit: 1,
+    lesson: 1,
+    run: {
+      rows: texts.flatMap((t) => [row("tori", t), row("child", "Yes.")]),
+      turns: texts.length,
+      stopped: null,
+    },
+  });
+  const chatJsonOf = (runs: ReturnType<typeof chatRun>[]) => ({
+    date: "2026-11-25",
+    effort: "low",
+    rounds: 1,
+    set: {},
+    runs,
+  });
+  // 고정된 자리 셋(인사 · 다시 맞이하는 말 · 끝인사) + 대화 중 부름 하나 = 넷
+  const FOUR = [
+    "Hi, {NAME}! I'm Tori.",
+    "What is that?",
+    "Welcome back, {NAME}!",
+    "Do you like milk?",
+    "That's a nice picnic, {NAME}!",
+    "Great!",
+    "Bye, {NAME}!",
+  ];
+  const FIVE = [...FOUR.slice(0, 4), "Yum, {NAME}!", "Rice?", ...FOUR.slice(4)];
+
+  it("AC-18: 꼴을 먼저 가른다(이야기 방식 보고 · talk:observe 보고 · 둘 다 아님)", () => {
+    const chat = parseTalkReportJson(
+      chatJsonOf([chatRun("a", 1, FOUR)]),
+      "/c.json",
+    );
+    expect(chat.ok && chat.kind).toBe("chat");
+    const observe = parseTalkReportJson(jsonOf([runOf([])]), "/o.json");
+    expect(observe.ok && observe.kind).toBe("observe");
+    const bad = parseTalkReportJson({ runs: [] }, "/x.json");
+    expect(bad.ok).toBe(false);
+    // 이야기 방식 보고는 talk:observe 꼴 검사를 지나지 않는다(그래서 분기가 앞에 있어야 한다)
+    expect(
+      parseObserveJson(chatJsonOf([chatRun("a", 1, FOUR)]), "/c.json").ok,
+    ).toBe(false);
+  });
+
+  it("AC-18: 이야기 방식 보고는 이름 자리 절만 내고, 넷이면 안 · 다섯이면 넘음으로 센다", () => {
+    const files: Record<string, unknown> = {
+      "/tmp/c-chat.json": chatJsonOf([
+        chatRun("l3-four", 1, FOUR),
+        chatRun("l3-five", 1, FIVE),
+        chatRun("l3-five", 2, FOUR),
+      ]),
+    };
+    const written = new Map<string, string>();
+    const logs: string[] = [];
+    let kitCalls = 0;
+    const code = runTalkMetrics(
+      {
+        report: "/tmp/c-chat.json",
+        baseline: null,
+        chanceAlert: 0.5,
+        out: "/tmp/o",
+      },
+      {
+        readJson: (p) => files[p],
+        write: (p, t) => written.set(p, t),
+        log: (l) => logs.push(l),
+        kitFor: () => {
+          kitCalls++;
+          return kit();
+        },
+      },
+    );
+    expect(code).toBe(0);
+    expect(kitCalls).toBe(0);
+    expect([...written.keys()].sort()).toEqual([
+      "/tmp/o/c-chat-metrics.json",
+      "/tmp/o/c-chat-metrics.md",
+    ]);
+    const md = written.get("/tmp/o/c-chat-metrics.md") ?? "";
+    expect(md).toContain("### 이름 자리 지표 셋(AI 음성 spec 설계 6 · AC-18)");
+    expect(md).not.toContain("| 고정 문장");
+    expect(md).toContain("| l3-four | 1 | 4/7 | 1 | 0 | 4 | 문턱 안 |");
+    expect(md).toContain("| l3-five | 2 | 9/16(56%) | 1 | 0 | 5 | 문턱 넘음 |");
+    expect(md).toContain(
+      "| 수업 하나에서 이름 자리가 든 선생님 차례 수(가장 많은 수업) | 4 이하(잠정) | 1 | 5 | 문턱 넘음 | — |",
+    );
+    const json = JSON.parse(
+      written.get("/tmp/o/c-chat-metrics.json") ?? "{}",
+    ) as {
+      kind: string;
+      nameVerdict: { key: string; value: number; ok: boolean | null }[];
+      baselineNameVerdict: unknown;
+    };
+    expect(json.kind).toBe("chat");
+    expect(json.nameVerdict.map((v) => [v.key, v.value, v.ok])).toEqual([
+      ["perTurn", 1, true],
+      ["consecutive", 0, true],
+      ["perLesson", 5, false],
+    ]);
+    expect(json.baselineNameVerdict).toBeNull();
+    expect(logs[0]).toContain("# 회화 대본 지표(이야기 방식 보고");
+  });
+
+  it("AC-18: 기준선의 꼴이 보고와 다르면 섞지 않고 까닭을 알리며 멈춘다(같은 꼴이면 기준선 칸을 채운다)", () => {
+    const files: Record<string, unknown> = {
+      "/tmp/c-chat.json": chatJsonOf([chatRun("l3-four", 1, FOUR)]),
+      "/tmp/b-chat.json": chatJsonOf([chatRun("l3-four", 1, FIVE)]),
+      "/tmp/o.json": jsonOf([runOf([])]),
+    };
+    const written = new Map<string, string>();
+    const logs: string[] = [];
+    const io = {
+      readJson: (p: string) => files[p],
+      write: (p: string, t: string) => written.set(p, t),
+      log: (l: string) => logs.push(l),
+      kitFor: () => kit(),
+    };
+    const run = (report: string, baseline: string) =>
+      runTalkMetrics({ report, baseline, chanceAlert: 0.5, out: "/tmp/o" }, io);
+    expect(run("/tmp/c-chat.json", "/tmp/o.json")).toBe(2);
+    expect(logs.at(-1)).toContain("꼴이 다르다");
+    expect(run("/tmp/o.json", "/tmp/c-chat.json")).toBe(2);
+    expect(logs.at(-1)).toContain("꼴이 다르다");
+    expect(written.size).toBe(0);
+    expect(run("/tmp/c-chat.json", "/tmp/b-chat.json")).toBe(0);
+    expect(written.get("/tmp/o/c-chat-metrics.md")).toContain(
+      "| 수업 하나에서 이름 자리가 든 선생님 차례 수(가장 많은 수업) | 4 이하(잠정) | 1 | 4 | 문턱 안 | 5 |",
+    );
   });
 });

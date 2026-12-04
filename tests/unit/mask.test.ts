@@ -1,6 +1,6 @@
 // 6.1 이름 바꾸기 · 가림 · AC-N4(P9 몫)(plan-p09b 증명 표). 이름은 지어낸 이름, 전화번호는 견본 꼴만 쓴다.
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { readdirSync, readFileSync } from "node:fs";
+import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   speakingAnswerSpec,
@@ -478,5 +478,38 @@ describe("AC-20 '말했다'와 앱 채점", () => {
       expect(source, path).not.toContain("@/core/ai/mask");
       expect(source, path).not.toContain("maskerFor");
     }
+  });
+  it("AC-20 가림 함수(maskerFor · createMasker · maskNameAnswer · maskSingleAnswer)를 부르는 자리는 AI 요청 · 회화 아이 행 · 요약 · 한국어 도움뿐이다(채점 함수에 가린 글을 넘기는 새 길이 생기면 이 목록이 바뀐다)", () => {
+    const files: string[] = [];
+    const walk = (dir: string) => {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const path = join(dir, entry.name);
+        if (entry.isDirectory()) walk(path);
+        else if (/\.tsx?$/.test(entry.name)) files.push(path);
+      }
+    };
+    walk(join(REPO_ROOT, "src"));
+    const call =
+      /(?<!function )\b(maskerFor|createMasker|maskNameAnswer|maskSingleAnswer)\(/g;
+    const sites = files.flatMap((path) =>
+      readFileSync(path, "utf8")
+        .split("\n")
+        .filter((line) => !/^\s*(\/\/|\*|\/\*)/.test(line))
+        .flatMap((line) => [...line.matchAll(call)].map((m) => m[1]))
+        .map((name) => `${relative(REPO_ROOT, path)} ${name}`),
+    );
+    expect([...new Set(sites)].sort()).toEqual([
+      // 이름 묻기 턴의 한 낱말 답 가림(maskNameAnswer 안)
+      "src/core/conversation/listen.ts maskSingleAnswer",
+      // maskerFor 가 가림 함수를 만드는 유일한 곳이고, 아래 다섯이 그것을 부른다
+      "src/server/ai/run.ts createMasker",
+      "src/server/ai/run.ts maskerFor",
+      "src/server/ai/talk.ts maskerFor",
+      "src/server/conversation/closing.ts maskerFor",
+      "src/server/conversation/ko-help.ts maskerFor",
+      // 회화 아이 행(이름 묻기 턴)
+      "src/server/conversation/lesson-turn.ts maskNameAnswer",
+      "src/server/conversation/turn.ts maskerFor",
+    ]);
   });
 });

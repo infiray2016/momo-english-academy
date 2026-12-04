@@ -1346,6 +1346,7 @@ describe("회화 이름 자리 허용 칸(AI 음성 spec 설계 6 · AC-18)", ()
     low.card.farewell = { en: `Bye, ${NAME}!`, ko: `안녕, ${NAME}!` };
     low.card.safetyFarewell = { en: `Bye for now, ${NAME}!` };
     const item = requiredAt(low, 0);
+    item.en = "What is your name?";
     item.answerExample = `My name is ${NAME}.`;
     item.hints = item.hints.map(() => `My name is ${NAME}.`);
     item.hintKo = `내 이름은 ${NAME}.`;
@@ -1391,6 +1392,31 @@ describe("회화 이름 자리 허용 칸(AI 음성 spec 설계 6 · AC-18)", ()
     ]);
   });
 
+  it("AC-18 답 틀 칸의 이름 자리는 이름을 묻는 항목(질문 영어에 name)에서만 둘 수 있다(앱이 이 칸의 {NAME} 을 이름 묻기 턴 표지로 읽는다)", () => {
+    const lesson = card(3);
+    const asks = requiredAt(lesson, 0);
+    asks.en = "What's your name?";
+    asks.answerExample = `I'm ${NAME}.`;
+    const other = requiredAt(lesson, 1);
+    other.en = "What do you like?";
+    other.answerExample = `I like ${NAME}.`;
+    other.hintKo = `나는 ${NAME} 좋아.`;
+    other.hints = other.hints.map(() => `I like ${NAME}.`);
+    const more = lesson.card.more[0];
+    if (!more) throw new Error("더 이야기할 거리 없음");
+    more.en = "Can you tell me your friend's name?";
+    more.answerExample = `${NAME} is my friend.`;
+    const problems = talkNamePlaceProblems(lesson);
+    expect(problems.map((p) => p.path).sort()).toEqual(
+      [
+        "card.required.1.answerExample",
+        "card.required.1.hintKo",
+        ...other.hints.map((_, i) => `card.required.1.hints.${i}`),
+      ].sort(),
+    );
+    expect(problems[0]?.message).toContain("이름을 묻는 항목");
+  });
+
   it("AC-18 허용 칸이어도 칸마다 이름 자리는 하나까지다", () => {
     expect(TALK_NAME_PER_FIELD_MAX).toBe(1);
     const lesson = card(4);
@@ -1430,7 +1456,7 @@ describe("되풀이 목록의 이름 자리(AI 음성 spec 설계 6 · AC-18)", 
     expect(nameIssues(checkTalkWaitLines(waitFile(), waitCtx))).toEqual([]);
   });
 
-  it("AC-18 신호 말 · 상황 줄 · 짧은 말 · 맞장구에 이름 자리(영어 · 뜻)가 있으면 거부한다", () => {
+  it("AC-18 신호 말 · 상황 줄 · 짧은 말 · 맞장구에 이름 자리(영어 · 뜻)가 있으면 거부하고, 이름 자리가 든 쪽(영어 · 뜻)의 경로와 글을 적는다", () => {
     const files = lists();
     const cue = files.talkCueLines.introduce?.["1"]?.long[0];
     const short = files.talkShortLines.again?.["1-3"]?.[0];
@@ -1442,8 +1468,26 @@ describe("되풀이 목록의 이름 자리(AI 음성 spec 설계 6 · AC-18)", 
     expect(nameIssues(checkTalkLists(files, ctx)).sort()).toEqual(
       [
         `${SEED_FILES.talkCueLines}:introduce.1.long.0.en`,
-        `${SEED_FILES.talkShortLines}:again.1-3.0.en`,
+        `${SEED_FILES.talkShortLines}:again.1-3.0.ko`,
         `${SEED_FILES.talkSituationLines}:lines.nospeech.0.en`,
+      ].sort(),
+    );
+    const koIssue = checkTalkLists(files, ctx).find(
+      (i) =>
+        i.path === "again.1-3.0.ko" &&
+        i.message.includes(TALK_LIST_NAME_PLACE_PROBLEM),
+    );
+    expect(koIssue?.message).toContain(`뜻 '${short.ko}'`);
+    // 영어와 뜻에 모두 있으면 두 쪽을 따로 적는다
+    const both = lists();
+    const line = both.talkShortLines.again?.["1-3"]?.[0];
+    if (!line) throw new Error("목록 줄 없음");
+    line.en = `${NAME}, ${line.en}`;
+    line.ko = `${NAME}, ${line.ko}`;
+    expect(nameIssues(checkTalkLists(both, ctx)).sort()).toEqual(
+      [
+        `${SEED_FILES.talkShortLines}:again.1-3.0.en`,
+        `${SEED_FILES.talkShortLines}:again.1-3.0.ko`,
       ].sort(),
     );
     const wait = waitFile();

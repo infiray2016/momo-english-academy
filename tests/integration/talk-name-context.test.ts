@@ -3,15 +3,18 @@
 // runTalkTurnRequest 를 가짜 Anthropic 으로 부른다. 닉네임은 DB 에 바로 넣는다(첫 실행의 닉네임 받기는 묶음 바-1 몫).
 // 증명: (가) 선생님이 호칭을 부른 차례 · (나) 아이가 이름을 대는 꼴로 호칭을 말한 차례(가짜 응답이 그 낱말을 돌려줘도)는 talk_turns.said_words 와
 // vocab_progress 의 '말했다'를 만들지 않고, (다) 낱말로 쓴 말은 지금처럼 센다. Anthropic 요청 본문에서 (나)의 호칭은 이름 자리다.
-// 이야기 방식도 같은 아이 행 가림을 지난다. 이 기기에서는 돌지 않고 CI 가 돌린다(아이 이름은 지어낸 값).
+// 이야기 방식 · Claude 주도 방식도 같은 아이 행 가림을 지난다(Claude 주도 방식은 아이가 영어 이름을 말한 차례의 요청 본문까지 본다 — AC-17).
+// 이 기기에서는 돌지 않고 CI 가 돌린다(아이 이름은 지어낸 값).
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { TALK_LEAD_TEXT_L3U1 } from "@/core/ai/calls/talk-lead";
 import {
   TALK_START_ACTIVITY_NO,
   talkStartAttemptId,
 } from "@/core/conversation/attempt";
 import { leadModeStartField } from "@/core/conversation/lead-mode";
 import { talkMoveOf } from "@/core/conversation/move";
+import { createStageTimer } from "@/core/conversation/timing";
 import { TalkLessonSchema } from "@/core/seed/schema/lesson";
 import { PLACEHOLDER_NAME } from "@/core/seed/structure";
 import { lessons, vocab } from "@/db/schema/content";
@@ -22,17 +25,26 @@ import {
   talkTurns,
   vocabProgress,
 } from "@/db/schema/learning";
+import { maskerFor } from "@/server/ai/run";
+import { advanceTalkLesson, loadTalkLessonView } from "@/server/conversation";
+import { runLeadOpenTurn } from "@/server/conversation/lead-turn";
 import type { TalkLessonLine } from "@/server/conversation/lesson-turn";
-import { runTalkTurnRequest } from "@/server/conversation/turn";
+import { runTalkTurnRequest, turnSettings } from "@/server/conversation/turn";
 import type { Db } from "@/server/db";
+import { getOutputCheckLists } from "@/server/seed-lists";
+import { getSettings } from "@/server/settings";
 import { chatOpenBody } from "./talk-chat-requests";
 import {
   CHAT_SYSTEM_MARK,
   chatTurnRule,
+  ENGLISH_NAME,
   harnessOf,
+  LEAD_STATUS_MARK,
+  leadTurnRule,
   lessonTurnRule,
   NOW,
   resetHousehold,
+  setHouseholdSetting,
   setupTalkDb,
   type TalkDb,
   type TalkHarness,
@@ -284,7 +296,7 @@ describe("AC-20 이름 문맥 가림(회화 '말했다')", () => {
   });
 });
 
-describe("AC-20 세 방식이 같은 아이 행 가림을 지난다", () => {
+describe("AC-20 세 방식(기존 · 이야기 · Claude 주도)이 같은 아이 행 가림을 지난다", () => {
   it("AC-20 이야기 방식에서도 이름을 대는 꼴의 호칭은 아이 행 글 · 보낸 사용자 메시지에서 이름 자리이고, 낱말로 쓴 말은 그대로다", async () => {
     const profileId = await householdWithWordNickname();
     const [session] = await db
@@ -350,5 +362,123 @@ describe("AC-20 세 방식이 같은 아이 행 가림을 지난다", () => {
         .filter((r) => r.bodyText.includes(CHAT_SYSTEM_MARK))
         .at(-1)?.bodyText,
     ).toContain(`I can see the ${word}.`);
+  });
+  it("AC-20 Claude 주도 방식에서도 이름을 대는 꼴의 호칭은 아이 행 글 · 요청 본문에서 이름 자리이고 '말했다'가 아니며, 아이가 말한 영어 이름도 요청 본문에서 이름 자리다(AC-17)", async () => {
+    // 기존 방식의 아이 행은 갈림 앞에서 한 번 만들어지므로(lesson-turn) 새 엔진도 같은 가림을 지난다. 설정은 시드 기본값(app)으로 되돌린다
+    await setHouseholdSetting(db, "talk.lead_mode", "claude");
+    try {
+      const profileId = await householdWithWordNickname();
+      const [session] = await db
+        .insert(sessions)
+        .values({
+          profileId,
+          area: "talk",
+          level: 1,
+          unit: 1,
+          lessonId,
+          kind: "regular",
+          status: "in_progress",
+          startedAt: NOW,
+          seedRevision: revision,
+          seedCorrection: 0,
+        })
+        .returning({ id: sessions.id });
+      if (!session) throw new Error("세션을 넣지 못했다");
+      const sessionId = session.id;
+      const leadDeps = { leadText: () => TALK_LEAD_TEXT_L3U1 };
+      // 처음 스냅숏에 claude 가 적히게 안내문 글을 넘겨 화면 자료를 연다(talk-lead-turn.test.ts newSession 과 같은 꼴)
+      if (
+        !(await loadTalkLessonView({ sessionId }, { ...h.deps(), ...leadDeps }))
+      )
+        throw new Error("화면 자료가 없다");
+      // 인사(지금 길)는 아이 행 · 선생님 행을 바로 넣는다(talk-lead-turn.test.ts exchange 와 같은 꼴)
+      for (let i = 0; i < card.greetingTurns; i++) {
+        const rows = await turnsOf(db, sessionId);
+        const turnNo = rows.reduce((m, r) => Math.max(m, r.turnNo), 0);
+        await db.insert(talkTurns).values([
+          {
+            sessionId,
+            turnNo,
+            segment: "greeting",
+            speaker: "child",
+            text: "I'm good.",
+            inputMode: "speech",
+            clientAttemptId: `pre-${sessionId}-${turnNo}`,
+            recordedAt: NOW,
+          },
+          {
+            sessionId,
+            turnNo: turnNo + 1,
+            segment: "greeting",
+            speaker: "tori",
+            text: "Great!",
+            move: talkMoveOf({ kind: "ai" }),
+            recordedAt: NOW,
+          },
+        ]);
+      }
+      const view = await loadTalkLessonView({ sessionId }, h.deps());
+      if (view?.step.kind === "advance" && view.step.to === "prep")
+        await advanceTalkLesson({ sessionId, to: "prep" }, h.deps());
+      const moved = await advanceTalkLesson(
+        { sessionId, to: "talk" },
+        h.deps(),
+      );
+      if (!moved.ok || moved.leadTurn !== "start")
+        throw new Error("새 엔진 신호가 없다");
+      // 대화 첫 차례(아이 말 없이 부르는 입구 start)
+      h.fake.push(leadTurnRule({ say: "Hello again! Do you like it?" }));
+      const contact = getOutputCheckLists()
+        .forbidden.patterns.filter((p) => p.category === "contact")
+        .map((p) => p.regex);
+      const opened: TalkLessonLine[] = [];
+      await runLeadOpenTurn(
+        { sessionId, open: "start" },
+        { ...h.deps(), ...leadDeps, write: (line) => opened.push(line) },
+        {
+          db,
+          profileId,
+          masker: await maskerFor(db, profileId, contact),
+          settings: await getSettings(turnSettings, { db, profileId }),
+          at: h.clock.now,
+          received: h.clock.now,
+          restingP: Promise.resolve(false),
+          timer: createStageTimer(() => performance.now()),
+        },
+      );
+      if (opened.at(-1)?.t !== "end") throw new Error("대화 첫 차례가 없다");
+      const leadBodies = () =>
+        h.fake.requests.filter((r) => r.bodyText.includes(LEAD_STATUS_MARK));
+
+      // 호칭(단원 단어와 같은 글자)을 이름을 대는 꼴로 말한 차례: 가짜 응답이 그 낱말을 돌려줘도 '말했다'가 아니다
+      h.fake.push(
+        leadTurnRule({
+          say: "Nice to meet you!",
+          goal_words_i_said: [word],
+          child_used_on_own: [word],
+        }),
+      );
+      await say(sessionId, `My name is ${nickname}.`, leadDeps);
+      const masked = `My name is ${PLACEHOLDER_NAME}.`;
+      const named = await lastChild(sessionId);
+      expect(named?.text).toBe(masked);
+      expect(named?.saidWords ?? []).toEqual([]);
+      expect(await saidDaysOfWord(profileId)).toEqual([]);
+      const namedBody = leadBodies().at(-1)?.bodyText ?? "";
+      expect(namedBody).toContain(masked);
+      expect(namedBody).not.toContain(`My name is ${nickname}`);
+
+      // 아이가 영어 이름을 말한 차례(닉네임을 넣은 뒤에도 영어 이름은 가려짐 — AC-17, 단위 시험 mask.test 의 통합 몫)
+      h.fake.push(leadTurnRule({ say: "Cool!" }));
+      await say(sessionId, `I'm ${ENGLISH_NAME}.`, leadDeps);
+      const englishBody = leadBodies().at(-1)?.bodyText ?? "";
+      expect(englishBody).toContain(`I'm ${PLACEHOLDER_NAME}.`);
+      expect(englishBody).not.toContain(`I'm ${ENGLISH_NAME}`);
+      expect((await lastChild(sessionId))?.text).toBe(
+        `I'm ${PLACEHOLDER_NAME}.`,
+      );
+    } finally {
+      await setHouseholdSetting(db, "talk.lead_mode", "app");
+    }
   });
 });

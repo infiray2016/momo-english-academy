@@ -256,11 +256,29 @@ export function checkTalkLists(
     phrasesIn(en, madeUp).map(
       (p) => `지어낸 경험 꼴 '${p}' 에 걸린다(C211 (1))`,
     );
-  /** 되풀이되는 줄(영어 · 한국어 뜻)에 거는 틀 자리 검사(8). */
-  const namePlaceProblems = (line: TalkListLine): string[] =>
-    placeholdersIn(`${line.en} ${line.ko}`).length > 0
-      ? [TALK_LIST_NAME_PLACE_PROBLEM]
-      : [];
+  /**
+   * 되풀이되는 줄(영어 · 한국어 뜻)에 거는 틀 자리 검사(8). 다른 문제와 묶지 않고, 틀 자리가 든 쪽마다 그 쪽의 경로(.en · .ko)와 글로 따로
+   * 적는다(뜻에만 있을 때 영어 줄을 보이면 시드를 쓰는 사람이 찾지 못한다).
+   */
+  const pushNamePlace = (
+    rule: string,
+    file: string,
+    at: string,
+    what: string,
+    line: TalkListLine,
+  ): void => {
+    for (const [side, label] of [
+      ["en", "영어"],
+      ["ko", "뜻"],
+    ] as const)
+      if (placeholdersIn(line[side]).length > 0)
+        push(
+          rule,
+          file,
+          `${at}.${side}`,
+          `${what} ${label} '${line[side]}': ${TALK_LIST_NAME_PLACE_PROBLEM}`,
+        );
+  };
 
   // (1) 신호 말
   const cue = files.talkCueLines;
@@ -293,7 +311,6 @@ export function checkTalkLists(
                 : []),
               ...lineRangeProblems(line.en, level, ctx, allowed),
               ...madeUpProblems(line.en),
-              ...namePlaceProblems(line),
             ];
             if (problems.length > 0)
               push(
@@ -302,6 +319,13 @@ export function checkTalkLists(
                 `${at}.${kind}.${i}.en`,
                 `신호 말 '${line.en}': ${problems.join(" · ")}`,
               );
+            pushNamePlace(
+              "talk-cue-lines",
+              file,
+              `${at}.${kind}.${i}`,
+              "신호 말",
+              line,
+            );
           });
         }
       }
@@ -356,7 +380,6 @@ export function checkTalkLists(
             (p) => `상황 금지 구 '${p}' 에 걸린다`,
           ),
           ...madeUpProblems(line.en),
-          ...namePlaceProblems(line),
           ...(sameAsNospeech
             ? ["들리지 않음 자리의 줄과 같은 문장이다(두 자리의 말을 가른다)"]
             : []),
@@ -368,6 +391,13 @@ export function checkTalkLists(
             `lines.${place}.${i}.en`,
             `상황 줄 '${line.en}': ${problems.join(" · ")}`,
           );
+        pushNamePlace(
+          "talk-situation-lines",
+          file,
+          `lines.${place}.${i}`,
+          "상황 줄",
+          line,
+        );
         // 되묻기 줄의 한국어 뜻: 아이 탓 · 못 알아듣겠다는 말을 두지 않는다
         const koHits = askAgain
           ? TALK_ASK_AGAIN_KO_FORBIDDEN.filter((word) => line.ko.includes(word))
@@ -435,7 +465,6 @@ export function checkTalkLists(
               : []),
             ...lineRangeProblems(line.en, level, ctx, allowed),
             ...madeUpProblems(line.en),
-            ...namePlaceProblems(line),
           ];
           if (problems.length > 0)
             push(
@@ -444,6 +473,13 @@ export function checkTalkLists(
               `${at}.${i}.en`,
               `짧은 말 '${line.en}': ${problems.join(" · ")}`,
             );
+          pushNamePlace(
+            "talk-short-lines",
+            file,
+            `${at}.${i}`,
+            "짧은 말",
+            line,
+          );
         });
       }
     }

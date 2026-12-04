@@ -202,6 +202,13 @@ describe("관찰 쪽 호칭 칸(AI 음성 plan 묶음 바-1)", () => {
     expect(PROBE_TEXT.callNameNow("Momo", "Sky")).toBe(
       "지금 호칭: Sky(닉네임) · 영어 이름: Momo",
     );
+    // 호칭 규칙은 callNameOf 하나를 따른다: 빈칸뿐인 닉네임은 없는 것, 앞뒤 빈칸은 뺀다
+    expect(PROBE_TEXT.callNameNow("Momo", "  ")).toBe(
+      "지금 호칭: Momo(영어 이름) · 닉네임 없음",
+    );
+    expect(PROBE_TEXT.callNameNow("Momo", " Sky ")).toBe(
+      "지금 호칭: Sky(닉네임) · 영어 이름: Momo",
+    );
     expect(PROBE_TEXT.nicknameLabel).toBe("선생님이 부를 닉네임(선택)");
   });
 });

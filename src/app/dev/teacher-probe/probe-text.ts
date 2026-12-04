@@ -1,6 +1,7 @@
 // 선생님 관찰 쪽의 글 · 목소리 목록 꼴(선생님 화면 plan 값 16 · 정본 밖 문구 표의 '관찰 쪽' 줄, 컨트롤러 덧 2026-10-23 '단원 바로 가기',
 // 회화 plan 정한 것 21 — 단계 고르기 · '새 회차로 열기').
 // 관찰 도구라 아이 화면 원칙 밖이다(음성 관찰 쪽과 같음). e2e 가 같은 글을 읽도록 React 없는 모듈로 둔다. 순수 모듈이다.
+import { callNameOf } from "@/core/profile/call-name";
 import { TEACHER_TEXT } from "@/core/teacher/name";
 
 export const PROBE_TEXT = {
@@ -17,10 +18,13 @@ export const PROBE_TEXT = {
    * (C237 확정 글)이고, 나머지는 관찰 도구의 글이다(부모 화면의 '선생님이 부르는 이름' 행 문구는 1-나가 정한다).
    */
   callNameHeading: "호칭(선생님이 부르는 이름)",
-  callNameNow: (englishName: string, nickname: string | null) =>
-    nickname === null
-      ? `지금 호칭: ${englishName}(영어 이름) · 닉네임 없음`
-      : `지금 호칭: ${nickname}(닉네임) · 영어 이름: ${englishName}`,
+  /** 호칭은 callNameOf 가 정하고(규칙을 여기 따로 적지 않는다), 이 줄은 표시만 맡는다. */
+  callNameNow: (englishName: string, nickname: string | null) => {
+    const call = callNameOf({ englishName, nickname });
+    return call === englishName
+      ? `지금 호칭: ${call}(영어 이름) · 닉네임 없음`
+      : `지금 호칭: ${call}(닉네임) · 영어 이름: ${englishName}`;
+  },
   callNameNote:
     "닉네임을 넣으면 다음에 여는 수업부터 선생님이 닉네임으로 불러요. 비우면 영어 이름으로 불러요(프리뷰 시험용).",
   nicknameLabel: TEACHER_TEXT.firstRunNickname,
