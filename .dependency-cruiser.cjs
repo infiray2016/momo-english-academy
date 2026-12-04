@@ -78,6 +78,14 @@ module.exports = {
       to: { path: "^src/lib/speech/fake-web-speech" },
     },
     {
+      name: "no-fake-audio-in-app",
+      comment:
+        "가짜 소리 출력(시험용, 읽어 주기 AI 음성)은 앱 코드가 가져오지 않는다. 단위 시험과 e2e(tests/)만 쓴다(AI 음성 plan 묶음 라)",
+      severity: "error",
+      from: { path: "^src/", pathNot: "^src/lib/tts/fake-audio" },
+      to: { path: "^src/lib/tts/fake-audio" },
+    },
+    {
       name: "seed-viewer-only-from-viewer",
       comment:
         "로컬 전용 시드 보기(src/server/seed-viewer, seed/ 읽기 · 쓰기)는 그 화면(src/app/dev/seed-viewer)과 자기 폴더에서만 가져온다. 앱 화면이 가져오면 운영 묶음에 seed 쓰기가 들어간다(P5b, AC-7f)",
