@@ -1,6 +1,7 @@
 // 개발용 로컬 DB 길(plan-p10a 파일별 값 1 · 2, C70): 시험용 시드 나무 devSeedTree 와 scripts/dev-db.ts 의 순수 꼴.
 // 접속 문자열 · 비밀번호는 시험 안에서도 지어낸 값만 쓴다(실제 값 없음).
 import { describe, expect, it } from "vitest";
+import { voiceFamilyRosterProblem } from "@/core/seed/check-teacher";
 import {
   cellKey,
   checksFilePath,
@@ -65,6 +66,18 @@ const P10_KEYS = [
 ] as const;
 
 describe("개발용 시드 나무", () => {
+  it("AC-28b 개발용 시드 나무: 설정의 tts.voice_family 가 견본 명단의 모든 선생님에 있는 계열이다(적재의 계열 검사와 같은 판정)", () => {
+    // 이 짝이 어긋나면 적재의 계열 검사가 통합 시험의 시드 적재를 모두 거부한다(CI 에서만 드러났던 것을 여기서 먼저 잡는다)
+    const tree = devSeedTree();
+    const family = tree.reference.settings.settings.find(
+      (row) => row.key === "tts.voice_family",
+    )?.value;
+    expect(family).toBeDefined();
+    expect(
+      voiceFamilyRosterProblem(family, tree.reference.teachers),
+    ).toBeUndefined();
+  });
+
   it("개발용 시드 나무: 완전성 1단계 · 영역 셋에서 검증 오류 0 이고 말하기 배치 본 문항은 따라 말하기다", () => {
     const tree = devSeedTree();
     const report = validateSeed(filesOf(tree), {
