@@ -134,10 +134,11 @@ export function createFakeGoogle(): FakeGoogle {
     }
     if (url.endsWith(":synthesize")) {
       const headers = new Headers(init?.headers);
+      const received = bodyText ? JSON.parse(bodyText) : undefined;
       synthCalls.push({
         url,
         authorization: headers.get("authorization"),
-        body: bodyText ? JSON.parse(bodyText) : undefined,
+        body: received,
       });
       const reply = synthQueue.shift() ?? { kind: "audio" };
       switch (reply.kind) {
@@ -146,8 +147,14 @@ export function createFakeGoogle(): FakeGoogle {
         case "hang":
           return waitAbort(init?.signal);
         case "status":
+          // 오류 답 본문에 받은 글을 되싣는다(실제 Google 처럼) — 서버가 이 본문을 로그 · 기록에 옮기면 누출 검사가 잡는다(검토 rev-da M-4)
           return new Response(
-            JSON.stringify({ error: { code: reply.status } }),
+            JSON.stringify({
+              error: {
+                code: reply.status,
+                message: `Request failed for input: ${String(received?.input?.text ?? "")}`,
+              },
+            }),
             {
               status: reply.status,
             },

@@ -68,6 +68,20 @@ function probeVoiceOf(
   return { voice, lang: voice.split("-").slice(0, 2).join("-") };
 }
 
+/** 확인 호출 행을 넣는다. 던지지 않는다(실패는 로그 — 단계와 오류 이름만). */
+async function insertProbeCall(
+  db: Db,
+  row: Parameters<typeof insertTtsCall>[1],
+): Promise<void> {
+  try {
+    await insertTtsCall(db, row);
+  } catch (error) {
+    console.error(
+      `AI 음성 확인 호출 실패(기록 · ${error instanceof Error ? error.name : "Error"})`,
+    );
+  }
+}
+
 /** 같은 다음 확인 시각을 본 요청 가운데 하나만 그 시각을 미룬다(미룬 값은 실패했을 때의 다음 확인 시각). 미뤘으면 true. */
 async function claimProbe(
   db: Db,
@@ -174,7 +188,8 @@ async function probe(deps: TtsProbeDeps): Promise<TtsProbeOutcome> {
       result = callResultOfFailure(synth.failure);
     }
   }
-  await insertTtsCall(db, {
+  // 기록 넣기는 따로 감싼다: 넣기가 실패해도 성공한 확인 호출이 상태를 풀게(검토 rev-da M-2, 로그는 단계와 오류 이름만)
+  await insertProbeCall(db, {
     profileId: null,
     sessionId: null,
     calledAt: at,

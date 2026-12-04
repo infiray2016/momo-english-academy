@@ -45,6 +45,13 @@ import {
 
 /** 요청 본문 글자 수 상한: 글 상한의 두 배(칸 이름 · 따옴표 이스케이프 여유 — 글 상한에서 낸 값이라 따로 정한 기술 상수가 아니다). */
 const BODY_MAX_CHARS = 2 * TTS_TEXT_MAX_CHARS;
+/** UTF-8 에서 JS 글자 한 칸(UTF-16 단위)이 차지하는 가장 큰 바이트 수(UTF-8 규약 값 — 한글은 3, 짝 글자는 두 칸에 4). */
+const UTF8_MAX_BYTES_PER_CHAR = 3;
+/**
+ * 본문 크기 머리글(바이트) 상한: 글자 수 상한을 바이트로 바꾼 값(글 상한에서 낸 값 — 새 설계 숫자가 아니다). 머리글은 바이트를 세므로
+ * 글자 수 상한과 견주면 한국어 글이 글 길이 상한 안인데도 413 이 난다(검토 rev-da M-1). 읽은 뒤의 견줌은 글자 수로 한다.
+ */
+const BODY_MAX_BYTES = UTF8_MAX_BYTES_PER_CHAR * BODY_MAX_CHARS;
 
 const HTTP_BAD_REQUEST = 400;
 const HTTP_FORBIDDEN = 403;
@@ -98,10 +105,10 @@ export type TtsSpeakDeps = {
   roster?: () => readonly TtsRosterTeacher[];
 };
 
-/** 본문 크기 머리글이 상한을 넘는가(본문을 읽기 전에 413 — 회화 턴 끝점과 같은 꼴). */
+/** 본문 크기 머리글(바이트)이 상한을 넘는가(본문을 읽기 전에 413 — 회화 턴 끝점과 같은 꼴). */
 function declaredTooLarge(request: Request): boolean {
   const declared = Number(request.headers.get("content-length"));
-  return Number.isFinite(declared) && declared > BODY_MAX_CHARS;
+  return Number.isFinite(declared) && declared > BODY_MAX_BYTES;
 }
 
 const sha256 = (material: string) =>
@@ -120,7 +127,10 @@ function logFailure(stage: string, name: string): void {
   console.error(`AI 음성 합성 실패(${stage} · ${name})`);
 }
 
-/** 응답 뒤 작업 하나: 기록을 넣고 상태를 판정한다. 실패해도 답은 이미 나갔으므로 로그(이름만)만 남긴다. */
+/**
+ * 응답 뒤 작업 하나: 기록을 넣고 상태를 판정한다. 둘을 따로 감싸 한쪽이 실패해도 다른 쪽은 한다(검토 rev-da M-2 — 기록 넣기가 실패해도
+ * 실패 셈 · 계정 오류 · 성공 되돌림이 빠지지 않게). 실패해도 답은 이미 나갔으므로 로그(단계와 오류 이름만)만 남긴다.
+ */
 type AfterRecord = {
   db: Db;
   config: TtsServerConfig;
@@ -148,6 +158,10 @@ async function sessionOwner(
     : { profileId: null, sessionId: null };
 }
 
+/** 로그에 싣는 오류 이름(메시지는 싣지 않는다 — DB 오류 글에는 SQL 과 값이 섞인다). */
+const errorName = (error: unknown) =>
+  error instanceof Error ? error.name : "Error";
+
 async function recordAfter(task: AfterRecord): Promise<void> {
   const { db, config, row, at, nowMs } = task;
   try {
@@ -155,15 +169,24 @@ async function recordAfter(task: AfterRecord): Promise<void> {
       ...row,
       ...(await sessionOwner(db, task.sessionId)),
     });
-    if (task.callResult === null) return;
-    const rules = config.downRules;
+  } catch (error) {
+    logFailure("기록", errorName(error));
+  }
+  if (task.callResult === null) return;
+  const rules = config.downRules;
+  try {
     await noteTtsCallResult(db, { result: task.callResult, at, rules, nowMs });
-    if (task.callResult !== "ok") return;
+  } catch (error) {
+    logFailure("판정", errorName(error));
+  }
+  if (task.callResult !== "ok") return;
+  // 안전 상한의 셈은 기록 행에 기댄다(기록 넣기가 실패한 호출은 셈에 들지 않는다)
+  try {
     const dayChars = await ttsDayChars(db, row.learningDay);
     if (dayChars >= rules.safetyDailyChars)
       await noteTtsDayChars(db, { dayChars, at, rules, nowMs });
   } catch (error) {
-    logFailure("기록", error instanceof Error ? error.name : "Error");
+    logFailure("안전 상한", errorName(error));
   }
 }
 
@@ -209,7 +232,7 @@ export async function handleTtsSpeak(
       roster: deps.roster ?? rosterOf,
     });
   } catch (error) {
-    logFailure("설정", error instanceof Error ? error.name : "Error");
+    logFailure("설정", errorName(error));
     return json({ t: "error" }, HTTP_BAD_GATEWAY);
   }
   const { settings } = config;
@@ -276,7 +299,7 @@ export async function handleTtsSpeak(
   try {
     status = await cachedTtsStatus(db, { nowMs });
   } catch (error) {
-    logFailure("상태", error instanceof Error ? error.name : "Error");
+    logFailure("상태", errorName(error));
     return json({ t: "error" }, HTTP_BAD_GATEWAY);
   }
   if (ttsRestingAt(status, at)) {
@@ -337,7 +360,7 @@ export async function handleTtsSpeak(
   try {
     url = synthesizeUrlOf(settings.region, env);
   } catch (error) {
-    logFailure("설정", error instanceof Error ? error.name : "Error");
+    logFailure("설정", errorName(error));
     return json({ t: "error" }, HTTP_BAD_GATEWAY);
   }
   const prep = prepMs();

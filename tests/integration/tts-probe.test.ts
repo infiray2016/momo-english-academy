@@ -23,6 +23,19 @@ import { TEST_SETTINGS } from "../fixtures/settings";
 import { createFakeGoogle } from "../fixtures/tts/fake-google";
 import { createTestDatabase, seedSettings, type TestDatabase } from "./test-db";
 
+/** 기록 넣기를 던지게 하는 자리(검토 rev-da M-2). 비어 있으면 실제 넣기를 그대로 부른다. */
+const storeFault = vi.hoisted(() => ({ insertError: null as Error | null }));
+vi.mock("@/server/tts/store", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/server/tts/store")>();
+  return {
+    ...actual,
+    insertTtsCall: async (...args: Parameters<typeof actual.insertTtsCall>) => {
+      if (storeFault.insertError) throw storeFault.insertError;
+      return actual.insertTtsCall(...args);
+    },
+  };
+});
+
 const NOW = new Date("2026-12-04T19:00:00+09:00");
 const MS_PER_MINUTE = 60_000;
 const RETRY = TEST_SETTINGS["ai.down_retry_minutes"].value;
@@ -77,6 +90,7 @@ beforeEach(async () => {
   resetTtsTokenCache();
   fake.synthCalls.length = 0;
   fake.tokenCalls.length = 0;
+  storeFault.insertError = null;
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 afterEach(() => {
@@ -119,6 +133,27 @@ describe("확인 호출", () => {
     // 확인 호출은 안전 상한 · 비용 셈에 없다
     expect(await ttsDayChars(testDb.db, "2026-12-04")).toBe(0);
     expect((await ttsCostSummary(testDb.db, { at: NOW })).day.chars).toBe(0);
+  });
+
+  it("AC-28j 확인 호출: 기록 넣기가 실패해도 성공한 확인 호출은 상태를 풀고, 로그는 단계와 오류 이름뿐이다", async () => {
+    await restRow("outage", 1);
+    const insertError = new Error("insert failed: values leaked");
+    insertError.name = "DrizzleQueryError";
+    storeFault.insertError = insertError;
+    expect(await probe()).toBe("ok");
+    expect(fake.synthCalls).toHaveLength(1);
+    expect(await readTtsStatus(testDb.db)).toMatchObject({
+      resting: false,
+      reason: null,
+    });
+    expect(await testDb.db.select().from(ttsCalls)).toHaveLength(0);
+    const logged = vi
+      .mocked(console.error)
+      .mock.calls.map((args) => args.map(String).join(" "));
+    expect(logged).toContain(
+      "AI 음성 확인 호출 실패(기록 · DrizzleQueryError)",
+    );
+    expect(logged.join("\n")).not.toContain("insert failed");
   });
 
   it("AC-28j 확인 호출: 장애 확인이 실패하면 쉬는 채로 ai.down_retry_minutes 의 다음 차례 뒤로 미룬다", async () => {

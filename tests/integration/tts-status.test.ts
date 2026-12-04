@@ -128,7 +128,9 @@ beforeEach(async () => {
   scheduled = [];
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
-afterEach(() => {
+afterEach(async () => {
+  // 응답 뒤로 넘긴 기록 · 판정이 끝난 뒤에 다음 시험이 표를 비우게 한다
+  await Promise.allSettled(scheduled);
   vi.restoreAllMocks();
 });
 
@@ -173,6 +175,52 @@ describe("'AI 음성 쉬는 중' 들어감", () => {
       failures: 0,
     });
     expect(await alerts()).toHaveLength(0);
+  });
+
+  it("AC-28j 쉬는 중: 같은 때 근처에 겹쳐 보낸 실패 요청 넷은 응답 뒤 작업이 모두 끝난 뒤 실패 한 번으로 세고 쉬지 않는다", async () => {
+    const overlapping = 4;
+    for (let i = 0; i < overlapping; i += 1)
+      fake.queueSynth({ kind: "network-error" });
+    const responses = await Promise.all(
+      Array.from({ length: overlapping }, (_, i) =>
+        handleTtsSpeak(req(), {
+          db: testDb.db,
+          fetch: fake.fetch,
+          env,
+          now: () => later(i),
+          schedule: (task) => {
+            scheduled.push(task());
+          },
+        }),
+      ),
+    );
+    // 응답 뒤로 넘긴 기록 · 판정을 모두 기다린 뒤에 본다(겹친 작업이 행 잠금에서 줄 서는 차례에는 기대지 않는다)
+    await Promise.all(scheduled);
+    scheduled = [];
+    resetTtsStatusCache(testDb.db);
+    expect(responses.map((r) => r.status)).toEqual(
+      Array(overlapping).fill(502),
+    );
+    expect(await readTtsStatus(testDb.db)).toMatchObject({
+      resting: false,
+      failures: 1,
+    });
+    const [rows] = await testDb.db.select({ n: count() }).from(ttsCalls);
+    expect(rows?.n).toBe(overlapping);
+    expect(await alerts()).toHaveLength(0);
+  });
+
+  it("AC-28j 쉬는 중: 성공한 합성이고 상태가 이미 처음이면 tts_status 를 쓰지 않는다(행이 없으면 없는 그대로)", async () => {
+    const response = await speakAt(NOW);
+    expect(response.status).toBe(200);
+    const [status] = await testDb.db.select({ n: count() }).from(ttsStatus);
+    expect(status?.n).toBe(0);
+    expect(await readTtsStatus(testDb.db)).toMatchObject({
+      resting: false,
+      failures: 0,
+    });
+    const [calls] = await testDb.db.select({ n: count() }).from(ttsCalls);
+    expect(calls?.n).toBe(1);
   });
 
   it("AC-28j 쉬는 중: 계정 · 권한 오류(401 · 403)는 한 번에 account 로 쉬고 다음 확인은 ai.probe_interval_minutes 뒤다", async () => {

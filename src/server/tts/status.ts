@@ -142,7 +142,18 @@ export async function noteTtsRestAlert(
   });
 }
 
-/** 합성 호출 하나(확인 호출 밖)의 결과를 상태에 적용한다(실패 세기 · 계정 오류 · 성공이면 처음으로). */
+/** 쉬지 않는 처음 상태인가(칸마다 TTS_STATUS_CLEAR 와 같음 — 처음 상태의 시각 칸은 모두 비어 있다). */
+export function isTtsStatusClear(status: TtsStatus): boolean {
+  return (Object.keys(TTS_STATUS_CLEAR) as (keyof TtsStatus)[]).every(
+    (key) => status[key] === TTS_STATUS_CLEAR[key],
+  );
+}
+
+/**
+ * 합성 호출 하나(확인 호출 밖)의 결과를 상태에 적용한다(실패 세기 · 계정 오류 · 성공이면 처음으로).
+ * 성공이고 행이 이미 처음 상태면(없으면 처음 상태다) 잠그고 쓰지 않는다: 판정은 처음 상태 그대로라 같고, 수업을 열 때 미리 받기 여럿이 한
+ * 행에서 줄 서지 않게 한다(검토 rev-da M-3). 잠그지 않고 읽은 사이에 겹친 실패가 끝났다면 그 실패가 이 성공 뒤에 온 차례와 같다.
+ */
 export async function noteTtsCallResult(
   db: Db,
   {
@@ -152,6 +163,13 @@ export async function noteTtsCallResult(
     nowMs,
   }: { result: TtsCallResult; at: Date; rules: TtsDownRules; nowMs: number },
 ): Promise<TtsStatus> {
+  if (result === "ok") {
+    const current = await readTtsStatus(db);
+    if (isTtsStatusClear(current)) {
+      rememberTtsStatus(db, current, nowMs);
+      return current;
+    }
+  }
   const change = await updateTtsStatus(db, (before) =>
     ttsStatusAfterCall(before, { result, at }, rules),
   );

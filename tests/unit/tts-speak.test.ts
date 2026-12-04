@@ -9,6 +9,7 @@ import {
   ttsStatusAfterCall,
   ttsStatusAfterChars,
 } from "@/core/tts/down";
+import { TTS_TEXT_MAX_CHARS } from "@/core/tts/path";
 import { allowedTtsRates } from "@/core/tts/rate";
 import type { TtsRosterTeacher } from "@/core/tts/voice";
 import type { Db } from "@/server/db";
@@ -22,6 +23,9 @@ const mem = vi.hoisted(() => ({
   status: undefined as unknown,
   config: undefined as unknown,
   configReads: 0,
+  /** 기록 넣기 · 상태 판정을 던지게 하는 자리(검토 rev-da M-2 — 하나가 실패해도 다른 하나는 한다). */
+  insertError: null as Error | null,
+  statusError: null as Error | null,
 }));
 
 vi.mock("@/server/access/guard", () => ({
@@ -39,6 +43,7 @@ vi.mock("@/server/tts/store", async (importOriginal) => ({
     return mem.config;
   },
   insertTtsCall: async (_db: unknown, row: unknown) => {
+    if (mem.insertError) throw mem.insertError;
     mem.rows.push(row);
   },
   ttsDayChars: async (_db: unknown, day: string) =>
@@ -54,6 +59,7 @@ vi.mock("@/server/tts/status", () => ({
     _db: unknown,
     { result, at, rules }: { result: never; at: Date; rules: never },
   ) => {
+    if (mem.statusError) throw mem.statusError;
     mem.status = ttsStatusAfterCall(
       mem.status as TtsStatus,
       { result, at },
@@ -149,6 +155,8 @@ beforeEach(() => {
   mem.status = TTS_STATUS_CLEAR;
   mem.config = config();
   mem.configReads = 0;
+  mem.insertError = null;
+  mem.statusError = null;
   scheduled = [];
   logs.length = 0;
   fake.synthCalls.length = 0;
@@ -196,6 +204,28 @@ describe("합성 끝점 앞머리", () => {
     const long = req(good({ text: "a".repeat(5000) }));
     expect((await handleTtsSpeak(long, deps())).status).toBe(413);
     expect(fake.calls()).toBe(0);
+  });
+
+  it("AC-28d 끝점: 글 길이 상한 안의 한국어 글은 본문 크기 머리글(바이트)이 글자 수보다 커도 413 이 아니다", async () => {
+    const koRate = allowedTtsRates("teacher_ko", config().rateInputs)[0];
+    const body = JSON.stringify(
+      good({
+        use: "teacher_ko",
+        lang: "ko-KR",
+        rate: koRate,
+        text: "가".repeat(TTS_TEXT_MAX_CHARS),
+        kind: "fixed",
+      }),
+    );
+    const bytes = Buffer.byteLength(body, "utf8");
+    // 바이트 수는 글자 수 상한의 두 배(고치기 전 머리글 견줌의 값)를 넘는다
+    expect(bytes).toBeGreaterThan(2 * TTS_TEXT_MAX_CHARS);
+    const response = await handleTtsSpeak(
+      req(body, { "content-length": String(bytes) }),
+      deps(),
+    );
+    expect(response.status).toBe(200);
+    expect(fake.synthCalls).toHaveLength(1);
   });
 
   it("AC-28d 끝점: 허용 밖의 쓰임 · 언어 · 빠르기 · 선생님 · 칸이면 400 이고 Google 호출 0 · 기록 0", async () => {
@@ -430,7 +460,39 @@ describe("합성 끝점 길", () => {
     expect(fake.synthCalls).toHaveLength(2);
   });
 
-  it("AC-28o 한국어 줄: teacher_ko 는 선생님의 한국어 목소리와 speech.rate_ko × tts.rate_factor_ko 빠르기만 받는다", async () => {
+  it("AC-28j 응답 뒤 작업: 기록 넣기가 실패해도 상태 판정(실패 셈 · 성공 되돌림)은 하고, 로그는 단계와 오류 이름뿐이다", async () => {
+    // 오류 글에 보낸 글이 섞여도(DB 오류는 SQL 과 값을 싣는다) 로그에 옮기지 않는다
+    const insertError = new Error(`insert failed: ${TEXT}`);
+    insertError.name = "DrizzleQueryError";
+    mem.insertError = insertError;
+    fake.queueSynth({ kind: "status", status: 500 });
+    expect((await handleTtsSpeak(req(good()), deps())).status).toBe(502);
+    await settle();
+    expect(mem.rows).toHaveLength(0);
+    expect(mem.status).toMatchObject({ resting: false, failures: 1 });
+    expect((await handleTtsSpeak(req(good()), deps())).status).toBe(200);
+    await settle();
+    expect(mem.status).toEqual(TTS_STATUS_CLEAR);
+    expect(logs.some((l) => l.includes("DrizzleQueryError"))).toBe(true);
+    expectNoLeak(logs);
+    expect(logs.join("\n")).not.toContain("insert failed");
+  });
+
+  it("AC-28j 응답 뒤 작업: 상태 판정이 실패해도 기록 한 행은 남고, 로그는 단계와 오류 이름뿐이다", async () => {
+    const statusError = new Error(`update failed: ${TEXT}`);
+    statusError.name = "DrizzleQueryError";
+    mem.statusError = statusError;
+    fake.queueSynth({ kind: "status", status: 500 });
+    expect((await handleTtsSpeak(req(good()), deps())).status).toBe(502);
+    await settle();
+    expect(mem.rows).toMatchObject([{ result: "error", errorCode: "server" }]);
+    expect(mem.status).toEqual(TTS_STATUS_CLEAR);
+    expect(logs.some((l) => l.includes("DrizzleQueryError"))).toBe(true);
+    expectNoLeak(logs);
+    expect(logs.join("\n")).not.toContain("update failed");
+  });
+
+  it("AC-28c 한국어 줄: teacher_ko 는 선생님의 한국어 목소리와 speech.rate_ko × tts.rate_factor_ko 빠르기만 받는다", async () => {
     const koRate = allowedTtsRates("teacher_ko", config().rateInputs)[0];
     const ok = await handleTtsSpeak(
       req(
@@ -478,5 +540,65 @@ describe("합성 끝점 길", () => {
     expect(mem.rows).toMatchObject([
       { family: "other_hd", voice: "en-US-Other-mina" },
     ]);
+  });
+});
+
+describe("상태 판정의 쓰기", () => {
+  /** 행 읽기만 되는 가짜 DB: 잠금 트랜잭션을 열면 센다(검토 rev-da M-3 — 성공이고 처음 상태면 열지 않는다). */
+  function readOnlyDb(rows: unknown[]) {
+    const seen = { transactions: 0 };
+    const db = {
+      select: () => ({
+        from: () => ({ where: () => ({ limit: async () => rows }) }),
+      }),
+      transaction: async () => {
+        seen.transactions += 1;
+        throw new Error("locked write");
+      },
+    } as unknown as Db;
+    return { db, seen };
+  }
+  const statusRow = (over: Partial<TtsStatus>) => ({
+    id: 1,
+    ...TTS_STATUS_CLEAR,
+    ...over,
+  });
+
+  it("AC-28j 상태 판정: 성공이고 행이 없거나 이미 처음 상태면 행을 잠그고 쓰지 않는다(판정은 처음 상태 그대로)", async () => {
+    const actual = await vi.importActual<typeof import("@/server/tts/status")>(
+      "@/server/tts/status",
+    );
+    const rules = config().downRules;
+    for (const rows of [[], [statusRow({})]]) {
+      const { db, seen } = readOnlyDb(rows);
+      const after = await actual.noteTtsCallResult(db, {
+        result: "ok",
+        at: NOW,
+        rules,
+        nowMs: NOW.getTime(),
+      });
+      expect(after).toEqual(TTS_STATUS_CLEAR);
+      expect(seen.transactions).toBe(0);
+    }
+    // 실패 셈이 남은 행 · 실패 결과는 지금처럼 잠그고 판정한다
+    for (const [rows, result] of [
+      [[statusRow({ failures: 1, lastFailureAt: NOW })], "ok"],
+      [[], "error"],
+    ] as const) {
+      const { db, seen } = readOnlyDb([...rows]);
+      await expect(
+        actual.noteTtsCallResult(db, {
+          result,
+          at: NOW,
+          rules,
+          nowMs: NOW.getTime(),
+        }),
+      ).rejects.toThrow("locked write");
+      expect(seen.transactions).toBe(1);
+    }
+    expect(actual.isTtsStatusClear(TTS_STATUS_CLEAR)).toBe(true);
+    expect(
+      actual.isTtsStatusClear({ ...TTS_STATUS_CLEAR, lastFailureAt: NOW }),
+    ).toBe(false);
   });
 });

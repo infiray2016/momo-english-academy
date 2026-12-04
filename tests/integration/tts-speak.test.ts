@@ -17,6 +17,7 @@ import {
 } from "vitest";
 import { allowedTtsRates } from "@/core/tts/rate";
 import type { TtsRosterTeacher } from "@/core/tts/voice";
+import { profiles, sessions } from "@/db/schema/learning";
 import { aiCalls, aiStatus, settings } from "@/db/schema/operations";
 import { ttsCalls, ttsStatus } from "@/db/schema/tts";
 import { rosterOf } from "@/server/teacher";
@@ -266,6 +267,51 @@ describe("합성 끝점 길", () => {
       expect(text).not.toContain("eat today");
       expect(text).not.toContain(keyLine);
       expect(text).not.toContain("fake-token");
+    }
+  });
+
+  it("AC-28l 합성 기록: 아는 세션 id 를 실은 요청의 행에는 그 세션과 세션의 프로필이 채워진다(글 · 이름 칸은 없다)", async () => {
+    // 프로필 · 세션은 시험이 만든다(이름은 지어낸 값)
+    const [profile] = await testDb.db
+      .insert(profiles)
+      .values({
+        displayName: "시험 프로필",
+        englishName: "Tester",
+        avatar: "fox",
+        topicBundle: "animals",
+        alphabetStart: false,
+      })
+      .returning({ id: profiles.id });
+    if (!profile) throw new Error("프로필을 넣지 못했다");
+    try {
+      const [session] = await testDb.db
+        .insert(sessions)
+        .values({
+          profileId: profile.id,
+          area: "talk",
+          level: 1,
+          unit: 1,
+          kind: "regular",
+          status: "in_progress",
+          startedAt: NOW,
+        })
+        .returning({ id: sessions.id });
+      if (!session) throw new Error("세션을 넣지 못했다");
+      const response = await handleTtsSpeak(
+        req(good({ sessionId: session.id })),
+        deps(),
+      );
+      expect(response.status).toBe(200);
+      await settle();
+      const rows = await testDb.db.select().from(ttsCalls);
+      expect(rows).toMatchObject([
+        { profileId: profile.id, sessionId: session.id, result: "ok" },
+      ]);
+      expect(JSON.stringify(rows)).not.toContain("Tester");
+    } finally {
+      await settle();
+      await testDb.db.delete(ttsCalls);
+      await testDb.db.delete(profiles).where(eq(profiles.id, profile.id));
     }
   });
 
