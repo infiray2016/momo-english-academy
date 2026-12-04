@@ -17,6 +17,7 @@ import { readHome } from "@/server/home";
 import { readHouseholdProfile } from "@/server/profile";
 import { getSettings } from "@/server/settings";
 import { householdTeacher } from "@/server/teacher";
+import { probeTtsIfDue } from "@/server/tts/probe";
 import { retryPendingFeedback } from "@/server/writing";
 import { FeedbackNote, HomeBandChips, HomeCards } from "./home-cards";
 
@@ -27,6 +28,8 @@ export default async function HomePage() {
   await connection();
   const home = await readHome({ now: now() });
   if (!home) redirect("/first-run");
+  // 'AI 음성 쉬는 중'의 확인 호출(읽어 주기 AI 음성 plan 정한 것 10 · 정본 8절): 다음 확인 시각이 지났을 때만 응답 뒤에 하나(던지지 않음)
+  after(() => probeTtsIfDue().then(() => undefined));
   const profile = await readHouseholdProfile();
   if (profile) {
     const profileId = profile.id;

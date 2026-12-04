@@ -12,6 +12,8 @@ export const AI_ALERT_KINDS = [
   "ai_rest",
   "talk_safety_cap",
   "feedback_failed",
+  // 'AI 음성 쉬는 중'에 새로 들어간 학습일에 한 번(읽어 주기 AI 음성 spec 설계 5 · 정본 8절, C229 (5) · C255)
+  "tts_rest",
 ] as const;
 export type AiAlertKind = (typeof AI_ALERT_KINDS)[number];
 

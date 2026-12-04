@@ -1,0 +1,387 @@
+import "server-only";
+// 합성 끝점 POST /api/tts/speak 의 처리(읽어 주기 AI 음성 spec 설계 9 · plan 정한 것 4 · 5 · 접점 바, 13절 C228 · C229 · C255).
+// 끝점(route.ts)은 첫 문장에서 가족 접근을 확인한 뒤 이 함수를 부른다. 차례: 같은 출처(403) → 본문 크기(413) → 값 검증(400) →
+// 'AI 음성 쉬는 중'(503) → 인증 값(없으면 503 '쉬는 중' — 수업은 기기 음성으로 간다) → 접근 토큰 → Google 합성 하나 → 응답.
+// 기록(tts_calls) · 상태 판정 · 알림은 응답 뒤(schedule)에 한다. 목소리 이름은 서버가 명단과 설정값으로 정하고(기기가 아무 목소리나 부르지
+// 못한다), 빠르기는 설정값에서 나올 수 있는 값인지 본다. 받은 글에 새 검사를 더하지 않는다(정본 6.1 (3)).
+// 답 · 기록 · 함수 로그 · 오류 글에 보낸 글 · 이름 · 인증 값을 남기지 않는다(AC-28k · AC-28m · AC-N32 — 로그는 갈래 이름만).
+// 'AI 쉬는 중'(ai_status)과 Claude 호출 기록(ai_calls)은 읽지도 쓰지도 않는다(AC-28j · AC-28l).
+import { createHash } from "node:crypto";
+import { eq } from "drizzle-orm";
+import { z } from "zod";
+import { learningDayOf } from "@/core/learning-day";
+import type { TtsCallResult } from "@/core/tts/down";
+import { ttsRestingAt } from "@/core/tts/down";
+import { type TtsTextKind, ttsRecordKeyOf } from "@/core/tts/key";
+import { TTS_TEXT_MAX_CHARS } from "@/core/tts/path";
+import {
+  allowedTtsRates,
+  isAllowedTtsRate,
+  ttsRateText,
+} from "@/core/tts/rate";
+import { TTS_ENCODING_INFO } from "@/core/tts/settings";
+import { type TtsRosterTeacher, voiceNameOf } from "@/core/tts/voice";
+import { sessions } from "@/db/schema/learning";
+import { isSameOrigin } from "@/server/access/guard";
+import { now as appNow } from "@/server/clock";
+import { type Db, getDb } from "@/server/db";
+import { rosterOf } from "@/server/teacher";
+import { accessTokenOf, readTtsCredentials, type TtsEnv } from "./credentials";
+import {
+  callResultOfFailure,
+  recordResultOf,
+  synthesizeOnce,
+  synthesizeUrlOf,
+  type TtsFailure,
+} from "./google";
+import { cachedTtsStatus, noteTtsCallResult, noteTtsDayChars } from "./status";
+import {
+  cachedTtsConfig,
+  insertTtsCall,
+  type TtsCallInsert,
+  type TtsServerConfig,
+  ttsDayChars,
+} from "./store";
+
+/** 요청 본문 글자 수 상한: 글 상한의 두 배(칸 이름 · 따옴표 이스케이프 여유 — 글 상한에서 낸 값이라 따로 정한 기술 상수가 아니다). */
+const BODY_MAX_CHARS = 2 * TTS_TEXT_MAX_CHARS;
+
+const HTTP_BAD_REQUEST = 400;
+const HTTP_FORBIDDEN = 403;
+const HTTP_TOO_LARGE = 413;
+const HTTP_TOO_MANY = 429;
+const HTTP_BAD_GATEWAY = 502;
+const HTTP_UNAVAILABLE = 503;
+const HTTP_GATEWAY_TIMEOUT = 504;
+
+/** 답의 JSON 한 줄(글 없음, 접점 바). */
+export type TtsAnswer = {
+  t: "resting" | "timeout" | "limit" | "error" | "invalid";
+};
+
+const json = (body: TtsAnswer, status: number) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+    },
+  });
+
+/** 요청 본문(접점 바). 다른 칸이 있으면 받지 않는다(이름 · 기기 정보 같은 칸이 서버로 새어 들지 않게). */
+const SpeakRequestSchema = z.strictObject({
+  text: z
+    .string()
+    .min(1)
+    .max(TTS_TEXT_MAX_CHARS)
+    .refine((text) => text.trim() !== ""),
+  use: z.enum(["teacher_en", "teacher_ko", "material"]),
+  lang: z.string().regex(/^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$/),
+  teacher: z
+    .string()
+    .regex(/^[a-z0-9_-]{1,40}$/)
+    .optional(),
+  rate: z.number().refine(Number.isFinite),
+  kind: z.enum(["fixed", "named", "made"]),
+  sessionId: z.uuid().optional(),
+});
+export type TtsSpeakRequest = z.infer<typeof SpeakRequestSchema>;
+
+/** 시험이 바꾸는 자리. 끝점은 schedule 에 next/server 의 after 를 넘긴다. */
+export type TtsSpeakDeps = {
+  db?: Db;
+  fetch?: typeof globalThis.fetch;
+  env?: TtsEnv;
+  now?: () => Date;
+  monotonic?: () => number;
+  schedule?: (task: () => Promise<unknown>) => void;
+  roster?: () => readonly TtsRosterTeacher[];
+};
+
+/** 본문 크기 머리글이 상한을 넘는가(본문을 읽기 전에 413 — 회화 턴 끝점과 같은 꼴). */
+function declaredTooLarge(request: Request): boolean {
+  const declared = Number(request.headers.get("content-length"));
+  return Number.isFinite(declared) && declared > BODY_MAX_CHARS;
+}
+
+const sha256 = (material: string) =>
+  createHash("sha256").update(material).digest("hex");
+
+/** 실패 갈래 → 답. */
+function answerOf(failure: TtsFailure): Response {
+  if (failure === "timeout")
+    return json({ t: "timeout" }, HTTP_GATEWAY_TIMEOUT);
+  if (failure === "limit") return json({ t: "limit" }, HTTP_TOO_MANY);
+  return json({ t: "error" }, HTTP_BAD_GATEWAY);
+}
+
+/** 오류 로그는 갈래 이름만(글 · 이름 · 인증 값 없음). */
+function logFailure(stage: string, name: string): void {
+  console.error(`AI 음성 합성 실패(${stage} · ${name})`);
+}
+
+/** 응답 뒤 작업 하나: 기록을 넣고 상태를 판정한다. 실패해도 답은 이미 나갔으므로 로그(이름만)만 남긴다. */
+type AfterRecord = {
+  db: Db;
+  config: TtsServerConfig;
+  row: Omit<TtsCallInsert, "profileId" | "sessionId">;
+  sessionId: string | undefined;
+  /** 상태에 적용할 결과(없으면 상태를 건드리지 않는다 — '쉬는 중'으로 답했거나 인증 값이 없을 때). */
+  callResult: TtsCallResult | null;
+  at: Date;
+  nowMs: number;
+};
+
+async function sessionOwner(
+  db: Db,
+  sessionId: string | undefined,
+): Promise<{ profileId: string | null; sessionId: string | null }> {
+  if (sessionId === undefined) return { profileId: null, sessionId: null };
+  const [row] = await db
+    .select({ profileId: sessions.profileId })
+    .from(sessions)
+    .where(eq(sessions.id, sessionId))
+    .limit(1);
+  // 없는 세션이면 둘 다 비운다(참조 칸이라 넣기가 실패하지 않게)
+  return row
+    ? { profileId: row.profileId, sessionId }
+    : { profileId: null, sessionId: null };
+}
+
+async function recordAfter(task: AfterRecord): Promise<void> {
+  const { db, config, row, at, nowMs } = task;
+  try {
+    await insertTtsCall(db, {
+      ...row,
+      ...(await sessionOwner(db, task.sessionId)),
+    });
+    if (task.callResult === null) return;
+    const rules = config.downRules;
+    await noteTtsCallResult(db, { result: task.callResult, at, rules, nowMs });
+    if (task.callResult !== "ok") return;
+    const dayChars = await ttsDayChars(db, row.learningDay);
+    if (dayChars >= rules.safetyDailyChars)
+      await noteTtsDayChars(db, { dayChars, at, rules, nowMs });
+  } catch (error) {
+    logFailure("기록", error instanceof Error ? error.name : "Error");
+  }
+}
+
+/**
+ * 합성 끝점 처리. 접근 확인은 끝점이 먼저 했다. 답은 소리 바이트(200)이거나 JSON 한 줄이다:
+ * 503 resting · 504 timeout · 429 limit · 502 error · 400 invalid · 403 · 413.
+ */
+export async function handleTtsSpeak(
+  request: Request,
+  deps: TtsSpeakDeps = {},
+): Promise<Response> {
+  const monotonic = deps.monotonic ?? (() => performance.now());
+  const started = monotonic();
+  if (!isSameOrigin(request)) return json({ t: "error" }, HTTP_FORBIDDEN);
+  if (declaredTooLarge(request)) return json({ t: "error" }, HTTP_TOO_LARGE);
+  const raw = await request.text();
+  if (raw.length > BODY_MAX_CHARS) return json({ t: "error" }, HTTP_TOO_LARGE);
+  let body: unknown;
+  try {
+    body = JSON.parse(raw);
+  } catch {
+    return json({ t: "invalid" }, HTTP_BAD_REQUEST);
+  }
+  const parsed = SpeakRequestSchema.safeParse(body);
+  if (!parsed.success) return json({ t: "invalid" }, HTTP_BAD_REQUEST);
+  const input = parsed.data;
+
+  const db = deps.db ?? getDb();
+  const env = deps.env ?? process.env;
+  const fetch = deps.fetch ?? globalThis.fetch;
+  const at = (deps.now ?? appNow)();
+  const nowMs = at.getTime();
+  const schedule =
+    deps.schedule ??
+    ((task: () => Promise<unknown>) => {
+      void task();
+    });
+
+  let config: TtsServerConfig;
+  try {
+    config = await cachedTtsConfig(db, {
+      nowMs,
+      roster: deps.roster ?? rosterOf,
+    });
+  } catch (error) {
+    logFailure("설정", error instanceof Error ? error.name : "Error");
+    return json({ t: "error" }, HTTP_BAD_GATEWAY);
+  }
+  const { settings } = config;
+  const voice = voiceNameOf({
+    use: input.use,
+    teacher: input.teacher,
+    lang: input.lang,
+    family: settings.voiceFamily,
+    roster: config.roster,
+    materialVoice: settings.materialVoice,
+  });
+  if (
+    voice === undefined ||
+    !isAllowedTtsRate(input.rate, allowedTtsRates(input.use, config.rateInputs))
+  )
+    return json({ t: "invalid" }, HTTP_BAD_REQUEST);
+
+  const kind: TtsTextKind = input.kind;
+  const keyParts = {
+    family: settings.voiceFamily,
+    voice,
+    lang: input.lang,
+    rate: input.rate,
+    encoding: settings.audioEncoding,
+    text: input.text,
+  };
+  // 기록 한 행의 공통 칸(글 · 이름 없음). 글자 수는 Google 로 보낸(보낼) 글의 길이다
+  const baseRow = {
+    calledAt: at,
+    learningDay: learningDayOf(
+      at,
+      config.downRules.timeZone,
+      config.downRules.dayStartHour,
+    ),
+    use: input.use,
+    textKind: kind,
+    family: settings.voiceFamily,
+    voice,
+    lang: input.lang,
+    rate: ttsRateText(input.rate),
+    encoding: settings.audioEncoding,
+    chars: input.text.length,
+    cacheKey: ttsRecordKeyOf(kind, keyParts, sha256),
+  } satisfies Partial<TtsCallInsert>;
+  const later = (
+    row: Omit<TtsCallInsert, "profileId" | "sessionId">,
+    callResult: TtsCallResult | null,
+  ) =>
+    schedule(() =>
+      recordAfter({
+        db,
+        config,
+        row,
+        sessionId: input.sessionId,
+        callResult,
+        at,
+        nowMs,
+      }),
+    );
+  const prepMs = () => Math.round(monotonic() - started);
+
+  // 'AI 음성 쉬는 중'(안전 상한 · 장애 · 계정): Google 을 부르지 않고 곧바로 답한다
+  let status: Awaited<ReturnType<typeof cachedTtsStatus>>;
+  try {
+    status = await cachedTtsStatus(db, { nowMs });
+  } catch (error) {
+    logFailure("상태", error instanceof Error ? error.name : "Error");
+    return json({ t: "error" }, HTTP_BAD_GATEWAY);
+  }
+  if (ttsRestingAt(status, at)) {
+    later(
+      {
+        ...baseRow,
+        googleMs: null,
+        prepMs: prepMs(),
+        tokenFresh: null,
+        result: "resting",
+        errorCode: status.reason,
+      },
+      null,
+    );
+    return json({ t: "resting" }, HTTP_UNAVAILABLE);
+  }
+
+  // 인증 값이 없으면 쉬는 중으로 답한다(기기 음성으로 간다). 장애가 아니라 상태는 건드리지 않는다
+  const creds = readTtsCredentials(env);
+  if (creds === null) {
+    later(
+      {
+        ...baseRow,
+        googleMs: null,
+        prepMs: prepMs(),
+        tokenFresh: null,
+        result: "resting",
+        errorCode: "config",
+      },
+      null,
+    );
+    return json({ t: "resting" }, HTTP_UNAVAILABLE);
+  }
+
+  const token = await accessTokenOf(creds, {
+    env,
+    fetch,
+    nowMs,
+    timeoutMs: settings.timeoutMs,
+  });
+  if (!token.ok) {
+    logFailure("토큰", token.failure);
+    later(
+      {
+        ...baseRow,
+        googleMs: null,
+        prepMs: prepMs(),
+        tokenFresh: true,
+        result: recordResultOf(callResultOfFailure(token.failure)),
+        errorCode: token.failure,
+      },
+      callResultOfFailure(token.failure),
+    );
+    return answerOf(token.failure);
+  }
+
+  let url: string;
+  try {
+    url = synthesizeUrlOf(settings.region, env);
+  } catch (error) {
+    logFailure("설정", error instanceof Error ? error.name : "Error");
+    return json({ t: "error" }, HTTP_BAD_GATEWAY);
+  }
+  const prep = prepMs();
+  const result = await synthesizeOnce(
+    {
+      text: input.text,
+      voice,
+      lang: input.lang,
+      rate: input.rate,
+      encoding: settings.audioEncoding,
+    },
+    {
+      token: token.token,
+      url,
+      fetch,
+      timeoutMs:
+        settings.timeoutMs + input.text.length * settings.timeoutMsPerChar,
+      monotonic,
+    },
+  );
+  const timing = {
+    googleMs: result.googleMs,
+    prepMs: prep,
+    tokenFresh: token.fresh,
+  };
+  if (!result.ok) {
+    logFailure("합성", result.failure);
+    later(
+      {
+        ...baseRow,
+        ...timing,
+        result: recordResultOf(callResultOfFailure(result.failure)),
+        errorCode: result.failure,
+      },
+      callResultOfFailure(result.failure),
+    );
+    return answerOf(result.failure);
+  }
+  later({ ...baseRow, ...timing, result: "ok", errorCode: null }, "ok");
+  // 상태를 적지 않으면 200 이다
+  return new Response(result.audio, {
+    headers: {
+      "content-type": TTS_ENCODING_INFO[settings.audioEncoding].contentType,
+      "cache-control": "no-store",
+    },
+  });
+}

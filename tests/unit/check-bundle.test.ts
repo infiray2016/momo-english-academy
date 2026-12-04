@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
@@ -82,6 +82,43 @@ describe("번들 검사", () => {
     expect(
       findLeaks([clean(noCredentials)], { names: [], values: [] }),
     ).toEqual([]);
+  });
+
+  it("AC-N32 번들 검사: 개인 키 머리글(Google 인증 값의 private_key)이 있으면 위반을 낸다", () => {
+    // 머리글은 실행 때 조각을 잇는다(키 꼴이 저장소에 들어가지 않게)
+    const header = ["-----BEGIN", "PRIVATE", "KEY-----"].join(" ");
+    const leaks = findLeaks(
+      [clean(`const k=${JSON.stringify(`${header}\\nMIIE...`)};`)],
+      { names: [], values: [] },
+    );
+    expect(leaks).toEqual([
+      { file: ".next/static/chunks/app.js", rule: "private-key", name: "-" },
+    ]);
+    const rsa = ["-----BEGIN", "RSA", "PRIVATE", "KEY-----"].join(" ");
+    expect(findLeaks([clean(rsa)], { names: [], values: [] })).toHaveLength(1);
+    // 공개 키 머리글은 위반이 아니다
+    const pub = ["-----BEGIN", "PUBLIC", "KEY-----"].join(" ");
+    expect(findLeaks([clean(pub)], { names: [], values: [] })).toEqual([]);
+  });
+
+  it("AC-N32 번들 검사: .env.example 의 Google 인증 값 · 가짜 주소 이름이 서버 변수 이름으로 잡힌다", () => {
+    const names = parseServerEnvNames(
+      readFileSync(join(REPO_ROOT, ".env.example"), "utf8"),
+    );
+    expect(names).toContain("GOOGLE_TTS_CREDENTIALS");
+    expect(names).toContain("GOOGLE_TTS_BASE_URL");
+    expect(
+      findLeaks([clean("process.env.GOOGLE_TTS_CREDENTIALS")], {
+        names,
+        values: [],
+      }),
+    ).toEqual([
+      {
+        file: ".next/static/chunks/app.js",
+        rule: "server-env-name",
+        name: "GOOGLE_TTS_CREDENTIALS",
+      },
+    ]);
   });
 
   it("AC-N4 번들 검사: .env.example 의 서버 변수 이름이 있으면 위반을 내고 NEXT_PUBLIC_ 는 뺀다", () => {

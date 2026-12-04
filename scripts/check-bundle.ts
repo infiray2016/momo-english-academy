@@ -1,5 +1,5 @@
 // 클라이언트 묶음 비밀 검사(9절 CI 검사, AC-N4 의 P1 몫).
-// 빌드한 묶음에 Anthropic 키 꼴 · DB 접속 문자열 · 서버 환경 변수 이름과 (환경에 있으면) 그 값이 없는지 본다.
+// 빌드한 묶음에 Anthropic 키 꼴 · 개인 키 머리글(Google 인증 값) · DB 접속 문자열 · 서버 환경 변수 이름과 (환경에 있으면) 그 값이 없는지 본다.
 // 사용: pnpm build && pnpm check:bundle
 // 종료 코드: 0 깨끗함, 1 위반, 2 대상 파일 0개 또는 .env.example 없음.
 // 출력에는 파일 · 규칙 · 변수 이름만 낸다. 키 · 값 · 접속 문자열 원문은 앞 몇 글자도 내지 않는다.
@@ -26,11 +26,15 @@ export const SERVER_ONLY_MARKER =
   "This module cannot be imported from a Client Component module";
 
 const ANTHROPIC_KEY = /sk-ant-[A-Za-z0-9_-]{16,}/;
+/** 개인 키 머리글(PEM — Google 서비스 계정 키 GOOGLE_TTS_CREDENTIALS 의 private_key, 읽어 주기 AI 음성 plan '서버 인증 값'). */
+const PRIVATE_KEY_HEADER =
+  /-----BEGIN (?:RSA |EC |ENCRYPTED )?PRIVATE KEY-----/;
 const DB_URL_WITH_CREDENTIALS = /postgres(?:ql)?:\/\/[^\s:@/'"`]+:[^\s@/'"`]+@/;
 const ENV_NAME_LINE = /^([A-Za-z_][A-Za-z0-9_]*)=/;
 
 export type Rule =
   | "anthropic-key"
+  | "private-key"
   | "db-url"
   | "server-env-name"
   | "server-env-value"
@@ -95,6 +99,7 @@ export function findLeaks(
       }
     };
     if (ANTHROPIC_KEY.test(file.content)) add("anthropic-key");
+    if (PRIVATE_KEY_HEADER.test(file.content)) add("private-key");
     if (DB_URL_WITH_CREDENTIALS.test(file.content)) add("db-url");
     for (const { name, pattern } of namePatterns) {
       if (pattern.test(file.content)) add("server-env-name", name);
