@@ -34,6 +34,8 @@ const LONG = 240_000;
 const STREAM_END_MS = 30_000;
 const LEVEL = 3;
 const LEAD_MODE_KEY = "talk.lead_mode";
+/** 화면의 턴 요청 길(talk-stream TALK_TURN_PATH). */
+const TURN_PATH = "/api/talk/turn";
 /** 이야기 방식 대화 호출을 가르는 글(talk-chat.spec CHAT_MARK 와 같은 글). */
 const CHAT_MARK = "Output JSON only, with the fields in this order.";
 /** 첫 문장 소리를 늦출 때의 늦춤(ms, 시험 값 — tts.fetch_timeout_ms 2500 안이라 AI 음성으로 읽힌다, 점 셋이 보일 틈). */
@@ -109,6 +111,49 @@ async function chatLessonSession(
 
 const requestTexts = (seen: readonly TtsRequestSeen[]) =>
   seen.map((r) => r.text);
+
+/** 화면이 보낸 회화 턴 요청 본문(talk-chat.spec turnRequestsOf 와 같은 꼴). */
+function turnBodiesOf(page: Page): Record<string, unknown>[] {
+  const bodies: Record<string, unknown>[] = [];
+  page.on("request", (request) => {
+    if (request.method() !== "POST" || !request.url().endsWith(TURN_PATH))
+      return;
+    try {
+      bodies.push(JSON.parse(request.postData() ?? "{}"));
+    } catch {
+      // 본문이 JSON 이 아니면 세지 않는다
+    }
+  });
+  return bodies;
+}
+
+/** 켬 · 끔에서 달라도 되는 칸: 세션마다 · 시도마다 새 값, 체감 대기 · 끝 조용함(시각). */
+const RUN_FIELDS = new Set([
+  "sessionId",
+  "clientAttemptId",
+  "prevPerceivedWaitMs",
+  "listenEndSeconds",
+]);
+/**
+ * 듣기 요약에서 빼는 칸(묶음 라 검토 rev-ra 3절 5 · M-1): 읽기와 듣기 사이의 시간 칸 k0 · ks · kd · tc 와 읽기 상태 ts 는 AI 길에서 값이 다르다
+ * (판정 · 승급에 쓰이지 않는 관찰 값).
+ */
+const LISTEN_TIME_FIELDS = new Set(["k0", "ks", "kd", "tc", "ts"]);
+/** 남은 숫자 가운데 셈 값(그대로 견줌). 그 밖 숫자는 시각 · 길이라 '#' 로 바꾼다. */
+const COUNT_FIELDS = new Set(["kn", "rs", "mf", "np", "n", "na", "opened"]);
+
+/** 본문을 켬 · 끔에서 견줄 꼴로(위 칸을 빼고 시간 숫자를 지운다). */
+function comparableBody(value: unknown, key = ""): unknown {
+  if (Array.isArray(value)) return value.map((v) => comparableBody(v, key));
+  if (value !== null && typeof value === "object")
+    return Object.fromEntries(
+      Object.entries(value)
+        .filter(([k]) => !RUN_FIELDS.has(k) && !LISTEN_TIME_FIELDS.has(k))
+        .map(([k, v]) => [k, comparableBody(v, k)]),
+    );
+  if (typeof value === "number" && !COUNT_FIELDS.has(key)) return "#";
+  return value;
+}
 
 test.describe("회화 AI 음성 — 켬(iOS 밖 기기, 이야기 방식)", () => {
   test.use({ userAgent: DESKTOP_USER_AGENT });
@@ -188,6 +233,46 @@ test.describe("회화 AI 음성 — 켬(iOS 밖 기기, 이야기 방식)", () =
       await expect(dots).toHaveCount(0, { timeout: STREAM_END_MS });
       await untilChildTurn(page);
     });
+  });
+
+  test("AC-N34 같은 고정 표본 한 수업(수업 첫 말 → 아이 말 → 선생님 말)에서 회화 턴 요청의 수와 본문이 켬 · 끔에서 같다(시간 칸 k0 · ks · kd · tc · ts 와 시각 숫자를 뺌)", async ({
+    context,
+  }) => {
+    test.setTimeout(LONG);
+    /** 한 수업을 돌려 턴 요청 본문을 모은다(켬이면 그 동안 tts.mode non_ios). */
+    const run = async (on: boolean) => {
+      await resetHousehold();
+      await resetFakeAi();
+      const sessionId = await chatLessonSession();
+      const page = await speechPage(
+        context,
+        talkScript([saidRun("I like ducks"), saidRun("Yes")]),
+      );
+      const seen = await installTts(page);
+      const bodies = turnBodiesOf(page);
+      await pushFakeAi([
+        chatReply(SHOWN.opening.join(" ")),
+        chatReply("Me too! Ducks are cute."),
+      ]);
+      const lesson = async () => {
+        await openChatLesson(page, sessionId);
+        await expectLines(page, SHOWN.opening);
+        await untilChildTurn(page);
+        await page.locator("[data-child-turn] [data-speak]").click();
+        await expectLines(page, ["Me too!", "Ducks are cute."]);
+        await untilChildTurn(page);
+      };
+      if (on) await withHouseholdSetting(TTS_MODE_KEY, "non_ios", lesson);
+      else await lesson();
+      await page.close();
+      return { bodies: bodies.map((b) => comparableBody(b)), seen };
+    };
+    const off = await run(false);
+    const on = await run(true);
+    expect(off.seen).toHaveLength(0);
+    expect(on.seen.length).toBeGreaterThan(0);
+    expect(on.bodies).toHaveLength(off.bodies.length);
+    expect(on.bodies).toEqual(off.bodies);
   });
 });
 
