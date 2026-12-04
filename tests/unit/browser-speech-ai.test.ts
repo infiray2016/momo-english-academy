@@ -47,9 +47,9 @@ function openPort(tts?: TtsDocument) {
 }
 
 /** 문서 단위 객체를 열고 LINE 의 소리를 받아 둔다. */
-async function readyDocument() {
+async function readyDocument(frames: "run" | "never" = "run") {
   const endpoint = fakeEndpoint();
-  const doc = makeDocument(endpoint);
+  const doc = makeDocument(endpoint, { frames });
   doc.beginLesson(lessonContext());
   doc.prefetch(LINE);
   await vi.advanceTimersByTimeAsync(200);
@@ -300,5 +300,69 @@ describe("받아 온 소리 읽기(AC-28g)", () => {
       why: "timeout",
       calledAt: 5,
     });
+  });
+});
+
+describe("고침 1: 시작 상한 때 시계를 직접 본다(검토 rev-ra I-1) · 끊김 기록의 차례(M-1)", () => {
+  it("AC-28g 화면 틀이 끝내 오지 않아도 시계가 돌면 시작으로 보고 받아 온 소리를 끝까지 낸다(끊고 기기 음성으로 다시 읽지 않는다)", async () => {
+    const duration = ttsClient.startTimeoutMs * 3;
+    installDevice({ audio: { durationMs: duration } });
+    const { doc } = await readyDocument("never");
+    const { port } = openPort(doc);
+    const run = speakArmed(port, doc);
+    await vi.advanceTimersByTimeAsync(ttsClient.startTimeoutMs + 10);
+    expect(fakeAudio().stops).toBe(0);
+    expect(port.synthState?.()).toEqual({ speaking: true, pending: false });
+    await vi.advanceTimersByTimeAsync(duration);
+    expect(await run.done).toEqual({ kind: "ended", heard: "played" });
+    expect(run.paths).toEqual([{ path: "ai" }]);
+    expect(fakeSpeech().spoken).toEqual([]);
+    expect(fakeAudio().sounded).toBe(1);
+    // 소리를 끊은 기록은 끝 알림 뒤의 정리 하나뿐이다
+    expect(fakeAudio().stops).toBeLessThanOrEqual(1);
+  });
+
+  it("AC-28g 화면 틀이 오지 않고 시계도 나아가지 않으면 지금처럼 시작 상한에 대신 음성이다", async () => {
+    installDevice({ audio: { clock: "stuck" } });
+    const { doc } = await readyDocument("never");
+    const { port } = openPort(doc);
+    const run = speakArmed(port, doc);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(await run.done).toEqual({ kind: "ended", heard: "played" });
+    expect(run.paths).toEqual([{ path: "device", why: "start" }]);
+    expect(fakeSpeech().spoken).toEqual([LINE.text]);
+  });
+
+  it("AC-28g 듣기가 받아 온 소리를 끊으면 끊김 기록은 듣기 시작 기록 뒤에 남는다(기기 음성의 끊김 알림과 같은 차례)", async () => {
+    installDevice({ recognitions: [{ events: [{ at: 5, type: "start" }] }] });
+    const { doc } = await readyDocument();
+    const { port, trace } = openPort(doc);
+    const run = speakArmed(port, doc);
+    await vi.advanceTimersByTimeAsync(50);
+    const handle = port.listen({ endSilenceMs: 1000, chunkMs: 60000 });
+    await vi.advanceTimersByTimeAsync(10);
+    expect(await run.done).toEqual({ kind: "cancelled" });
+    const kinds = trace.map((e) =>
+      e.kind === "speak-event" ? `speak-${e.type}` : e.kind,
+    );
+    const begin = kinds.indexOf("listen-begin");
+    const cut = kinds.indexOf("speak-error");
+    expect(begin).toBeGreaterThanOrEqual(0);
+    expect(cut).toBeGreaterThan(begin);
+    handle.cancel();
+  });
+
+  it("AC-28g 끊김 기록을 미루는 동안 접점을 닫으면 남기지 않는다", async () => {
+    installDevice();
+    const { doc } = await readyDocument();
+    const { port, trace } = openPort(doc);
+    const run = speakArmed(port, doc);
+    await vi.advanceTimersByTimeAsync(50);
+    port.dispose();
+    await vi.advanceTimersByTimeAsync(10);
+    expect(await run.done).toEqual({ kind: "cancelled" });
+    expect(
+      trace.some((e) => e.kind === "speak-event" && e.type === "error"),
+    ).toBe(false);
   });
 });

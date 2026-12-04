@@ -222,6 +222,8 @@ export function ttsGate(
       if (!disposed) {
         disposed = true;
         cancelWaiting();
+        // 수업을 떠나면 남은 미리 받기 줄을 더 보내지 않는다(검토 rev-ra M-5)
+        doc.endLesson();
         document.removeEventListener("visibilitychange", onVisibility);
       }
       port.dispose();

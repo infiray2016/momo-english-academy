@@ -629,13 +629,17 @@ export function createBrowserSpeech(options: BrowserSpeechOptions): SpeechPort {
         ai: () => phase,
         stop() {
           playback.stop();
-          // 끊긴 읽기의 알림(기기 음성의 끊김 오류와 같은 꼴 — 듣기 사건 요약이 같은 갈래로 센다)
-          trace({
-            at: now(),
-            kind: "speak-event",
-            type: "error",
-            code: "interrupted",
-          });
+          // 끊긴 읽기의 알림(기기 음성의 끊김 오류와 같은 꼴 — 듣기 사건 요약이 같은 갈래로 센다). 기기 음성의 오류 알림처럼 다음 작업
+          // 차례에 남겨, 듣기가 읽기를 끊을 때 듣기 시작 기록 뒤에 온다(검토 rev-ra M-1). 그사이 접점을 닫으면 남기지 않는다.
+          window.setTimeout(() => {
+            if (disposed) return;
+            trace({
+              at: now(),
+              kind: "speak-event",
+              type: "error",
+              code: "interrupted",
+            });
+          }, 0);
         },
         settle: (outcome: SpeakOutcome) => resolve(outcome),
       };

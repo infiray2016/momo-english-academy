@@ -363,3 +363,65 @@ describe("기기 저장소 · 소리 통로(AC-28m · AC-28g)", () => {
     }
   });
 });
+
+describe("고침 1: 보내는 길 한 곳 · 미리 받기 차례열(검토 rev-ra M-3 · M-5)", () => {
+  it("AC-28i whenReady 를 직접 불러도 이름 확인에 걸린 그때 만든 글 · 글 길이 상한을 넘는 글 · 멈춘 수업의 줄은 소리 요청 없이 그 까닭으로 끝난다", async () => {
+    const { doc, endpoint } = openDocument();
+    doc.noteChild("my friend is jimin");
+    const deadline = () => performance.now() + ttsClient.fetchTimeoutMs;
+    expect(
+      await doc.whenReady(line("Do you like Jimin?", { kind: "made" }), {
+        deadline: deadline(),
+      }),
+    ).toEqual({ ok: false, why: "name" });
+    expect(
+      await doc.whenReady(line("x".repeat(TTS_TEXT_MAX_CHARS + 1)), {
+        deadline: deadline(),
+      }),
+    ).toEqual({ ok: false, why: "length" });
+    for (let i = 0; i < ttsClient.fallbackStreakMax; i += 1)
+      doc.afterLine({ path: "device", why: "timeout" });
+    expect(
+      await doc.whenReady(line("Stopped now."), { deadline: deadline() }),
+    ).toEqual({
+      ok: false,
+      why: "streak",
+    });
+    await vi.advanceTimersByTimeAsync(500);
+    expect(endpoint.bodies).toEqual([]);
+  });
+
+  it("AC-28f 미리 받기 중인 줄 하나를 끊어도 차례열이 멈추지 않고 남은 줄이 곧바로 이어 나간다", async () => {
+    const { doc, endpoint } = openDocument(
+      fakeEndpoint([], { after: 1000, result: "ok" }),
+    );
+    const texts = Array.from(
+      { length: ttsClient.prefetchConcurrency + 1 },
+      (_, i) => `Queued ${i}.`,
+    );
+    for (const text of texts) doc.prefetch(line(text));
+    expect(endpoint.bodies).toHaveLength(ttsClient.prefetchConcurrency);
+    const controller = new AbortController();
+    void doc.whenReady(line("Queued 0."), {
+      deadline: performance.now() + 5000,
+      signal: controller.signal,
+    });
+    controller.abort();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(endpoint.bodies.map((b) => b.text)).toEqual(texts);
+  });
+
+  it("AC-28f 수업을 닫으면(endLesson) 미리 받기 차례열을 비우고 미리 받기 중인 요청을 끊어, 닫은 뒤 새 소리 요청이 나가지 않는다", async () => {
+    const { doc, endpoint } = openDocument(
+      fakeEndpoint([], { after: 1000, result: "ok" }),
+    );
+    for (let i = 0; i < ttsClient.prefetchConcurrency + 3; i += 1)
+      doc.prefetch(line(`Leave ${i}.`));
+    const sent = endpoint.bodies.length;
+    doc.endLesson();
+    expect(endpoint.aborted).toHaveLength(sent);
+    doc.prefetch(line("After leaving."));
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(endpoint.bodies).toHaveLength(sent);
+  });
+});

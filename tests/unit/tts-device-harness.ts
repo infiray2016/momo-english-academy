@@ -203,14 +203,19 @@ export function fakeEndpoint(
 /** 가짜 끝점 · 가짜 화면 틀로 문서 단위 객체를 만든다(소리 출력은 가짜 소리 출력을 쓴다). */
 export function makeDocument(
   endpoint: ReturnType<typeof fakeEndpoint>,
+  options: { frames?: "run" | "never" } = {},
 ): TtsDocument {
   return createTtsDocument({
     request: endpoint.request,
     output: createTtsAudioOutput({
-      frame: (cb) => {
-        const id = setTimeout(cb, FRAME_MS);
-        return () => clearTimeout(id);
-      },
+      // never: 화면 틀이 끝내 오지 않는 창(멈추거나 늦은 창 · 막힌 주 스레드)
+      frame:
+        options.frames === "never"
+          ? () => () => {}
+          : (cb) => {
+              const id = setTimeout(cb, FRAME_MS);
+              return () => clearTimeout(id);
+            },
     }),
   });
 }

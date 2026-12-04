@@ -194,8 +194,22 @@ describe("문서 단위 잠금 풀기의 소리 출력 깨우기(AI 음성 plan 
     expect(unlockSpeechInDocument(t)).toBe(true);
     expect(spoken).toEqual([" "]);
     expect(created).not.toHaveBeenCalled();
-    expect(ttsDocumentFor("non_ios", { name: "macOS Chrome 146" })).toBe(
-      peekTtsDocument(),
-    );
+  });
+
+  it("AC-28h 브라우저가 아니면(서버 렌더 · window 없음) 문서 단위 객체를 만들지 않는다(가정끼리 공유되는 객체가 서버에 생기지 않게)", async () => {
+    vi.resetModules();
+    const { ttsDocumentFor, peekTtsDocument } =
+      await vi.importActual<typeof import("@/lib/tts/document")>(
+        "@/lib/tts/document",
+      );
+    expect(typeof window).toBe("undefined");
+    expect(
+      ttsDocumentFor("non_ios", { name: "macOS Chrome 146" }),
+    ).toBeUndefined();
+    expect(peekTtsDocument()).toBeUndefined();
+    vi.stubGlobal("window", globalThis);
+    const made = ttsDocumentFor("non_ios", { name: "macOS Chrome 146" });
+    expect(made).toBeDefined();
+    expect(made).toBe(peekTtsDocument());
   });
 });

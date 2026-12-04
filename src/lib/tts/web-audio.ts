@@ -134,6 +134,11 @@ export function createTtsAudioOutput(
     let startTimer: number | undefined;
     let endTimer: number | undefined;
     let cancelFrame: (() => void) | undefined;
+    /**
+     * 시작한 소스의 시계가 실제로 나아갔으면 그 소리 길이(초), 아니면 없음. 소스를 시작한 뒤에만 채운다. 화면 틀 처리기와 시작 상한 처리기가
+     * 같은 판정을 쓴다(검토 rev-ra I-1: 화면 틀이 끝내 오지 않아도 이미 나고 있는 소리를 끊지 않는다).
+     */
+    let soundingFor: () => number | undefined = () => undefined;
     preparingCount += 1;
 
     const finish = (why: TtsPlayResult) => {
@@ -170,9 +175,13 @@ export function createTtsAudioOutput(
       options.onStart();
     };
 
+    // 시작 상한: 끊기 전에 시계를 직접 본다. 나아갔으면 시작으로 보고 끝까지 내고, 아니면 소리 없이 끝낸다(대신 음성은 음성 접점이 읽는다)
     startTimer = window.setTimeout(() => {
       startTimer = undefined;
-      if (!started) finish("start");
+      if (started) return;
+      const duration = soundingFor();
+      if (duration === undefined) finish("start");
+      else begin(duration);
     }, options.startTimeoutMs);
 
     const ctx = ensure();
@@ -214,11 +223,16 @@ export function createTtsAudioOutput(
           finish("start");
           return;
         }
+        soundingFor = () =>
+          ctx.state === RUNNING && ctx.currentTime > origin
+            ? buffer.duration
+            : undefined;
         const check = () => {
           cancelFrame = undefined;
           if (done || started) return;
-          if (ctx.state === RUNNING && ctx.currentTime > origin) {
-            begin(buffer.duration);
+          const duration = soundingFor();
+          if (duration !== undefined) {
+            begin(duration);
             return;
           }
           cancelFrame = frame(check);

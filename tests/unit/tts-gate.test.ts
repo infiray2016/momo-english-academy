@@ -322,3 +322,21 @@ describe("기다리는 동안(AC-28g · AC-28f · 정한 것 11)", () => {
     expect(trace.some((e) => e.kind === "speak" && "path" in e)).toBe(false);
   });
 });
+
+describe("고침 1: 감싸개를 닫으면(검토 rev-ra M-5)", () => {
+  it("AC-28f 감싸개를 닫으면 남은 미리 받기 줄이 더 나가지 않는다", async () => {
+    const { gate, doc, endpoint } = chain({
+      fallback: { after: 1000, result: "ok" },
+    });
+    const ctx = { teacherKey: "mina", settings: ttsClient, speech };
+    for (let i = 0; i < ttsClient.prefetchConcurrency + 3; i += 1) {
+      const l = ttsLineFor(`Ahead ${i}.`, MADE, ctx);
+      if (l) doc.prefetch(l);
+    }
+    const sent = endpoint.bodies.length;
+    gate.dispose();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(endpoint.bodies).toHaveLength(sent);
+    expect(endpoint.aborted).toHaveLength(sent);
+  });
+});

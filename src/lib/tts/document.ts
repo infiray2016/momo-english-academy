@@ -27,6 +27,7 @@ import {
   ttsLessonOnResting,
   ttsLessonRequests,
   ttsMayPrefetch,
+  ttsTextOutOfRange,
   ttsWaitStep,
 } from "@/core/tts/path";
 import { ttsRateText } from "@/core/tts/rate";
@@ -107,6 +108,11 @@ export type TtsReady =
 export interface TtsDocument {
   /** 수업을 연다: 수업 상태 · 이름 확인 재료를 비우고 준비되지 않은 줄을 지운다. 소리 출력을 만들어 깨워 본다(누름 밖이면 실패할 수 있다). */
   beginLesson(ctx: TtsLessonContext): void;
+  /**
+   * 수업을 닫는다(감싸개의 dispose — 검토 rev-ra M-5): 미리 받기 차례열을 비우고 미리 받기 중인 요청을 끊는다. 다음 beginLesson 까지
+   * 미리 받기를 내지 않고 이름 확인은 '걸림'으로 본다. 받아 둔 소리는 남긴다.
+   */
+  endLesson(): void;
   /** 미리 받기(동시 요청 tts.prefetch_concurrency 까지, 넣은 차례대로). 멈춘 수업 · 글 길이 · 이름 확인에 걸린 그때 만든 글은 보내지 않는다. */
   prefetch(line: TtsLine): void;
   /** 준비 기다림(감시 첫 단): deadline 은 읽을 차례가 온 때 + tts.fetch_timeout_ms. signal 이 끊으면 가져오는 중인 요청도 끊는다. */
@@ -224,13 +230,16 @@ export function createTtsDocument(
 
   function dropLine(key: string, state: LineState) {
     if (lines.get(key) !== state) return;
-    if (state.inflight !== undefined) {
-      if (state.inflight.mode === "prefetch") activePrefetch -= 1;
-      state.inflight.controller.abort();
-      state.inflight = undefined;
-    }
+    const inflight = state.inflight;
+    state.inflight = undefined;
+    if (inflight !== undefined) inflight.controller.abort();
     if (state.bytes !== undefined) storedBytes -= state.bytes.byteLength;
     lines.delete(key);
+    // 미리 받기 중인 요청을 끊었으면 차례열이 멈추지 않게 다음 줄을 이어 낸다(검토 rev-ra M-5)
+    if (inflight?.mode === "prefetch") {
+      activePrefetch -= 1;
+      pump();
+    }
   }
 
   function evict() {
@@ -366,6 +375,19 @@ export function createTtsDocument(
         resolve({ ok: false, cancelled: true });
         return;
       }
+      // 보내는 길 한 곳(요청을 내기 전)에서 미리 받기와 같은 판정을 한다: 멈춘 수업 · 글 길이 · 그때 만든 글의 이름 확인(검토 rev-ra M-3, C237)
+      if (lesson.stopped !== null) {
+        resolve({ ok: false, why: lesson.stopped });
+        return;
+      }
+      if (ttsTextOutOfRange(normalizeTtsText(line.text))) {
+        resolve({ ok: false, why: "length" });
+        return;
+      }
+      if (line.kind === "made" && nameHit(line.text, line.koHelp)) {
+        resolve({ ok: false, why: "name" });
+        return;
+      }
       const key = keyOf(line);
       const state = stateOf(line);
       let finished = false;
@@ -449,8 +471,17 @@ export function createTtsDocument(
     return undefined;
   }
 
+  function endLesson() {
+    ctx = undefined;
+    queue = [];
+    for (const [key, state] of [...lines]) {
+      if (state.inflight?.mode === "prefetch") dropLine(key, state);
+    }
+  }
+
   return {
     beginLesson,
+    endLesson,
     prefetch,
     whenReady,
     peekReady: (line) => lines.get(keyOf(line))?.status === "ready",
@@ -492,7 +523,10 @@ export function createTtsDocument(
 
 let current: TtsDocument | undefined;
 
-/** 이 문서의 문서 단위 객체(처음 부를 때 만든다). */
+/**
+ * 이 문서의 문서 단위 객체(처음 부를 때 만든다). 화면 코드는 직접 부르지 않는다: 기기 판정과 브라우저 여부를 보는 `ttsDocumentFor` 를 효과
+ * (useEffect) 안에서 부른다(서버 렌더 · iOS 에 객체가 생기지 않게 — 검토 rev-ra M-2).
+ */
 export function ttsDocument(): TtsDocument {
   current ??= createTtsDocument();
   return current;
@@ -511,5 +545,7 @@ export function ttsDocumentFor(
   mode: TtsMode,
   verdict: Pick<DeviceVerdict, "name">,
 ): TtsDocument | undefined {
+  // 브라우저가 아니면(서버 렌더) 만들지 않는다: 모듈 하나라 서버 인스턴스에서는 가정끼리 공유되기 때문이다(이름 확인 재료 · 호칭 · 받은 소리)
+  if (typeof window === "undefined") return undefined;
   return ttsOnDevice(mode, verdict) ? ttsDocument() : undefined;
 }
