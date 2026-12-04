@@ -5,7 +5,7 @@
 // 자동 셈은 사람 판정의 보조이고 사람 판정 칸은 비워 둔다(□).
 // 표 끝에는 실제 입력 지표 넷(못 알아들음 · 같은 꼴 반응 · 도움 차례 비율 · 카드 글 그대로 붙임 — 13절 C217 (4) · AC-15zl, 셈은
 // talk-replay-metrics)을 붙인다. 재생 대본(대본 칸 replay)은 차례별 선생님 말 표도 함께 낸다.
-// 이야기 방식 보고(-chat.json)는 차례 · 시드 재료가 없어 이름 자리 지표 셋(AI 음성 spec 설계 6 · AC-18)만 낸다.
+// 이야기 방식 보고(-chat.json)는 차례 · 시드 재료가 없어 이름 자리 지표 셋(AI 음성 spec 설계 6 · AC-28r)만 낸다.
 // 사용: pnpm talk:metrics <보고 json> [--baseline <json>] [--chance-alert <0~1>] [--out <폴더>]
 import {
   existsSync,

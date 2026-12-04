@@ -852,11 +852,11 @@ describe("자리 재현(talk:observe --anchored)", () => {
   });
 });
 
-describe("이름 자리 지표 셋(AI 음성 spec 설계 6 · AC-18)", () => {
+describe("이름 자리 지표 셋(AI 음성 spec 설계 6 · AC-28r)", () => {
   const ok = (counts: number[]) =>
     nameSpotVerdictOf(nameSpotTallyOf(counts)).map((v) => [v.key, v.ok]);
 
-  it("AC-18: 기준 표는 한 차례 하나 이하 · 연달아 둘 없음 · 수업 하나에 넷 이하(잠정)이고, 기준선은 11-08 수업의 한 곳이다", () => {
+  it("AC-28r: 기준 표는 한 차례 하나 이하 · 연달아 둘 없음 · 수업 하나에 넷 이하(잠정)이고, 기준선은 11-08 수업의 한 곳이다", () => {
     expect(
       NAME_SPOT_LIMITS.map((l) => [l.key, l.max, l.baseline, l.provisional]),
     ).toEqual([
@@ -866,7 +866,7 @@ describe("이름 자리 지표 셋(AI 음성 spec 설계 6 · AC-18)", () => {
     ]);
   });
 
-  it("AC-18: 수업 하나의 문턱 경계는 넷이면 안이고 다섯이면 넘는다(고정된 자리 셋 + 대화 중 부름 하나)", () => {
+  it("AC-28r: 수업 하나의 문턱 경계는 넷이면 안이고 다섯이면 넘는다(고정된 자리 셋 + 대화 중 부름 하나)", () => {
     // 인사 · 다시 맞이하는 말 · 대화 중 부름 · 끝인사
     expect(nameSpotVerdictOf(nameSpotTallyOf([1, 0, 1, 0, 1, 0, 1]))).toEqual([
       { key: "perTurn", value: 1, max: 1, ok: true },
@@ -878,13 +878,13 @@ describe("이름 자리 지표 셋(AI 음성 spec 설계 6 · AC-18)", () => {
     ).toEqual({ key: "perLesson", value: 5, max: 4, ok: false });
   });
 
-  it("AC-18: 이름 자리는 영어 글의 {NAME} 만 센다(다른 틀 자리 · 빈칸은 세지 않음)", () => {
+  it("AC-28r: 이름 자리는 영어 글의 {NAME} 만 센다(다른 틀 자리 · 빈칸은 세지 않음)", () => {
     expect(nameSpotsIn("Hi, {NAME}! Bye, {NAME}!")).toBe(2);
     expect(nameSpotsIn("Hi {CHILD}! I'm ___.")).toBe(0);
     expect(nameSpotsIn("")).toBe(0);
   });
 
-  it("AC-18: 한 차례에 둘 · 연달아 두 차례 · 수업 하나에 다섯은 각각 문턱을 넘는다", () => {
+  it("AC-28r: 한 차례에 둘 · 연달아 두 차례 · 수업 하나에 다섯은 각각 문턱을 넘는다", () => {
     expect(ok([1, 0, 0, 1])).toEqual([
       ["perTurn", true],
       ["consecutive", true],
@@ -922,7 +922,7 @@ describe("이름 자리 지표 셋(AI 음성 spec 설계 6 · AC-18)", () => {
     ]);
   });
 
-  it("AC-18: 수업을 합치면 수는 더하고 '수업 하나 최대' · '한 차례 최대'는 큰 쪽이다(수업마다 문턱을 본다)", () => {
+  it("AC-28r: 수업을 합치면 수는 더하고 '수업 하나 최대' · '한 차례 최대'는 큰 쪽이다(수업마다 문턱을 본다)", () => {
     const two = addNameSpotTally(
       nameSpotTallyOf([1, 0, 1]),
       nameSpotTallyOf([1, 0, 0]),
@@ -937,7 +937,7 @@ describe("이름 자리 지표 셋(AI 음성 spec 설계 6 · AC-18)", () => {
     expect(nameSpotVerdictOf(two).every((v) => v.ok)).toBe(true);
   });
 
-  it("AC-18: 11-08 재생 대본의 실제 수업 기록은 문턱 안이다(이름 자리는 수업 첫 말 한 곳)", () => {
+  it("AC-28r: 11-08 재생 대본의 실제 수업 기록은 문턱 안이다(이름 자리는 수업 첫 말 한 곳)", () => {
     const script = JSON.parse(
       readFileSync(
         join(
@@ -963,7 +963,7 @@ describe("이름 자리 지표 셋(AI 음성 spec 설계 6 · AC-18)", () => {
     );
   });
 
-  it("AC-18: 재생 대본은 차례에 기록이 없으면 다음 차례의 lessonBefore 를 선생님 차례로 쓴다", () => {
+  it("AC-28r: 재생 대본은 차례에 기록이 없으면 다음 차례의 lessonBefore 를 선생님 차례로 쓴다", () => {
     expect(
       nameTurnsOfReplayScript({
         steps: [
@@ -977,7 +977,7 @@ describe("이름 자리 지표 셋(AI 음성 spec 설계 6 · AC-18)", () => {
     ).toEqual([1, 1, 0, 1]);
   });
 
-  it("AC-18: 보고 한 바퀴는 앱 첫 차례 · 응답(AI 글 + 붙인 줄) · 앱 다음 차례를 차례로 세고, 지표 절의 셈과 같다", () => {
+  it("AC-28r: 보고 한 바퀴는 앱 첫 차례 · 응답(AI 글 + 붙인 줄) · 앱 다음 차례를 차례로 세고, 지표 절의 셈과 같다", () => {
     const run = runOf([
       turn(1, {
         teacher: "Good to hear!",
@@ -1000,7 +1000,7 @@ describe("이름 자리 지표 셋(AI 음성 spec 설계 6 · AC-18)", () => {
     });
   });
 
-  it("AC-18: 자리 재현 바퀴는 차례가 이어지지 않아 이름 자리 지표에 들지 않는다", () => {
+  it("AC-28r: 자리 재현 바퀴는 차례가 이어지지 않아 이름 자리 지표에 들지 않는다", () => {
     const anchored = runOf(
       [
         turn(1, {
@@ -1014,7 +1014,7 @@ describe("이름 자리 지표 셋(AI 음성 spec 설계 6 · AC-18)", () => {
     expect(replayMetricsOf([anchored], kitFor).total.name.lessons).toBe(0);
   });
 
-  it("AC-18: 이야기 방식 보고는 선생님 행 하나가 한 차례다(짧은 준비 앞뒤의 선생님 행은 두 차례)", () => {
+  it("AC-28r: 이야기 방식 보고는 선생님 행 하나가 한 차례다(짧은 준비 앞뒤의 선생님 행은 두 차례)", () => {
     const rows = [
       { speaker: "tori", text: "Hi {NAME}! I'm Mina." },
       { speaker: "child", text: "I am good." },
@@ -1040,10 +1040,10 @@ describe("이름 자리 지표 셋(AI 음성 spec 설계 6 · AC-18)", () => {
     });
   });
 
-  it("AC-18: talk:metrics 지표 절에 기준 표 · 판정 · 대본마다 줄이 붙고, JSON 에 판정이 실린다", () => {
+  it("AC-28r: talk:metrics 지표 절에 기준 표 · 판정 · 대본마다 줄이 붙고, JSON 에 판정이 실린다", () => {
     const now = replayMetricsOf([runOf(LESSON)], kitFor);
     const md = replayMarkdown(now, now);
-    expect(md).toContain("### 이름 자리 지표 셋(AI 음성 spec 설계 6 · AC-18)");
+    expect(md).toContain("### 이름 자리 지표 셋(AI 음성 spec 설계 6 · AC-28r)");
     expect(md).toContain(
       "수업이 끝인사까지 갔는지에 따라 값이 달라진다(11-08 대본과 기존 방식 보고는 끝인사 전에 끝난다).",
     );

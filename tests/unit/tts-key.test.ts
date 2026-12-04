@@ -1,4 +1,4 @@
-// 합성 소리의 열쇠와 글의 갈래(읽어 주기 AI 음성 plan 묶음 나, spec 설계 1 '캐시 열쇠' · 설계 8 '열쇠' · AC-6 둘째 판 몫의 열쇠 · AC-11).
+// 합성 소리의 열쇠와 글의 갈래(읽어 주기 AI 음성 plan 묶음 나, spec 설계 1 '캐시 열쇠' · 설계 8 '열쇠' · AC-28f 둘째 판 몫의 열쇠 · AC-28k).
 // 열쇠는 칸 하나만 달라도 달라지고, 리전은 들지 않으며, 고정 글만 기록에 열쇠를 남긴다. 해시는 시험이 node:crypto 로 넘긴다.
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";

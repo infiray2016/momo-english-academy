@@ -1,4 +1,4 @@
-// 호칭 함수(AI 음성 spec 설계 6 '호칭을 정하는 규칙' · 미결 5 · AC-17 의 호칭 몫, plan 정한 것 13 · 묶음 바-2). 이름은 지어낸 것만 쓴다.
+// 호칭 함수(AI 음성 spec 설계 6 '호칭을 정하는 규칙' · 미결 5 · AC-28q 의 호칭 몫, plan 정한 것 13 · 묶음 바-2). 이름은 지어낸 것만 쓴다.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -15,8 +15,8 @@ const FILL_SERVERS = [
   "src/server/session/index.ts",
 ] as const;
 
-describe("AC-17 호칭 함수", () => {
-  it("AC-17 닉네임이 있으면 닉네임을, 없으면 영어 이름을 낸다", () => {
+describe("AC-28q 호칭 함수", () => {
+  it("AC-28q 닉네임이 있으면 닉네임을, 없으면 영어 이름을 낸다", () => {
     expect(callNameOf({ englishName: "Momo", nickname: "Sky" })).toBe("Sky");
     expect(callNameOf({ englishName: "Momo", nickname: null })).toBe("Momo");
     expect(callNameOf({ englishName: "Momo", nickname: undefined })).toBe(
@@ -24,7 +24,7 @@ describe("AC-17 호칭 함수", () => {
     );
   });
 
-  it("AC-17 빈 닉네임 · 빈칸뿐인 닉네임은 없는 것으로 보고, 닉네임 앞뒤 빈칸은 뺀다", () => {
+  it("AC-28q 빈 닉네임 · 빈칸뿐인 닉네임은 없는 것으로 보고, 닉네임 앞뒤 빈칸은 뺀다", () => {
     expect(callNameOf({ englishName: "Momo", nickname: "" })).toBe("Momo");
     expect(callNameOf({ englishName: "Momo", nickname: "   " })).toBe("Momo");
     expect(callNameOf({ englishName: "Momo", nickname: " Sunny " })).toBe(
@@ -32,12 +32,12 @@ describe("AC-17 호칭 함수", () => {
     );
   });
 
-  it("AC-17 수업 낱말과 같은 닉네임(Rose · Sunny · Sky)도 그대로 호칭이다", () => {
+  it("AC-28q 수업 낱말과 같은 닉네임(Rose · Sunny · Sky)도 그대로 호칭이다", () => {
     for (const nickname of ["Rose", "Sunny", "Sky"])
       expect(callNameOf({ englishName: "Momo", nickname })).toBe(nickname);
   });
 
-  it("AC-17 회화 화면 자료와 쓰기 · 말하기 · 세션 서버가 같은 호칭 함수로 이름 자리를 채운다(프로필 영어 이름을 따로 쓰는 자리가 없다)", () => {
+  it("AC-28q 회화 화면 자료와 쓰기 · 말하기 · 세션 서버가 같은 호칭 함수로 이름 자리를 채운다(프로필 영어 이름을 따로 쓰는 자리가 없다)", () => {
     for (const path of FILL_SERVERS) {
       const source = readFileSync(join(REPO_ROOT, path), "utf8");
       expect(source, path).toContain('from "@/core/profile/call-name"');

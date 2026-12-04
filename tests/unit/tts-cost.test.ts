@@ -1,4 +1,4 @@
-// 합성 비용 셈(읽어 주기 AI 음성 plan 묶음 나 · AC-12 의 비용 몫, spec 설계 8). 무료분 경계 앞뒤 · 계열 둘 · 단가 없는 계열에서 기대값을 낸다.
+// 합성 비용 셈(읽어 주기 AI 음성 plan 묶음 나 · AC-28l 의 비용 몫, spec 설계 8). 무료분 경계 앞뒤 · 계열 둘 · 단가 없는 계열에서 기대값을 낸다.
 // 값은 C223 이 확인한 첫 계열 값(100만 자 30달러 · 무료 100만 자)과 지어낸 둘째 계열 값이다.
 import { describe, expect, it } from "vitest";
 import { ttsBillableChars, ttsCostOf, ttsCostTotal } from "@/core/tts/cost";

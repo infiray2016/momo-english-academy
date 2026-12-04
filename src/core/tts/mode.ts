@@ -1,5 +1,5 @@
 // AI 음성을 쓸 기기 판정(spec 설계 10 tts.mode · 설계 5 대신 음성의 단위, 접점 가). 기기 판정은 버리는 듣기(speech.discard_mode)와
-// '마이크 안 잡힘' 감지(speech.deaf_detect)와 같은 함수 isIosWebkit 을 쓴다(AC-8 (가) — 어긋나면 iPad 에 실측 없이 켜진다). 순수 함수.
+// '마이크 안 잡힘' 감지(speech.deaf_detect)와 같은 함수 isIosWebkit 을 쓴다(AC-28h (가) — 어긋나면 iPad 에 실측 없이 켜진다). 순수 함수.
 import type { DeviceVerdict } from "@/core/speech/device";
 import { isIosWebkit } from "@/core/speech/listen";
 import type { TtsIosFallbackScope, TtsMode } from "./settings";

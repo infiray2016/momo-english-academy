@@ -448,7 +448,7 @@ describe("완전성 · 단계 평가 · 배치 · 이야기", () => {
     ).toContain("talk-test-count");
   });
 
-  it("AC-18 회화 평가 카드: 장마다 부르는 꼴(첫 줄 · 질문의 {NAME})은 둘까지이고, 답 틀 · 뜻의 {NAME} 은 세지 않는다", () => {
+  it("AC-28r 회화 평가 카드: 장마다 부르는 꼴(첫 줄 · 질문의 {NAME})은 둘까지이고, 답 틀 · 뜻의 {NAME} 은 세지 않는다", () => {
     expect(TALK_TEST_NAME_CALLS_MAX).toBe(2);
     const NAME = PLACEHOLDER_NAME;
     const corpus = lessonCorpus("talk", talkUnitCards(ref, 1));
@@ -484,7 +484,7 @@ describe("완전성 · 단계 평가 · 배치 · 이야기", () => {
     expect(edit(3)).toEqual(["forms.0.sheets.0"]);
   });
 
-  it("AC-18 지금 시드의 회화 1단계 평가 카드는 장마다 부르는 꼴이 상한 안이고, 상한에 닿는 장이 하나 이상 있다(규칙이 헛돌지 않음)", () => {
+  it("AC-28r 지금 시드의 회화 1단계 평가 카드는 장마다 부르는 꼴이 상한 안이고, 상한에 닿는 장이 하나 이상 있다(규칙이 헛돌지 않음)", () => {
     const file = LevelTestFileSchema.parse(
       JSON.parse(
         readFileSync(

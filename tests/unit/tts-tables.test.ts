@@ -1,5 +1,5 @@
 // 표 tts_calls · tts_status · 열거형 넷 · 마이그레이션 0011(읽어 주기 AI 음성 켜는 판 1 묶음 가 — plan '새 설정 키 · 마이그레이션' · 접점 아 ·
-// 5절 · 13절 C229 (5) · C255). tts_calls 에는 보낸 글 · 받은 소리 칸이 없다(AC-13). 앞 마이그레이션 0010 의 꼴(표 · RLS 켜기 · 참조)을 따른다.
+// 5절 · 13절 C229 (5) · C255). tts_calls 에는 보낸 글 · 받은 소리 칸이 없다(AC-28m). 앞 마이그레이션 0010 의 꼴(표 · RLS 켜기 · 참조)을 따른다.
 // DB 에 닿지 않는다(적용 · RLS 실측은 CI 통합 시험 rls-grants 와 컨트롤러의 적용).
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -66,7 +66,7 @@ const columnsOf = (table: typeof ttsCalls | typeof ttsStatus) =>
   ]);
 
 describe("표 tts_calls · tts_status(plan 접점 아 · 5절)", () => {
-  it("AC-13 tts_calls 의 칸은 plan 표 그대로이고 글 · 소리를 담을 칸(text · jsonb · bytea 의 글 칸)이 없다", () => {
+  it("AC-28m tts_calls 의 칸은 plan 표 그대로이고 글 · 소리를 담을 칸(text · jsonb · bytea 의 글 칸)이 없다", () => {
     expect(getTableName(ttsCalls)).toBe("tts_calls");
     expect(columnsOf(ttsCalls)).toEqual(CALL_COLUMNS);
     const names = CALL_COLUMNS.map(([name]) => name);
@@ -77,7 +77,7 @@ describe("표 tts_calls · tts_status(plan 접점 아 · 5절)", () => {
     ).toEqual([]);
   });
 
-  it("AC-12 tts_calls 는 프로필 · 세션을 지울 때 그 칸만 비우고(행과 글자 수 합은 남음) 학습일 색인을 두며 RLS 를 켠다", () => {
+  it("AC-28l tts_calls 는 프로필 · 세션을 지울 때 그 칸만 비우고(행과 글자 수 합은 남음) 학습일 색인을 두며 RLS 를 켠다", () => {
     const config = getTableConfig(ttsCalls);
     const refs = config.foreignKeys.map((fk) => {
       const ref = fk.reference();
@@ -100,7 +100,7 @@ describe("표 tts_calls · tts_status(plan 접점 아 · 5절)", () => {
     expect(config.enableRLS).toBe(true);
   });
 
-  it("AC-10 tts_status 는 ai_status 꼴의 한 행 표(id = 1 확인 제약)이고 RLS 를 켠다", () => {
+  it("AC-28j tts_status 는 ai_status 꼴의 한 행 표(id = 1 확인 제약)이고 RLS 를 켠다", () => {
     expect(getTableName(ttsStatus)).toBe("tts_status");
     expect(columnsOf(ttsStatus)).toEqual(STATUS_COLUMNS);
     const config = getTableConfig(ttsStatus);
@@ -110,7 +110,7 @@ describe("표 tts_calls · tts_status(plan 접점 아 · 5절)", () => {
     expect(config.enableRLS).toBe(true);
   });
 
-  it("AC-12 열거형 넷은 plan 의 값 그대로다(쓰임 · 글의 갈래 · 결과 · 쉬는 까닭)", () => {
+  it("AC-28l 열거형 넷은 plan 의 값 그대로다(쓰임 · 글의 갈래 · 결과 · 쉬는 까닭)", () => {
     expect([ttsUseEnum.enumName, [...ttsUseEnum.enumValues]]).toEqual([
       "tts_use",
       ["teacher_en", "teacher_ko", "material", "probe"],
@@ -128,7 +128,7 @@ describe("표 tts_calls · tts_status(plan 접점 아 · 5절)", () => {
     ]).toEqual(["tts_rest_reason", ["safety_chars", "outage", "account"]]);
   });
 
-  it("AC-N3 operations 가 두 표를 다시 내보내 스키마의 테이블 목록(Data API 확인 · RLS 시험 · 식별자 대조가 읽는 것)에 든다", () => {
+  it("AC-N32 operations 가 두 표를 다시 내보내 스키마의 테이블 목록(Data API 확인 · RLS 시험 · 식별자 대조가 읽는 것)에 든다", () => {
     expect(operations.ttsCalls).toBe(ttsCalls);
     expect(operations.ttsStatus).toBe(ttsStatus);
     expect(schemaTableNames()).toEqual(
@@ -144,7 +144,7 @@ describe("마이그레이션 0011(더하기만)", () => {
     .map((s) => s.trim())
     .filter((s) => s !== "");
 
-  it("AC-N3 든 것은 새 열거형 넷 · 표 둘 · 표마다 RLS 켜기 · 참조 둘 · 학습일 색인이고 지우거나 바꾸는 문장이 없다", () => {
+  it("AC-N32 든 것은 새 열거형 넷 · 표 둘 · 표마다 RLS 켜기 · 참조 둘 · 학습일 색인이고 지우거나 바꾸는 문장이 없다", () => {
     const heads = statements.map((s) => s.split("(")[0]?.trim());
     expect(heads).toEqual([
       `CREATE TYPE "public"."tts_rest_reason" AS ENUM`,
@@ -167,7 +167,7 @@ describe("마이그레이션 0011(더하기만)", () => {
     }
   });
 
-  it("AC-N3 0011 은 journal 의 열두째 줄이고 스냅숏이 0010 에서 이어 두 표를 RLS 켬으로 담는다", () => {
+  it("AC-N32 0011 은 journal 의 열두째 줄이고 스냅숏이 0010 에서 이어 두 표를 RLS 켬으로 담는다", () => {
     const journal = JSON.parse(
       readFileSync(join(DRIZZLE, "meta/_journal.json"), "utf8"),
     ) as { entries: { idx: number; tag: string; breakpoints: boolean }[] };

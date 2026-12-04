@@ -171,7 +171,7 @@ describe("이름 묻기 턴 가림(6.1)", () => {
     ).toBe("my name is Momo");
   });
 
-  it("AC-20 이름 묻기 턴에서 'Sky' 만 말한 답은 이름 자리가 된다(인사말 · 문장 부호는 빼고 보고 그대로 남긴다)", () => {
+  it("AC-28t 이름 묻기 턴에서 'Sky' 만 말한 답은 이름 자리가 된다(인사말 · 문장 부호는 빼고 보고 그대로 남긴다)", () => {
     const templates = ["My name is {NAME}.", "I'm {NAME}."];
     expect(maskNameAnswer("Sky", { templates })).toBe("{NAME}");
     expect(maskNameAnswer("Sky!", { templates })).toBe("{NAME}!");
@@ -200,7 +200,7 @@ describe("이름 묻기 턴 가림(6.1)", () => {
     );
   });
 
-  it("AC-20 이름 묻기 턴 밖의 단답 'Sky!' 와 그 턴의 여러 낱말 · 인사말뿐 · 글자 없는 답은 그대로 둔다", () => {
+  it("AC-28t 이름 묻기 턴 밖의 단답 'Sky!' 와 그 턴의 여러 낱말 · 인사말뿐 · 글자 없는 답은 그대로 둔다", () => {
     const templates = ["My name is {NAME}.", "I'm {NAME}."];
     // 이름 묻기 턴 밖(틀에 {NAME} 이 없음)
     expect(maskNameAnswer("Sky!", { templates: ["I like it."] })).toBe("Sky!");

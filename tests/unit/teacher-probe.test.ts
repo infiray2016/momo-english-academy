@@ -168,7 +168,7 @@ describe("관찰 쪽 단원 바로 가기(회화 plan 정한 것 21)", () => {
 });
 
 describe("관찰 쪽 호칭 칸(AI 음성 plan 묶음 바-1)", () => {
-  it("AC-17 관찰 쪽 호칭 칸 결과 줄: 저장 · 비움은 알림, 거부는 첫 실행과 같은 거부 문구, 운영 배포 · 실패는 오류 줄이다", () => {
+  it("AC-28q 관찰 쪽 호칭 칸 결과 줄: 저장 · 비움은 알림, 거부는 첫 실행과 같은 거부 문구, 운영 배포 · 실패는 오류 줄이다", () => {
     expect(nicknameLineOf({ ok: true, nickname: "Sky" })).toEqual({
       tone: "ok",
       text: PROBE_TEXT.nicknameSaved,
@@ -195,7 +195,7 @@ describe("관찰 쪽 호칭 칸(AI 음성 plan 묶음 바-1)", () => {
       });
   });
 
-  it("AC-17 관찰 쪽 호칭 칸 지금 호칭: 닉네임이 있으면 닉네임, 없으면 영어 이름이다", () => {
+  it("AC-28q 관찰 쪽 호칭 칸 지금 호칭: 닉네임이 있으면 닉네임, 없으면 영어 이름이다", () => {
     expect(PROBE_TEXT.callNameNow("Momo", null)).toBe(
       "지금 호칭: Momo(영어 이름) · 닉네임 없음",
     );

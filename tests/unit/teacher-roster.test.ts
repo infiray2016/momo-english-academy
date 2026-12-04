@@ -121,7 +121,7 @@ describe("화면에 보내는 몫(값 5 teacherViewOf)", () => {
     expect(text).not.toContain('"Mina"');
   });
 
-  it("AC-2 화면 몫: 명단 목소리 칸의 AI 목소리 묶음(계열 · 목소리 이름)은 화면에 보내지 않고 높이 · 순서만 보낸다", () => {
+  it("AC-28b 화면 몫: 명단 목소리 칸의 AI 목소리 묶음(계열 · 목소리 이름)은 화면에 보내지 않고 높이 · 순서만 보낸다", () => {
     const withAi = {
       ...mina,
       voice: {
@@ -146,7 +146,7 @@ describe("명단 서버(값 5 seed-lists teachers)", () => {
     ).toEqual(["leo"]);
   });
 
-  it("AC-15 명단 서버: 시드 목록으로 읽은 명단의 선생님마다 계열 chirp3_hd 의 영어 · 한국어 AI 목소리가 있다(C227)", () => {
+  it("AC-28o 명단 서버: 시드 목록으로 읽은 명단의 선생님마다 계열 chirp3_hd 의 영어 · 한국어 AI 목소리가 있다(C227)", () => {
     const file = loadSeedList("teachers");
     expect(
       file.teachers.map((t) => [t.key, t.voice.ai?.chirp3_hd?.en ?? null]),

@@ -41,7 +41,7 @@ const T = {
   pinAgain: "한 번 더 넣어 주세요",
   pinMismatch: "PIN 이 서로 달라요. 다시 정해 주세요",
   displayName: "홈에 보일 이름(한글)",
-  // 이름 화면의 칸 이름 · 칸 아래 줄 · 거부 문구는 13절 C237 (가) 확정 글 그대로(AI 음성 spec 설계 6 문구 표 — AC-17 글자 대조)
+  // 이름 화면의 칸 이름 · 칸 아래 줄 · 거부 문구는 13절 C237 (가) 확정 글 그대로(AI 음성 spec 설계 6 문구 표 — AC-28q 글자 대조)
   englishName: "영어 이름(로마자)",
   englishNameNote: "닉네임을 비워 두면 선생님이 이 이름으로 불러요",
   nickname: "선생님이 부를 닉네임(선택)",
@@ -430,7 +430,7 @@ async function vocabName(): Promise<string> {
   return word.charAt(0).toUpperCase() + word.slice(1);
 }
 
-test("AC-17 이름 화면은 닉네임 칸이 늘 보이고 칸 이름 · 칸 아래 줄이 확정 글이며, 수업 낱말과 같은 영어 이름을 닉네임 없이 받는다", async ({
+test("AC-28q 이름 화면은 닉네임 칸이 늘 보이고 칸 이름 · 칸 아래 줄이 확정 글이며, 수업 낱말과 같은 영어 이름을 닉네임 없이 받는다", async ({
   page,
 }) => {
   const word = await vocabName();
@@ -458,7 +458,7 @@ test("AC-17 이름 화면은 닉네임 칸이 늘 보이고 칸 이름 · 칸 �
   expect(profile).toMatchObject({ englishName: word, toriNickname: null });
 });
 
-test("AC-17 이름 화면은 금지어가 든 닉네임 · 꼴이 틀린 영어 이름이면 '다음'이 눌리지 않고 그 칸 아래에 거부 문구가 보이며, 고친 닉네임(수업 낱말)을 별명 칸에 저장한다", async ({
+test("AC-28q 이름 화면은 금지어가 든 닉네임 · 꼴이 틀린 영어 이름이면 '다음'이 눌리지 않고 그 칸 아래에 거부 문구가 보이며, 고친 닉네임(수업 낱말)을 별명 칸에 저장한다", async ({
   page,
 }) => {
   const bad = forbiddenName();
@@ -506,7 +506,7 @@ test("AC-17 이름 화면은 금지어가 든 닉네임 · 꼴이 틀린 영어 
   expect(profile).toMatchObject({ englishName: "Momo", toriNickname: word });
 });
 
-test("AC-17 관찰 쪽 호칭 칸: 닉네임을 넣으면 별명 칸에 남고, 고른 선생님 이름 · 금지어는 거부 문구를 보이며 바꾸지 않고, 비우면 영어 이름이 호칭이다", async ({
+test("AC-28q 관찰 쪽 호칭 칸: 닉네임을 넣으면 별명 칸에 남고, 고른 선생님 이름 · 금지어는 거부 문구를 보이며 바꾸지 않고, 비우면 영어 이름이 호칭이다", async ({
   page,
 }) => {
   const { profileId } = await insertHousehold({ teacherKey: "mina" });

@@ -1,6 +1,6 @@
 // AI 음성 설정(읽어 주기 AI 음성 spec 설계 10 · plan 정한 것 7 · 접점 가). 회화 세션 쪽 · 합성 끝점 · 첫 실행 자료(tts.mode 하나)만 읽는다.
 // 모든 영역이 읽는 음성 설정 목록(SPEECH_SETTING_KEYS)에는 넣지 않는다(회화 밖 화면이 새 키 때문에 던질 일을 만들지 않는다).
-// 키가 하나라도 없거나 꼴이 틀리면 던진다(조용한 기본값 없음, AC-14). DB · 브라우저 없는 순수 모듈.
+// 키가 하나라도 없거나 꼴이 틀리면 던진다(조용한 기본값 없음, AC-28n). DB · 브라우저 없는 순수 모듈.
 import { z } from "zod";
 
 /** tts.mode 의 값: off(끔 — 되돌림 스위치) · non_ios(iOS · iPadOS WebKit 밖 기기만) · all(모든 기기, 켜는 판 2). */
@@ -55,7 +55,7 @@ export function ttsFamilySettingKeys(family: string): readonly string[] {
 
 /**
  * 첫 판에 적재하는 계열 키(시드 settings.json 의 키 이름에 든 글자). 목소리를 고르는 논리는 이 값을 보지 않고 tts.voice_family 와 명단을
- * 본다(AC-16). 이 글자는 아래 키 목록의 키 이름을 만드는 데에만 쓴다.
+ * 본다(AC-28p). 이 글자는 아래 키 목록의 키 이름을 만드는 데에만 쓴다.
  */
 const FIRST_FAMILY_KEY = "chirp3_hd";
 
@@ -181,7 +181,7 @@ export function ttsModeFrom(read: (key: string) => unknown): TtsMode {
  * 그 쓰임을 쓰는 화면만 기기 음성이 되는 쪽이라 화면이 열리지 않는 것보다 낫다(spec 설계 7 '켜는 조건').
  */
 export function ttsSettingsFrom(read: (key: string) => unknown): TtsSettings {
-  // 첫 판 계열의 키 셋은 지금 계열과 무관하게 꼭 있어야 한다(TTS_SETTING_KEYS, AC-14).
+  // 첫 판 계열의 키 셋은 지금 계열과 무관하게 꼭 있어야 한다(TTS_SETTING_KEYS, AC-28n).
   readSetting(read, materialVoiceKey(FIRST_FAMILY_KEY), z.string());
   readSetting(read, priceKey(FIRST_FAMILY_KEY), priceSchema);
   readSetting(read, freeCharsKey(FIRST_FAMILY_KEY), freeCharsSchema);

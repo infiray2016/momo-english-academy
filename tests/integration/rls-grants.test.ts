@@ -248,7 +248,7 @@ describe("스키마 제약", () => {
     ).toBe(CHECK_VIOLATION);
   });
 
-  it("AC-13 스키마: tts_calls 의 칸은 글 없는 메타데이터뿐이고(보낸 글 · 받은 소리 칸 없음) DB 칸도 같다", async () => {
+  it("AC-28m 스키마: tts_calls 의 칸은 글 없는 메타데이터뿐이고(보낸 글 · 받은 소리 칸 없음) DB 칸도 같다", async () => {
     const expected = [
       "id",
       "profile_id",

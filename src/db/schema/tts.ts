@@ -1,6 +1,6 @@
 // 읽어 주기 AI 음성 테이블 2(정본 5절 tts_calls · tts_status · 7절 'AI 음성' · 8절 'AI 음성 쉬는 중', 13절 C229 (5) · C255 · plan 접점 아).
 // server-only 를 가져오지 않는다. 시각 열에 기본값을 두지 않는다(한 시계, 11절 (4-1)).
-// tts_calls 에는 보낸 글과 받은 소리를 담는 칸이 없다(AC-13 — 글 없는 메타데이터만). operations.ts 가 다시 내보내 스키마 목록 · 마이그레이션 생성이 함께 본다.
+// tts_calls 에는 보낸 글과 받은 소리를 담는 칸이 없다(AC-28m — 글 없는 메타데이터만). operations.ts 가 다시 내보내 스키마 목록 · 마이그레이션 생성이 함께 본다.
 import { sql } from "drizzle-orm";
 import {
   boolean,

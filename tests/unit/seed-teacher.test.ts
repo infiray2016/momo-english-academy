@@ -863,7 +863,7 @@ describe("AI 목소리 묶음(명단 검사 · 적재의 계열 검사)", () => 
       ),
     );
 
-  it("AC-15 저장소 명단의 AI 목소리 묶음은 C227 의 값이다: 미나 Sulafat · 리오 Puck(계열 chirp3_hd, 영어 · 한국어)", () => {
+  it("AC-28o 저장소 명단의 AI 목소리 묶음은 C227 의 값이다: 미나 Sulafat · 리오 Puck(계열 chirp3_hd, 영어 · 한국어)", () => {
     const seed = seedRoster();
     expect(seed.teachers.map((t) => [t.key, t.voice.ai])).toEqual([
       [
@@ -888,7 +888,7 @@ describe("AI 목소리 묶음(명단 검사 · 적재의 계열 검사)", () => 
     expect(checkTeacherRoster(seed, ctx)).toEqual([]);
   });
 
-  it("AC-2 명단 검사: 묶음이 없는 명단 · 계열마다 모든 선생님에 두 언어 이름이 있는 명단은 통과한다", () => {
+  it("AC-28b 명단 검사: 묶음이 없는 명단 · 계열마다 모든 선생님에 두 언어 이름이 있는 명단은 통과한다", () => {
     expect(paths(teacherRoster())).toEqual([]);
     expect(paths(withVoices())).toEqual([]);
     const two = withVoices((r) => {
@@ -902,7 +902,7 @@ describe("AI 목소리 묶음(명단 검사 · 적재의 계열 검사)", () => 
     expect(paths(two)).toEqual([]);
   });
 
-  it("AC-2 명단 검사: 한 선생님에만 있는 계열 · 영어 자리의 한국어 이름 · 한국어 자리의 영어 이름은 그 자리마다 거부 하나다", () => {
+  it("AC-28b 명단 검사: 한 선생님에만 있는 계열 · 영어 자리의 한국어 이름 · 한국어 자리의 영어 이름은 그 자리마다 거부 하나다", () => {
     expect(
       paths(
         withVoices((r) => {
@@ -948,7 +948,7 @@ describe("AI 목소리 묶음(명단 검사 · 적재의 계열 검사)", () => 
     expect(issue?.message).toContain(FAMILY);
   });
 
-  it("AC-2 규격이 꼴을 거부한다: 빈 목소리 이름 · 한 언어만 있는 계열 · 빈칸 든 이름 · 대문자 계열 키", () => {
+  it("AC-28b 규격이 꼴을 거부한다: 빈 목소리 이름 · 한 언어만 있는 계열 · 빈칸 든 이름 · 대문자 계열 키", () => {
     const bad = (voice: unknown) =>
       TeachersFileSchema.safeParse({
         teachers: teacherRoster().teachers.map((t) => ({
@@ -969,7 +969,7 @@ describe("AI 목소리 묶음(명단 검사 · 적재의 계열 검사)", () => 
     );
   });
 
-  it("AC-2 적재의 계열 검사: tts.voice_family 가 명단의 모든 선생님에 있는 계열이면 문제 없음, 없는 계열 · 묶음 없는 명단 · 명단 없음 · 글 아닌 값은 까닭 하나다", () => {
+  it("AC-28b 적재의 계열 검사: tts.voice_family 가 명단의 모든 선생님에 있는 계열이면 문제 없음, 없는 계열 · 묶음 없는 명단 · 명단 없음 · 글 아닌 값은 까닭 하나다", () => {
     expect(voiceFamilyRosterProblem(FAMILY, withVoices())).toBeUndefined();
     expect(voiceFamilyRosterProblem(OTHER, withVoices())).toContain(OTHER);
     expect(voiceFamilyRosterProblem(FAMILY, teacherRoster())).toContain(FAMILY);
@@ -983,7 +983,7 @@ describe("AI 목소리 묶음(명단 검사 · 적재의 계열 검사)", () => 
     );
   });
 
-  it("AC-14 · AC-2 저장소의 설정 시드와 시험 설정은 AI 음성 키 열아홉을 다 갖고(tts.mode off), 그 계열이 저장소 명단에 있다", () => {
+  it("AC-28n · AC-28b 저장소의 설정 시드와 시험 설정은 AI 음성 키 열아홉을 다 갖고(tts.mode off), 그 계열이 저장소 명단에 있다", () => {
     const seed = seedSettings();
     const seedValues = new Map(seed.settings.map((r) => [r.key, r.value]));
     expect(TTS_SETTING_KEYS).toHaveLength(19);

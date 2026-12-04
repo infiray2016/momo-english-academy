@@ -1310,7 +1310,7 @@ describe("회화 장면 여는 질문(06:186 · C206, AC-15ze (가))", () => {
   });
 });
 
-// ── 이름 자리 허용 칸 · 되풀이 목록(AI 음성 spec 설계 6 '시드 검증 규칙' · AC-18) ──
+// ── 이름 자리 허용 칸 · 되풀이 목록(AI 음성 spec 설계 6 '시드 검증 규칙' · AC-28r) ──
 
 const SEED_ROOT = join(import.meta.dirname, "..", "..", "seed");
 const readSeed = (path: string): unknown =>
@@ -1318,8 +1318,8 @@ const readSeed = (path: string): unknown =>
 const namePaths = (issues: SeedIssue[]) => pathsOf(issues, "talk-name-place");
 const NAME = PLACEHOLDER_NAME;
 
-describe("회화 이름 자리 허용 칸(AI 음성 spec 설계 6 · AC-18)", () => {
-  it("AC-18 견본 카드(1 · 3 · 4 · 5단계)와 지금 시드의 회화 카드는 이름 자리 규칙에 걸리지 않는다", () => {
+describe("회화 이름 자리 허용 칸(AI 음성 spec 설계 6 · AC-28r)", () => {
+  it("AC-28r 견본 카드(1 · 3 · 4 · 5단계)와 지금 시드의 회화 카드는 이름 자리 규칙에 걸리지 않는다", () => {
     for (const level of [1, 3, 4, 5] as const)
       expect(namePaths(check(card(level), level)), `${level}단계`).toEqual([]);
     const files = ["lessons/talk/3/1.json", "lessons/talk/4/1.json"];
@@ -1336,7 +1336,7 @@ describe("회화 이름 자리 허용 칸(AI 음성 spec 설계 6 · AC-18)", ()
     expect(named).toBeGreaterThan(0);
   });
 
-  it("AC-18 인사 질문 · 끝인사 · 안전한 끝인사 · 이름 묻기 답 틀 칸에는 이름 자리를 둘 수 있다", () => {
+  it("AC-28r 인사 질문 · 끝인사 · 안전한 끝인사 · 이름 묻기 답 틀 칸에는 이름 자리를 둘 수 있다", () => {
     const low = card(3);
     if (!("questions" in low.card.greeting)) throw new Error("인사 질문 없음");
     const greet = low.card.greeting.questions[0];
@@ -1357,7 +1357,7 @@ describe("회화 이름 자리 허용 칸(AI 음성 spec 설계 6 · AC-18)", ()
     expect(namePaths(check(high, 4))).toEqual([]);
   });
 
-  it("AC-18 허용 칸 밖(질문 · 쉬운 질문 · 뜻 · 장면 여는 질문 · 정리 · 안전한 대사 · 칭찬 · 들려줄 말 · 더 이야기할 거리 질문)의 이름 자리를 거부한다", () => {
+  it("AC-28r 허용 칸 밖(질문 · 쉬운 질문 · 뜻 · 장면 여는 질문 · 정리 · 안전한 대사 · 칭찬 · 들려줄 말 · 더 이야기할 거리 질문)의 이름 자리를 거부한다", () => {
     const lesson = card(3);
     const item = requiredAt(lesson, 0);
     item.en = `${NAME}, ${item.en}`;
@@ -1392,7 +1392,7 @@ describe("회화 이름 자리 허용 칸(AI 음성 spec 설계 6 · AC-18)", ()
     ]);
   });
 
-  it("AC-18 답 틀 칸의 이름 자리는 이름을 묻는 항목(질문 영어에 name)에서만 둘 수 있다(앱이 이 칸의 {NAME} 을 이름 묻기 턴 표지로 읽는다)", () => {
+  it("AC-28r 답 틀 칸의 이름 자리는 이름을 묻는 항목(질문 영어에 name)에서만 둘 수 있다(앱이 이 칸의 {NAME} 을 이름 묻기 턴 표지로 읽는다)", () => {
     const lesson = card(3);
     const asks = requiredAt(lesson, 0);
     asks.en = "What's your name?";
@@ -1417,7 +1417,7 @@ describe("회화 이름 자리 허용 칸(AI 음성 spec 설계 6 · AC-18)", ()
     expect(problems[0]?.message).toContain("이름을 묻는 항목");
   });
 
-  it("AC-18 허용 칸이어도 칸마다 이름 자리는 하나까지다", () => {
+  it("AC-28r 허용 칸이어도 칸마다 이름 자리는 하나까지다", () => {
     expect(TALK_NAME_PER_FIELD_MAX).toBe(1);
     const lesson = card(4);
     lesson.card.farewell = { en: `Bye, ${NAME}! See you, ${NAME}!` };
@@ -1427,7 +1427,7 @@ describe("회화 이름 자리 허용 칸(AI 음성 spec 설계 6 · AC-18)", ()
   });
 });
 
-describe("되풀이 목록의 이름 자리(AI 음성 spec 설계 6 · AC-18)", () => {
+describe("되풀이 목록의 이름 자리(AI 음성 spec 설계 6 · AC-28r)", () => {
   const nameIssues = (issues: SeedIssue[]) =>
     issues
       .filter((i) => i.message.includes(TALK_LIST_NAME_PLACE_PROBLEM))
@@ -1451,12 +1451,12 @@ describe("되풀이 목록의 이름 자리(AI 음성 spec 설계 6 · AC-18)", 
     teacherNames: { en: [], ko: [] },
   } as unknown as Parameters<typeof checkTalkWaitLines>[1];
 
-  it("AC-18 지금 시드의 신호 말 · 상황 줄 · 짧은 말 · 맞장구에는 이름 자리가 없다", () => {
+  it("AC-28r 지금 시드의 신호 말 · 상황 줄 · 짧은 말 · 맞장구에는 이름 자리가 없다", () => {
     expect(nameIssues(checkTalkLists(lists(), ctx))).toEqual([]);
     expect(nameIssues(checkTalkWaitLines(waitFile(), waitCtx))).toEqual([]);
   });
 
-  it("AC-18 신호 말 · 상황 줄 · 짧은 말 · 맞장구에 이름 자리(영어 · 뜻)가 있으면 거부하고, 이름 자리가 든 쪽(영어 · 뜻)의 경로와 글을 적는다", () => {
+  it("AC-28r 신호 말 · 상황 줄 · 짧은 말 · 맞장구에 이름 자리(영어 · 뜻)가 있으면 거부하고, 이름 자리가 든 쪽(영어 · 뜻)의 경로와 글을 적는다", () => {
     const files = lists();
     const cue = files.talkCueLines.introduce?.["1"]?.long[0];
     const short = files.talkShortLines.again?.["1-3"]?.[0];

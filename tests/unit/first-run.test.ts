@@ -304,7 +304,7 @@ describe("입력 규칙", () => {
     expect(trimmed.ok && trimmed.value.englishName).toBe("Momo");
   });
 
-  it("AC-17 첫 실행 입력: 닉네임은 영어 이름과 무관하게 늘 받고(수업 낱말과 같은 이름도), 비우면 칸이 없다", () => {
+  it("AC-28q 첫 실행 입력: 닉네임은 영어 이름과 무관하게 늘 받고(수업 낱말과 같은 이름도), 비우면 칸이 없다", () => {
     const withNick = checkFirstRunInput(
       input({ englishName: "Sunny", toriNickname: " Sky " }),
       { through: THROUGH },
@@ -555,7 +555,7 @@ describe("첫 실행 이름 화면 상태(firstRunNameStateOf)", () => {
       ...over,
     });
 
-  it("AC-17 이름 화면: 닉네임을 비워도 '다음'이 눌리고, 수업 낱말과 같은 영어 이름 · 닉네임도 받는다", () => {
+  it("AC-28q 이름 화면: 닉네임을 비워도 '다음'이 눌리고, 수업 낱말과 같은 영어 이름 · 닉네임도 받는다", () => {
     expect(state({})).toEqual({
       ready: true,
       englishRejected: false,
@@ -565,7 +565,7 @@ describe("첫 실행 이름 화면 상태(firstRunNameStateOf)", () => {
     expect(state({ nickname: "   " }).ready).toBe(true);
   });
 
-  it("AC-17 이름 화면: 꼴 · 금지어에 걸린 칸은 '다음'을 막고 그 칸에만 거부 문구를 보인다", () => {
+  it("AC-28q 이름 화면: 꼴 · 금지어에 걸린 칸은 '다음'을 막고 그 칸에만 거부 문구를 보인다", () => {
     expect(state({ englishName: "Momo2" })).toEqual({
       ready: false,
       englishRejected: true,
@@ -583,7 +583,7 @@ describe("첫 실행 이름 화면 상태(firstRunNameStateOf)", () => {
     });
   });
 
-  it("AC-17 이름 화면: 빈 영어 이름 칸은 '다음'을 막지만 거부 문구는 보이지 않고, 한글 이름이 비면 '다음'이 눌리지 않는다", () => {
+  it("AC-28q 이름 화면: 빈 영어 이름 칸은 '다음'을 막지만 거부 문구는 보이지 않고, 한글 이름이 비면 '다음'이 눌리지 않는다", () => {
     expect(state({ englishName: "" })).toEqual({
       ready: false,
       englishRejected: false,

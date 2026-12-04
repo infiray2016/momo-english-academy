@@ -15,7 +15,7 @@ const FORBIDDEN = ForbiddenFileSchema.parse(
 const check = { forbidden: FORBIDDEN };
 
 describe("이름 거부 검사(nameRejectionOf)", () => {
-  it("AC-17 거부 검사: 수업 낱말과 같은 이름(Rose · Sunny · Sky)과 지어낸 이름은 받는다(앞뒤 빈칸은 뺀다)", () => {
+  it("AC-28q 거부 검사: 수업 낱말과 같은 이름(Rose · Sunny · Sky)과 지어낸 이름은 받는다(앞뒤 빈칸은 뺀다)", () => {
     for (const name of [
       "Rose",
       "Sunny",
@@ -31,7 +31,7 @@ describe("이름 거부 검사(nameRejectionOf)", () => {
     }
   });
 
-  it("AC-17 거부 검사: 꼴(로마자 낱말, 사이에 빈칸 · 붙임표 · 작은따옴표, 1~NAME_MAX_LENGTH 자)에 맞지 않으면 shape 다", () => {
+  it("AC-28q 거부 검사: 꼴(로마자 낱말, 사이에 빈칸 · 붙임표 · 작은따옴표, 1~NAME_MAX_LENGTH 자)에 맞지 않으면 shape 다", () => {
     for (const name of [
       "",
       "   ",
@@ -47,7 +47,7 @@ describe("이름 거부 검사(nameRejectionOf)", () => {
     }
   });
 
-  it("AC-17 거부 검사: 이름 전체나 빈칸 · 붙임표로 나눈 조각 하나가 금지어 목록의 영어 낱말이면 forbidden 이다(대소문자 없이)", () => {
+  it("AC-28q 거부 검사: 이름 전체나 빈칸 · 붙임표로 나눈 조각 하나가 금지어 목록의 영어 낱말이면 forbidden 이다(대소문자 없이)", () => {
     const [word] = FORBIDDEN.filter((w) => /^[a-z]+$/.test(w));
     if (!word) throw new Error("금지어 목록에 한 낱말 영어 낱말이 없다");
     const cap = word.charAt(0).toUpperCase() + word.slice(1);
@@ -73,7 +73,7 @@ describe("이름 거부 검사(nameRejectionOf)", () => {
     expect(nameRejectionOf(`${cap}o`, check)).toBeUndefined();
   });
 
-  it("AC-17 거부 검사: 고른 선생님의 이름과 같은 닉네임(전체나 조각, 대소문자 없이)은 teacher 이고, 선생님 이름을 주지 않으면 보지 않는다", () => {
+  it("AC-28q 거부 검사: 고른 선생님의 이름과 같은 닉네임(전체나 조각, 대소문자 없이)은 teacher 이고, 선생님 이름을 주지 않으면 보지 않는다", () => {
     const withTeacher = { forbidden: FORBIDDEN, teacherNames: ["Mina"] };
     expect(nameRejectionOf("Mina", withTeacher)).toBe("teacher");
     expect(nameRejectionOf("mina", withTeacher)).toBe("teacher");
@@ -83,7 +83,7 @@ describe("이름 거부 검사(nameRejectionOf)", () => {
     expect(nameRejectionOf("Mina", check)).toBeUndefined();
   });
 
-  it("AC-17 거부 검사: 꼴이 먼저다(꼴이 틀리면 금지어 · 선생님 이름을 보지 않고 shape)", () => {
+  it("AC-28q 거부 검사: 꼴이 먼저다(꼴이 틀리면 금지어 · 선생님 이름을 보지 않고 shape)", () => {
     expect(
       nameRejectionOf("Mina2", {
         forbidden: FORBIDDEN,

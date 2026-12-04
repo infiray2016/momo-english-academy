@@ -66,7 +66,7 @@ export function ttsCacheKey(
   return hash(ttsCacheKeyMaterial(parts));
 }
 
-/** 합성 기록에 적을 열쇠: 고정 글만 열쇠를 남기고, 호칭 든 글과 그때 만든 글은 비운다(spec 설계 8 · AC-11). */
+/** 합성 기록에 적을 열쇠: 고정 글만 열쇠를 남기고, 호칭 든 글과 그때 만든 글은 비운다(spec 설계 8 · AC-28k). */
 export function ttsRecordKeyOf(
   kind: TtsTextKind,
   parts: TtsKeyParts,

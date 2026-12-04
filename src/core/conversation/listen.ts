@@ -200,7 +200,7 @@ export const NAME_ANSWER_GREETINGS = [
 const HAS_LATIN_LETTER = /[A-Za-z]/;
 
 /**
- * 이름 묻기 턴의 단답(AI 음성 spec 설계 6 '이름 문맥' (가), AC-20): 인사말 · 문장 부호를 빼면 낱말 하나(영문자가 든)만 남는 답은 그 낱말을
+ * 이름 묻기 턴의 단답(AI 음성 spec 설계 6 '이름 문맥' (가), AC-28t): 인사말 · 문장 부호를 빼면 낱말 하나(영문자가 든)만 남는 답은 그 낱말을
  * 무엇이든(호칭이 아니어도 — 13절 C255 보완 1) {NAME} 으로 바꾼다. 아니면 null.
  */
 function maskSingleAnswer(pieces: readonly Piece[]): string | null {
@@ -233,7 +233,7 @@ function maskSingleAnswer(pieces: readonly Piece[]): string | null {
  * 이름 묻기 턴 가림(6.1 · AC-16b): 그 턴의 영어 문장 힌트 · 답 두 개 · 답 예시 가운데 {NAME} 을 든 틀과 인식 글을 맞대어
  * {NAME} 자리에 온 낱말을 {NAME} 하나로 바꾼다. 틀의 앞 낱말 · 뒤 낱말이 인식 글에 차례대로 있고 그 사이(뒤 낱말이 없으면 끝까지)에
  * 낱말이 있을 때만이다. 맞는 틀이 없고 답이 인사말 · 문장 부호를 뺀 낱말 하나이면 그 낱말을 {NAME} 으로 바꾸고(AI 음성 spec 설계 6
- * '이름 문맥' (가) — 수업 낱말과 같은 호칭 'Sky' 하나로 답한 말이 '말했다'가 되지 않게, AC-20), 그 밖은 그대로 둔다.
+ * '이름 문맥' (가) — 수업 낱말과 같은 호칭 'Sky' 하나로 답한 말이 '말했다'가 되지 않게, AC-28t), 그 밖은 그대로 둔다.
  * 낱말 경계에 맞지 않는 자리는 바꾸지 않는다. {NAME} 틀이 없는 턴(이름 묻기 턴 밖)은 늘 그대로다.
  */
 export function maskNameAnswer(

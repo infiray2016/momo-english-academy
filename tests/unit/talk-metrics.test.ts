@@ -939,7 +939,7 @@ describe("명령", () => {
   });
 });
 
-describe("이야기 방식 보고(-chat.json, AI 음성 spec 설계 6 · AC-18)", () => {
+describe("이야기 방식 보고(-chat.json, AI 음성 spec 설계 6 · AC-28r)", () => {
   // 시험 안에 직접 적은 작은 견본(실제 실험 보고 파일을 쓰지 않는다). 지어낸 아이 말이다.
   const row = (speaker: string, text: string | null) => ({ speaker, text });
   const chatRun = (script: string, round: number, texts: string[]) => ({
@@ -973,7 +973,7 @@ describe("이야기 방식 보고(-chat.json, AI 음성 spec 설계 6 · AC-18)"
   ];
   const FIVE = [...FOUR.slice(0, 4), "Yum, {NAME}!", "Rice?", ...FOUR.slice(4)];
 
-  it("AC-18: 꼴을 먼저 가른다(이야기 방식 보고 · talk:observe 보고 · 둘 다 아님)", () => {
+  it("AC-28r: 꼴을 먼저 가른다(이야기 방식 보고 · talk:observe 보고 · 둘 다 아님)", () => {
     const chat = parseTalkReportJson(
       chatJsonOf([chatRun("a", 1, FOUR)]),
       "/c.json",
@@ -989,7 +989,7 @@ describe("이야기 방식 보고(-chat.json, AI 음성 spec 설계 6 · AC-18)"
     ).toBe(false);
   });
 
-  it("AC-18: 이야기 방식 보고는 이름 자리 절만 내고, 넷이면 안 · 다섯이면 넘음으로 센다", () => {
+  it("AC-28r: 이야기 방식 보고는 이름 자리 절만 내고, 넷이면 안 · 다섯이면 넘음으로 센다", () => {
     const files: Record<string, unknown> = {
       "/tmp/c-chat.json": chatJsonOf([
         chatRun("l3-four", 1, FOUR),
@@ -1024,7 +1024,7 @@ describe("이야기 방식 보고(-chat.json, AI 음성 spec 설계 6 · AC-18)"
       "/tmp/o/c-chat-metrics.md",
     ]);
     const md = written.get("/tmp/o/c-chat-metrics.md") ?? "";
-    expect(md).toContain("### 이름 자리 지표 셋(AI 음성 spec 설계 6 · AC-18)");
+    expect(md).toContain("### 이름 자리 지표 셋(AI 음성 spec 설계 6 · AC-28r)");
     expect(md).not.toContain("| 고정 문장");
     expect(md).toContain("| l3-four | 1 | 4/7 | 1 | 0 | 4 | 문턱 안 |");
     expect(md).toContain("| l3-five | 2 | 9/16(56%) | 1 | 0 | 5 | 문턱 넘음 |");
@@ -1048,7 +1048,7 @@ describe("이야기 방식 보고(-chat.json, AI 음성 spec 설계 6 · AC-18)"
     expect(logs[0]).toContain("# 회화 대본 지표(이야기 방식 보고");
   });
 
-  it("AC-18: 기준선의 꼴이 보고와 다르면 섞지 않고 까닭을 알리며 멈춘다(같은 꼴이면 기준선 칸을 채운다)", () => {
+  it("AC-28r: 기준선의 꼴이 보고와 다르면 섞지 않고 까닭을 알리며 멈춘다(같은 꼴이면 기준선 칸을 채운다)", () => {
     const files: Record<string, unknown> = {
       "/tmp/c-chat.json": chatJsonOf([chatRun("l3-four", 1, FOUR)]),
       "/tmp/b-chat.json": chatJsonOf([chatRun("l3-four", 1, FIVE)]),

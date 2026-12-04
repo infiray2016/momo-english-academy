@@ -1,4 +1,4 @@
-// 보내기 전 이름 확인(읽어 주기 AI 음성 plan 묶음 나 · AC-19 의 단위 몫, spec 설계 6 · 13절 C237 · C238 · 고침 4). spec:669 의 표본 문장을
+// 보내기 전 이름 확인(읽어 주기 AI 음성 plan 묶음 나 · AC-28s 의 단위 몫, spec 설계 6 · 13절 C237 · C238 · 고침 4). spec:669 의 표본 문장을
 // 그대로 쓴다. 아는 낱말은 시드(vocab 의 낱말과 활용형 · 회화 허용 낱말)에서 읽는다. 아이 이름 · 친구 이름은 지어낸 것이다.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";

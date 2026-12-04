@@ -1,9 +1,9 @@
-// 이름 문맥 가림 통합 시험(AI 음성 plan 묶음 바-2 · spec 설계 6 '호칭과 같은 글자의 학습 낱말' · AC-20 통합 몫, 13절 C237 · C239 (3)).
+// 이름 문맥 가림 통합 시험(AI 음성 plan 묶음 바-2 · spec 설계 6 '호칭과 같은 글자의 학습 낱말' · AC-28t 통합 몫, 13절 C237 · C239 (3)).
 // 시험용 시드의 회화 1단계 단원 1 수업 1 로 세션을 넣고, 프로필 닉네임을 그 수업의 단원 단어(vocab 낱말)와 같은 글자로 둔 뒤
 // runTalkTurnRequest 를 가짜 Anthropic 으로 부른다. 닉네임은 DB 에 바로 넣는다(첫 실행의 닉네임 받기는 묶음 바-1 몫).
 // 증명: (가) 선생님이 호칭을 부른 차례 · (나) 아이가 이름을 대는 꼴로 호칭을 말한 차례(가짜 응답이 그 낱말을 돌려줘도)는 talk_turns.said_words 와
 // vocab_progress 의 '말했다'를 만들지 않고, (다) 낱말로 쓴 말은 지금처럼 센다. Anthropic 요청 본문에서 (나)의 호칭은 이름 자리다.
-// 이야기 방식 · Claude 주도 방식도 같은 아이 행 가림을 지난다(Claude 주도 방식은 아이가 영어 이름을 말한 차례의 요청 본문까지 본다 — AC-17).
+// 이야기 방식 · Claude 주도 방식도 같은 아이 행 가림을 지난다(Claude 주도 방식은 아이가 영어 이름을 말한 차례의 요청 본문까지 본다 — AC-28q).
 // 이 기기에서는 돌지 않고 CI 가 돌린다(아이 이름은 지어낸 값).
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -235,8 +235,8 @@ async function lastChild(sessionId: string) {
 const turnBodies = () =>
   h.fake.requests.filter((r) => r.bodyText.includes(TURN_MARK));
 
-describe("AC-20 이름 문맥 가림(회화 '말했다')", () => {
-  it("AC-20 (가) 선생님이 호칭을 부른 차례: 선생님 행은 이름 자리 그대로이고, 단원 단어와 같은 호칭은 '말했다' · '말함' 행의 말한 날을 만들지 않는다", async () => {
+describe("AC-28t 이름 문맥 가림(회화 '말했다')", () => {
+  it("AC-28t (가) 선생님이 호칭을 부른 차례: 선생님 행은 이름 자리 그대로이고, 단원 단어와 같은 호칭은 '말했다' · '말함' 행의 말한 날을 만들지 않는다", async () => {
     const { profileId, sessionId } = await appSessionAtFirstQuestion();
     h.fake.push(
       lessonTurnRule({
@@ -253,7 +253,7 @@ describe("AC-20 이름 문맥 가림(회화 '말했다')", () => {
     expect(await saidDaysOfWord(profileId)).toEqual([]);
   });
 
-  it("AC-20 (나) 아이가 이름을 대는 꼴로 호칭을 말한 차례는 가짜 응답이 그 낱말을 돌려줘도 '말했다'가 아니고, Anthropic 요청 본문과 아이 행 글에서 호칭이 이름 자리다", async () => {
+  it("AC-28t (나) 아이가 이름을 대는 꼴로 호칭을 말한 차례는 가짜 응답이 그 낱말을 돌려줘도 '말했다'가 아니고, Anthropic 요청 본문과 아이 행 글에서 호칭이 이름 자리다", async () => {
     for (const heard of [
       `My name is ${nickname}.`,
       `Hi ${nickname}!`,
@@ -278,7 +278,7 @@ describe("AC-20 이름 문맥 가림(회화 '말했다')", () => {
     }
   });
 
-  it("AC-20 (다) 단원 단어를 낱말로 쓴 말은 지금처럼 '말했다'로 세고 '말함' 행에 그 학습일이 남는다(가림이 글을 바꾸지 않음)", async () => {
+  it("AC-28t (다) 단원 단어를 낱말로 쓴 말은 지금처럼 '말했다'로 세고 '말함' 행에 그 학습일이 남는다(가림이 글을 바꾸지 않음)", async () => {
     const { profileId, sessionId } = await appSessionAtFirstQuestion();
     const heard = `I can see the ${word}.`;
     h.fake.push(
@@ -296,8 +296,8 @@ describe("AC-20 이름 문맥 가림(회화 '말했다')", () => {
   });
 });
 
-describe("AC-20 세 방식(기존 · 이야기 · Claude 주도)이 같은 아이 행 가림을 지난다", () => {
-  it("AC-20 이야기 방식에서도 이름을 대는 꼴의 호칭은 아이 행 글 · 보낸 사용자 메시지에서 이름 자리이고, 낱말로 쓴 말은 그대로다", async () => {
+describe("AC-28t 세 방식(기존 · 이야기 · Claude 주도)이 같은 아이 행 가림을 지난다", () => {
+  it("AC-28t 이야기 방식에서도 이름을 대는 꼴의 호칭은 아이 행 글 · 보낸 사용자 메시지에서 이름 자리이고, 낱말로 쓴 말은 그대로다", async () => {
     const profileId = await householdWithWordNickname();
     const [session] = await db
       .insert(sessions)
@@ -363,7 +363,7 @@ describe("AC-20 세 방식(기존 · 이야기 · Claude 주도)이 같은 아�
         .at(-1)?.bodyText,
     ).toContain(`I can see the ${word}.`);
   });
-  it("AC-20 Claude 주도 방식에서도 이름을 대는 꼴의 호칭은 아이 행 글 · 요청 본문에서 이름 자리이고 '말했다'가 아니며, 아이가 말한 영어 이름도 요청 본문에서 이름 자리다(AC-17)", async () => {
+  it("AC-28t Claude 주도 방식에서도 이름을 대는 꼴의 호칭은 아이 행 글 · 요청 본문에서 이름 자리이고 '말했다'가 아니며, 아이가 말한 영어 이름도 요청 본문에서 이름 자리다(AC-28q)", async () => {
     // 기존 방식의 아이 행은 갈림 앞에서 한 번 만들어지므로(lesson-turn) 새 엔진도 같은 가림을 지난다. 설정은 시드 기본값(app)으로 되돌린다
     await setHouseholdSetting(db, "talk.lead_mode", "claude");
     try {
@@ -468,7 +468,7 @@ describe("AC-20 세 방식(기존 · 이야기 · Claude 주도)이 같은 아�
       expect(namedBody).toContain(masked);
       expect(namedBody).not.toContain(`My name is ${nickname}`);
 
-      // 아이가 영어 이름을 말한 차례(닉네임을 넣은 뒤에도 영어 이름은 가려짐 — AC-17, 단위 시험 mask.test 의 통합 몫)
+      // 아이가 영어 이름을 말한 차례(닉네임을 넣은 뒤에도 영어 이름은 가려짐 — AC-28q, 단위 시험 mask.test 의 통합 몫)
       h.fake.push(leadTurnRule({ say: "Cool!" }));
       await say(sessionId, `I'm ${ENGLISH_NAME}.`, leadDeps);
       const englishBody = leadBodies().at(-1)?.bodyText ?? "";

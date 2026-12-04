@@ -114,7 +114,7 @@ export const TALK_SCENE_OPENER_MAX_SENTENCES = 2;
 /** 칸 하나의 이름 자리 {NAME} 수 상한(06:186 '틀 자리 {NAME} 은 칸마다 하나까지' — 시드 꼴 검사 상수). */
 export const TALK_NAME_PER_FIELD_MAX = 1;
 /**
- * 회화 카드에서 이름 자리 {NAME} 을 둘 수 있는 칸(AI 음성 spec 설계 6 '시드 검증 규칙' · AC-18, 경로는 수업 객체 기준): 인사 질문(1~3단계
+ * 회화 카드에서 이름 자리 {NAME} 을 둘 수 있는 칸(AI 음성 spec 설계 6 '시드 검증 규칙' · AC-28r, 경로는 수업 객체 기준): 인사 질문(1~3단계
  * 인사 질문 턴의 칸 전부 · 4단계부터 선생님 첫 말) · 끝인사 · 안전한 끝인사, 그리고 이름을 묻는 필수 질문 · 더 이야기할 거리의 답 틀
  * 칸(TALK_NAME_ANSWER_FIELD). 그 밖의 칸(질문 · 쉬운 질문 · 장면 여는 질문 · 정리 · 안전한 대사 · 칭찬 · 들려줄 말 · 미션 · 역할 바꾸기 …)은
  * 선생님이 되풀이해 부르는 자리가 되므로 막는다. 되풀이 목록(짧은 말 · 맞장구 · 신호 말 · 상황 줄)은 목록 검사(check-talk-lists ·
@@ -1143,7 +1143,7 @@ function checkMissions(
 }
 
 /**
- * 이름 자리 칸 검사(AI 음성 spec 설계 6 '시드 검증 규칙' · AC-18): {NAME} 이 허용 칸(TALK_NAME_FIELDS) 밖에 있거나 칸 하나에
+ * 이름 자리 칸 검사(AI 음성 spec 설계 6 '시드 검증 규칙' · AC-28r): {NAME} 이 허용 칸(TALK_NAME_FIELDS) 밖에 있거나 칸 하나에
  * TALK_NAME_PER_FIELD_MAX 개보다 많으면 칸마다 문제 하나를 낸다. 경로는 수업 객체 기준이다. 장면 여는 질문 칸의 수 상한은 장면 여는 질문
  * 검사도 따로 본다(talk-scene-opener).
  */

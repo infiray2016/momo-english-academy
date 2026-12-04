@@ -298,7 +298,7 @@ describe("AC-N4 가림", () => {
   });
 });
 
-// ── 이름 문맥 가림(AI 음성 spec 설계 6 '호칭과 같은 글자의 학습 낱말' · spec:422-426 · AC-20 단위, 13절 C237 · C239 (3)) ──
+// ── 이름 문맥 가림(AI 음성 spec 설계 6 '호칭과 같은 글자의 학습 낱말' · spec:422-426 · AC-28t 단위, 13절 C237 · C239 (3)) ──
 
 const REPO_ROOT = join(import.meta.dirname, "../..");
 
@@ -319,8 +319,8 @@ const skyMasker = () =>
     contactPatterns: [],
   });
 
-describe("AC-20 이름 문맥 가림", () => {
-  it("AC-20 호칭이 vocab 낱말(sky)인 프로필의 가림 함수는 'My name is Sky' · 'I'm Sky' · 'Call me Sky' · 'Hi Sky' 의 Sky 를 이름 자리로 바꾼다", () => {
+describe("AC-28t 이름 문맥 가림", () => {
+  it("AC-28t 호칭이 vocab 낱말(sky)인 프로필의 가림 함수는 'My name is Sky' · 'I'm Sky' · 'Call me Sky' · 'Hi Sky' 의 Sky 를 이름 자리로 바꾼다", () => {
     const masker = skyMasker();
     const cases: [string, string][] = [
       ["My name is Sky", `My name is ${PLACEHOLDER_NAME}`],
@@ -346,7 +346,7 @@ describe("AC-20 이름 문맥 가림", () => {
     });
   });
 
-  it("AC-20 'I like the sky' · 'The sky is blue' · 단답 'Sky!' 처럼 이름 문맥 밖의 vocab 낱말은 그대로 둔다", () => {
+  it("AC-28t 'I like the sky' · 'The sky is blue' · 단답 'Sky!' 처럼 이름 문맥 밖의 vocab 낱말은 그대로 둔다", () => {
     const masker = skyMasker();
     for (const input of [
       "I like the sky",
@@ -367,7 +367,7 @@ describe("AC-20 이름 문맥 가림", () => {
       });
   });
 
-  it("AC-20 이름 꼴과 낱말 쓰임이 같은 글(닉네임 Happy 의 'I'm happy')은 이름 문맥으로 보아 가리고, 꼴 밖의 'I am very happy' · 'I'm happy today' 는 그대로다", () => {
+  it("AC-28t 이름 꼴과 낱말 쓰임이 같은 글(닉네임 Happy 의 'I'm happy')은 이름 문맥으로 보아 가리고, 꼴 밖의 'I am very happy' · 'I'm happy today' 는 그대로다", () => {
     const masker = createMasker({
       names: { displayName: "가나다", englishName: "Momo", nickname: "Happy" },
       isVocabWord: vocabOf("happy"),
@@ -378,7 +378,7 @@ describe("AC-20 이름 문맥 가림", () => {
     expect(masker("I'm happy today.").text).toBe("I'm happy today.");
   });
 
-  it("AC-20 vocab 낱말이 아닌 이름 변형은 지금처럼 어디서나 가리고, vocab 낱말인 영어 이름 · 조각도 이름 문맥에서 가린다", () => {
+  it("AC-28t vocab 낱말이 아닌 이름 변형은 지금처럼 어디서나 가리고, vocab 낱말인 영어 이름 · 조각도 이름 문맥에서 가린다", () => {
     // 호칭 Sky(vocab) · 영어 이름 Momo(vocab 아님)
     expect(skyMasker()("Momo likes the sky").text).toBe(
       `${PLACEHOLDER_NAME} likes the sky`,
@@ -410,7 +410,7 @@ describe("AC-20 이름 문맥 가림", () => {
     expect(sunny("Hi Sunny!").text).toBe(`Hi ${PLACEHOLDER_NAME}!`);
   });
 
-  it("AC-20 가린 글을 다시 가려도 같다(회화 요청이 저장한 아이 글을 한 번 더 가리는 자리)", () => {
+  it("AC-28t 가린 글을 다시 가려도 같다(회화 요청이 저장한 아이 글을 한 번 더 가리는 자리)", () => {
     const masker = skyMasker();
     for (const input of ["My name is Sky.", "Hi Sky! I like the sky."]) {
       const once = masker(input).text;
@@ -418,7 +418,7 @@ describe("AC-20 이름 문맥 가림", () => {
     }
   });
 
-  it("AC-20 이름 문맥 꼴 목록은 spec:423 의 (나)(다)(라) 그대로다(모듈 상수)", () => {
+  it("AC-28t 이름 문맥 꼴 목록은 spec:423 의 (나)(다)(라) 그대로다(모듈 상수)", () => {
     expect(NAME_CONTEXT_FORMS).toEqual({
       introduce: ["my name is", "my name's", "call me"],
       selfAtEnd: ["i'm", "i am"],
@@ -438,7 +438,7 @@ describe("AC-20 이름 문맥 가림", () => {
   });
 });
 
-describe("AC-20 '말했다'와 앱 채점", () => {
+describe("AC-28t '말했다'와 앱 채점", () => {
   const lexicon = {
     unitWords: ["sky", "see"],
     lemmaOf: (surface: string) =>
@@ -450,7 +450,7 @@ describe("AC-20 '말했다'와 앱 채점", () => {
   const saidOf = (heard: string) =>
     saidWordsOf({ aiWords: ["sky"], heard, hintKind: "none", ...lexicon });
 
-  it("AC-20 '말했다'는 판정 함수를 바꾸지 않고 가린 글로 센다: 이름을 대는 꼴의 Sky 는 AI 가 sky 를 돌려줘도 세지 않고, 'I can see the sky' 는 지금처럼 센다", () => {
+  it("AC-28t '말했다'는 판정 함수를 바꾸지 않고 가린 글로 센다: 이름을 대는 꼴의 Sky 는 AI 가 sky 를 돌려줘도 세지 않고, 'I can see the sky' 는 지금처럼 센다", () => {
     const masker = skyMasker();
     // (나) 이름을 대는 꼴 — 가린 글에 sky 가 없어 세지 않는다(가리기 전 글이면 세어졌다)
     expect(saidOf("My name is Sky.")).toEqual(["sky"]);
@@ -464,7 +464,7 @@ describe("AC-20 '말했다'와 앱 채점", () => {
     }
   });
 
-  it("AC-20 앱이 채점하는 일치율 모듈(따라 말하기 · 말하기 질문 답 · 단계 평가 허용 답 · 세션 시도)과 판정 함수는 가림 함수를 가져오지 않는다(가리기 전 글로 본다)", () => {
+  it("AC-28t 앱이 채점하는 일치율 모듈(따라 말하기 · 말하기 질문 답 · 단계 평가 허용 답 · 세션 시도)과 판정 함수는 가림 함수를 가져오지 않는다(가리기 전 글로 본다)", () => {
     for (const path of [
       "src/core/speech/match-rate.ts",
       "src/core/speaking/judge.ts",
@@ -479,7 +479,7 @@ describe("AC-20 '말했다'와 앱 채점", () => {
       expect(source, path).not.toContain("maskerFor");
     }
   });
-  it("AC-20 가림 함수(maskerFor · createMasker · maskNameAnswer · maskSingleAnswer)를 부르는 자리는 AI 요청 · 회화 아이 행 · 요약 · 한국어 도움뿐이다(채점 함수에 가린 글을 넘기는 새 길이 생기면 이 목록이 바뀐다)", () => {
+  it("AC-28t 가림 함수(maskerFor · createMasker · maskNameAnswer · maskSingleAnswer)를 부르는 자리는 AI 요청 · 회화 아이 행 · 요약 · 한국어 도움뿐이다(채점 함수에 가린 글을 넘기는 새 길이 생기면 이 목록이 바뀐다)", () => {
     const files: string[] = [];
     const walk = (dir: string) => {
       for (const entry of readdirSync(dir, { withFileTypes: true })) {

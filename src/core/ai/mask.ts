@@ -238,7 +238,7 @@ function compileContact({ source, keepsPrefix }: ContactPattern): {
  * 가림 함수. 연락처를 먼저, 이름을 뒤에(긴 변형부터) 바꾼다(이름이 든 전자 우편이 통째로 가려지게). 한글 변형은 글 그대로 찾는다(조사가 붙어도 바꾼다).
  * 연락처는 BUILTIN_CONTACT_PATTERNS 와 넘긴 시드 contact 정규식을 모두 CONTACT_MASK 로.
  * 마지막으로 vocab 낱말인 이름 변형(nameContextWordsOf)을 이름 문맥 꼴(NAME_CONTEXT_FORMS)에서만 바꾼다 — 꼴 밖의 같은 낱말('I like the sky')은
- * 그대로 두어 '말했다'로 센다(AI 음성 spec 설계 6 · AC-20). 이 글은 AI 요청 · 회화 아이 행에만 쓰이고 앱이 채점하는 일치율은 가리기 전 글로 본다(spec:426).
+ * 그대로 두어 '말했다'로 센다(AI 음성 spec 설계 6 · AC-28t). 이 글은 AI 요청 · 회화 아이 행에만 쓰이고 앱이 채점하는 일치율은 가리기 전 글로 본다(spec:426).
  */
 export function createMasker({
   names,

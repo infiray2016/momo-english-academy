@@ -150,7 +150,7 @@ export function isConfigError(error: unknown): boolean {
 /**
  * 프로필 이름 변형(한글 이름 · 영어 이름 · 닉네임) 가운데 vocab 단어인 것을 한 질의로 가른 가림 함수(6.1 끝 문장). 회화 턴 흐름도 같이 쓴다.
  * vocab 단어인 변형은 버리지 않고 '이름 문맥에서만 가릴 낱말'로 넘긴다 — createMasker 가 같은 isVocabWord 로 nameContextWordsOf 를 만들어
- * 이름을 대는 꼴에서만 가린다(AI 음성 spec 설계 6 · AC-20). vocab 단어가 아닌 변형은 지금처럼 어디서나 가린다.
+ * 이름을 대는 꼴에서만 가린다(AI 음성 spec 설계 6 · AC-28t). vocab 단어가 아닌 변형은 지금처럼 어디서나 가린다.
  */
 export async function maskerFor(
   db: Db,

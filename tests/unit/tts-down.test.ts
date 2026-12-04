@@ -1,4 +1,4 @@
-// 'AI 음성 쉬는 중'의 순수 판정(읽어 주기 AI 음성 plan 묶음 나 · AC-10 의 순수 몫, spec 설계 5 · 13절 C229 (5)). 들어가는 조건 셋 · 서로 다른
+// 'AI 음성 쉬는 중'의 순수 판정(읽어 주기 AI 음성 plan 묶음 나 · AC-28j 의 순수 몫, spec 설계 5 · 13절 C229 (5)). 들어가는 조건 셋 · 서로 다른
 // 때로 세기 · 성공이면 처음으로 · 확인 호출 간격과 풀림 · 안전 상한은 다음 학습일. 규칙 값은 시드 기본값(ai.down_*)과 spec 잠정값이다.
 import { describe, expect, it } from "vitest";
 import { learningDayOf } from "@/core/learning-day";
