@@ -45,9 +45,7 @@ describe("인증 값 읽기", () => {
   it("AC-N32 인증 값: GOOGLE_TTS_KEY 가 없거나 비었거나 JSON · 칸이 틀리면 없음이다", () => {
     expect(readTtsCredentials({})).toBeNull();
     expect(readTtsCredentials({ GOOGLE_TTS_KEY: "  " })).toBeNull();
-    expect(
-      readTtsCredentials({ GOOGLE_TTS_KEY: "{not json" }),
-    ).toBeNull();
+    expect(readTtsCredentials({ GOOGLE_TTS_KEY: "{not json" })).toBeNull();
     const parsed = JSON.parse(fake.credentialsJson);
     for (const drop of ["client_email", "private_key", "token_uri"]) {
       const broken = { ...parsed };
