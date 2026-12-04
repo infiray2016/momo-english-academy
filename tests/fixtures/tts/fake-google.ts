@@ -49,7 +49,7 @@ export type FakeGoogle = {
   queueSynth: (...replies: FakeSynthReply[]) => void;
   /** 토큰 답을 차례대로 쌓는다(비면 토큰). */
   queueToken: (...replies: FakeTokenReply[]) => void;
-  /** GOOGLE_TTS_CREDENTIALS 에 넣을 키 파일 내용(실행 때 만든 키). */
+  /** GOOGLE_TTS_KEY 에 넣을 키 파일 내용(실행 때 만든 키). */
   credentialsJson: string;
   /** 키 파일의 개인 키(로그 · 기록에 새지 않는지 볼 때 쓴다). */
   privateKeyPem: string;

@@ -26,7 +26,7 @@ import {
 } from "../fixtures/tts/fake-google";
 
 const fake = createFakeGoogle();
-const env = { GOOGLE_TTS_CREDENTIALS: fake.credentialsJson };
+const env = { GOOGLE_TTS_KEY: fake.credentialsJson };
 const T0 = Date.parse("2026-12-04T10:00:00+09:00");
 const MS = 1000;
 /** 시험 값: 서버가 토큰 · 합성을 기다리는 상한(설정 tts.timeout_ms 자리). */
@@ -42,18 +42,18 @@ beforeEach(() => {
 });
 
 describe("인증 값 읽기", () => {
-  it("AC-N32 인증 값: GOOGLE_TTS_CREDENTIALS 가 없거나 비었거나 JSON · 칸이 틀리면 없음이다", () => {
+  it("AC-N32 인증 값: GOOGLE_TTS_KEY 가 없거나 비었거나 JSON · 칸이 틀리면 없음이다", () => {
     expect(readTtsCredentials({})).toBeNull();
-    expect(readTtsCredentials({ GOOGLE_TTS_CREDENTIALS: "  " })).toBeNull();
+    expect(readTtsCredentials({ GOOGLE_TTS_KEY: "  " })).toBeNull();
     expect(
-      readTtsCredentials({ GOOGLE_TTS_CREDENTIALS: "{not json" }),
+      readTtsCredentials({ GOOGLE_TTS_KEY: "{not json" }),
     ).toBeNull();
     const parsed = JSON.parse(fake.credentialsJson);
     for (const drop of ["client_email", "private_key", "token_uri"]) {
       const broken = { ...parsed };
       delete broken[drop];
       expect(
-        readTtsCredentials({ GOOGLE_TTS_CREDENTIALS: JSON.stringify(broken) }),
+        readTtsCredentials({ GOOGLE_TTS_KEY: JSON.stringify(broken) }),
       ).toBeNull();
     }
   });

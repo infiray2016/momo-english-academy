@@ -105,10 +105,10 @@ describe("번들 검사", () => {
     const names = parseServerEnvNames(
       readFileSync(join(REPO_ROOT, ".env.example"), "utf8"),
     );
-    expect(names).toContain("GOOGLE_TTS_CREDENTIALS");
+    expect(names).toContain("GOOGLE_TTS_KEY");
     expect(names).toContain("GOOGLE_TTS_BASE_URL");
     expect(
-      findLeaks([clean("process.env.GOOGLE_TTS_CREDENTIALS")], {
+      findLeaks([clean("process.env.GOOGLE_TTS_KEY")], {
         names,
         values: [],
       }),
@@ -116,7 +116,7 @@ describe("번들 검사", () => {
       {
         file: ".next/static/chunks/app.js",
         rule: "server-env-name",
-        name: "GOOGLE_TTS_CREDENTIALS",
+        name: "GOOGLE_TTS_KEY",
       },
     ]);
   });

@@ -47,7 +47,7 @@ const TEXT = "What is your favorite color?";
 
 let testDb: TestDatabase;
 const fake = createFakeGoogle();
-const env = { GOOGLE_TTS_CREDENTIALS: fake.credentialsJson };
+const env = { GOOGLE_TTS_KEY: fake.credentialsJson };
 let scheduled: Promise<unknown>[] = [];
 
 const config = () =>

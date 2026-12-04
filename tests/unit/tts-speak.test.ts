@@ -113,7 +113,7 @@ let scheduled: Promise<unknown>[] = [];
 const fakeDb = {} as Db;
 const deps = (
   env: Record<string, string | undefined> = {
-    GOOGLE_TTS_CREDENTIALS: fake.credentialsJson,
+    GOOGLE_TTS_KEY: fake.credentialsJson,
   },
 ) => ({
   db: fakeDb,
@@ -407,8 +407,8 @@ describe("합성 끝점 길", () => {
   it("AC-N33 인증 값 없음: 503 '쉬는 중'으로 답해 수업은 기기 음성으로 가고, Google 호출 0 · 상태 그대로 · 기록은 config 갈래", async () => {
     for (const env of [
       {},
-      { GOOGLE_TTS_CREDENTIALS: "" },
-      { GOOGLE_TTS_CREDENTIALS: "{broken" },
+      { GOOGLE_TTS_KEY: "" },
+      { GOOGLE_TTS_KEY: "{broken" },
     ]) {
       const response = await handleTtsSpeak(req(good()), deps(env));
       expect(response.status).toBe(503);

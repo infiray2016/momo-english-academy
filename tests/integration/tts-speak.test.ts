@@ -49,7 +49,7 @@ const TEXT = `Nice to see you, ${CALL_NAME}! What did you eat today?`;
 
 let testDb: TestDatabase;
 const fake = createFakeGoogle();
-const env = { GOOGLE_TTS_CREDENTIALS: fake.credentialsJson };
+const env = { GOOGLE_TTS_KEY: fake.credentialsJson };
 let scheduled: Promise<unknown>[] = [];
 const logs: string[] = [];
 

@@ -1,13 +1,13 @@
 import "server-only";
 // Google 인증 값 읽기 · 접근 토큰(읽어 주기 AI 음성 spec 설계 9 · plan 정한 것 6 · '서버 인증 값', 13절 C224 보완 · C228 · C255).
-// 인증 값은 서버 환경 변수 GOOGLE_TTS_CREDENTIALS(서비스 계정 JSON 키 파일 내용 그대로) 하나에서만 읽는다. 새 꾸러미 없이 개인 키로
+// 인증 값은 서버 환경 변수 GOOGLE_TTS_KEY(서비스 계정 JSON 키 파일 내용 그대로) 하나에서만 읽는다. 새 꾸러미 없이 개인 키로
 // JWT(RS256, node:crypto)를 서명해 접근 토큰을 받고, 인스턴스 메모리에 수명 동안 둔다.
 // 인증 값 · 토큰 · 서명 글은 답 · 기록 · 함수 로그 · 오류 글 어디에도 내지 않는다(오류는 갈래 이름만, AC-28k · AC-N32).
 import { createHash, createSign } from "node:crypto";
 import { z } from "zod";
 
 /** 인증 값 환경 변수 이름(plan '서버 인증 값'). */
-export const GOOGLE_TTS_CREDENTIALS_ENV = "GOOGLE_TTS_CREDENTIALS";
+export const GOOGLE_TTS_KEY_ENV = "GOOGLE_TTS_KEY";
 /** 가짜 Google 주소 환경 변수 이름(통합 · e2e). VERCEL_ENV 가 없을 때만 읽는다. */
 export const GOOGLE_TTS_BASE_URL_ENV = "GOOGLE_TTS_BASE_URL";
 
@@ -39,7 +39,7 @@ const ServiceAccountSchema = z.object({
  * 까닭은 돌려주지 않는다(값 조각이 오류 글에 섞이지 않게).
  */
 export function readTtsCredentials(env: TtsEnv): TtsCredentials | null {
-  const raw = env[GOOGLE_TTS_CREDENTIALS_ENV]?.trim();
+  const raw = env[GOOGLE_TTS_KEY_ENV]?.trim();
   if (!raw) return null;
   let json: unknown;
   try {

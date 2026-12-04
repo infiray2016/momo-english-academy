@@ -26,7 +26,7 @@ export const SERVER_ONLY_MARKER =
   "This module cannot be imported from a Client Component module";
 
 const ANTHROPIC_KEY = /sk-ant-[A-Za-z0-9_-]{16,}/;
-/** 개인 키 머리글(PEM — Google 서비스 계정 키 GOOGLE_TTS_CREDENTIALS 의 private_key, 읽어 주기 AI 음성 plan '서버 인증 값'). */
+/** 개인 키 머리글(PEM — Google 서비스 계정 키 GOOGLE_TTS_KEY 의 private_key, 읽어 주기 AI 음성 plan '서버 인증 값'). */
 const PRIVATE_KEY_HEADER =
   /-----BEGIN (?:RSA |EC |ENCRYPTED )?PRIVATE KEY-----/;
 const DB_URL_WITH_CREDENTIALS = /postgres(?:ql)?:\/\/[^\s:@/'"`]+:[^\s@/'"`]+@/;

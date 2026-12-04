@@ -43,7 +43,7 @@ const PROBE_INTERVAL = TEST_SETTINGS["ai.probe_interval_minutes"].value;
 
 let testDb: TestDatabase;
 const fake = createFakeGoogle();
-const env = { GOOGLE_TTS_CREDENTIALS: fake.credentialsJson };
+const env = { GOOGLE_TTS_KEY: fake.credentialsJson };
 const probe = (over: Record<string, unknown> = {}) =>
   probeTtsIfDue({
     db: testDb.db,
