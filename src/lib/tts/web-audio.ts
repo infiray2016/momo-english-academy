@@ -135,10 +135,15 @@ export function createTtsAudioOutput(
     let endTimer: number | undefined;
     let cancelFrame: (() => void) | undefined;
     /**
-     * 시작한 소스의 시계가 실제로 나아갔으면 그 소리 길이(초), 아니면 없음. 소스를 시작한 뒤에만 채운다. 화면 틀 처리기와 시작 상한 처리기가
-     * 같은 판정을 쓴다(검토 rev-ra I-1: 화면 틀이 끝내 오지 않아도 이미 나고 있는 소리를 끊지 않는다).
+     * 시작한 소스의 시계가 실제로 나아갔고 소리 출력이 돌면 그 소리 길이(초), 아니면 없음. 소스를 시작한 뒤에만 채운다. 화면 틀 처리기가 쓴다.
+     * 시작 상한 처리기는 아래 advancedFor 로 시계만 본다(검토 rev-ra I-1: 화면 틀이 끝내 오지 않아도 이미 나고 있는 소리를 끊지 않는다).
      */
     let soundingFor: () => number | undefined = () => undefined;
+    /**
+     * 시작 상한 처리기의 판정: 시계가 나아갔으면 그 소리 길이(초). 소리 출력 상태는 보지 않는다(시계는 돌 때만 나아가므로 나아갔다는 것이 곧 소리가
+     * 났다는 것이다 — 화면 틀이 멈춘 동안 소리가 나다가 출력이 멈춰도 이미 난 소리를 끊고 다시 읽지 않는다, 라 재검토 N-1).
+     */
+    let advancedFor: () => number | undefined = () => undefined;
     preparingCount += 1;
 
     const finish = (why: TtsPlayResult) => {
@@ -179,7 +184,7 @@ export function createTtsAudioOutput(
     startTimer = window.setTimeout(() => {
       startTimer = undefined;
       if (started) return;
-      const duration = soundingFor();
+      const duration = advancedFor();
       if (duration === undefined) finish("start");
       else begin(duration);
     }, options.startTimeoutMs);
@@ -227,6 +232,8 @@ export function createTtsAudioOutput(
           ctx.state === RUNNING && ctx.currentTime > origin
             ? buffer.duration
             : undefined;
+        advancedFor = () =>
+          ctx.currentTime > origin ? buffer.duration : undefined;
         const check = () => {
           cancelFrame = undefined;
           if (done || started) return;

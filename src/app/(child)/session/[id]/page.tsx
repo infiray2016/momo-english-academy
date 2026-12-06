@@ -39,9 +39,12 @@ export default async function SessionPage(props: PageProps<"/session/[id]">) {
   if (!profile) redirect("/first-run");
   const area = await readTalkSessionArea({ sessionId: id });
   if (area?.area === "talk") {
-    const talk = area.open ? await talkViewOf(id) : undefined;
+    // 회화 자료와 AI 음성 자료를 나란히 읽는다(off 에서도 DB 왕복이 늘지 않게 — 검토 rev-ma M-7)
+    const [talk, tts] = await Promise.all([
+      area.open ? talkViewOf(id) : Promise.resolve(undefined),
+      talkTtsOf(profile.englishName),
+    ]);
     if (!talk) go(sessionDestinationOf(id, { area: "talk", completed: false }));
-    const tts = await talkTtsOf(profile.englishName);
     return (
       <TeacherLayerHost
         key={id}

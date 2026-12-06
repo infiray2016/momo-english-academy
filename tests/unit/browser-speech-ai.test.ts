@@ -322,6 +322,35 @@ describe("고침 1: 시작 상한 때 시계를 직접 본다(검토 rev-ra I-1)
     expect(fakeAudio().stops).toBeLessThanOrEqual(1);
   });
 
+  it("AC-28g 화면 틀이 멈춘 동안 소리가 나다가 시작 상한 앞에 소리 출력이 멈춰도(suspended) 시계가 나아갔으면 시작으로 보고 끊어 다시 읽지 않는다(라 재검토 N-1)", async () => {
+    const duration = ttsClient.startTimeoutMs * 3;
+    installDevice({ audio: { durationMs: duration } });
+    // 소리 출력의 상태만 바꿔 보이는 대역(운영체제의 소리 장치 바뀜 꼴 — 시계는 이미 나아갔다)
+    const inner = (globalThis as unknown as { AudioContext: new () => object })
+      .AudioContext;
+    const output = { suspended: false };
+    (globalThis as unknown as { AudioContext: unknown }).AudioContext =
+      function SuspendableAudioContext() {
+        const ctx = new inner();
+        return new Proxy(ctx, {
+          get(target, key) {
+            if (key === "state" && output.suspended) return "suspended";
+            const value = Reflect.get(target, key, target);
+            return typeof value === "function" ? value.bind(target) : value;
+          },
+        });
+      };
+    const { doc } = await readyDocument("never");
+    const { port } = openPort(doc);
+    const run = speakArmed(port, doc);
+    await vi.advanceTimersByTimeAsync(ttsClient.startTimeoutMs / 2);
+    output.suspended = true;
+    await vi.advanceTimersByTimeAsync(ttsClient.startTimeoutMs);
+    expect(run.paths).toEqual([{ path: "ai" }]);
+    expect(fakeSpeech().spoken).toEqual([]);
+    expect(fakeAudio().stops).toBe(0);
+  });
+
   it("AC-28g 화면 틀이 오지 않고 시계도 나아가지 않으면 지금처럼 시작 상한에 대신 음성이다", async () => {
     installDevice({ audio: { clock: "stuck" } });
     const { doc } = await readyDocument("never");

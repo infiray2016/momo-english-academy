@@ -5,16 +5,28 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  TTS_CUT_START,
+  type TtsCutState,
+  ttsCutInAllowedOf,
+  ttsCutStepOf,
   ttsFetchPressHitchOf,
   ttsItemMarkOf,
   ttsKindOfWhat,
   ttsMarkOf,
+  ttsOpeningNotesOf,
   ttsPrefetchIndicesOf,
   ttsRequiredListOf,
   ttsSoundWaitOnFirstLine,
   ttsThinkingOf,
   ttsWaitCutInOf,
 } from "@/core/conversation/tts-turn";
+import {
+  NAME_GUARD_MEMO_START,
+  nameGuardHit,
+  nameGuardLexiconOf,
+  noteChildText,
+  noteTeacherText,
+} from "@/core/tts/name-guard";
 import { TTS_SETTING_KEYS } from "@/core/tts/settings";
 import { ttsLineFor } from "@/lib/tts/gate";
 import {
@@ -128,6 +140,7 @@ describe("가져오는 중 누름(plan 정한 것 11)", () => {
     expect(
       ttsFetchPressHitchOf({
         outcome: fetching,
+        pressed: true,
         soundStarted: false,
         turnHasSound: true,
       }),
@@ -138,6 +151,7 @@ describe("가져오는 중 누름(plan 정한 것 11)", () => {
     expect(
       ttsFetchPressHitchOf({
         outcome: fetching,
+        pressed: true,
         soundStarted: true,
         turnHasSound: true,
       }),
@@ -145,6 +159,7 @@ describe("가져오는 중 누름(plan 정한 것 11)", () => {
     expect(
       ttsFetchPressHitchOf({
         outcome: fetching,
+        pressed: true,
         soundStarted: false,
         turnHasSound: false,
       }),
@@ -152,6 +167,7 @@ describe("가져오는 중 누름(plan 정한 것 11)", () => {
     expect(
       ttsFetchPressHitchOf({
         outcome: { kind: "cancelled" },
+        pressed: true,
         soundStarted: false,
         turnHasSound: true,
       }),
@@ -330,5 +346,182 @@ describe("그때 만든 한국어 글은 합성에 보내지 않는다(13절 C25
         expect(korean.test(args), `${file}: ${args.slice(0, 80)}`).toBe(false);
       }
     }
+  });
+});
+
+describe("다시 그린 틀의 이름 확인 재료(묶음 마 고침 1 — 검토 rev-ma I-1, 13절 C237)", () => {
+  const lexicon = nameGuardLexiconOf(
+    "my friend is a nice name hi i went to the lake today".split(" "),
+  );
+  const people = {
+    callName: "Momo",
+    englishName: "Momo",
+    names: ["Mina", "Rio", "Tori"],
+  };
+  const view = {
+    englishName: "Momo",
+    log: [
+      { speaker: "teacher" as const, lines: [{ en: "Hi {NAME}!" }] },
+      { speaker: "child" as const, text: "I went to the lake" },
+      { speaker: "child" as const, text: null },
+    ],
+    current: { lines: [{ en: "Who is your friend?" }] },
+    retryTurn: { mode: "speech" as const, text: "My friend is Jimin" },
+  };
+  /** 재료로 이름 확인을 한다(문서 단위 객체의 noteTeacher · noteChild · nameHit 와 같은 순수 함수 차례). */
+  const hitWith = (
+    notes: { teacher: string[]; child: string[] },
+    text: string,
+  ) => {
+    let memo = NAME_GUARD_MEMO_START;
+    for (const t of notes.teacher) memo = noteTeacherText(memo, t, lexicon);
+    for (const c of notes.child) memo = noteChildText(memo, c, lexicon);
+    return nameGuardHit(text, { memo, lexicon, people });
+  };
+
+  it("AC-28s 끊긴 아이 행(retryTurn 의 말 입력 글)이 아이 재료에 들고, 선생님 문장은 이름 자리를 채운 글로 든다", () => {
+    const notes = ttsOpeningNotesOf(view);
+    expect(notes.child).toEqual(["I went to the lake", "My friend is Jimin"]);
+    expect(notes.teacher).toEqual(["Hi Momo!", "Who is your friend?"]);
+  });
+
+  it("AC-28s 그 재료로 끊긴 행에서 아이가 말한 친구 이름이 첫머리에 온 선생님 문장이 걸린다(retryTurn 이 빠지면 걸리지 않던 길)", () => {
+    const notes = ttsOpeningNotesOf(view);
+    expect(hitWith(notes, "Jimin is a nice name!")).toBe(true);
+    const without = ttsOpeningNotesOf({ ...view, retryTurn: null });
+    expect(hitWith(without, "Jimin is a nice name!")).toBe(false);
+  });
+
+  it("AC-28s '잘 모르겠어요' · 글 없는 끊긴 행은 재료가 아니다", () => {
+    expect(
+      ttsOpeningNotesOf({
+        ...view,
+        retryTurn: { mode: "dont_know", text: null },
+      }).child,
+    ).toEqual(["I went to the lake"]);
+    expect(
+      ttsOpeningNotesOf({ ...view, retryTurn: { mode: "speech", text: null } })
+        .child,
+    ).toEqual(["I went to the lake"]);
+  });
+});
+
+describe("맞장구 끼우기 · 붙잡기 · 버리기의 차례(묶음 마 고침 1 — 검토 rev-ma I-3 · M-1 · M-3, spec:656 (다)(라)(마))", () => {
+  /** 읽기 줄이 하는 차례대로 사건을 넣고, 알린 결과 · 건너뜀 · 끊음을 모은다. */
+  function play(
+    events: Parameters<typeof ttsCutStepOf>[1][],
+    start: TtsCutState | null = TTS_CUT_START,
+  ) {
+    let state = start;
+    const log: string[] = [];
+    for (const event of events) {
+      const step = ttsCutStepOf(state, event);
+      state = step.state;
+      if (event.type === "spoken" && step.report)
+        log.push(`report:${event.role}`);
+      if (step.skip)
+        log.push(`skip:${event.type === "before" ? event.role : ""}`);
+      if (step.cancelSpeaking) log.push("cancel");
+    }
+    return { state, log };
+  }
+  const fetchCut = { kind: "cancelled", fetching: true as const };
+  const ended = { kind: "ended" };
+
+  it("AC-28e (다) 끼운 뒤 끊긴 첫 문장의 기다림은 알리지 않고, 맞장구 → 첫 문장 차례로 읽혀 둘 다 알린다(끼움은 첫 문장 결과로 끝남)", () => {
+    const { state, log } = play([
+      { type: "spoken", role: "head", outcome: fetchCut },
+      { type: "before", role: "wait" },
+      { type: "spoken", role: "wait", outcome: ended },
+      { type: "before", role: "head" },
+      { type: "head-ready", current: "head", fetching: true },
+      { type: "spoken", role: "head", outcome: ended },
+    ]);
+    expect(log).toEqual(["report:wait", "report:head"]);
+    expect(state).toBeNull();
+  });
+
+  it("AC-28e (라) 맞장구가 소리를 기다리는 동안 첫 문장 소리가 먼저 준비되면 맞장구 읽기를 끊고 알리지 않는다(소리가 나지 않음)", () => {
+    const { state, log } = play([
+      { type: "spoken", role: "head", outcome: fetchCut },
+      { type: "before", role: "wait" },
+      { type: "head-ready", current: "wait", fetching: true },
+      { type: "spoken", role: "wait", outcome: fetchCut },
+      { type: "before", role: "head" },
+      { type: "spoken", role: "head", outcome: ended },
+    ]);
+    expect(log).toEqual(["cancel", "report:head"]);
+    expect(state).toBeNull();
+  });
+
+  it("AC-28e (라) 첫 문장 소리가 맞장구 차례 전에 준비되면 맞장구는 읽지 않고 건너뛴다", () => {
+    const { log } = play([
+      { type: "head-ready", current: "head", fetching: false },
+      { type: "spoken", role: "head", outcome: fetchCut },
+      { type: "before", role: "wait" },
+      { type: "before", role: "head" },
+      { type: "spoken", role: "head", outcome: ended },
+    ]);
+    expect(log).toEqual(["skip:wait", "report:head"]);
+  });
+
+  it("AC-28e 반대 사례: 맞장구가 이미 소리를 내는 중이면(가져오는 중 아님) 첫 문장이 준비돼도 맞장구를 끊지 않는다 · 끼우지 않은 줄은 늘 알린다", () => {
+    expect(
+      play([
+        { type: "spoken", role: "head", outcome: fetchCut },
+        { type: "head-ready", current: "wait", fetching: false },
+        { type: "spoken", role: "wait", outcome: ended },
+      ]).log,
+    ).toEqual(["report:wait"]);
+    expect(
+      play([{ type: "spoken", role: "other", outcome: fetchCut }], null).log,
+    ).toEqual(["report:other"]);
+  });
+
+  it("AC-28e (마) 줄을 비우면(가져오는 중 말하기 누름) 끼움을 버리고, 그 차례 첫 소리 전 · 소리 줄이 있으면 소리 줄의 들려주지 못함으로 적는다", () => {
+    expect(play([{ type: "end" }]).state).toBeNull();
+    expect(
+      ttsFetchPressHitchOf({
+        outcome: fetchCut,
+        pressed: true,
+        soundStarted: false,
+        turnHasSound: true,
+      }),
+    ).toEqual({ w: "sound", h: "not_played" });
+  });
+
+  it("AC-28n 반대 사례: 말하기 누름이 아닌 새 읽기(말풍선 다시 듣기 · 쪽 숨김 · 힌트 듣기)로 끊긴 것과 소리가 난 뒤 누름은 적지 않는다(켬 · 끔이 같은 기록)", () => {
+    expect(
+      ttsFetchPressHitchOf({
+        outcome: fetchCut,
+        pressed: false,
+        soundStarted: false,
+        turnHasSound: true,
+      }),
+    ).toBeUndefined();
+    expect(
+      ttsFetchPressHitchOf({
+        outcome: fetchCut,
+        pressed: true,
+        soundStarted: true,
+        turnHasSound: true,
+      }),
+    ).toBeUndefined();
+  });
+
+  it("AC-28e 끼울 때: 줄 머리가 소리를 기다리는 선생님 문장일 때만(맞장구 앞에 맞장구를 끼우지 않음 · 이미 끼움 · 가져오는 중 아님 · 끔은 아님)", () => {
+    const base = {
+      ttsOn: true,
+      head: { w: "tori" as const },
+      running: true,
+      cutting: false,
+      fetching: true,
+    };
+    expect(ttsCutInAllowedOf(base)).toBe(true);
+    expect(ttsCutInAllowedOf({ ...base, head: { w: "wait" } })).toBe(false);
+    expect(ttsCutInAllowedOf({ ...base, cutting: true })).toBe(false);
+    expect(ttsCutInAllowedOf({ ...base, fetching: false })).toBe(false);
+    expect(ttsCutInAllowedOf({ ...base, ttsOn: false })).toBe(false);
+    expect(ttsCutInAllowedOf({ ...base, head: undefined })).toBe(false);
   });
 });

@@ -103,6 +103,7 @@ import {
 } from "@/core/conversation/log";
 import {
   ttsFetchPressHitchOf,
+  ttsOpeningNotesOf,
   ttsRequiredListOf,
   ttsSoundWaitOnFirstLine,
   ttsThinkingOf,
@@ -1289,27 +1290,6 @@ export function TalkLessonFrame({
   );
 }
 
-/**
- * 이 판을 열 때 이미 온 글(이름 확인 재료 — 문서 단위 객체가 수업마다 재료를 비우므로 다시 그린 틀이 다시 넣는다). 선생님 문장은 이름 자리를
- * 채운 글(읽기 글과 같게), 아이 인식 글은 행마다 하나씩.
- */
-function ttsOpeningNotesOf(view: TalkLessonView): {
-  teacher: string[];
-  child: string[];
-} {
-  const teacher: string[] = [];
-  const child: string[] = [];
-  for (const row of view.log) {
-    if (row.speaker === "teacher")
-      for (const line of row.lines)
-        teacher.push(fillName(line.en, view.englishName));
-    else if (row.text) child.push(row.text);
-  }
-  for (const line of view.current?.lines ?? [])
-    teacher.push(fillName(line.en, view.englishName));
-  return { teacher, child };
-}
-
 /** 이 수업에서 AI 음성을 쓸 자료인가(켬 · 쉬는 중 아님 — 기기 판정은 음성 접점을 만들 때 ttsDocumentFor 가 한다). */
 function ttsUsable(tts: TalkTtsView | null): TalkTtsView | null {
   return tts?.on === true && !tts.resting ? tts : null;
@@ -1668,6 +1648,11 @@ function TalkLessonFrameBody({
   /** 이 차례에 소리가 한 번이라도 났는가(첫 소리 기다림 · 가져오는 중 누름 판정). 턴을 보낼 때 비운다. */
   const soundStartedTurn = useRef(false);
   /**
+   * 말하기 누름(듣기 시작)으로 읽기 줄을 끊었다(틀이 듣기를 열기 직전에 세운다 — 가져오는 중 누름 기록은 이 표지가 있을 때만, 검토 rev-ma M-1).
+   * 그 끊긴 읽기의 결과를 받거나 턴을 보내면 내린다.
+   */
+  const listenCut = useRef(false);
+  /**
    * 읽기 · 미리 받기 줄의 열쇠 재료(감싸개와 같은 값 — 틀의 선생님 키 · tts.rate_factor · speech.lang). 이 틀 동안 바뀌지 않는다(선생님이 바뀌거나
    * 판이 바뀌면 틀을 새로 그린다).
    */
@@ -1738,11 +1723,13 @@ function TalkLessonFrameBody({
         outcome.kind === "cancelled" && outcome.fetching === true;
       const press = ttsFetchPressHitchOf({
         outcome,
+        pressed: listenCut.current,
         soundStarted: soundStartedTurn.current,
         turnHasSound: lessonSoundsOf(bubble).length > 0,
       });
       if (press) hitchLog.record(press);
       if (fetchCut) {
+        listenCut.current = false;
         if (item.ko !== undefined) koSpoken(item, outcome);
         return;
       }
@@ -2063,13 +2050,6 @@ function TalkLessonFrameBody({
     };
   }, [listenLog]);
   useEffect(() => discardLayer?.subscribe(setDiscardView), [discardLayer]);
-  // 이름 확인 재료(AI 음성): 정리의 되짚을 말 · 끝인사가 화면에 오면 넣는다. 켜지 않은 기기는 문서 단위 객체가 없어 아무것도 하지 않는다
-  useEffect(() => {
-    if (!ttsDoc || !wrap) return;
-    for (const line of wrap.lines)
-      ttsDoc.noteTeacher(fillName(line.en, view.englishName));
-    ttsDoc.noteTeacher(fillName(wrap.farewell.en, view.englishName));
-  }, [ttsDoc, wrap, view.englishName]);
   turnNow.current = turnKey;
   followScene.current = stage === "wrap" || phase === "prep";
   // 소리 끝(접점 표 '소리 끝'): 아이 차례로 넘긴 뒤 · 아이 차례와 정리에서 다시 읽은 뒤 읽기 줄이 빈 때 알린다(talkSoundEndDue)
@@ -2143,6 +2123,8 @@ function TalkLessonFrameBody({
         retry.mode === "dont_know"
           ? { mode: "dont_know", ...(retry.nospeech ? { nospeech: true } : {}) }
           : { mode: "speech", text: retry.text ?? "" };
+      // 이름 확인 재료(AI 음성): 끊긴 아이 말을 다시 보내기 전에 넣는다(다시 그린 틀의 재료에도 들어 있다 — 두 겹, 묶음 마 고침 1 I-1)
+      if (input.mode === "speech" && input.text) ttsDoc?.noteChild(input.text);
       pushBubbleToLog();
       // 끊긴 아이 말도 기록에 둔다(화면 자료 log 는 살아 있는 행만이라 그 행이 없다 — 검토 M-1)
       setLog((l) =>
@@ -2469,7 +2451,7 @@ function TalkLessonFrameBody({
       return;
     }
     leaveDiscard(discardRef.current, { close: true });
-    setWrap(out.wrap);
+    showWrap(out.wrap);
     setClosingMode("first");
     setStage("closing");
   }
@@ -2506,6 +2488,19 @@ function TalkLessonFrameBody({
       setBlocked("silent");
     }
     return step.verdict;
+  }
+
+  /**
+   * 정리 자료를 화면에 둔다. AI 음성이면 그 전에 되짚을 말 · 끝인사를 이름 확인 재료로 넣는다(정리 화면의 미리 받기는 자식 효과라 틀의 효과보다
+   * 먼저 돈다 — 재료를 먼저 넣으려고 자료를 두는 자리에서 한다, 검토 rev-ma M-5). 켜지 않은 기기는 문서 단위 객체가 없다.
+   */
+  function showWrap(next: WrapView) {
+    if (ttsDoc) {
+      for (const line of next.lines)
+        ttsDoc.noteTeacher(fillName(line.en, view.englishName));
+      ttsDoc.noteTeacher(fillName(next.farewell.en, view.englishName));
+    }
+    setWrap(next);
   }
 
   function showClosed(farewell: { en: string; ko?: string }) {
@@ -2616,6 +2611,7 @@ function TalkLessonFrameBody({
     let sentAt = performance.now();
     // 새 차례: 첫 소리 기다림과 이 차례의 소리 셈을 비운다(켜지 않은 기기는 늘 없음)
     soundStartedTurn.current = false;
+    listenCut.current = false;
     setSoundWaitSince(null);
     /** 받은 선생님 줄 수(조용함 요청의 실패 갈래 — chatQuietFailOf). */
     let lines = 0;
@@ -2715,6 +2711,8 @@ function TalkLessonFrameBody({
         pendingSend.current = null;
         retryAction.current = null;
         setWaitingSince(null);
+        // AI 음성: 그 차례에 읽을 줄이 하나도 없으면(되묻는 차례에 둔 소리 줄만 · 빈 줄) 첫 소리 기다림을 끈다(검토 rev-ma M-2)
+        if (!queue.isSpeaking()) setSoundWaitSince(null);
         counters.current = speakingCounters(
           counters.current,
           { type: "next-activity" },
@@ -2773,7 +2771,7 @@ function TalkLessonFrameBody({
             .catch(() => undefined)
             .then((out) => {
               if (out?.ok) {
-                setWrap(out.wrap);
+                showWrap(out.wrap);
                 setStage("wrap");
                 return;
               }
@@ -3114,7 +3112,7 @@ function TalkLessonFrameBody({
     );
     if (firstCard && out?.ok && out.closed && out.wrap) {
       setBusy(false);
-      setWrap(out.wrap);
+      showWrap(out.wrap);
       setClosingMode("first");
       setStage("closing");
       return;
@@ -3156,7 +3154,7 @@ function TalkLessonFrameBody({
     retryAction.current = null;
     // 지금 말풍선(마지막 선생님 말)도 정리의 대화 기록 칸에 남긴다(묶음 11 재검토 N-4 (라))
     pushBubbleToLog();
-    setWrap(out.wrap);
+    showWrap(out.wrap);
     setStage("wrap");
   }
 
@@ -3753,6 +3751,8 @@ function TalkLessonFrameBody({
                   onSpeech={onSpeech}
                   onHintListen={() => queue.cancel()}
                   onListenStart={() => {
+                    // AI 음성: 듣기를 열려고 끊는다는 표지(가져오는 중 누름 기록 — 켜지 않은 기기는 읽히지 않는 값)
+                    listenCut.current = ttsDoc !== undefined;
                     queue.cancel();
                     setNudge(false);
                   }}

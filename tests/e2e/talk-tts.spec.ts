@@ -38,8 +38,25 @@ const LEAD_MODE_KEY = "talk.lead_mode";
 const TURN_PATH = "/api/talk/turn";
 /** 이야기 방식 대화 호출을 가르는 글(talk-chat.spec CHAT_MARK 와 같은 글). */
 const CHAT_MARK = "Output JSON only, with the fields in this order.";
-/** 첫 문장 소리를 늦출 때의 늦춤(ms, 시험 값 — tts.fetch_timeout_ms 2500 안이라 AI 음성으로 읽힌다, 점 셋이 보일 틈). */
-const FIRST_SOUND_DELAY_MS = 1500;
+/**
+ * 점 셋 시험: 첫 문장 소리의 늦춤(ms, 시험 값)은 ui.wait_hint_seconds 둘째 값(시험 설정 5초)을 넘긴다 — 글이 온 뒤에는 그 시간이 지나도
+ * '생각하고 있어요' 줄이 뜨지 않음을 본다(spec:656 (나), 검토 rev-ma M-6). 그동안 대신 음성 · 맞장구가 끼지 않게 tts.fetch_timeout_ms 와
+ * talk.wait_line_seconds 를 시험 동안만 늘린다.
+ */
+const LATE_SOUND_DELAY_MS = 6500;
+const LATE_FETCH_TIMEOUT_MS = 15_000;
+const LATE_WAIT_LINE_SECONDS = 60;
+/** '생각하고 있어요' 줄이 뜰 때(ui.wait_hint_seconds 둘째 값 5초)보다 넉넉히 뒤(ms, 시험 값). */
+const PAST_WAIT_HINT_MS = 5500;
+/**
+ * 맞장구 끼우기 시험: 첫 문장 소리를 talk.wait_line_seconds(시험 설정 3초)보다 늦게, 늘린 기다림 상한 안에 답한다(ms, 시험 값 — spec:656 (다)).
+ */
+const CUT_SOUND_DELAY_MS = 5000;
+const CUT_FETCH_TIMEOUT_MS = 9000;
+/** 인사 듣기 시험: 인사 소리의 늦춤(ms, 시험 값 — tts.fetch_timeout_ms 2500 안, 눌린 표시가 보일 틈). */
+const GREET_DELAY_MS = 1500;
+const FETCH_TIMEOUT_KEY = "tts.fetch_timeout_ms";
+const WAIT_LINE_KEY = "talk.wait_line_seconds";
 
 /** 화면에 보이는 문장(문장 하나씩 단언 — talk-chat.spec SHOWN 과 같은 꼴). */
 const SHOWN = {
@@ -215,24 +232,78 @@ test.describe("회화 AI 음성 — 켬(iOS 밖 기기, 이야기 방식)", () =
     test.setTimeout(LONG);
     const sessionId = await chatLessonSession();
     const page = await speechPage(context, talkScript([saidRun("Yes")]));
-    // 수업 첫 문장의 소리만 늦게 답한다(가져오는 중 — 기다림 상한 안)
+    // 수업 첫 문장의 소리만 늦게 답한다(가져오는 중 — 늘린 기다림 상한 안)
     const answer = (r: TtsRequestSeen): TtsAnswer =>
       r.text === SHOWN.opening[0]
-        ? { kind: "audio", delayMs: FIRST_SOUND_DELAY_MS }
+        ? { kind: "audio", delayMs: LATE_SOUND_DELAY_MS }
         : { kind: "audio" };
     await installTts(page, { answer });
     await pushFakeAi([chatReply(SHOWN.opening.join(" "))]);
-    await withHouseholdSetting(TTS_MODE_KEY, "non_ios", async () => {
-      await openChatLesson(page, sessionId);
-      await expect(bubble(page)).toContainText(SHOWN.opening[0], {
-        timeout: STREAM_END_MS,
-      });
-      const dots = bubble(page).locator("[data-tori-sound-wait]");
-      await expect(dots).toBeVisible();
-      await expect(page.locator("[data-wait-line]")).toHaveCount(0);
-      await expect(dots).toHaveCount(0, { timeout: STREAM_END_MS });
-      await untilChildTurn(page);
-    });
+    await withHouseholdSetting(TTS_MODE_KEY, "non_ios", () =>
+      withHouseholdSetting(FETCH_TIMEOUT_KEY, LATE_FETCH_TIMEOUT_MS, () =>
+        withHouseholdSetting(
+          WAIT_LINE_KEY,
+          LATE_WAIT_LINE_SECONDS,
+          async () => {
+            await openChatLesson(page, sessionId);
+            await expect(bubble(page)).toContainText(SHOWN.opening[0], {
+              timeout: STREAM_END_MS,
+            });
+            const dots = bubble(page).locator("[data-tori-sound-wait]");
+            await expect(dots).toBeVisible();
+            // ui.wait_hint_seconds 둘째 값이 지나도 글이 온 뒤에는 '생각하고 있어요' 줄이 없고 점 셋만 남는다
+            await page.waitForTimeout(PAST_WAIT_HINT_MS);
+            await expect(dots).toBeVisible();
+            await expect(page.locator("[data-wait-line]")).toHaveCount(0);
+            await expect(dots).toHaveCount(0, { timeout: STREAM_END_MS });
+            await untilChildTurn(page);
+          },
+        ),
+      ),
+    );
+  });
+
+  test("AC-28e (다) 첫 문장 소리가 talk.wait_line_seconds 뒤에도 가져오는 중이면 맞장구가 앞에 끼어 새 요청 없이(필수 목록으로 받은 소리) AI 음성으로 나고, 그 뒤 첫 문장이 AI 음성으로 읽힌다", async ({
+    context,
+  }) => {
+    test.setTimeout(LONG);
+    const sessionId = await chatLessonSession();
+    const page = await speechPage(context, talkScript([saidRun("Yes")]));
+    const answer = (r: TtsRequestSeen): TtsAnswer =>
+      r.text === SHOWN.opening[0]
+        ? { kind: "audio", delayMs: CUT_SOUND_DELAY_MS }
+        : { kind: "audio" };
+    const seen = await installTts(page, { answer });
+    await pushFakeAi([chatReply(SHOWN.opening.join(" "))]);
+    await withHouseholdSetting(TTS_MODE_KEY, "non_ios", () =>
+      withHouseholdSetting(
+        FETCH_TIMEOUT_KEY,
+        CUT_FETCH_TIMEOUT_MS,
+        async () => {
+          await openChatLesson(page, sessionId);
+          await expectLines(page, SHOWN.opening);
+          await untilChildTurn(page);
+        },
+      ),
+    );
+    const shown = new Set<string>(SHOWN.opening);
+    const others = seen.filter((r) => !shown.has(r.text));
+    // 맞장구 · 짧은 준비 같은 고정 글은 글마다 한 번만 요청했다(끼운 맞장구도 새 요청이 없다)
+    const fixedTexts = others
+      .filter((r) => r.kind === "fixed")
+      .map((r) => r.text);
+    expect(new Set(fixedTexts).size).toBe(fixedTexts.length);
+    // 맞장구 하나 · 첫 말 두 문장이 모두 AI 음성으로 났고 기기 음성은 그 어느 것도 읽지 않았다
+    expect((await fakeAudioRecord(page)).sounded).toBeGreaterThanOrEqual(
+      SHOWN.opening.length + 1,
+    );
+    const spoken = (await speechRecord(page)).spoken;
+    for (const text of [...SHOWN.opening, ...fixedTexts])
+      expect(spoken).not.toContain(text);
+    // 첫 문장의 요청은 두 번을 넘지 않는다(미리 받기 · 차례 뒤 한 번)
+    expect(
+      seen.filter((r) => r.text === SHOWN.opening[0]).length,
+    ).toBeLessThanOrEqual(2);
   });
 
   test("AC-N34 같은 고정 표본 한 수업(수업 첫 말 → 아이 말 → 선생님 말)에서 회화 턴 요청의 수와 본문이 켬 · 끔에서 같다(시간 칸 k0 · ks · kd · tc · ts 와 시각 숫자를 뺌)", async ({
@@ -285,7 +356,10 @@ test.describe("회화 AI 음성 — '선생님을 골라요'의 인사 듣기(�
     test.setTimeout(LONG);
     const sessionId = await chatLessonSession(null);
     const page = await speechPage(context, talkScript([]));
-    const seen = await installTts(page);
+    // 인사 소리를 늦게 답해 누른 단추의 눌린 표시가 소리 시작 전에 보이게 한다
+    const seen = await installTts(page, {
+      answer: () => ({ kind: "audio", delayMs: GREET_DELAY_MS }),
+    });
     await withHouseholdSetting(TTS_MODE_KEY, "non_ios", async () => {
       await page.goto(`/session/${sessionId}`);
       const cards = page.locator("[data-teacher-card]");
@@ -302,7 +376,9 @@ test.describe("회화 AI 음성 — '선생님을 골라요'의 인사 듣기(�
         expect(r.kind).toBe("fixed");
       }
       const before = (await fakeAudioRecord(page)).sounded;
-      await cards.first().locator("[data-teacher-greet]").click();
+      const greet = cards.first().locator("[data-teacher-greet]");
+      await greet.click();
+      await expect(greet).toHaveAttribute("data-tts-pressed", "");
       await expect
         .poll(async () => (await fakeAudioRecord(page)).sounded)
         .toBeGreaterThan(before);
@@ -314,7 +390,10 @@ test.describe("회화 AI 음성 — '선생님을 골라요'의 인사 듣기(�
   });
 });
 
-test.describe("회화 AI 음성 — 끔 · iOS 판정(지금 그대로)", () => {
+test.describe("회화 AI 음성 — 끔(iOS 밖 기기, 지금 그대로)", () => {
+  // 데스크톱 판정에서 본다(iPad 판정은 off 가 아니어도 요청이 0 이라 off 길을 가르지 못한다 — 검토 rev-ma I-2)
+  test.use({ userAgent: DESKTOP_USER_AGENT });
+
   test("AC-28n tts.mode off(처음 적재 값)이면 소리 요청이 0 이고 소리 출력을 만들지 않으며 선생님 문장은 기기 음성으로 읽는다", async ({
     context,
   }) => {
@@ -332,7 +411,9 @@ test.describe("회화 AI 음성 — 끔 · iOS 판정(지금 그대로)", () => 
     for (const line of SHOWN.opening) expect(spoken).toContain(line);
     await expect(page.locator("[data-tori-sound-wait]")).toHaveCount(0);
   });
+});
 
+test.describe("회화 AI 음성 — iOS 판정(지금 그대로)", () => {
   test("AC-28h (가) tts.mode non_ios 여도 iPad 판정(e2e 기본 기기)이면 소리 요청이 0 이고 기기 음성 그대로다", async ({
     context,
   }) => {

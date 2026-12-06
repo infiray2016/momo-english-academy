@@ -32,6 +32,11 @@ import { fillName } from "@/core/ai/mask";
 import type { PictureInfo } from "@/core/answer/display";
 import type { ClientSpeakEntry } from "@/core/conversation/client-listen";
 import {
+  TTS_CUT_START,
+  type TtsCutRole,
+  type TtsCutState,
+  ttsCutInAllowedOf,
+  ttsCutStepOf,
   ttsItemMarkOf,
   ttsPrefetchIndicesOf,
 } from "@/core/conversation/tts-turn";
@@ -942,10 +947,8 @@ type SpeakCut = {
   head: SpeakItem;
   wait: SpeakItem;
   controller: AbortController;
-  /** 줄 머리의 첫 기다림(끊긴 것)을 받았다. */
-  headCut: boolean;
-  /** 맞장구가 소리를 기다리는 동안 줄 머리 소리가 먼저 준비돼 맞장구를 버린다. */
-  dropWait: boolean;
+  /** 끼운 상태(core/conversation/tts-turn ttsCutStepOf 가 넘긴다). */
+  state: TtsCutState;
 };
 
 /**
@@ -1021,6 +1024,26 @@ export function useSpeakQueue(
     cut.current?.controller.abort();
     cut.current = undefined;
   }, []);
+  /** 끼운 상태에서 그 항목이 맡은 몫. */
+  const roleOf = useCallback((item: SpeakItem): TtsCutRole => {
+    const c = cut.current;
+    if (!c) return "other";
+    if (item === c.head) return "head";
+    return item === c.wait ? "wait" : "other";
+  }, []);
+  /** 끼운 상태의 한 걸음(순수 함수 ttsCutStepOf — 끼움이 끝나면 붙잡기를 거둔다). */
+  const cutStep = useCallback(
+    (event: Parameters<typeof ttsCutStepOf>[1]) => {
+      const c = cut.current;
+      const step = ttsCutStepOf(c ? c.state : null, event);
+      if (c) {
+        if (step.state === null) endCut();
+        else c.state = step.state;
+      }
+      return step;
+    },
+    [endCut],
+  );
 
   const pump = useCallback(async () => {
     if (running.current || !port.current) return;
@@ -1041,6 +1064,8 @@ export function useSpeakQueue(
       if (!(await sleeper.sleep(wait)) || mine !== generation.current) return;
       const current = port.current;
       if (!current) break;
+      // 맞장구 끼움: 줄 머리 소리가 이미 준비된 뒤의 맞장구는 읽지 않는다(알리지도 않는다)
+      if (cutStep({ type: "before", role: roleOf(item) }).skip) continue;
       const text = fillName(item.text, englishName);
       const t = ttsRef.current;
       let options: SpeakOptions;
@@ -1065,19 +1090,11 @@ export function useSpeakQueue(
       }
       const outcome = await current.speak(text, options);
       head.current = undefined;
-      const c = cut.current;
-      if (c && item === c.head && !c.headCut) {
-        // 맞장구를 앞에 끼우려고 끊은 줄 머리의 첫 기다림: 다시 넣었으니 알리지 않는다
-        c.headCut = true;
+      // 끼운 동안: 끼우려고 끊은 줄 머리의 첫 기다림 · 줄 머리가 먼저 준비돼 버린 맞장구는 알리지 않는다(다시 넣은 줄 머리의 결과로 끼움이 끝남)
+      if (!cutStep({ type: "spoken", role: roleOf(item), outcome }).report) {
         endedAt.current = undefined;
         continue;
       }
-      if (c && item === c.wait && c.dropWait && outcome.kind === "cancelled") {
-        // 줄 머리 소리가 먼저 준비돼 버린 맞장구(소리가 나지 않았다): 알리지 않는다
-        endedAt.current = undefined;
-        continue;
-      }
-      if (c && item === c.head) endCut();
       endedAt.current =
         outcome.kind === "ended" ? performance.now() : undefined;
       spoken.current?.(item, outcome);
@@ -1085,7 +1102,16 @@ export function useSpeakQueue(
     if (mine !== generation.current) return;
     running.current = false;
     setSpeaking(false);
-  }, [rate, pauseMs, englishName, sleeper, optionsOf, prefetchAhead, endCut]);
+  }, [
+    rate,
+    pauseMs,
+    englishName,
+    sleeper,
+    optionsOf,
+    prefetchAhead,
+    cutStep,
+    roleOf,
+  ]);
 
   const enqueue = useCallback(
     (texts: readonly (string | SpeakItem)[]) => {
@@ -1124,34 +1150,49 @@ export function useSpeakQueue(
    * 넣는다. 그 문장의 요청은 붙잡아 두고(hold — 줄 머리에 온 때 + tts.fetch_timeout_ms 까지), 맞장구가 소리를 기다리는 동안 그 문장 소리가 먼저
    * 준비되면 맞장구를 버린다. 끼우지 못하면(AI 음성 몫 없음 · 기다리는 중 아님 · 이미 끼움) 거짓.
    */
-  const cutIn = useCallback((wait: SpeakItem): boolean => {
-    const t = ttsRef.current;
-    const h = head.current;
-    if (!t || !h || !running.current || cut.current || !t.isFetching())
-      return false;
-    const controller = new AbortController();
-    const c: SpeakCut = {
-      head: h.item,
-      wait,
-      controller,
-      headCut: false,
-      dropWait: false,
-    };
-    cut.current = c;
-    void t
-      .hold(h.text, h.options, h.at + t.fetchTimeoutMs, controller.signal)
-      .then((ready) => {
-        if (!ready || cut.current !== c || !c.headCut) return;
-        if (head.current?.item === c.wait && ttsRef.current?.isFetching()) {
-          c.dropWait = true;
-          port.current?.cancelSpeaking();
-        }
-      });
-    queue.current.unshift(wait, h.item);
-    // 감싸개의 기다림을 끊는다(그 읽기는 { cancelled, fetching } 로 끝나고 위 차례대로 다시 읽힌다)
-    port.current?.cancelSpeaking();
-    return true;
-  }, []);
+  const cutIn = useCallback(
+    (wait: SpeakItem): boolean => {
+      const t = ttsRef.current;
+      const h = head.current;
+      if (
+        !t ||
+        !h ||
+        !ttsCutInAllowedOf({
+          ttsOn: true,
+          head: h.item,
+          running: running.current,
+          cutting: cut.current !== undefined,
+          fetching: t.isFetching(),
+        })
+      )
+        return false;
+      const controller = new AbortController();
+      const c: SpeakCut = {
+        head: h.item,
+        wait,
+        controller,
+        state: TTS_CUT_START,
+      };
+      cut.current = c;
+      void t
+        .hold(h.text, h.options, h.at + t.fetchTimeoutMs, controller.signal)
+        .then((ready) => {
+          if (!ready || cut.current !== c) return;
+          const now = head.current;
+          const step = cutStep({
+            type: "head-ready",
+            current: now ? roleOf(now.item) : undefined,
+            fetching: ttsRef.current?.isFetching() ?? false,
+          });
+          if (step.cancelSpeaking) port.current?.cancelSpeaking();
+        });
+      queue.current.unshift(wait, h.item);
+      // 감싸개의 기다림을 끊는다(그 읽기는 { cancelled, fetching } 로 끝나고 위 차례대로 다시 읽힌다)
+      port.current?.cancelSpeaking();
+      return true;
+    },
+    [cutStep, roleOf],
+  );
   useEffect(() => {
     disposed.current = false;
     return () => {
