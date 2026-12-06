@@ -1294,6 +1294,80 @@ describe("버림 층 살아 있는 버림 · 떠남 · 숨김 · 마이크 확�
   });
 });
 
+describe("버림 층 닫기 — 수업을 떠나면 마이크를 남기지 않는다(C257)", () => {
+  const aborts = (d: { calls: string[] }) =>
+    d.calls.filter((c) => c === "abort").length;
+
+  it("버림 층 dispose 는 열린 버림을 stop 하고, end 상한(watchdog_extra) 안에 end 가 없으면 그 버림을 abort 한다", async () => {
+    const { port, layer } = makeLayer();
+    const d = await firstTurnThenDeadDiscard(layer, port);
+    layer.dispose();
+    expect(d.calls).toEqual(["stop"]);
+    expect(aborts(d)).toBe(0);
+    await advance(speech.watchdogExtraMs - 1);
+    expect(aborts(d)).toBe(0);
+    await advance(1);
+    expect(d.calls).toEqual(["stop", "abort"]);
+    // abort 는 한 번이고 그 뒤 남는 타이머가 없다
+    expect(vi.getTimerCount()).toBe(0);
+    await advance(60000);
+    expect(aborts(d)).toBe(1);
+  });
+
+  it("버림 층 dispose 뒤 기다리는 사이에 end 가 오면 abort 하지 않는다", async () => {
+    const { port, layer } = makeLayer();
+    const d = await firstTurnThenDeadDiscard(layer, port);
+    layer.dispose();
+    await advance(speech.watchdogExtraMs - 1);
+    d.end();
+    await advance(60000);
+    expect(d.calls).toEqual(["stop"]);
+  });
+
+  it("버림 층 dispose 때 열린 버림도 stop 뒤 end 없이 남은 버림도 없으면 타이머를 만들지 않고 abort 0 이다", async () => {
+    const { port, layer } = makeLayer();
+    const d = await firstTurnThenDeadDiscard(layer, port);
+    const line = layer.port.speak("Tell me more.");
+    port.lastUtterance().start();
+    await advance(1000);
+    port.lastUtterance().end();
+    await line;
+    layer.port.listen(RULE);
+    await advance(Math.max(discard.afterSoundMs, discard.minMs));
+    expect(d.calls).toEqual(["stop"]);
+    d.end();
+    await advance(discard.gapMs);
+    expect(port.listens).toHaveLength(2);
+    layer.dispose();
+    expect(vi.getTimerCount()).toBe(0);
+    await advance(60000);
+    expect(port.discards.flatMap((x) => x.calls)).not.toContain("abort");
+  });
+
+  it("버림 층 수업 도중 stop 뒤 end 없이 end 상한으로 넘어간 버림은 그동안 abort 0 이고, dispose 때 end 상한 뒤 abort 된다", async () => {
+    const { port, layer } = makeLayer();
+    const d1 = await firstTurnThenDeadDiscard(layer, port);
+    const line = layer.port.speak("Tell me more.");
+    port.lastUtterance().start();
+    await advance(1000);
+    port.lastUtterance().end();
+    await line;
+    layer.port.listen(RULE);
+    await advance(Math.max(discard.afterSoundMs, discard.minMs));
+    expect(d1.calls).toEqual(["stop"]);
+    // end 없음: 기계가 end 상한 뒤 간격으로 진짜를 연다(수업은 그대로 돈다)
+    await advance(speech.watchdogExtraMs + discard.gapMs + 1);
+    expect(port.listens).toHaveLength(2);
+    await advance(60000);
+    expect(aborts(d1)).toBe(0);
+    layer.dispose();
+    expect(aborts(d1)).toBe(0);
+    await advance(speech.watchdogExtraMs);
+    expect(aborts(d1)).toBe(1);
+    expect(d1.calls.at(-1)).toBe("abort");
+  });
+});
+
 describe("버림 층 옮김표", () => {
   it("버림 층 진짜 결과 옮김: 다시 듣는 오류만 error, 마이크를 쓸 수 없음은 unavailable, 끊김은 층이 안 까닭", () => {
     const err = (group: "retry" | "network" | "mic-unavailable") =>

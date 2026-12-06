@@ -90,6 +90,11 @@ type BrowserSpeechOptions = {
 /** 기기 음성 읽기의 기록 칸(AI 음성 길 — 감싸개가 대신 음성으로 보낸 읽기와 받아 온 소리가 시작하지 못한 읽기). */
 type DeviceTtsTrace = { why: TtsFallbackWhy; calledAt?: number | undefined };
 
+/** 음성 접점이 들고 있는 버림 하나(열린 것 · stop 뒤 end 전인 것). */
+type DiscardSession = {
+  close(call: "stop" | "abort", by?: DiscardCloseBy): void;
+};
+
 function nativeRecognitionCtor(): RecognitionCtor | undefined {
   const w = speechWindow();
   const ctor =
@@ -243,9 +248,12 @@ export function createBrowserSpeech(options: BrowserSpeechOptions): SpeechPort {
    * 지금 열린 버리는 듣기(iPad 버리는 듣기 plan 묶음 2-가). 진짜 듣기(activeListen)와 따로 두고 읽어 주기가 끊지 않는다(F8).
    * 숨김 · 마이크 확인 · 닫기는 abort, 진짜 듣기 · 새 버림은 stop 으로 닫는다.
    */
-  let activeDiscard:
-    | { close(call: "stop" | "abort", by: DiscardCloseBy): void }
-    | undefined;
+  let activeDiscard: DiscardSession | undefined;
+  /**
+   * stop 으로 닫았으나 end 가 아직 오지 않은 버림(C257). 쪽 숨김과 닫기 때 activeDiscard 와 함께 abort 하고, end 가 오면 놓는다.
+   * 새 듣기 · 새 버림 · 마이크 확인의 판정에는 넣지 않는다(여는 때가 달라지지 않게).
+   */
+  const stoppingDiscards = new Set<DiscardSession>();
 
   /**
    * alternatives 는 듣기 매개(ListenCallbacks.alternatives — 이야기 방식 차례만), 없으면 지금처럼 1 이다. lang 은 진짜 듣기의 규칙 언어
@@ -939,6 +947,7 @@ export function createBrowserSpeech(options: BrowserSpeechOptions): SpeechPort {
       if (ended) return;
       ended = true;
       if (activeDiscard === session) activeDiscard = undefined;
+      stoppingDiscards.delete(session);
       tell(() => on.end?.());
     };
 
@@ -962,10 +971,13 @@ export function createBrowserSpeech(options: BrowserSpeechOptions): SpeechPort {
       return threw;
     };
 
-    const session = {
-      close(which: "stop" | "abort", by?: DiscardCloseBy) {
+    const session: DiscardSession = {
+      close(which, by) {
         if (ended) return;
         if (activeDiscard === session) activeDiscard = undefined;
+        // stop 한 버림은 end 까지 들고 있다가 숨김 · 닫기 때 abort 한다(C257). abort 한 뒤에는 다시 닫지 않는다.
+        if (which === "stop") stoppingDiscards.add(session);
+        else stoppingDiscards.delete(session);
         // 닫기 뒤의 사건은 기록만 하고 층에 알리지 않는다(층도 함께 닫힘)
         if (by === "dispose") silenced = true;
         call(which, by);
@@ -1000,11 +1012,17 @@ export function createBrowserSpeech(options: BrowserSpeechOptions): SpeechPort {
     return describeDevice(deviceFacts());
   }
 
+  /** stop 뒤 end 가 오지 않은 버림을 모두 abort 한다(C257 — 쪽 숨김 · 닫기에서만 부른다). */
+  function abortStoppingDiscards(by: "hidden" | "dispose") {
+    for (const session of [...stoppingDiscards]) session.close("abort", by);
+  }
+
   // 쪽이 숨으면 듣기는 '끊김', 읽어 주기는 멈춘다. 숨은 동안 다시 시작하지 않는다(나-4).
   const onVisibility = () => {
     if (!document.hidden) return;
     trace({ at: now(), kind: "page-hidden" });
     activeDiscard?.close("abort", "hidden");
+    abortStoppingDiscards("hidden");
     activeListen?.cancelNow("hidden");
     activeCheck?.cancelNow("hidden");
     if (speaking !== undefined) cancelSpeaking();
@@ -1030,6 +1048,7 @@ export function createBrowserSpeech(options: BrowserSpeechOptions): SpeechPort {
       if (disposed) return;
       disposed = true;
       activeDiscard?.close("abort", "dispose");
+      abortStoppingDiscards("dispose");
       activeListen?.cancelNow("leave");
       activeCheck?.cancelNow("leave");
       if (speaking !== undefined) cancelSpeaking();

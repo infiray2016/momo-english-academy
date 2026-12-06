@@ -14,7 +14,8 @@
 // - 버림 사건은 openDiscard 를 부를 때 닫아 둔 버림 번호를 싣는다(음성 접점이 따로 세는 번호와 같다 — 이 접점에서 버림을 여는 것은 층뿐).
 // - real-end 는 진짜가 끝난 그 걸음에, 화면에 결과를 넘기기(손잡이 outcome 풀기) 전에 보낸다(진짜 동안 온 again 은 버려짐, 재검토 N-1).
 // - discard-note 는 기계의 note 효과를 real-start(음성 접점 listen) 바로 앞 같은 기록 통로(onTrace)에 남긴다(검토 4 '3 · 5 에 넘길 것').
-// - 살아 있는 버림도 stop 으로만 닫는다. 층은 버림을 abort 하지 않는다(F3 — 숨김 · 마이크 확인 · 닫기의 abort 는 음성 접점 몫).
+// - 살아 있는 버림도 stop 으로만 닫는다. 층은 수업 도중 버림을 abort 하지 않는다(F3 — 숨김 · 마이크 확인 · 닫기의 abort 는 음성 접점 몫).
+//   예외는 층 dispose 하나다: stop 한 버림의 end 가 end 상한 안에 오지 않으면 그 객체를 abort 한다(C257).
 // - 닫는 중 end 상한(speech.watchdog_extra_seconds)과 상한 뒤 늦게 온 end 는 기계가 맡는다(검토 2-가 4절 1).
 // 시점 숫자는 없다. 모두 DiscardSettings · SpeechSettings 에서 기계의 시간 묶음으로 만든다(plan 정한 것 4).
 import type { DeviceVerdict } from "@/core/speech/device";
@@ -132,7 +133,10 @@ export interface DiscardLayer {
   view(): DiscardView;
   /** view 가 바뀔 때마다 부른다(걸 때 지금 값으로 한 번). 돌려준 함수로 끊는다. */
   subscribe(fn: (view: DiscardView) => void): () => void;
-  /** 타이머 · 숨김 알림을 거두고 열린 버림을 stop 한다. 음성 접점은 닫지 않는다(port.dispose 는 둘 다 닫는다). */
+  /**
+   * 타이머 · 숨김 알림을 거두고 열린 버림을 stop 한다. stop 한 버림(앞서 end 없이 남은 버림 포함)의 end 가 speech.watchdog_extra_seconds
+   * 안에 오지 않으면 그 객체를 abort 한다(C257). 음성 접점은 닫지 않는다(port.dispose 는 둘 다 닫는다).
+   */
   dispose(): void;
 }
 
@@ -773,7 +777,15 @@ function createDiscardLayer(
     unsubscribeVisibility?.();
     listeners.clear();
     for (const handle of discards.values()) handle.stop();
-    discards.clear();
+    // 수업을 떠나면 마이크를 남기지 않는다(C257): 방금 stop 한 버림과 그 수업에서 stop 뒤 end 없이 남은 버림(기계가 end 상한
+    // 뒤 상태만 넘긴 것)은 end 가 오면 discards 에서 빠진다. end 상한 안에 오지 않은 것만 abort 한다. 이 타이머는 dispose 가 거두는
+    // 타이머가 아니고, 남은 버림이 없으면 만들지 않는다. 수업 도중에는 abort 하지 않는다(F3 그대로).
+    if (discards.size > 0) {
+      timers.set(() => {
+        for (const handle of discards.values()) handle.abort();
+        discards.clear();
+      }, options.speech.watchdogExtraMs);
+    }
     if (pending !== undefined) {
       const listening = pending;
       pending = undefined;

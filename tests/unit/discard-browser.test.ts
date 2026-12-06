@@ -430,7 +430,7 @@ describe("버림 닫기 — 숨김 · 마이크 확인 · 닫기는 abort, 진�
     port.dispose();
   });
 
-  it("닫는 중(손잡이 stop 뒤 end 전)에는 숨김 · 마이크 확인이 그 버림을 다시 abort 하지 않는다(F3 · 2-가 검토 M2)", async () => {
+  it("닫는 중(손잡이 stop 뒤 end 전)에는 마이크 확인이 그 버림을 다시 abort 하지 않는다(F3 · 2-가 검토 M2)", async () => {
     install([
       {
         events: [
@@ -450,11 +450,8 @@ describe("버림 닫기 — 숨김 · 마이크 확인 · 닫기는 abort, 진�
     const { handle, seen } = openWith(port);
     await vi.advanceTimersByTimeAsync(100);
     handle.stop();
-    doc.hidden = true;
-    visibilityHandler?.();
     await vi.advanceTimersByTimeAsync(50);
     expect(callsOf(1)).toEqual(["start", "stop"]);
-    doc.hidden = false;
     const check = port.checkMicrophone();
     await vi.advanceTimersByTimeAsync(200);
     expect(await check).toEqual({ ok: true });
@@ -480,7 +477,8 @@ describe("버림 닫기 — 숨김 · 마이크 확인 · 닫기는 abort, 진�
     handle.stop();
     port.dispose();
     await vi.advanceTimersByTimeAsync(500);
-    expect(callsOf(1)).toEqual(["start", "stop"]);
+    // end 전에 닫으면 그 버림을 abort 한다(C257) — 알림은 그래도 층에 가지 않는다
+    expect(callsOf(1)).toEqual(["start", "stop", "abort"]);
     expect(seen).toEqual(["audio"]);
     // 기록에는 남는다(사건 기록은 글 없이 그대로)
     expect(
@@ -515,6 +513,101 @@ describe("버림 닫기 — 숨김 · 마이크 확인 · 닫기는 abort, 진�
     expect(callsOf(1)).toEqual(["start", "stop"]);
     expect(seen).toEqual(["end"]);
     port.dispose();
+  });
+});
+
+describe("stop 한 버림을 end 까지 듦 — 숨김 · 닫기의 abort 가 닿는다(C257)", () => {
+  /** stop 해도 end 가 오지 않는 버림(12-06 수업 23:54 회복 버림 꼴). abort 하면 기본 onAbort(오류 aborted · end). */
+  const noEndOnStop = (): RecognitionRun => ({
+    events: [
+      { at: 5, type: "start" },
+      { at: 40, type: "audiostart" },
+    ],
+    onStop: [],
+  });
+
+  it("stop 뒤 end 가 없는 버림은 음성 접점 닫기 때 abort(by dispose)된다", async () => {
+    install([noEndOnStop()]);
+    const { port, trace } = openPort();
+    const { handle, seen } = openWith(port);
+    await vi.advanceTimersByTimeAsync(100);
+    handle.stop();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(callsOf(1)).toEqual(["start", "stop"]);
+    port.dispose();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(callsOf(1)).toEqual(["start", "stop", "abort"]);
+    expect(
+      trace.find((e) => e.kind === "discard-call" && e.call === "abort"),
+    ).toMatchObject({ discard: 1, by: "dispose" });
+    expect(seen).toEqual(["audio"]);
+  });
+
+  it("stop 뒤 end 가 없는 버림은 쪽 숨김 때 abort(by hidden)되고, 그 end 는 층에 알린다", async () => {
+    install([noEndOnStop()]);
+    const { port, trace } = openPort();
+    const { handle, seen } = openWith(port);
+    await vi.advanceTimersByTimeAsync(100);
+    handle.stop();
+    await vi.advanceTimersByTimeAsync(5000);
+    doc.hidden = true;
+    visibilityHandler?.();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(callsOf(1)).toEqual(["start", "stop", "abort"]);
+    expect(
+      trace.find((e) => e.kind === "discard-call" && e.call === "abort"),
+    ).toMatchObject({ discard: 1, by: "hidden" });
+    expect(seen.at(-1)).toBe("end");
+    // end 뒤에는 놓았으므로 닫기가 다시 abort 하지 않는다
+    port.dispose();
+    expect(callsOf(1)).toEqual(["start", "stop", "abort"]);
+  });
+
+  it("stop 뒤 end 가 온 버림은 닫기 · 숨김 때 abort 하지 않는다", async () => {
+    install([deadDiscardRun()]);
+    const { port } = openPort();
+    const { handle, seen } = openWith(port);
+    await vi.advanceTimersByTimeAsync(100);
+    handle.stop();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(seen.at(-1)).toBe("end");
+    doc.hidden = true;
+    visibilityHandler?.();
+    port.dispose();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(callsOf(1)).toEqual(["start", "stop"]);
+  });
+
+  it("stop 한 버림을 들고 있어도 새 버림 · 새 듣기를 여는 차례는 같고, 그 버림을 다시 stop 하지 않는다", async () => {
+    install([noEndOnStop(), deadDiscardRun(), realRun("I like pizza")]);
+    const { port, trace } = openPort();
+    const first = openWith(port);
+    await vi.advanceTimersByTimeAsync(100);
+    first.handle.stop();
+    await vi.advanceTimersByTimeAsync(100);
+    // 새 버림은 곧바로 열린다(앞 버림을 다시 stop 하지 않음 — by open 기록 없음)
+    openWith(port);
+    expect(callsOf(2)).toEqual(["start"]);
+    await vi.advanceTimersByTimeAsync(100);
+    // 진짜 듣기는 열린 버림(2)만 stop(by listen)하고 곧바로 연다
+    const listened = port.listen({ endSilenceMs: 1000, chunkMs: 60000 });
+    expect(callsOf(3)[0]).toBe("start");
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(await listened.outcome).toMatchObject({ kind: "result" });
+    expect(callsOf(1)).toEqual(["start", "stop"]);
+    expect(callsOf(2)).toEqual(["start", "stop"]);
+    expect(
+      trace
+        .filter((e) => e.kind === "discard-call" && e.call === "stop")
+        .map((e) => (e.kind === "discard-call" ? [e.discard, e.by] : [])),
+    ).toEqual([
+      [1, undefined],
+      [2, "listen"],
+    ]);
+    // 끝나는 화면의 닫기에서만 end 없는 버림(1)을 abort 한다
+    port.dispose();
+    expect(callsOf(1)).toEqual(["start", "stop", "abort"]);
+    expect(callsOf(2)).toEqual(["start", "stop"]);
   });
 });
 
