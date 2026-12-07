@@ -855,6 +855,9 @@ describe("AC-29d 이야기 방식 수업의 끝인사는 카드 끝인사이고 
       farewellOnly: true,
     });
     await h.runTasks();
+    // 확인 뒤 중단은 쉬는 중이 아니면 지금 규칙대로 끝맺음 턴을 응답 뒤에서 한 번 부른다(closing.ts lessonClosingOf — 이 변경이 바꾸지 않는다).
+    // 화면의 끝인사는 그 응답과 상관없이 위에서 본 카드 끝인사다
+    expect(requestsOf(h, CLOSING_MARK)).toBe(1);
     // 'AI 쉬는 중'인 날의 그만하기
     const resting = await chatSession();
     await seed(resting.sessionId, "talk", TALK_TO_CLOSING);
@@ -868,7 +871,8 @@ describe("AC-29d 이야기 방식 수업의 끝인사는 카드 끝인사이고 
       farewellOnly: true,
     });
     await h.runTasks();
-    expect(requestsOf(h, CLOSING_MARK)).toBe(0);
+    // 쉬는 중의 그만하기는 끝맺음 턴을 부르지 않는다(위의 한 번에서 늘지 않음)
+    expect(requestsOf(h, CLOSING_MARK)).toBe(1);
   });
 });
 
