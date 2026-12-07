@@ -335,6 +335,9 @@ test.describe("회화 AI 음성 — 켬(iOS 밖 기기, 이야기 방식)", () =
       };
       if (on) await withHouseholdSetting(TTS_MODE_KEY, "non_ios", lesson);
       else await lesson();
+      // 첫 마이크 안내는 브라우저 맥락마다 한 번(MIC_NOTICE_KEY) — 같은 맥락의 다음 실행도 안내 → '알겠어요' 차례로 돌게 쪽 저장소를 비운다
+      // (CI 47714547627 — talk-discard.spec.ts 의 AC-N25 와 같은 꼴)
+      await page.evaluate(() => localStorage.clear());
       await page.close();
       return { bodies: bodies.map((b) => comparableBody(b)), seen };
     };
