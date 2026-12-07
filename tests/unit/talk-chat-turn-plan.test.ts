@@ -934,9 +934,152 @@ describe("선생님 행 move 와 다시 흘림(브리프 4 · 7)", () => {
           rows: rows.slice(0, end + 1),
           aiResting: false,
           settings: LOW.chat,
+          prepOpens: true,
         }),
       ).toEqual(s.finish.signal);
     }
+  });
+
+  it("AC-29n 인사 끝 행에 prep_next 가 있어도 지금 준비가 열리지 않으면(prepOpens 거짓) 다시 정한 끝 줄 신호에 힌트 · 조용함 기다림이 실린다", () => {
+    const sim = lessonSim();
+    sim.step({ kind: "open", open: "start" }, "Hi! How are you today?");
+    sim.step({ kind: "say", text: "I'm good." }, "Great! Do you like Sunday?");
+    const greetingEnd = sim.step({ kind: "say", text: "Yes." }, "Me too!");
+    // 배포 전 판의 인사 끝 차례: 사실 줄 prep_next 를 붙였고 실시간 길의 신호는 비었다
+    expect(greetingEnd.plan.prepNext).toBe(true);
+    expect(greetingEnd.finish.signal).toEqual({});
+    const rows = [...sim.rows];
+    // 준비가 열리는 수업(배포 때 이미 준비 토막에 듦)은 지금처럼 빈 신호
+    expect(
+      chatSignalOfRows({
+        rows,
+        aiResting: false,
+        settings: LOW.chat,
+        prepOpens: true,
+      }),
+    ).toEqual({});
+    // 계획을 비운 수업(인사 토막에서 다시 엶)은 아이 차례가 열린다
+    expect(
+      chatSignalOfRows({
+        rows,
+        aiResting: false,
+        settings: LOW.chat,
+        prepOpens: false,
+      }),
+    ).toEqual({
+      quietSeconds: LOW.chat.quietSeconds,
+      hint: true,
+      alternatives: LOW.chat.alternatives,
+    });
+    // 'AI 쉬는 중'이면 조용함 기다림만 빠진다(실시간 길과 같은 판단)
+    expect(
+      chatSignalOfRows({
+        rows,
+        aiResting: true,
+        settings: LOW.chat,
+        prepOpens: false,
+      }),
+    ).toEqual({ hint: true, alternatives: LOW.chat.alternatives });
+  });
+
+  it("AC-29a 준비가 열리지 않는 이야기 방식 수업의 인사 끝 차례는 사실 줄이 없고 실시간 길의 끝 줄에 힌트 · 조용함 기다림이 실린다(다시 정한 신호와 같음)", () => {
+    const rows: TalkTurnRow[] = [];
+    const segment = "greeting" as const;
+    const step = (child: TalkTurnRow | null, say: string) => {
+      const args = {
+        spec: SPEC3,
+        card: CARD3,
+        newWords: NEW3,
+        turns: lessonFlowTurnsOf(rows, { start: CHAT_START, level: 3 }),
+        segment,
+        settings: LOW,
+        prepWords: [],
+      };
+      const position = talkLessonPositionOf(args);
+      const input: ChatInput =
+        child !== null
+          ? chatTurnInputOf(child, undefined, RULES)
+          : chatOpenInputOf("start", {
+              clock: { weekday: "Friday", dayPart: "evening" },
+              met: 0,
+            });
+      const plan = chatTurnPlanOf({
+        input,
+        child,
+        args,
+        position,
+        rows,
+        segment,
+        prepOpens: false,
+        safetyMaxTurns: SAFETY_MAX,
+        settings: LOW,
+      });
+      const reply = chatReplyOf({
+        level: 3,
+        output: { listen_sentence: "", say, say_ko: "", wrap_up: false },
+        appStuck: plan.appStuck,
+        closingSlot: plan.closing,
+        wrapUpHeldAt: plan.wrapUpHeldAt,
+        check: CHECK,
+      });
+      const finish = chatTurnFinishOf({
+        plan,
+        wrapUp: reply.wrapUp,
+        prevStage: chatPrevStageOf(rows),
+        rowsAfter: child !== null ? [...rows, child] : rows,
+        aiResting: false,
+        settings: { lesson: LOW, chat: LOW.chat },
+      });
+      if (child !== null) rows.push(child);
+      const turnNo =
+        (rows.findLast((r) => r.speaker === "tori")?.turnNo ?? 0) + 1;
+      rows.push(
+        rowOf({
+          speaker: "tori",
+          turnNo,
+          segment,
+          text: reply.text,
+          move: chatTeacherRowMoveOf({
+            plan,
+            reply,
+            text: reply.text,
+            stage: finish.stage,
+            run: finish.run,
+            gate: [],
+            firstMs: 900,
+          }),
+        }),
+      );
+      return { plan, finish };
+    };
+    const said = (text: string) =>
+      rowOf({
+        speaker: "child",
+        turnNo: rows.findLast((r) => r.speaker === "tori")?.turnNo ?? 0,
+        segment,
+        inputMode: "speech",
+        text,
+      });
+    step(null, "Hi! How are you today?");
+    step(said("I'm good."), "Great! Do you like Sunday?");
+    const end = step(said("Yes."), "Me too!");
+    expect(end.plan.greetingEnd).toBe(true);
+    expect(end.plan.prepNext).toBe(false);
+    expect(end.plan.facts.map((f) => f.kind)).not.toContain("prep_next");
+    const opened = {
+      quietSeconds: LOW.chat.quietSeconds,
+      hint: true,
+      alternatives: LOW.chat.alternatives,
+    };
+    expect(end.finish.signal).toEqual(opened);
+    expect(
+      chatSignalOfRows({
+        rows,
+        aiResting: false,
+        settings: LOW.chat,
+        prepOpens: false,
+      }),
+    ).toEqual(opened);
   });
 });
 

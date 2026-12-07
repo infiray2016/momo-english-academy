@@ -17,6 +17,7 @@ import {
 } from "@/core/conversation/attempt";
 import type { TalkCarry } from "@/core/conversation/chances";
 import { chatFlowRowsOf } from "@/core/conversation/chat-turn-core";
+import { chatPrepPlanOf } from "@/core/conversation/chat-turn-plan";
 import type { HintTier } from "@/core/conversation/hints";
 import {
   type KoHelpDeviceEntry,
@@ -800,6 +801,17 @@ async function lessonStateOf(
   const snapshot = (round?.snapshot ?? {}) as Record<string, unknown>;
   const lemmaEntries = await lemmaEntriesOf(db, lesson.unitWords);
   const segment = talkSegmentOf(session.talkSegment);
+  // 이야기 방식 수업은 짧은 준비를 열지 않는다(회화 수업 다듬기 13절 C258 · FR-14, plan 묶음 B2 접점 다): 인사 토막이면 처음 스냅숏의 계획을 비워
+  // 읽는다(배포 때 인사 토막에 있던 수업도). 이미 준비 토막에 든 수업은 그대로 두어 지금 길대로 끝낸다. 기존 방식은 그대로다
+  if (start)
+    start = {
+      ...start,
+      prepPlan: chatPrepPlanOf({
+        chat: isChatSession({ start, level }),
+        segment,
+        prepPlan: start.prepPlan,
+      }),
+    };
   const turns = lessonFlowTurnsOf(live, { start, level });
   const position = talkLessonPositionOf({
     spec,

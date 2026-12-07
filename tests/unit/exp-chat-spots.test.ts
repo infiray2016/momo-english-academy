@@ -1,5 +1,5 @@
 // 켜기 전 관문 (나) 자리 재현 도구(scripts/exp/chat-spots.ts)의 가짜 실행 시험(plan 'G 의 차례' (나) · spec 설계 13 '자리 재현 실호출').
-// 가짜 응답으로 대본 일곱 벌을 돌려 열여섯 자리마다 그 자리의 조건(마무리 사실 줄 · 조용함 하나 뒤 상한 · 알림 세 갈래 · 따라 할 문장 듦 · 어긋남 ·
+// 가짜 응답으로 대본 일곱 벌을 돌려 열다섯 자리마다 그 자리의 조건(마무리 사실 줄 · 조용함 하나 뒤 상한 · 알림 세 갈래 · 따라 할 문장 듦 · 어긋남 ·
 // {NAME} 가림 …)이 실제로 걸렸는지 본다. 자리에 닿지 못한 대본은 판정이 실패하는지도 본다. AI · DB · 네트워크를 쓰지 않는다.
 import { readFileSync } from "node:fs";
 import Anthropic from "@anthropic-ai/sdk";
@@ -49,9 +49,10 @@ beforeAll(async () => {
   spots = spotsOf(runs);
 }, 60_000);
 
-describe("G (나) 자리 재현 — 가짜 실행에서 열여섯 자리에 닿는다", () => {
-  it("자리는 열여섯이고 이름은 spec 설계 13 의 차례다(한국어 도움 뒤는 K 로 미룸)", () => {
-    expect(SPOT_IDS).toHaveLength(16);
+describe("G (나) 자리 재현 — 가짜 실행에서 열다섯 자리에 닿는다", () => {
+  it("자리는 열다섯이고 이름은 spec 설계 13 의 차례다(한국어 도움 뒤는 K 로 미룸 · 짧은 준비 뒤 돌아옴은 회화 수업 다듬기 B2 에서 뺌)", () => {
+    expect(SPOT_IDS).toHaveLength(15);
+    expect(SPOT_IDS).not.toContain("back");
     expect(spots.map((s) => s.id)).toEqual([...SPOT_IDS]);
     expect(Object.values(SPOT_LABELS).join(" ")).not.toContain("한국어 도움");
   });
@@ -166,10 +167,18 @@ describe("G (나) 자리 재현 — 가짜 실행에서 열여섯 자리에 닿�
     expect(all).not.toContain(SAMPLE_NAMES.displayName);
   });
 
-  it("돌아옴 차례는 선생님 말을 따로 남긴다(m-3)", () => {
-    const t = spotOf("back").turns[0];
-    expect(t?.userMessage).toBe(MESSAGE_TEXT.back);
-    expect(t?.teacherSay).toBe("You did great! What is your name?");
+  it("AC-29a 인사 끝 차례: 사실 줄 · 짧은 준비 줄 없이 끝 줄에 힌트 · 조용함 기다림이 실리고, 어느 대본에도 돌아옴 입구 차례가 없다", () => {
+    const t = spotOf("greeting_end").turns[0];
+    expect(t?.entry).toBe("child");
+    expect(t?.app.segment).toBe("greeting");
+    expect(t?.app.facts).toEqual([]);
+    expect(t?.userMessage).not.toContain(MESSAGE_TEXT.prepNext);
+    expect(t?.app.signal).toMatchObject({ hint: true });
+    expect(t?.app.signal?.quietSeconds).toBeGreaterThan(0);
+    const entries = [...runs.values()].flatMap((sr) =>
+      sr.run.turns.map((x) => x.entry),
+    );
+    expect(entries).not.toContain("back");
   });
 
   it("안전 상한 차례: 사실 줄 · 닫는 줄, 마무리 · 짧은 준비 줄은 붙지 않는다", () => {
@@ -304,9 +313,9 @@ describe("G (나) 자리 재현 — 자리에 닿지 못한 대본은 실패한�
 });
 
 describe("G (나) 자리 재현 — 실호출의 문 · 화면 자료", () => {
-  it("실호출 계획은 자리 표지 호출만 센다(대화 16 · 힌트 · 설명 3 — 조용함 자리는 하나, 13절 C258) — 기본 상한 안", () => {
+  it("실호출 계획은 자리 표지 호출만 센다(대화 15 · 힌트 · 설명 3 — 조용함 자리는 하나, 13절 C258 · 돌아옴 자리 뺌, B2) — 기본 상한 안", () => {
     const plan = livePlanOf(runs);
-    expect(plan).toMatchObject({ dialog: 16, help: 3, total: 19 });
+    expect(plan).toMatchObject({ dialog: 15, help: 3, total: 18 });
     expect(plan.usd).toBeGreaterThan(0);
     expect(plan.total).toBeLessThanOrEqual(DEFAULT_MAX_CALLS);
     expect(spots.reduce((n, s) => n + s.liveCalls, 0)).toBe(plan.total);

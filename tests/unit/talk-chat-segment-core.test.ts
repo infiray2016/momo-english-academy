@@ -11,6 +11,7 @@ import {
   chatStepOf,
   lessonAdvanceChatOf,
 } from "@/core/conversation/chat-segments";
+import { chatPrepPlanOf } from "@/core/conversation/chat-turn-plan";
 import type { TalkLessonTurn } from "@/core/conversation/lesson-turns";
 import { type TalkChat, talkMoveOf } from "@/core/conversation/move";
 import {
@@ -213,10 +214,92 @@ describe("AC-27f 이어 하기 끝 줄 신호(chatResumeSignalOf — S1 chatSign
     expect(
       chatResumeSignalOf({ liveRows: [closing], settings: LOW }, false),
     ).toEqual({});
+    // 짧은 준비 앞 행은 지금 준비가 열릴 때(상태의 준비 계획이 비지 않음 — 배포 때 이미 준비 토막에 든 수업)만 빈 신호다(회화 수업 다듬기 B2 접점 라)
     const prepNext = rowOf({ move: chatMove({ facts: ["prep_next"] }) });
     expect(
-      chatResumeSignalOf({ liveRows: [prepNext], settings: LOW }, false),
+      chatResumeSignalOf(
+        { liveRows: [prepNext], settings: LOW, start: { prepPlan: PLAN3 } },
+        false,
+      ),
     ).toEqual({});
+  });
+
+  it("AC-29n 인사 끝 행에 prep_next 가 이미 나간 이야기 방식 수업을 다시 열면(상태의 준비 계획이 비었음 — prepOpens 거짓) 첫 아이 차례에 힌트 · 조용함 기다림이 실린다", () => {
+    const prepNext = rowOf({
+      segment: "greeting",
+      move: chatMove({ facts: ["prep_next"] }),
+    });
+    const opened = {
+      quietSeconds: LOW.chat.quietSeconds,
+      hint: true,
+      alternatives: LOW.chat.alternatives,
+    };
+    expect(
+      chatResumeSignalOf(
+        { liveRows: [prepNext], settings: LOW, start: { prepPlan: [] } },
+        false,
+      ),
+    ).toEqual(opened);
+    // 처음 스냅숏이 없는 상태도 준비가 열리지 않는 것으로 읽는다
+    expect(
+      chatResumeSignalOf({ liveRows: [prepNext], settings: LOW }, false),
+    ).toEqual(opened);
+    expect(
+      chatResumeSignalOf(
+        { liveRows: [prepNext], settings: LOW, start: null },
+        false,
+      ),
+    ).toEqual(opened);
+  });
+});
+
+// ── 준비 계획 거름(회화 수업 다듬기 B2 접점 다) ─────────────────────────────
+
+describe("AC-29a 준비 계획 거름(chatPrepPlanOf — 서버 처음 열기 · 상태 읽기와 대본 도구가 같은 함수)", () => {
+  it("AC-29a 이야기 방식 수업의 인사 토막은 짧은 준비 계획이 빈 목록이다", () => {
+    expect(
+      chatPrepPlanOf({ chat: true, segment: "greeting", prepPlan: PLAN3 }),
+    ).toEqual([]);
+  });
+
+  it("AC-29n 이야기 방식 수업이 이미 준비 토막에 들었으면 계획을 그대로 둔다(지금 길대로 끝내고 돌아옴)", () => {
+    expect(
+      chatPrepPlanOf({ chat: true, segment: "prep", prepPlan: PLAN3 }),
+    ).toEqual(PLAN3);
+    expect(
+      chatPrepPlanOf({ chat: true, segment: "talk", prepPlan: PLAN3 }),
+    ).toEqual(PLAN3);
+  });
+
+  it("AC-N36 기존 방식(app · claude) 수업의 계획은 토막과 상관없이 그대로이고, 돌려준 목록은 사본이다", () => {
+    const greetingPlan = chatPrepPlanOf({
+      chat: false,
+      segment: "greeting",
+      prepPlan: PLAN3,
+    });
+    expect(greetingPlan).toEqual(PLAN3);
+    expect(greetingPlan).not.toBe(PLAN3);
+    expect(
+      chatPrepPlanOf({ chat: false, segment: "prep", prepPlan: PLAN3 }),
+    ).toEqual(PLAN3);
+  });
+
+  it("AC-29n 계획을 비운 인사 토막의 이야기 방식 수업은 인사 끝에서 신호 없이 대화 토막으로 넘긴다(준비 없음 · 돌아옴 없음)", () => {
+    const c = core({
+      turns: greeting(),
+      prepPlan: chatPrepPlanOf({
+        chat: true,
+        segment: "greeting",
+        prepPlan: PLAN3,
+      }),
+    });
+    expect(lessonAdvanceChatOf(c)).toEqual({
+      ok: true,
+      segment: "talk",
+      lead: null,
+    });
+    const talking = core({ ...c, segment: "talk" });
+    expect(chatStepOf(talking)).toEqual({ kind: "child" });
   });
 });
 

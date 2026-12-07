@@ -54,6 +54,7 @@ import {
   chatChildFieldsOf,
   chatHistoryOf,
   chatOpenInputOf,
+  chatPrepPlanOf,
   chatPrevStageOf,
   chatTurnInputOf,
   chatTurnPlanOf,
@@ -3797,12 +3798,26 @@ async function serverChatTurn(
         : null,
     );
   }
-  const prepPlan = startPrepWordsOf({
-    card: m.card,
-    carryWords: [],
-    unitWords: m.newWords,
-    known: [],
-    count: settings.prepWords,
+  // 준비 계획: 서버 처음 열기(index.ts ensureLessonStarted — 새 수업은 토막 인사)가 talk-start 에 적은 계획을 상태 읽기(state.ts — 지금 토막)가 다시
+  // 거른 값이고, 턴 길(chat-turn.ts)은 그 계획이 비지 않았는지로 준비가 열리는지 정한다(회화 수업 다듬기 B2 접점 다 — 이야기 방식은 빈 목록)
+  const startPlan = chatPrepPlanOf({
+    chat: true,
+    segment: "greeting",
+    prepPlan:
+      settings.prepMode === "always"
+        ? startPrepWordsOf({
+            card: m.card,
+            carryWords: [],
+            unitWords: m.newWords,
+            known: [],
+            count: settings.prepWords,
+          })
+        : [],
+  });
+  const prepPlan = chatPrepPlanOf({
+    chat: true,
+    segment: snap.segment,
+    prepPlan: startPlan,
   });
   const plan = chatTurnPlanOf({
     input,
@@ -3811,7 +3826,7 @@ async function serverChatTurn(
     position,
     rows: live,
     segment: snap.segment,
-    prepOpens: settings.prepMode === "always" && prepPlan.length > 0,
+    prepOpens: prepPlan.length > 0,
     safetyMaxTurns: values["talk.safety_max_turns"] as number,
     settings,
   });
@@ -4161,7 +4176,7 @@ async function bothChat(
   return rec;
 }
 
-/** 수업 첫 말 → 인사 끝(짧은 준비가 열림) → 돌아옴까지 지난 이야기 방식 수업(서버 짝과 견주며). */
+/** 수업 첫 말 → 인사 끝(짧은 준비 없이 곧바로 대화 토막 — 회화 수업 다듬기 B2)까지 지난 이야기 방식 수업(서버 짝과 견주며). */
 async function chatTalking(
   m: Materials = materialsAt(3),
   values: Record<string, unknown> = CHAT_VALUES,
@@ -4174,21 +4189,14 @@ async function chatTalking(
     chatOpen("start"),
     chatAnswerOf({ say: "Hi! How are you today?", say_ko: "안녕! 오늘 어때?" }),
   );
-  for (let i = 0; i < 4 && sim.chat.openDue() !== "back"; i++)
+  for (let i = 0; i < 4 && sim.snapshot().segment === "greeting"; i++)
     await bothChat(
       m,
       values,
       sim,
       chatChild({ say: "I am fine." }),
-      chatAnswerOf({ say: "Good! Let's look at some words." }),
+      chatAnswerOf({ say: "Great! What do you do on weekends?" }),
     );
-  await bothChat(
-    m,
-    values,
-    sim,
-    chatOpen("back"),
-    chatAnswerOf({ say: "Great job! What do you do on weekends?" }),
-  );
   return sim;
 }
 
@@ -4208,9 +4216,14 @@ describe("AC-27r 서버 턴 길과 createTalkSim 이 같은 함수를 부름(이
     expect(noTeacher.rows.length).toBeGreaterThan(0);
   });
 
-  it("AC-27r 인사(수업 첫 말 start · 인사 끝 차례의 사실 줄) · 돌아옴(back): 요청 본문 · 보낸 메시지 · 줄 · 행 · 끝 줄 신호가 서버와 같다", async () => {
+  it("AC-27r AC-29a 인사(수업 첫 말 start · 인사 끝 차례): 짧은 준비 없이 사실 줄 없는 인사 끝 차례 뒤 곧바로 아이 차례이고(돌아옴 없음) 요청 본문 · 보낸 메시지 · 줄 · 행 · 끝 줄 신호가 서버와 같다", async () => {
     const m = materialsAt(3);
     const sim = chatSimOf(m);
+    // 설정은 늘 모드(prep_mode always)여도 이야기 방식 수업은 처음 스냅숏의 준비 계획이 빈 목록이다(서버와 같은 core chatPrepPlanOf)
+    expect(
+      talkLessonSettingsFrom((k) => CHAT_VALUES[k], bandOf(m.level)).prepMode,
+    ).toBe("always");
+    expect(sim.chat.prepOpens).toBe(false);
     const first = await bothChat(
       m,
       CHAT_VALUES,
@@ -4223,31 +4236,42 @@ describe("AC-27r 서버 턴 길과 createTalkSim 이 같은 함수를 부름(이
     );
     expect(first.entry).toBe("start");
     expect(first.teacher?.sentUserMessage).toContain("Saturday morning");
-    let greetingEnd: ChatTurnRecord | null = null;
-    for (let i = 0; i < 4 && sim.chat.openDue() !== "back"; i++)
-      greetingEnd = await bothChat(
-        m,
-        CHAT_VALUES,
-        sim,
-        chatChild({ say: "I am fine." }),
-        chatAnswerOf({ say: "Good! Let's look at some words." }),
+    const greetings: ChatTurnRecord[] = [];
+    for (let i = 0; i < 4 && sim.snapshot().segment === "greeting"; i++)
+      greetings.push(
+        await bothChat(
+          m,
+          CHAT_VALUES,
+          sim,
+          chatChild({ say: "I am fine." }),
+          chatAnswerOf({ say: "Great! What do you do on weekends?" }),
+        ),
       );
-    // 인사 끝 차례: 사실 줄 prep_next · 빈 신호(다음이 짧은 준비), 그 뒤 대화 토막 · 돌아옴 입구
-    expect(greetingEnd?.facts).toEqual(["prep_next"]);
-    expect(greetingEnd?.signal).toEqual({});
+    const greetingEnd = greetings.at(-1);
+    // 인사 끝 차례: 사실 줄 없음 · 보낸 메시지에 짧은 준비 줄 없음 · 끝 줄에 힌트와 조용함 기다림(아이 차례가 열림), 그 뒤 대화 토막 · 입구 없음
+    expect(greetingEnd?.teacher?.segment).toBe("greeting");
+    expect(greetingEnd?.facts).toEqual([]);
+    expect(greetingEnd?.child?.sentUserMessage).not.toContain(
+      "short word practice",
+    );
+    expect(greetingEnd?.signal).toMatchObject({
+      hint: true,
+      quietSeconds: CHAT_QUIET_SECONDS,
+    });
     expect(sim.snapshot().segment).toBe("talk");
-    const back = await bothChat(
+    expect(sim.snapshot().prepWords).toEqual([]);
+    expect(sim.chat.openDue()).toBeNull();
+    // 다음 아이 차례도 서버와 같다(돌아옴 차례 없이 대화가 이어짐)
+    const talk = await bothChat(
       m,
       CHAT_VALUES,
       sim,
-      chatOpen("back"),
-      chatAnswerOf({
-        say: "You know these words now! What do you do on weekends?",
-      }),
+      chatChild({ say: "I play soccer." }),
+      chatAnswerOf({ say: "Soccer is fun! Who do you play with?" }),
     );
-    expect(back.teacher?.move).toMatchObject({ kind: "first_question" });
-    expect(back.signal).toMatchObject({ hint: true });
-    expect(sim.chat.openDue()).toBeNull();
+    expect(talk.entry).toBe("child");
+    expect(talk.teacher?.segment).toBe("talk");
+    expect(talk.signal).toMatchObject({ hint: true });
   });
 
   it("AC-27r 대화 · 1~3단계 따라 할 문장(소리 줄로 빼기) · 인식기 알림 · 모름 단추 · 말소리 없음 · 조용함 · 호출 실패가 서버와 같다", async () => {
@@ -4687,16 +4711,8 @@ describe("AC-27r 앱 행동(runChatScenario — 가짜 시계 · 조용함 타�
     );
     expect(run.stopped).toBeNull();
     const kinds = run.turns.map((t) => t.entry);
-    // 입구 start · 인사 끝 차례 · 돌아옴 · 조용함 하나 · 둘째 · 셋째는 기다림 · 말함
-    expect(kinds).toEqual([
-      "start",
-      "child",
-      "back",
-      "quiet",
-      "wait",
-      "wait",
-      "child",
-    ]);
+    // 입구 start · 인사 끝 차례(짧은 준비 · 돌아옴 없음 — 회화 수업 다듬기 B2) · 조용함 하나 · 둘째 · 셋째는 기다림 · 말함
+    expect(kinds).toEqual(["start", "child", "quiet", "wait", "wait", "child"]);
     const waited = run.turns.filter((t) => t.entry === "wait");
     expect(waited).toHaveLength(2);
     for (const t of waited) expect(t.note).toContain("조용함 신호 없음");
@@ -4704,9 +4720,9 @@ describe("AC-27r 앱 행동(runChatScenario — 가짜 시계 · 조용함 타�
     expect(
       run.turns.filter((t) => t.entry === "quiet").map((t) => t.waitedMs),
     ).toEqual([CHAT_QUIET_SECONDS * 1000]);
-    expect(calls.filter((k) => k === "dialog")).toHaveLength(5);
+    expect(calls.filter((k) => k === "dialog")).toHaveLength(4);
     expect(run.calls).toMatchObject({
-      dialog: 5,
+      dialog: 4,
       hint: 0,
       explain: 0,
       eval: 0,
@@ -4727,7 +4743,6 @@ describe("AC-27r 앱 행동(runChatScenario — 가짜 시계 · 조용함 타�
     expect(run.turns.map((t) => t.entry)).toEqual([
       "start",
       "child",
-      "back",
       "quiet",
       "child",
     ]);
@@ -4907,7 +4922,8 @@ describe("AC-27r 실제 호출의 문(runTalkObserve — 이야기 방식 대본
     const line = logs.find((l) =>
       l.startsWith("chat-quiet-child · 이야기 방식"),
     );
-    expect(line).toContain("대화 6 · 힌트 2 · 설명 1 · 평가 2(켬)");
+    // 인사 끝 뒤 돌아옴 차례가 없어 대화 호출이 하나 적다(회화 수업 다듬기 B2)
+    expect(line).toContain("대화 5 · 힌트 2 · 설명 1 · 평가 2(켬)");
     expect(logs.some((l) => l.startsWith("이야기 방식 합계:"))).toBe(true);
     const off = chatIo();
     await runTalkObserve(argsOf({ chatEval: false }), off.io);
@@ -4946,13 +4962,12 @@ describe("AC-27r 실제 호출의 문(runTalkObserve — 이야기 방식 대본
     expect(run?.turns.map((t) => t.entry)).toEqual([
       "start",
       "child",
-      "back",
       "quiet",
       "child",
       "child",
       "choose",
     ]);
-    expect(run?.calls.dialog).toBe(6);
+    expect(run?.calls.dialog).toBe(5);
     expect(run?.calls.eval).toBeGreaterThan(0);
     expect(bodies).toHaveLength(
       (run?.calls.dialog ?? 0) +
@@ -5067,7 +5082,8 @@ describe("T1 fix 1 — 힌트 단 재료 · 더 이야기하기 입구 · 힌트
 
   it("실험 도구가 찾은 결함: runChatScenario 는 마무리 제안 뒤 { choose: more } 차례가 와야 '더 이야기하기' 차례를 연다", async () => {
     const wrap = chatAnswerOf({ say: "That was fun! Bye!", wrap_up: true });
-    const { call } = fakeChatCaller([NICE, NICE, NICE, wrap, NICE]);
+    // 응답 차례: 수업 첫 말 · 인사 끝 · 마무리 제안(Soccer 뒤) · 더 이야기하기 · Pizza 뒤(돌아옴 없음 — 회화 수업 다듬기 B2)
+    const { call } = fakeChatCaller([NICE, NICE, wrap, NICE]);
     const run = await runChatScenario(
       chatSimOf(),
       [
@@ -5082,7 +5098,6 @@ describe("T1 fix 1 — 힌트 단 재료 · 더 이야기하기 입구 · 힌트
     expect(run.turns.map((t) => t.entry)).toEqual([
       "start",
       "child",
-      "back",
       "child",
       "choose",
       "more",

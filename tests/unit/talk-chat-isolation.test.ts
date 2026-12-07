@@ -549,13 +549,28 @@ describe("AC-27e 정리 되짚을 말 · 대화 기록 · 다시 보낼 자료(�
       hint: true,
       alternatives: chat.alternatives,
     });
-    // 인사 끝이고 짧은 준비가 열릴 차례: 빈 신호
+    // 인사 끝이고 짧은 준비가 실제로 열릴 차례(준비 계획이 있음 — 배포 때 이미 준비 토막에 든 수업의 길): 빈 신호
+    const prepNextRows = [t(1), c(2), t(3, { facts: ["prep_next"] })];
     expect(
       chatResumeSignalOf(
-        state([t(1), c(2), t(3, { facts: ["prep_next"] })]),
+        {
+          ...state(prepNextRows),
+          start: { prepPlan: ["play"] },
+        },
         false,
       ),
     ).toEqual({});
+    // 같은 prep_next 행이어도 준비 계획이 비었으면(13절 C258 뒤의 보통 길 — 이야기 방식은 준비를 열지 않음) 힌트와 기다림이 실린다
+    expect(
+      chatResumeSignalOf(
+        { ...state(prepNextRows), start: { prepPlan: [] } },
+        false,
+      ),
+    ).toEqual({
+      quietSeconds: chat.quietSeconds,
+      hint: true,
+      alternatives: chat.alternatives,
+    });
   });
 });
 

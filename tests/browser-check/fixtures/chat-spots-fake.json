@@ -40,7 +40,7 @@
     },
     {
       "id": "greeting_end",
-      "label": "인사 끝 차례(짧은 준비가 열림)",
+      "label": "인사 끝 차례(사실 줄 없음 · 아이 차례가 열림)",
       "trigger": "speech",
       "reached": true,
       "why": [],
@@ -78,14 +78,18 @@
             },
             {
               "t": "s",
-              "en": "I'm happy too."
+              "en": "What is your name?"
             },
             {
               "t": "ko",
-              "ko": "다행이다! 나도 기뻐."
+              "ko": "다행이다! 이름이 뭐야?"
             }
           ],
-          "signal": {},
+          "signal": {
+            "quietSeconds": 15,
+            "hint": true,
+            "alternatives": 2
+          },
           "turnEnd": null,
           "close": null
         }
@@ -95,39 +99,6 @@
       "wrap": null,
       "expect": ["Good to hear!"],
       "heard": "I am good."
-    },
-    {
-      "id": "back",
-      "label": "짧은 준비 뒤 돌아옴",
-      "trigger": "initial",
-      "reached": true,
-      "why": [],
-      "before": {
-        "lines": [
-          {
-            "t": "s",
-            "en": "You did great!"
-          },
-          {
-            "t": "s",
-            "en": "What is your name?"
-          },
-          {
-            "t": "ko",
-            "ko": "잘했어! 이름이 뭐야?"
-          }
-        ],
-        "signal": {
-          "quietSeconds": 15,
-          "hint": true,
-          "alternatives": 2
-        }
-      },
-      "replies": [],
-      "hints": [],
-      "explain": null,
-      "wrap": null,
-      "expect": ["You did great!"]
     },
     {
       "id": "quiet_once",
@@ -459,7 +430,7 @@
         "lines": [
           {
             "t": "s",
-            "en": "You did great!"
+            "en": "Good to hear!"
           },
           {
             "t": "s",
@@ -467,7 +438,7 @@
           },
           {
             "t": "ko",
-            "ko": "잘했어! 아침에 뭐 먹어?"
+            "ko": "다행이다! 아침에 뭐 먹어?"
           }
         ],
         "signal": {
@@ -598,7 +569,7 @@
         "lines": [
           {
             "t": "s",
-            "en": "You did great!"
+            "en": "Good to hear!"
           },
           {
             "t": "s",
@@ -606,7 +577,7 @@
           },
           {
             "t": "ko",
-            "ko": "잘했어! 아침에 뭐 먹어?"
+            "ko": "다행이다! 아침에 뭐 먹어?"
           }
         ],
         "signal": {
@@ -660,7 +631,7 @@
         "lines": [
           {
             "t": "s",
-            "en": "You did great!"
+            "en": "Good to hear!"
           },
           {
             "t": "s",
@@ -668,7 +639,7 @@
           },
           {
             "t": "ko",
-            "ko": "잘했어! 아침에 뭐 먹어?"
+            "ko": "다행이다! 아침에 뭐 먹어?"
           }
         ],
         "signal": {
@@ -840,7 +811,7 @@
         "lines": [
           {
             "t": "s",
-            "en": "You did great!"
+            "en": "Good to hear!"
           },
           {
             "t": "s",
@@ -848,7 +819,7 @@
           },
           {
             "t": "ko",
-            "ko": "잘했어! 이름이 뭐야?"
+            "ko": "다행이다! 이름이 뭐야?"
           }
         ],
         "signal": {

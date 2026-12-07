@@ -168,7 +168,8 @@ describe("arch-compare 단계 · 단원 · 수업 인자와 긴 대본 씨앗(S6
     );
     expect(b.lines).toEqual(a.lines);
     expect(a.exitCode).toBe(0);
-    expect(a.plan.total.all).toBe(1404);
+    // 이야기 방식 수업에 짧은 준비 뒤 돌아옴 호출이 없어 1404 에서 줄었다(13절 C258 · 회화 수업 다듬기 B2)
+    expect(a.plan.total.all).toBe(1387);
   });
 });
 

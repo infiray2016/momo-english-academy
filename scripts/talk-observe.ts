@@ -197,6 +197,7 @@ import {
   chatKoRaisedHintOf,
   chatOpenAcceptsOf,
   chatOpenInputOf,
+  chatPrepPlanOf,
   chatPrevStageOf,
   chatTurnInputOf,
   chatTurnPlanOf,
@@ -3907,8 +3908,9 @@ export function createTalkSim(
     : [];
   let segment: LessonArgs["segment"] = options.seed?.segment ?? "greeting";
   let prepWords: string[] = [...(options.seed?.prepWords ?? [])];
-  // 처음 스냅숏의 짧은 준비 계획(서버 index.ts talk-start prepPlan — 늘 모드만, 새 아이라 '안다' · 이월 없음)
-  const prepPlan =
+  // 처음 스냅숏의 짧은 준비 계획(서버 index.ts talk-start prepPlan — 늘 모드만, 새 아이라 '안다' · 이월 없음). 이야기 방식 거름은 방식을 정한 뒤
+  // (아래 prepPlan — 서버와 같은 core chatPrepPlanOf)
+  const cardPrepPlan =
     settings.prepMode === "always"
       ? startPrepWordsOf({
           card,
@@ -3934,6 +3936,13 @@ export function createTalkSim(
   );
   const leadOn = isLeadSession({ start, level });
   const chatOn = isChatSession({ start, level });
+  // 이야기 방식 수업은 짧은 준비를 열지 않는다(회화 수업 다듬기 13절 C258, plan 묶음 B2 접점 다): 서버 처음 열기(토막 인사) · 상태 읽기(지금 토막)와
+  // 같은 core chatPrepPlanOf 로 거른다. 대본은 이어받은 토막(자리 재현 seed)이 없으면 인사 토막에서 시작한다. 기존 방식은 그대로다
+  const prepPlan = chatPrepPlanOf({
+    chat: chatOn,
+    segment,
+    prepPlan: cardPrepPlan,
+  });
 
   // 흐름 꼴(서버 state.ts lessonFlowTurnsOf): 이야기 방식 수업만 quiet 행을 core chatFlowRowsOf 로 거른 뒤 흐름 꼴로 읽는다(서버와 같은 거름 함수)
   const lightTurns = () =>

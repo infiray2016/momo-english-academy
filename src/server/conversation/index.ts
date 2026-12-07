@@ -45,6 +45,7 @@ import {
   chatFlowRowsOf,
   isChatQuietRow,
 } from "@/core/conversation/chat-turn-core";
+import { chatPrepPlanOf } from "@/core/conversation/chat-turn-plan";
 import {
   type ClientListen,
   ClientListenSchema,
@@ -1317,16 +1318,6 @@ async function ensureLessonStarted(
         words: [...new Set([...carry.words, ...targets])],
       })),
     ];
-    const prepPlan =
-      state.settings.prepMode === "always"
-        ? startPrepWordsOf({
-            card: state.card,
-            carryWords: carry.words,
-            unitWords: targets,
-            known,
-            count: state.settings.prepWords,
-          })
-        : [];
     const mode = lessonStartModeOf({
       mode: state.settings.leadMode,
       level: state.level,
@@ -1335,6 +1326,22 @@ async function ensureLessonStarted(
       leadText,
     });
     chat = mode === "chat";
+    // 이야기 방식 수업은 짧은 준비를 열지 않는다(회화 수업 다듬기 13절 C258 · FR-1, plan 묶음 B2 접점 다 — 상태 읽기 · 대본 도구와 같은 함수):
+    // 새 수업은 인사 토막이라 계획이 빈 목록이다. 기존 방식은 그대로다
+    const prepPlan = chatPrepPlanOf({
+      chat,
+      segment: "greeting",
+      prepPlan:
+        state.settings.prepMode === "always"
+          ? startPrepWordsOf({
+              card: state.card,
+              carryWords: carry.words,
+              unitWords: targets,
+              known,
+              count: state.settings.prepWords,
+            })
+          : [],
+    });
     const input: TalkAttemptInput = {
       v: 1,
       kind: "talk-start",

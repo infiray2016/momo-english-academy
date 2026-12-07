@@ -260,6 +260,8 @@ export function replayChat(
       // 'AI 쉬는 중'이면 조용함 기다림 · 설명 기다림을 싣지 않는다(실시간 길과 같은 판단 — 검토 rev-chat-s1 M-5)
       aiResting,
       settings: state.settings.chat,
+      // 지금 짧은 준비가 열리는가(상태 읽기가 지금 토막으로 거른 계획 — 이어 하기 자료 chatResumeSignalOf 와 같은 값, 회화 수업 다듬기 B2 접점 라)
+      prepOpens: (state.start?.prepPlan.length ?? 0) > 0,
     }),
   });
 }

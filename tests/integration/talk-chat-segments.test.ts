@@ -6,7 +6,10 @@
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { TALK_LEAD_TEXT_L3U1 } from "@/core/ai/calls/talk-lead";
-import { parseTalkAttemptInput } from "@/core/conversation/attempt";
+import {
+  parseTalkAttemptInput,
+  talkStartAttemptId,
+} from "@/core/conversation/attempt";
 import { readTalkMove, talkMoveOf } from "@/core/conversation/move";
 import { TalkLessonSchema } from "@/core/seed/schema/lesson";
 import { lessons } from "@/db/schema/content";
@@ -17,7 +20,6 @@ import {
   chooseLessonMoreTalk,
   loadTalkLessonView,
   revealTalkLessonHint,
-  saveLessonFollowAlong,
 } from "@/server/conversation";
 import type { TalkLessonLine } from "@/server/conversation/lesson-turn";
 import { runTalkTurnRequest } from "@/server/conversation/turn";
@@ -145,6 +147,47 @@ async function startModeOf(sessionId: string): Promise<unknown> {
   throw new Error("처음 스냅숏이 없다");
 }
 
+/** 처음 스냅숏(talk-start)의 짧은 준비 계획. */
+async function startPrepOf(sessionId: string): Promise<unknown> {
+  const rows = await db
+    .select({ input: attempts.input })
+    .from(attempts)
+    .where(eq(attempts.sessionId, sessionId));
+  for (const r of rows) {
+    const input = parseTalkAttemptInput(r.input);
+    if (input?.kind === "talk-start") return input.prepWords;
+  }
+  throw new Error("처음 스냅숏이 없다");
+}
+
+/** 짧은 준비 따라 말하기 시도(talk-prep) 수. */
+async function talkPrepCountOf(sessionId: string): Promise<number> {
+  const rows = await db
+    .select({ input: attempts.input })
+    .from(attempts)
+    .where(eq(attempts.sessionId, sessionId));
+  return rows.filter(
+    (r) => parseTalkAttemptInput(r.input)?.kind === "talk-prep",
+  ).length;
+}
+
+/**
+ * 배포 전 판으로 연 이야기 방식 수업(처음 스냅숏에 짧은 준비 낱말이 적혀 있음 — 회화 수업 다듬기 B2 어긋남 6): 새로 연 수업의 talk-start 에 준비
+ * 낱말을 적어 넣는다.
+ */
+async function writeOldPrepPlan(sessionId: string, words: string[]) {
+  const [row] = await db
+    .select({ input: attempts.input })
+    .from(attempts)
+    .where(eq(attempts.clientAttemptId, talkStartAttemptId(sessionId)));
+  const input = parseTalkAttemptInput(row?.input);
+  if (input?.kind !== "talk-start") throw new Error("처음 스냅숏이 없다");
+  await db
+    .update(attempts)
+    .set({ input: { ...input, prepWords: words } })
+    .where(eq(attempts.clientAttemptId, talkStartAttemptId(sessionId)));
+}
+
 async function segmentOf(sessionId: string) {
   const [row] = await db
     .select({ segment: sessions.talkSegment, status: sessions.status })
@@ -163,10 +206,13 @@ async function chatTeacher(
     segment,
     say,
     kind = "ai",
+    facts = [],
   }: {
     segment: "greeting" | "talk" | "more_talk";
     say: string;
     kind?: "ai" | "first_question" | "closing_slot";
+    /** move.chat 의 사실 줄(배포 전 인사 끝 행의 prep_next 를 흉내 낼 때). */
+    facts?: "prep_next"[];
   },
 ) {
   await db.insert(talkTurns).values({
@@ -178,7 +224,7 @@ async function chatTeacher(
     toriRewrite: sayJson(say),
     move: talkMoveOf({
       kind,
-      chat: { level: {}, madeUp: [], facts: [], run: 0 },
+      chat: { level: {}, madeUp: [], facts, run: 0 },
     }),
     recordedAt: NOW,
   });
@@ -213,15 +259,22 @@ async function chatChild(
   });
 }
 
-/** 이야기 방식 인사를 끝까지(선생님 첫 말 → (아이 → 선생님) × 카드 인사 차례 수). 마지막 아이 행이 인사 끝이다. */
-async function chatGreeted(sessionId: string) {
+/**
+ * 이야기 방식 인사를 끝까지(선생님 첫 말 → (아이 → 선생님) × 카드 인사 차례 수). 마지막 아이 행이 인사 끝이다. lastFacts 는 인사 끝 선생님 행의
+ * 사실 줄(배포 전 판의 prep_next 를 흉내 낼 때).
+ */
+async function chatGreeted(sessionId: string, lastFacts: "prep_next"[] = []) {
   await chatTeacher(sessionId, {
     segment: "greeting",
     say: "Good evening! How was your day?",
   });
   for (let i = 0; i < card.greetingTurns; i++) {
     await chatChild(sessionId, { segment: "greeting" });
-    await chatTeacher(sessionId, { segment: "greeting", say: "Nice!" });
+    await chatTeacher(sessionId, {
+      segment: "greeting",
+      say: "Nice!",
+      ...(i === card.greetingTurns - 1 ? { facts: lastFacts } : {}),
+    });
   }
 }
 
@@ -409,51 +462,68 @@ describe("AC-27a 수업을 열 때 조건 넷이 서야 이야기 방식(묶음 
 
 // ── 토막 넘김(AC-27e) ───────────────────────────────────────────────
 
-describe("AC-27e 인사 → 짧은 준비 → 돌아옴 · 준비 없는 수업의 인사 → 대화(묶음 S2)", () => {
-  it("AC-27e 짧은 준비가 열리면 준비가 닫힌 뒤 첫 대화 차례를 돌아옴 신호 back 으로 열고, 다시 열어도 같은 신호다", async () => {
+describe("AC-29a 이야기 방식 수업의 인사 → 대화(짧은 준비 없음 — 회화 수업 다듬기 B2) · 준비 없는 수업의 인사 → 대화(묶음 S2)", () => {
+  it("AC-29a 설정이 늘 모드(prep_mode always)여도 이야기 방식 수업은 처음 스냅숏의 준비 낱말이 빈 목록이고, 인사 끝 뒤 넘김이 대화 토막 · 아이 차례다(돌아옴 · talk-prep 시도 없음)", async () => {
     const { sessionId } = await newSession("chat");
+    expect(await startPrepOf(sessionId)).toEqual([]);
     await chatGreeted(sessionId);
     let view = await loadTalkLessonView({ sessionId }, h.deps());
-    expect(view?.step).toEqual({ kind: "advance", to: "prep" });
-    const toPrep = await advanceTalkLesson({ sessionId, to: "prep" }, h.deps());
-    expect(toPrep).toMatchObject({ ok: true, segment: "prep" });
-    expect(toPrep.ok && toPrep.leadTurn).toBeFalsy();
-    // 쪽지의 첫 낱말을 따라 말한다(보인 낱말이 있어야 돌아옴 — 턴 길의 back 받기 조건 prepOpened)
-    const word = (toPrep.ok ? toPrep.prep?.words[0]?.word : undefined) ?? "";
-    expect(word).not.toBe("");
-    expect(
-      await saveLessonFollowAlong(
-        {
-          sessionId,
-          clientAttemptId: `prep-${sessionId}-0`,
-          segment: "prep",
-          index: 0,
-          target: word,
-          heard: [word],
-          failures: 0,
-        },
-        h.deps(),
-      ),
-    ).toEqual({ ok: true, saved: true });
-    const rowsBefore = (await rowsOf(sessionId)).length;
-    const back = await advanceTalkLesson({ sessionId, to: "talk" }, h.deps());
-    expect(back).toMatchObject({ ok: true, segment: "talk", leadTurn: "back" });
-    expect((await rowsOf(sessionId)).length).toBe(rowsBefore);
-    // 돌아옴 차례가 쓰이기 전에 다시 열면 같은 넘김 · 같은 신호(행 없음)
-    view = await loadTalkLessonView({ sessionId }, h.deps());
     expect(view?.step).toEqual({ kind: "advance", to: "talk" });
-    const again = await advanceTalkLesson({ sessionId, to: "talk" }, h.deps());
-    expect(again).toMatchObject({ ok: true, leadTurn: "back" });
-    // 돌아옴 차례(대화 토막 첫 선생님 행)가 쓰이면 아이 차례
-    await chatTeacher(sessionId, {
+    // 인사 끝 차례 뒤 끝 줄 신호: 힌트와 조용함 기다림이 실린다(다음이 짧은 준비가 아님)
+    expect(view?.current?.chat?.hint).toBe(true);
+    expect(view?.current?.chat?.quietSeconds).toBe(
+      TEST_SETTINGS["talk.chat_quiet_seconds"].value,
+    );
+    const rowsBefore = (await rowsOf(sessionId)).length;
+    const moved = await advanceTalkLesson({ sessionId, to: "talk" }, h.deps());
+    expect(moved).toMatchObject({
+      ok: true,
       segment: "talk",
-      say: "Welcome back! What did you eat?",
-      kind: "first_question",
+      step: { kind: "child" },
     });
+    expect(moved.ok && "leadTurn" in moved).toBe(false);
+    expect((await rowsOf(sessionId)).length).toBe(rowsBefore);
     view = await loadTalkLessonView({ sessionId }, h.deps());
     expect(view?.step).toEqual({ kind: "child" });
+    expect(view?.current?.chat?.hint).toBe(true);
+    expect(await talkPrepCountOf(sessionId)).toBe(0);
     expect(h.fake.requests).toHaveLength(0);
   });
+
+  it.each([["mina"], ["leo"]])(
+    "AC-29n 배포 전 판으로 연 이야기 방식 수업(처음 스냅숏에 준비 낱말 · 인사 끝 행에 prep_next)을 인사 토막에서 다시 열면 넘김이 대화 토막 · 아이 차례이고 끝 줄에 힌트가 실린다(선생님 %s)",
+    async (teacherKey) => {
+      const { sessionId } = await newSession("chat", { teacherKey });
+      await writeOldPrepPlan(
+        sessionId,
+        TalkLessonSchema.parse(assigned.content).unitWords.slice(0, 2),
+      );
+      expect(await startPrepOf(sessionId)).not.toEqual([]);
+      await chatGreeted(sessionId, ["prep_next"]);
+      let view = await loadTalkLessonView({ sessionId }, h.deps());
+      expect(view?.teacher?.key).toBe(teacherKey);
+      expect(view?.step).toEqual({ kind: "advance", to: "talk" });
+      expect(view?.current?.chat?.hint).toBe(true);
+      expect(view?.current?.chat?.quietSeconds).toBe(
+        TEST_SETTINGS["talk.chat_quiet_seconds"].value,
+      );
+      const moved = await advanceTalkLesson(
+        { sessionId, to: "talk" },
+        h.deps(),
+      );
+      expect(moved).toMatchObject({
+        ok: true,
+        segment: "talk",
+        step: { kind: "child" },
+      });
+      expect(moved.ok && "leadTurn" in moved).toBe(false);
+      view = await loadTalkLessonView({ sessionId }, h.deps());
+      expect(view?.step).toEqual({ kind: "child" });
+      expect(view?.current?.chat?.hint).toBe(true);
+      expect(await talkPrepCountOf(sessionId)).toBe(0);
+      expect(h.fake.requests).toHaveLength(0);
+    },
+  );
 
   it("AC-27e 준비가 없는 합성 카드는 인사 → 대화 사이에 입구 호출 없음", async () => {
     // 준비 계획이 비는 수업(talk.prep_mode.1-3 when_needed — 이야기 방식 실험의 3단계 단원 1 재료처럼 준비 계획이 빈 목록)

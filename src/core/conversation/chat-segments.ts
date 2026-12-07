@@ -103,12 +103,15 @@ export function lessonAdvanceChatOf(core: ChatSegmentCore): LessonAdvanceChat {
 /**
  * 이야기 방식 수업에 다시 들어왔을 때의 끝 줄 신호(spec 설계 6 · 7, 검토 rev-chat-p35 6절 S2-3): 턴 길이 끝 줄을 낼 때와 같은 판단을 저장된 행으로 다시
  * 한다(묶음 S1 chat-turn-plan chatSignalOfRows — 차례 끝은 마지막 선생님 행의 move, 잇달아 말한 수는 거르지 않은 행, 그 차례를 연 입력은 바로 앞 행,
- * 다음이 짧은 준비인지는 그 행의 사실 줄). 'AI 쉬는 중'은 부르는 쪽이 넘긴다(토막 넘김 결과처럼 모르면 거짓).
+ * 다음이 짧은 준비인지는 그 행의 사실 줄과 지금 준비가 열리는지). 지금 준비가 열리는지는 상태의 준비 계획(chat-turn-plan chatPrepPlanOf 로 거른 start.prepPlan)이
+ * 비지 않았는지다 — 배포 전 인사 끝 행에 prep_next 가 나간 수업을 인사 토막에서 다시 열면 계획이 비어 첫 아이 차례에 힌트 · 조용함 기다림이 실린다
+ * (plan 묶음 B2 접점 라 · 어긋남 6). 처음 스냅숏이 없으면 열리지 않는 것으로 읽는다. 'AI 쉬는 중'은 부르는 쪽이 넘긴다(토막 넘김 결과처럼 모르면 거짓).
  */
 export function chatResumeSignalOf(
   state: {
     liveRows: Parameters<typeof chatSignalOfRows>[0]["rows"];
     settings: { chat: TalkChatSettings };
+    start?: { prepPlan: readonly string[] } | null;
   },
   aiResting: boolean,
 ): ChatEndSignal {
@@ -116,6 +119,7 @@ export function chatResumeSignalOf(
     rows: state.liveRows,
     aiResting,
     settings: state.settings.chat,
+    prepOpens: (state.start?.prepPlan.length ?? 0) > 0,
   });
 }
 

@@ -60,6 +60,7 @@ import type {
 import { readTalkMove, type TalkMove } from "@/core/conversation/move";
 import { MORE_PROMPT } from "@/core/conversation/spoken";
 import { isQuestionSentence } from "@/core/conversation/stream";
+import type { TALK_SEGMENTS } from "@/core/seed/structure";
 
 // ── 입구(spec 설계 3 · 5 · 6 · 10, 보완 4 (5)) ─────────────────────────────
 
@@ -727,14 +728,37 @@ const NO_RECOGNIZER: ChatRecognizerRules = {
 };
 
 /**
+ * 짧은 준비 계획 거름(회화 수업 다듬기 13절 C258 · spec FR-1 · FR-14, plan 묶음 B2 접점 다): 이야기 방식 수업은 짧은 준비(낱말 카드)를 열지 않는다.
+ * 이야기 방식(chat 참)이고 토막이 인사(greeting)이면 빈 목록, 그 밖은 계획의 사본이다. 서버의 처음 열기(새 수업 — 토막 인사) · 상태 읽기(열린
+ * 수업의 지금 토막 — 배포 때 인사 토막에 있던 수업도 계획이 빔)와 대본 도구가 이 한 함수를 부른다. 이미 준비 토막에 든 수업은 계획을 그대로 두어
+ * 지금 길대로 끝내고 돌아옴으로 잇는다(plan 어긋남 7). 기존 방식(chat 거짓)은 늘 그대로다(AC-N36). plan 접점 다는 chat-segments.ts 에 두라고
+ * 했으나, 공식 흐름 파일(state.ts)이 판정 맥락 모듈(chat-segments — chat-judge 형을 가져옴)을 가져오지 못하게 막는 격리 시험(talk-chat-isolation
+ * AC-27h)을 지키려고 판정 기록에 닿지 않는 이 모듈에 둔다.
+ */
+export function chatPrepPlanOf({
+  chat,
+  segment,
+  prepPlan,
+}: {
+  chat: boolean;
+  segment: (typeof TALK_SEGMENTS)[number];
+  prepPlan: readonly string[];
+}): string[] {
+  return chat && segment === "greeting" ? [] : [...prepPlan];
+}
+
+/**
  * 저장된 마지막 선생님 행의 끝 줄 신호(같은 시도 다시 흘림 · 이어 하기 자료가 실시간 길과 같은 판단을 쓰게 — 묶음 S2 도 부른다). rows 는 그 수업의 행을
  * 대화 차례로 둔 것(거르지 않음)이고 마지막 행이 그 선생님 행이다. 차례 끝은 그 행의 move(마무리 자리 → closing, 마무리 제안 → suggestion), 짧은 준비
- * 앞 차례는 붙인 사실 줄(prep_next), 설명 기다림은 바로 앞 아이 행의 입력으로 정한다. 안전 상한 차례는 그 뒤 수업이 닫혀 다시 흘리지 않는다.
+ * 앞 차례는 붙인 사실 줄(prep_next)이 있고 지금 준비가 열릴 때(prepOpens — 상태의 거른 준비 계획이 비지 않음)만이다. 배포 전 인사 끝 행에 prep_next 가
+ * 나간 수업을 계획을 비운 채 다시 열면 아이 차례가 열린다(회화 수업 다듬기 plan 묶음 B2 접점 라). 설명 기다림은 바로 앞 아이 행의 입력으로 정한다. 안전
+ * 상한 차례는 그 뒤 수업이 닫혀 다시 흘리지 않는다.
  */
 export function chatSignalOfRows({
   rows,
   aiResting,
   settings,
+  prepOpens,
 }: {
   rows: readonly (ChatTurnRowLike & ChatChildRowLike)[];
   aiResting: boolean;
@@ -742,6 +766,8 @@ export function chatSignalOfRows({
     TalkChatSettings,
     "quietSeconds" | "teacherRunMax" | "alternatives" | "explainWaitSeconds"
   >;
+  /** 지금 짧은 준비가 열리는 수업인가(처음 스냅숏의 계획을 지금 토막으로 거른 값이 비지 않음 — chatPrepPlanOf). */
+  prepOpens: boolean;
 }): ChatEndSignal {
   const ordered = leadConversationOrder(rows);
   const teacher = ordered.at(-1);
@@ -762,7 +788,7 @@ export function chatSignalOfRows({
     end,
     run: chatTeacherRunOf(ordered),
     aiResting,
-    prepNext: move?.chat?.facts.includes("prep_next") === true,
+    prepNext: move?.chat?.facts.includes("prep_next") === true && prepOpens,
     input,
     settings,
   });

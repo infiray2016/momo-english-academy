@@ -61,6 +61,8 @@ let h: TalkHarness;
 let lessonId: string;
 let revision: number;
 let greetingEn: string;
+/** 카드 인사 차례 수(이야기 방식 인사 끝 차례를 가른다). */
+let greetingTurns: number;
 
 beforeAll(async () => {
   talk = await setupTalkDb();
@@ -75,7 +77,9 @@ beforeAll(async () => {
   if (!first) throw new Error("회화 1단계 단원 1 수업 1 이 없다");
   lessonId = first.id;
   revision = first.revision;
-  const greeting = TalkLessonSchema.parse(first.content).card.greeting;
+  const parsedCard = TalkLessonSchema.parse(first.content).card;
+  const greeting = parsedCard.greeting;
+  greetingTurns = parsedCard.greetingTurns;
   greetingEn =
     "questions" in greeting
       ? (greeting.questions[0]?.question.en ?? "")
@@ -260,6 +264,42 @@ describe("이야기 방식 턴 길(묶음 S1)", () => {
       alternatives: 2,
     });
     expect(endOf(lines)?.lesson.hints).toEqual([]);
+  });
+
+  it("AC-29a AC-N37 처음 스냅숏에 준비 낱말이 있어도(배포 전 판) 인사 토막의 이야기 방식 수업은 준비가 열리지 않는다: 인사 끝 차례 사용자 메시지에 짧은 준비 줄 · 사실 줄이 없고 끝 줄에 힌트 · 조용함 기다림, 아이 차례당 대화 호출 하나 · 돌아옴 요청 없음", async () => {
+    const { sessionId } = await startedChat({ prepWords: ["play", "soccer"] });
+    const calls = requestsOf(h, CHAT_SYSTEM_MARK);
+    let end: ReturnType<typeof endOf>;
+    for (let i = 0; i < greetingTurns; i++) {
+      h.fake.push(chatTurnRule({ say: "Great! What do you like to do?" }));
+      end = endOf(await turn(say(sessionId, "I am fine.")));
+      // 아이 차례 하나에 대화 호출 하나(돌아옴 · 덧 호출 없음)
+      expect(requestsOf(h, CHAT_SYSTEM_MARK)).toBe(calls + i + 1);
+    }
+    expect(lastUserMessage()).not.toContain("short word practice");
+    const rows = await turnsOf(db, sessionId);
+    const greetingEnd = rows.at(-1);
+    expect(greetingEnd?.speaker).toBe("tori");
+    expect(greetingEnd?.segment).toBe("greeting");
+    expect(readTalkMove(greetingEnd?.move)?.chat?.facts).toEqual([]);
+    expect(end?.chat).toEqual({
+      quietSeconds: QUIET_SECONDS,
+      hint: true,
+      alternatives: 2,
+    });
+    // 화면 자료: 다음 할 일이 대화로 넘김(짧은 준비로 넘김이 아님)이고 다시 정한 끝 줄 신호도 같다
+    const view = await loadTalkLessonView({ sessionId }, h.deps());
+    expect(view?.step).toEqual({ kind: "advance", to: "talk" });
+    expect(view?.current?.chat).toEqual(end?.chat);
+    // 대화 토막으로 넘긴 뒤에도 돌아옴 입구는 받지 않는다(호출 없음)
+    await toTalk(sessionId);
+    const before = requestsOf(h, CHAT_SYSTEM_MARK);
+    expect(await turn(open(sessionId, "back"))).toEqual([{ t: "stale" }]);
+    expect(requestsOf(h, CHAT_SYSTEM_MARK)).toBe(before);
+    // 다음 아이 차례도 대화 호출 하나
+    h.fake.push(chatTurnRule({ say: "Soccer is fun! Who do you play with?" }));
+    await turn(say(sessionId, "I play soccer."));
+    expect(requestsOf(h, CHAT_SYSTEM_MARK)).toBe(before + 1);
   });
 
   it("AC-27c 수업 첫 말 호출이 실패하면 카드 인사 첫 줄로 연다", async () => {

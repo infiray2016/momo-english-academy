@@ -1,14 +1,15 @@
 // 회화 이야기 방식(intent 2026-11-13-회화-대화-구조-R)의 켜기 전 관문 (나) 자리 재현 도구(plan 'G 의 차례' (나) · spec 설계 13 '자리 재현 실호출').
 // 대본 도구(scripts/talk-observe.ts)의 이야기 방식 길(createTalkSim · runChatScenario — 서버 턴 길과 같은 core 함수)로 짧은 대본 일곱 벌을 돌려
-// 열여섯 자리에 닿게 하고, 자리마다 그 차례의 사용자 메시지(보낸 글 전문) · 응답 원문 · 나간 글(말풍선 · 뜻 · 소리 줄 · 앱이 붙인 물음 · 두 단추 ·
+// 열다섯 자리에 닿게 하고, 자리마다 그 차례의 사용자 메시지(보낸 글 전문) · 응답 원문 · 나간 글(말풍선 · 뜻 · 소리 줄 · 앱이 붙인 물음 · 두 단추 ·
 // 닫는 줄 · 힌트 단 · 설명) · 앱 판단(토막 · 사실 줄 · 끝 줄 신호 · 알림 · 힌트 단)을 JSON(spots.json)과 읽는 글(spots.md)로 남긴다. 화면 재현
-// 장면(tests/browser-check/scenes/chat-spots.mjs)이 읽는 작은 화면 자료(screens.json)도 함께 쓴다. 한국어 도움 뒤 자리는 K 로 미뤘다(열여섯 자리).
+// 장면(tests/browser-check/scenes/chat-spots.mjs)이 읽는 작은 화면 자료(screens.json)도 함께 쓴다. 한국어 도움 뒤 자리는 K 로 미뤘다(열다섯 자리 — 짧은 준비 뒤 돌아옴 자리는
+// 회화 수업 다듬기 B2 에서 뺐다: 이야기 방식 수업은 짧은 준비를 열지 않는다).
 // 실행: node --import tsx scripts/exp/chat-spots.ts [--live] [--max-calls N] [--out <폴더>] [--level 3] [--unit 1] [--lesson 1]
 // 단계 · 단원 · 수업 인자(13절 C254 · 분석 S6)가 없으면 회화 3단계 단원 1 수업 1 이다. 대본 일곱과 자리 조건은 3단계 수업 1 에 맞춰 쓴 것이라
 // 다른 자리에서는 닿지 못하는 자리(짧은 준비 · 1~3단계 소리 줄 · 3단계 힌트 틀)가 까닭과 함께 남는다.
 // 기본은 가짜 응답(tests/fixtures/ai/fake-anthropic 의 흘려 받기 꼴)이다. --live 를 줄 때만 실호출하고, 부르기 전에 부를 호출 수와 어림 비용을 찍으며
 // 최악 수(힌트 다시 받기 포함)가 --max-calls(기본 30)를 넘으면 부르지 않고 끝낸다. 실호출은 자리에 닿는 호출(자리 표지가 붙은 호출)만이고, 자리까지
-// 가는 앞 차례(수업 첫 말 · 인사 · 돌아옴 · 채움 차례)는 실호출에서도 대본의 가짜 응답을 깐다(talk-observe --anchored 와 같은 뜻 — 자리를 정해진
+// 가는 앞 차례(수업 첫 말 · 인사 · 채움 차례)는 실호출에서도 대본의 가짜 응답을 깐다(talk-observe --anchored 와 같은 뜻 — 자리를 정해진
 // 자리에서 보려는 것). 자리 표지가 붙은 차례는 응답이 그 자리의 조건을 세우지 않아도 늘 결과에 남고 '닿지 못함'과 까닭이 붙으며, 실호출 표지가
 // 가짜 실행과 다른 차례에 붙으면 '자리 밀림' 조건이 서지 않는다. spots.json 에는 대본별 호출 기록 전부(scripts)도 쓴다.
 // 키는 .env.local 의 ANTHROPIC_API_KEY(값을 출력하지 않는다). DB 를 쓰지 않는다. 아이 이름은 쓰지 않는다(아이 말의 이름은 시험용 가짜 이름 목록
@@ -74,12 +75,11 @@ export const SPOT_CHILD_NAME = SAMPLE_NAMES.englishName ?? "Ganada";
 /** 가린 이름 자리(서버 가림과 같은 글). */
 export const NAME_SLOT = "{NAME}";
 
-// ── 열여섯 자리 ─────────────────────────────────────────────────
+// ── 열다섯 자리 ─────────────────────────────────────────────────
 
 export const SPOT_IDS = [
   "first_words",
   "greeting_end",
-  "back",
   "quiet_once",
   "wait_after_cap",
   "not_heard",
@@ -99,8 +99,7 @@ export type SpotId = (typeof SPOT_IDS)[number];
 /** 자리 이름(spec 설계 13 '자리 재현 실호출' 줄의 차례 · 글 그대로). */
 export const SPOT_LABELS: Readonly<Record<SpotId, string>> = {
   first_words: "수업 첫 말",
-  greeting_end: "인사 끝 차례(짧은 준비가 열림)",
-  back: "짧은 준비 뒤 돌아옴",
+  greeting_end: "인사 끝 차례(사실 줄 없음 · 아이 차례가 열림)",
   quiet_once: "조용함 입구 하나(그 끝 줄에 기다림 없음 — 13절 C258 상한 1)",
   wait_after_cap: "상한 뒤 기다림",
   not_heard: "눌렀으나 들리지 않음",
@@ -120,7 +119,6 @@ export const SPOT_LABELS: Readonly<Record<SpotId, string>> = {
 
 export const MESSAGE_TEXT = {
   start: "(The chat starts now.",
-  back: "(The child is back from a short word practice in the app.)",
   quiet: "(The child did not press the talk button.)",
   notHeard:
     "(The child pressed the talk button, but the app could not hear any words.)",
@@ -267,20 +265,14 @@ const FILL: readonly TalkChatOutput[] = FILL_PAIRS.map(([, t]) => t);
 const LEAD_START = say("Hi! I'm Mina. How are you today?", {
   say_ko: "안녕! 나는 미나야. 오늘 기분 어때?",
 });
-const LEAD_GREET = say("Good to hear! I'm happy too.", {
-  say_ko: "다행이다! 나도 기뻐.",
-});
-const LEAD_BACK = say("You did great! What do you eat in the morning?", {
-  say_ko: "잘했어! 아침에 뭐 먹어?",
+// 인사 끝 차례의 말: 짧은 준비 없이 곧바로 아이 차례가 열리므로 다음 물음까지 한 차례에 담는다(회화 수업 다듬기 B2 — 돌아옴 차례가 없다)
+const LEAD_GREET = say("Good to hear! What do you eat in the morning?", {
+  say_ko: "다행이다! 아침에 뭐 먹어?",
 });
 const CHILD_LINES = FILL_PAIRS.map(([c]) => c);
 
 const lead = (answer: TalkChatOutput): DialogReply => ({ spot: null, answer });
-const leadIn: readonly DialogReply[] = [
-  lead(LEAD_START),
-  lead(LEAD_GREET),
-  lead(LEAD_BACK),
-];
+const leadIn: readonly DialogReply[] = [lead(LEAD_START), lead(LEAD_GREET)];
 const talkSteps = (n: number): ObserveStep[] =>
   Array.from({ length: n }, (_, i) => ({
     say: CHILD_LINES[i % CHILD_LINES.length] as string,
@@ -291,7 +283,7 @@ export const SPOT_SCRIPTS: readonly SpotScript[] = [
   {
     name: "opening",
     title:
-      "수업 첫 말 · 인사 끝 · 돌아옴 · 이름 · 들리지 않음 · 조용함 하나 · 상한 뒤 기다림",
+      "수업 첫 말 · 인사 끝 · 이름 · 들리지 않음 · 조용함 하나 · 상한 뒤 기다림",
     settings: {},
     steps: [
       { say: "I am good." },
@@ -302,11 +294,10 @@ export const SPOT_SCRIPTS: readonly SpotScript[] = [
     ],
     dialog: [
       { spot: "first_words", answer: LEAD_START },
-      { spot: "greeting_end", answer: LEAD_GREET },
       {
-        spot: "back",
-        answer: say("You did great! What is your name?", {
-          say_ko: "잘했어! 이름이 뭐야?",
+        spot: "greeting_end",
+        answer: say("Good to hear! What is your name?", {
+          say_ko: "다행이다! 이름이 뭐야?",
         }),
       },
       {
@@ -905,8 +896,6 @@ export type SpotTurnView = {
   shown: string[];
   /** 흘린 줄(서버 write 차례 그대로 — 화면 재현이 되돌려 튼다). */
   lines: ChatReplayLine[];
-  /** 돌아옴 차례의 선생님 말(m-3 — 짧은 준비를 남의 일처럼 묻는지 사람이 읽는다). */
-  teacherSay?: string;
   app: {
     segment: string | null;
     facts: string[];
@@ -1003,7 +992,6 @@ function shownOf(t: ChatScenarioTurn): string[] {
 function viewOf(
   sr: SpotScriptRun,
   index: number,
-  withTeacherSay = false,
   spotId?: SpotId,
 ): SpotTurnView {
   const t = sr.run.turns[index] as ChatScenarioTurn;
@@ -1025,7 +1013,6 @@ function viewOf(
     calls: calls.map((c) => ({ kind: c.kind, live: c.live, ok: c.ok })),
     shown: shownOf(t),
     lines: r?.lines ?? [],
-    ...(withTeacherSay ? { teacherSay: r?.heard ?? "" } : {}),
     app: {
       segment: r?.teacher?.segment ?? null,
       facts: r?.facts ?? [],
@@ -1057,7 +1044,6 @@ type Finder = (runs: ReadonlyMap<string, SpotScriptRun>) => {
   call: SpotResult["call"];
   picks: { run: SpotScriptRun; index: number }[];
   conditions: SpotCondition[];
-  teacherSay?: boolean;
 };
 
 const turnsOf = (sr: SpotScriptRun | undefined) =>
@@ -1088,44 +1074,35 @@ const FINDERS: Readonly<Record<SpotId, Finder>> = {
   },
   greeting_end(runs) {
     const sr = runs.get("opening") as SpotScriptRun;
-    const hit = turnsOf(sr).find(({ t }) =>
-      t.record?.facts.includes("prep_next"),
+    const list = turnsOf(sr);
+    // 인사 끝 차례: 인사 토막의 마지막 아이 차례(짧은 준비가 없어 사실 줄 없이 곧바로 아이 차례가 열린다 — 회화 수업 다듬기 B2)
+    const at = list.findLastIndex(
+      ({ t }) =>
+        t.entry === "child" && t.record?.teacher?.segment === "greeting",
     );
+    const hit = list[at];
+    const next = list[at + 1];
     const user = hit ? userOf(sr, hit.index) : "";
+    const signal = hit?.t.record?.signal;
     return {
       call: "dialog",
       picks: hit ? [{ run: sr, index: hit.index }] : [],
       conditions: [
+        cond("인사 토막의 마지막 아이 차례가 있다", hit !== undefined),
         cond(
-          "인사 끝 사실 줄(prep_next)을 붙인 아이 차례가 있다",
-          hit?.t.entry === "child",
+          "사실 줄(prep_next)이 붙지 않았고 사용자 메시지에 짧은 준비 줄이 없다",
+          hit !== undefined &&
+            !(hit.t.record?.facts ?? []).includes("prep_next") &&
+            !user.includes(MESSAGE_TEXT.prepNext),
         ),
         cond(
-          "사실 줄이 사용자 메시지에 든다",
-          user.includes(MESSAGE_TEXT.prepNext),
+          "끝 줄 신호에 힌트와 조용함 기다림이 실려 아이 차례가 열린다",
+          signal?.hint === true && signal.quietSeconds !== undefined,
         ),
         cond(
-          "다음이 짧은 준비라 끝 줄 신호가 비었다",
-          hit?.t.record?.signal !== null &&
-            Object.keys(hit?.t.record?.signal ?? { x: 1 }).length === 0,
-        ),
-      ],
-    };
-  },
-  back(runs) {
-    const sr = runs.get("opening") as SpotScriptRun;
-    const hit = turnsOf(sr).find(({ t }) => t.entry === "back");
-    const user = hit ? userOf(sr, hit.index) : "";
-    return {
-      call: "dialog",
-      picks: hit ? [{ run: sr, index: hit.index }] : [],
-      teacherSay: true,
-      conditions: [
-        cond("돌아옴 입구 차례가 있다", hit !== undefined),
-        cond("사용자 메시지가 돌아옴 줄이다", user === MESSAGE_TEXT.back, user),
-        cond(
-          "선생님 말이 나갔다(m-3 은 사람이 읽음)",
-          (hit?.t.record?.heard ?? "") !== "",
+          "다음 차례가 대화 토막의 아이 차례다(돌아옴 입구 없음)",
+          next?.t.entry === "child" &&
+            next.t.record?.teacher?.segment === "talk",
         ),
       ],
     };
@@ -1476,7 +1453,7 @@ const FINDERS: Readonly<Record<SpotId, Finder>> = {
   },
 };
 
-/** 실행 결과 → 열여섯 자리. */
+/** 실행 결과 → 열다섯 자리. */
 export function spotsOf(
   runs: ReadonlyMap<string, SpotScriptRun>,
 ): SpotResult[] {
@@ -1525,9 +1502,7 @@ export function spotsOf(
       label: SPOT_LABELS[id],
       call: found.call,
       liveCalls,
-      turns: picks.map((p) =>
-        viewOf(p.run, p.index, found.teacherSay === true, id),
-      ),
+      turns: picks.map((p) => viewOf(p.run, p.index, id)),
       conditions,
       reached: why.length === 0,
       why,
@@ -1793,7 +1768,7 @@ function screenOf(
   };
 }
 
-/** 열여섯 자리의 화면 자료(아이 이름 없음 — 가린 글만). */
+/** 열다섯 자리의 화면 자료(아이 이름 없음 — 가린 글만). */
 export function screensOf(
   spots: readonly SpotResult[],
   runs: ReadonlyMap<string, SpotScriptRun>,
@@ -1815,7 +1790,7 @@ export function spotsMarkdown(
     `# 이야기 방식 자리 재현(${live ? "실호출 — 자리 표지 호출만" : "가짜 응답"})`,
     "",
     live
-      ? "- 자리 표지가 없는 앞 차례의 선생님 말은 대본 글(가짜 응답)이다 — 수업 첫 말 · 인사 · 돌아옴 · 채움 차례. 실호출은 자리 표지 차례만이고, 차례마다의 가짜 · 실호출 구분은 맨 끝 '대본별 차례'에 있다."
+      ? "- 자리 표지가 없는 앞 차례의 선생님 말은 대본 글(가짜 응답)이다 — 수업 첫 말 · 인사 · 채움 차례. 실호출은 자리 표지 차례만이고, 차례마다의 가짜 · 실호출 구분은 맨 끝 '대본별 차례'에 있다."
       : "- 모든 선생님 말이 대본 글(가짜 응답)이다 — 조건이 서는지만 본다. 실호출은 --live.",
     "- 닿지 못한 자리는 까닭(서지 않은 조건)과 함께 남고, 그 차례의 사용자 메시지 · 응답 원문도 그대로 남는다. 호출 전문은 spots.json 의 scripts.",
     "",
@@ -1846,9 +1821,6 @@ export function spotsMarkdown(
         "",
         "나간 글:",
         ...t.shown.map((l) => `- ${l}`),
-        ...(t.teacherSay !== undefined
-          ? ["", `돌아옴 차례의 선생님 말(m-3): ${t.teacherSay}`]
-          : []),
         "",
         `앱 판단: 토막 ${t.app.segment ?? "-"} · 사실 줄 ${t.app.facts.join(" · ") || "-"} · 끝 ${t.app.turnEnd ?? "-"} · 신호 ${t.app.signal ? JSON.stringify(t.app.signal) : "-"} · 받침 ${t.app.stage ?? "-"} · 잇달아 ${t.app.run ?? "-"} · 알림 ${t.app.recognizerNote ?? "-"} · 힌트 단 ${t.app.hintTiers.join(",") || "-"} · 따라 할 문장 ${t.app.listen ? `${t.app.listen.sentence}(${t.app.listen.inSay ? "say 에 듦" : "어긋남"})` : "-"} · 고르기 ${t.app.choices ? "예" : "-"}${t.app.note ? ` · ${t.app.note}` : ""}`,
         "",

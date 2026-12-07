@@ -2569,7 +2569,7 @@ describe("묶음 T2 다시 돌리기(대본 도구 runChatScenario 를 그대로
 describe("묶음 T2 방식 CHAT 수업 하나(가짜 client — 앱 행동이 시나리오대로 들어감)", () => {
   const lesson1 = setupOf(process.cwd(), { card: "lesson1" });
 
-  it("AC-27n SC 씨앗 1: 수업 첫 말(R3 와 같은 맥락) · 인사 끝 사실 줄 · 짧은 준비 쪽지 · 돌아옴 · 조용함 · 힌트(2 · 5 · 8, 아이 역이 힌트 글을 봄) · 잡음과 인식기 알림 · 눌렀으나 들리지 않음 · 모름 단추와 막힌 뒤 설명", async () => {
+  it("AC-27n AC-29a SC 씨앗 1: 수업 첫 말(R3 와 같은 맥락) · 인사 끝(사실 줄 · 짧은 준비 쪽지 · 돌아옴 없음 — 13절 C258) · 조용함 · 힌트(2 · 5 · 8, 아이 역이 힌트 글을 봄) · 잡음과 인식기 알림 · 눌렀으나 들리지 않음 · 모름 단추와 막힌 뒤 설명", async () => {
     const { client, requests } = chatClient({
       plays: [
         { action: "speak", says: "Hi." },
@@ -2589,39 +2589,44 @@ describe("묶음 T2 방식 CHAT 수업 하나(가짜 client — 앱 행동이 �
     const ctx = R2_LESSON_CONTEXTS[ALL_CHILDREN.indexOf("SC") + 1];
     expect(dialogs[0]).toContain(`(The chat starts now. It is ${ctx?.now}.`);
     expect(dialogs[0]).toContain(`chatted ${ctx?.met} times before`);
+    // 인사 끝 차례: 짧은 준비 사실 줄이 없고, 그 뒤 돌아옴 입구 차례 없이 곧바로 아이 차례다(13절 C258 · 회화 수업 다듬기 B2 — 차례 번호가 하나씩 당겨짐)
     expect(dialogs[1]).toContain('Child (speech-to-text): "Hi."');
-    expect(dialogs[1]).toContain(
+    expect(dialogs[1]).not.toContain(
       "After your turn the app does a short word practice",
     );
-    expect(dialogs[2]).toContain(
-      "(The child is back from a short word practice in the app.)",
-    );
-    expect(dialogs[3]).toContain('Child (speech-to-text): "I like cats."');
+    expect(
+      dialogs.some((d) =>
+        d.includes(
+          "(The child is back from a short word practice in the app.)",
+        ),
+      ),
+    ).toBe(false);
+    expect(dialogs[2]).toContain('Child (speech-to-text): "I like cats."');
     // 첫 말없음 덩이: 누르지 않음(조용함 입구)
-    expect(dialogs[4]).toContain("(The child did not press the talk button.)");
+    expect(dialogs[3]).toContain("(The child did not press the talk button.)");
     // 잡음 차례 4(씨앗 1): 말 전체가 바뀐 첫 잡음 — 낮은 확신 정도와 다른 후보(아이가 하려던 말)
-    expect(dialogs[5]).toContain('Child (speech-to-text): "Tomorrow"');
-    expect(dialogs[5]).toContain('It may also have been: "Cake."');
-    expect(dialogs[6]).toContain('Child (speech-to-text): "Dog."');
+    expect(dialogs[4]).toContain('Child (speech-to-text): "Tomorrow"');
+    expect(dialogs[4]).toContain('It may also have been: "Cake."');
+    expect(dialogs[5]).toContain('Child (speech-to-text): "Dog."');
     // 깨끗한 차례 6: 맞게 들린 말에 낮은 확신 정도만(N-2) — 힌트 차례가 아니다
-    expect(dialogs[7]).toContain('Child (speech-to-text): "Yes."');
-    expect(dialogs[7]).toContain("(The recognizer was unsure about this.)");
-    expect(dialogs[7]).not.toContain("It may also have been");
+    expect(dialogs[6]).toContain('Child (speech-to-text): "Yes."');
+    expect(dialogs[6]).toContain("(The recognizer was unsure about this.)");
+    expect(dialogs[6]).not.toContain("It may also have been");
     // 둘째 말없음 덩이: 눌렀으나 들리지 않음
-    expect(dialogs[8]).toContain(
+    expect(dialogs[7]).toContain(
       "(The child pressed the talk button, but the app could not hear any words.)",
     );
-    expect(dialogs[9]).toContain(
+    expect(dialogs[8]).toContain(
       `(The child pressed the "I don't know" button.)`,
     );
     // 잡음 차례 9: 둘째 말 전체 바뀜 — 낮은 확신 정도만
-    expect(dialogs[10]).toContain('Child (speech-to-text): "Pad"');
-    expect(dialogs[10]).toContain("(The recognizer was unsure about this.)");
-    expect(dialogs[10]).not.toContain("It may also have been");
-    expect(dialogs).toHaveLength(11);
-    // 아이 역: 짧은 준비 쪽지를 따라 말한 것으로 넘기고, 힌트 차례에는 힌트 글을 본 뒤 말을 정한다
+    expect(dialogs[9]).toContain('Child (speech-to-text): "Pad"');
+    expect(dialogs[9]).toContain("(The recognizer was unsure about this.)");
+    expect(dialogs[9]).not.toContain("It may also have been");
+    expect(dialogs).toHaveLength(10);
+    // 아이 역: 짧은 준비 쪽지 줄을 받지 않고(준비가 열리지 않음), 힌트 차례에는 힌트 글을 본 뒤 말을 정한다
     const plays = requests.filter(isChildPlay).map(lastUser);
-    expect(plays[1]).toContain("eat, drink, go");
+    expect(plays.some((p) => p.includes("eat, drink, go"))).toBe(false);
     expect(plays[1]).toContain(CHAT_HINT_REPLY.hint_ko);
     expect(plays[2]).not.toContain(CHAT_HINT_REPLY.hint_ko);
     const children = chatChildren(run.lines);
@@ -2642,10 +2647,10 @@ describe("묶음 T2 방식 CHAT 수업 하나(가짜 client — 앱 행동이 �
     expect(children[5]?.stt).toEqual({ unsure: true });
     expect(children[5]?.chat?.hintTier).toBe(0);
     const teachers = chatTeachers(run.lines);
+    // 돌아옴(back) 차례가 빠져 선생님 차례가 아이 차례마다 하나다(B2)
     expect(teachers.map((t) => t.chat?.entry)).toEqual([
       "start",
       "child",
-      "back",
       "child",
       "quiet",
       "child",
@@ -2656,13 +2661,13 @@ describe("묶음 T2 방식 CHAT 수업 하나(가짜 client — 앱 행동이 �
       "child",
     ]);
     expect(teachers.map((t) => t.childTurn)).toEqual([
-      0, 1, 1, 2, 3, 4, 5, 6, 7, 8, 9,
+      0, 1, 2, 3, 4, 5, 6, 7, 8, 9,
     ]);
-    expect(teachers[1]?.chat?.facts).toEqual(["prep_next"]);
+    expect(teachers[1]?.chat?.facts).toEqual([]);
     // 호출 갈래: 대화 · 힌트 · 설명 · 평가가 따로 남고, 힌트 호출 기록의 아이 차례는 누른 차례 번호다(m-3)
     const calls = run.lines.filter((l) => l.type === "call");
     const kinds = calls.map((l) => l.kind);
-    expect(kinds.filter((k) => k === "turn")).toHaveLength(11);
+    expect(kinds.filter((k) => k === "turn")).toHaveLength(10);
     expect(
       calls.filter((l) => l.kind === "hint").map((l) => l.childTurn),
     ).toEqual([2, 5, 8]);
@@ -2672,8 +2677,9 @@ describe("묶음 T2 방식 CHAT 수업 하나(가짜 client — 앱 행동이 �
     expect(meta?.arm).toBe("CHAT");
     expect(meta?.ended).toBeNull();
     expect(meta?.childTurns).toBe(9);
-    expect(meta?.chat?.calls.dialog).toBe(11);
-    expect(meta?.chat?.prepWords).toEqual(["eat", "drink", "go"]);
+    expect(meta?.chat?.calls.dialog).toBe(10);
+    // 짧은 준비가 열리지 않아 보인 준비 낱말이 없다(B2)
+    expect(meta?.chat?.prepWords).toEqual([]);
     expect(meta?.chat?.wrap.length).toBeGreaterThan(0);
     // 상한으로 끝난 수업은 정리에 닿지 않았다(m-4)
     expect(meta?.chat?.reachedWrap).toBe(false);
@@ -2685,11 +2691,11 @@ describe("묶음 T2 방식 CHAT 수업 하나(가짜 client — 앱 행동이 �
         children,
       },
     ]);
-    expect(rows).toHaveLength(11);
+    expect(rows).toHaveLength(10);
     expect(rows.every((r) => r.inputTokens === 1000)).toBe(true);
     expect(rows.find((r) => r.childTurn === 2)?.calls.hint).toBe(1);
     const transcript = transcriptOf(run.lines);
-    expect(transcript).toContain("입구 back");
+    expect(transcript).not.toContain("입구 back");
     expect(transcript).toContain("누르지 않음(조용함)");
     expect(transcript).toContain("눌렀으나 들리지 않음");
   });
@@ -2712,10 +2718,12 @@ describe("묶음 T2 방식 CHAT 수업 하나(가짜 client — 앱 행동이 �
       "say",
     ]);
     const dialogs = requests.filter(isChatDialog).map(lastUser);
-    expect(dialogs[3]).toContain(
+    // 대화 호출 차례: 수업 첫 말 · 인사 끝(Hi.) · 들리지 않음 · 조용함(돌아옴 호출이 빠져 하나씩 당겨짐 — 13절 C258 · 회화 수업 다듬기 B2)
+    expect(dialogs[1]).toContain('Child (speech-to-text): "Hi."');
+    expect(dialogs[2]).toContain(
       "(The child pressed the talk button, but the app could not hear any words.)",
     );
-    expect(dialogs[4]).toContain("(The child did not press the talk button.)");
+    expect(dialogs[3]).toContain("(The child did not press the talk button.)");
   });
 
   it("AC-27n AC-29h SG: 말없음 갈래는 잇단 말없음 한 덩이 단위다 — 첫 덩이는 모두 누르지 않음(조용함 하나 → 상한 뒤 기다림, 시드 talk.chat_teacher_run_max 1 · 13절 C258), 둘째 덩이는 모두 눌렀으나 들리지 않음", async () => {
@@ -2751,10 +2759,10 @@ describe("묶음 T2 방식 CHAT 수업 하나(가짜 client — 앱 행동이 �
       children.filter((c) => c.chat?.waited).map((c) => c.childTurn),
     ).toEqual([3, 4, 5]);
     const teachers = chatTeachers(run.lines);
+    // 인사 끝(1) 뒤 돌아옴 차례가 없다(13절 C258 · 회화 수업 다듬기 B2). 아이 차례 번호는 그대로라 기다림 차례 3 · 4 · 5 의 뜻도 같다
     expect(teachers.map((t) => [t.childTurn, t.chat?.entry])).toEqual([
       [0, "start"],
       [1, "child"],
-      [1, "back"],
       [2, "quiet"],
       [6, "child"],
       [7, "child"],
