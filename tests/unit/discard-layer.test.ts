@@ -1366,6 +1366,59 @@ describe("버림 층 닫기 — 수업을 떠나면 마이크를 남기지 않�
     expect(aborts(d1)).toBe(1);
     expect(d1.calls.at(-1)).toBe("abort");
   });
+
+  it("버림 층 dispose 때 열린 버림과 stop 뒤 end 없이 남은 버림이 함께 있으면 end 상한 뒤 둘 다 abort 하고, 기다리는 사이 end 가 온 쪽은 abort 하지 않는다", async () => {
+    /** 수업 도중 end 없이 남은 버림 d1 과, 다음 진짜 결과 뒤 열린 죽은 버림 d2 가 함께 있는 상태까지. */
+    async function leftoverAndOpen() {
+      const { port, layer } = makeLayer();
+      const d1 = await firstTurnThenDeadDiscard(layer, port);
+      const line = layer.port.speak("Tell me more.");
+      port.lastUtterance().start();
+      await advance(1000);
+      port.lastUtterance().end();
+      await line;
+      layer.port.listen(RULE);
+      await advance(Math.max(discard.afterSoundMs, discard.minMs));
+      await advance(speech.watchdogExtraMs + discard.gapMs + 1);
+      expect(port.listens).toHaveLength(2);
+      port.lastListen().finish({
+        kind: "result",
+        text: "banana",
+        pieces: [],
+        endedBy: "silence",
+        restarts: 0,
+        watchdogRestarts: 0,
+      });
+      await flush();
+      await advance(discard.openAfterMs);
+      expect(port.discards).toHaveLength(2);
+      const d2 = port.lastDiscard();
+      await advance(DEAD_AS);
+      d2.audio();
+      await advance(discard.liveAsMs);
+      expect(d1.calls).toEqual(["stop"]);
+      expect(d2.calls).toEqual([]);
+      return { layer, d1, d2 };
+    }
+
+    // 둘 다 end 없음: 둘 다 stop 뒤 end 상한에 abort
+    const both = await leftoverAndOpen();
+    both.layer.dispose();
+    expect(aborts(both.d1) + aborts(both.d2)).toBe(0);
+    expect(both.d2.calls).toEqual(["stop"]);
+    await advance(speech.watchdogExtraMs);
+    expect(aborts(both.d1)).toBe(1);
+    expect(aborts(both.d2)).toBe(1);
+
+    // 대조: 기다리는 사이 열린 버림(d2)의 end 가 오면 남은 버림(d1)만 abort
+    const partial = await leftoverAndOpen();
+    partial.layer.dispose();
+    await advance(speech.watchdogExtraMs - 1);
+    partial.d2.end();
+    await advance(1);
+    expect(aborts(partial.d1)).toBe(1);
+    expect(partial.d2.calls).toEqual(["stop"]);
+  });
 });
 
 describe("버림 층 옮김표", () => {

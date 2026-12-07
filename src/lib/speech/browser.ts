@@ -250,8 +250,8 @@ export function createBrowserSpeech(options: BrowserSpeechOptions): SpeechPort {
    */
   let activeDiscard: DiscardSession | undefined;
   /**
-   * stop 으로 닫았으나 end 가 아직 오지 않은 버림(C257). 쪽 숨김과 닫기 때 activeDiscard 와 함께 abort 하고, end 가 오면 놓는다.
-   * 새 듣기 · 새 버림 · 마이크 확인의 판정에는 넣지 않는다(여는 때가 달라지지 않게).
+   * stop 으로 닫았으나 end 가 아직 오지 않은 버림(C257). 음성 접점 닫기 때 activeDiscard 와 함께 abort 하고, end 가 오면 놓는다.
+   * 쪽 숨김 · 새 듣기 · 새 버림 · 마이크 확인에서는 쓰지 않는다(수업 도중의 차례가 달라지지 않게, C257 보완 1).
    */
   const stoppingDiscards = new Set<DiscardSession>();
 
@@ -975,7 +975,7 @@ export function createBrowserSpeech(options: BrowserSpeechOptions): SpeechPort {
       close(which, by) {
         if (ended) return;
         if (activeDiscard === session) activeDiscard = undefined;
-        // stop 한 버림은 end 까지 들고 있다가 숨김 · 닫기 때 abort 한다(C257). abort 한 뒤에는 다시 닫지 않는다.
+        // stop 한 버림은 end 까지 들고 있다가 닫기 때 abort 한다(C257 · 보완 1). abort 하면 묶음에서 뺀다(end 전이면 손잡이의 stop · abort 는 객체를 다시 부른다).
         if (which === "stop") stoppingDiscards.add(session);
         else stoppingDiscards.delete(session);
         // 닫기 뒤의 사건은 기록만 하고 층에 알리지 않는다(층도 함께 닫힘)
@@ -1012,9 +1012,10 @@ export function createBrowserSpeech(options: BrowserSpeechOptions): SpeechPort {
     return describeDevice(deviceFacts());
   }
 
-  /** stop 뒤 end 가 오지 않은 버림을 모두 abort 한다(C257 — 쪽 숨김 · 닫기에서만 부른다). */
-  function abortStoppingDiscards(by: "hidden" | "dispose") {
-    for (const session of [...stoppingDiscards]) session.close("abort", by);
+  /** stop 뒤 end 가 오지 않은 버림을 모두 abort 한다(C257 — 음성 접점 닫기에서만 부른다, 쪽 숨김에서는 부르지 않음 · 보완 1). */
+  function abortStoppingDiscards() {
+    for (const session of [...stoppingDiscards])
+      session.close("abort", "dispose");
   }
 
   // 쪽이 숨으면 듣기는 '끊김', 읽어 주기는 멈춘다. 숨은 동안 다시 시작하지 않는다(나-4).
@@ -1022,7 +1023,6 @@ export function createBrowserSpeech(options: BrowserSpeechOptions): SpeechPort {
     if (!document.hidden) return;
     trace({ at: now(), kind: "page-hidden" });
     activeDiscard?.close("abort", "hidden");
-    abortStoppingDiscards("hidden");
     activeListen?.cancelNow("hidden");
     activeCheck?.cancelNow("hidden");
     if (speaking !== undefined) cancelSpeaking();
@@ -1048,7 +1048,7 @@ export function createBrowserSpeech(options: BrowserSpeechOptions): SpeechPort {
       if (disposed) return;
       disposed = true;
       activeDiscard?.close("abort", "dispose");
-      abortStoppingDiscards("dispose");
+      abortStoppingDiscards();
       activeListen?.cancelNow("leave");
       activeCheck?.cancelNow("leave");
       if (speaking !== undefined) cancelSpeaking();

@@ -430,7 +430,7 @@ describe("버림 닫기 — 숨김 · 마이크 확인 · 닫기는 abort, 진�
     port.dispose();
   });
 
-  it("닫는 중(손잡이 stop 뒤 end 전)에는 마이크 확인이 그 버림을 다시 abort 하지 않는다(F3 · 2-가 검토 M2)", async () => {
+  it("닫는 중(손잡이 stop 뒤 end 전)에는 숨김 · 마이크 확인이 그 버림을 다시 abort 하지 않는다(F3 · 2-가 검토 M2)", async () => {
     install([
       {
         events: [
@@ -450,8 +450,11 @@ describe("버림 닫기 — 숨김 · 마이크 확인 · 닫기는 abort, 진�
     const { handle, seen } = openWith(port);
     await vi.advanceTimersByTimeAsync(100);
     handle.stop();
+    doc.hidden = true;
+    visibilityHandler?.();
     await vi.advanceTimersByTimeAsync(50);
     expect(callsOf(1)).toEqual(["start", "stop"]);
+    doc.hidden = false;
     const check = port.checkMicrophone();
     await vi.advanceTimersByTimeAsync(200);
     expect(await check).toEqual({ ok: true });
@@ -516,7 +519,7 @@ describe("버림 닫기 — 숨김 · 마이크 확인 · 닫기는 abort, 진�
   });
 });
 
-describe("stop 한 버림을 end 까지 듦 — 숨김 · 닫기의 abort 가 닿는다(C257)", () => {
+describe("stop 한 버림을 end 까지 듦 — 닫기의 abort 가 닿는다(C257 · 보완 1)", () => {
   /** stop 해도 end 가 오지 않는 버림(12-06 수업 23:54 회복 버림 꼴). abort 하면 기본 onAbort(오류 aborted · end). */
   const noEndOnStop = (): RecognitionRun => ({
     events: [
@@ -543,7 +546,7 @@ describe("stop 한 버림을 end 까지 듦 — 숨김 · 닫기의 abort 가 �
     expect(seen).toEqual(["audio"]);
   });
 
-  it("stop 뒤 end 가 없는 버림은 쪽 숨김 때 abort(by hidden)되고, 그 end 는 층에 알린다", async () => {
+  it("쪽 숨김에서는 stop 한 버림을 abort 하지 않고, 그 뒤 음성 접점 닫기에서 abort(by dispose)한다(C257 보완 1)", async () => {
     install([noEndOnStop()]);
     const { port, trace } = openPort();
     const { handle, seen } = openWith(port);
@@ -553,14 +556,15 @@ describe("stop 한 버림을 end 까지 듦 — 숨김 · 닫기의 abort 가 �
     doc.hidden = true;
     visibilityHandler?.();
     await vi.advanceTimersByTimeAsync(100);
+    expect(callsOf(1)).toEqual(["start", "stop"]);
+    expect(seen).toEqual(["audio"]);
+    doc.hidden = false;
+    port.dispose();
+    await vi.advanceTimersByTimeAsync(100);
     expect(callsOf(1)).toEqual(["start", "stop", "abort"]);
     expect(
-      trace.find((e) => e.kind === "discard-call" && e.call === "abort"),
-    ).toMatchObject({ discard: 1, by: "hidden" });
-    expect(seen.at(-1)).toBe("end");
-    // end 뒤에는 놓았으므로 닫기가 다시 abort 하지 않는다
-    port.dispose();
-    expect(callsOf(1)).toEqual(["start", "stop", "abort"]);
+      trace.filter((e) => e.kind === "discard-call" && e.call === "abort"),
+    ).toMatchObject([{ discard: 1, by: "dispose" }]);
   });
 
   it("stop 뒤 end 가 온 버림은 닫기 · 숨김 때 abort 하지 않는다", async () => {
