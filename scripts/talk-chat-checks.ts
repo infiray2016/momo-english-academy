@@ -101,9 +101,13 @@ export function chatChecksOf(input: ChatChecksInput): ChatChecks {
   let quiet = 0;
   let dontKnow = 0;
   let nospeech = 0;
-  rows.forEach((r, i) => {
-    const prev = i > 0 ? rows[i - 1] : undefined;
-    const afterQuiet = prev?.inputMode === "quiet";
+  // 입력 방식이 빈 행은 말도 조용함도 다시 참여도 아니다(spec 설계 4: 다시 참여는 말 입력 · 모름 단추 · 눌렀으나 듣지 못함 셋).
+  // 그런 행은 건너뛰고, '침묵 묶음 바로 뒤'는 건너뛴 행을 뺀 바로 앞 행으로 본다(코드 검토 m1).
+  let prevMode: ChatChecksInput["rows"][number]["inputMode"] = null;
+  rows.forEach((r) => {
+    if (r.inputMode === null) return;
+    const afterQuiet = prevMode === "quiet";
+    prevMode = r.inputMode;
     if (r.inputMode === "quiet") {
       quiet += 1;
       run = 0;

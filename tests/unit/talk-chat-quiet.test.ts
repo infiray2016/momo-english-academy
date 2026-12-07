@@ -615,28 +615,27 @@ describe("조용함 타이머 — 침묵과 듣지 못함의 가름(13절 C258 �
 
   // 말하기를 누른 뒤 듣기가 끝나는 세 꼴. 화면은 누를 때 talk 입력을 넣고, 결과 없음 · 마이크 안 잡힘 · 오류는 턴을 보내지 않고 같은 차례에
   // 짧은 안내만 읽는다(읽기 끝이 다시 옴). 같은 차례를 다시 그리면 같은 열쇠의 열림이 온다.
-  for (const outcome of ["결과 없음", "마이크 안 잡힘", "오류"] as const) {
-    it(`AC-29k 말하기를 눌렀으나 ${outcome}로 끝난 차례: 누름이 그 차례를 거두고, 같은 열쇠의 다시 엶을 무시하며, 기다림이 지나도 보내지 않는다`, () => {
-      const events: ChatQuietEvent[] = [
-        open(0, QUIET, undefined, "row-29k"),
-        readEnd(2 * SEC),
-        { type: "input", now: 5 * SEC, input: "talk" },
-        // 듣기 끝 뒤 안내 읽기 · 같은 차례 다시 그림 · 그 안내의 읽기 끝
-        readEnd(8 * SEC),
-        open(9 * SEC, QUIET, undefined, "row-29k"),
-        readEnd(11 * SEC),
-        tick(11 * SEC + QUIET * SEC),
-        tick(3_600 * SEC),
-      ];
-      expect(run(events)).toMatchObject({
-        phase: "dropped",
-        turnKey: "row-29k",
-        why: "input",
-        at: 5 * SEC,
-      });
-      expect(sendCount(events)).toBe(0);
+  // 세 꼴은 이 타이머에게 같은 사건 차례다. 꼴마다 화면이 이 사건을 내는지는 e2e 의 AC-29k(가짜 인식)가 본다(코드 검토 m2).
+  it("AC-29k 말하기를 눌렀으나 결과 없음 · 마이크 안 잡힘 · 오류로 끝난 차례: 누름이 그 차례를 거두고, 같은 열쇠의 다시 엶을 무시하며, 기다림이 지나도 보내지 않는다", () => {
+    const events: ChatQuietEvent[] = [
+      open(0, QUIET, undefined, "row-29k"),
+      readEnd(2 * SEC),
+      { type: "input", now: 5 * SEC, input: "talk" },
+      // 듣기 끝 뒤 안내 읽기 · 같은 차례 다시 그림 · 그 안내의 읽기 끝
+      readEnd(8 * SEC),
+      open(9 * SEC, QUIET, undefined, "row-29k"),
+      readEnd(11 * SEC),
+      tick(11 * SEC + QUIET * SEC),
+      tick(3_600 * SEC),
+    ];
+    expect(run(events)).toMatchObject({
+      phase: "dropped",
+      turnKey: "row-29k",
+      why: "input",
+      at: 5 * SEC,
     });
-  }
+    expect(sendCount(events)).toBe(0);
+  });
 
   it("AC-29k 같은 차례에서 누르지 않고 가만히 있으면 읽기 끝 뒤 기다림 시간에 한 번 보낸다(침묵은 듣지 못함과 다르다)", () => {
     const events: ChatQuietEvent[] = [

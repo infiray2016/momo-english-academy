@@ -152,6 +152,22 @@ describe("확인 셋 — 셈 정의의 경계(AC-29m)", () => {
     });
   });
 
+  it("AC-29m 침묵 묶음 바로 뒤의 입력 방식이 빈 아이 행은 다시 참여로 세지 않고, 그 뒤의 말이 다시 참여다", () => {
+    const checks = chatChecksOf(
+      inputOf([row(1, "quiet"), row(2, null), row(3, "speech")]),
+    );
+    expect(checks).toMatchObject({
+      turns: 3,
+      quietEpisodes: 1,
+      rejoined: 1,
+      respoke: 1,
+      spokeRightAfter: 0,
+    });
+    expect(
+      chatChecksOf(inputOf([row(1, "quiet"), row(2, null)])),
+    ).toMatchObject({ quietEpisodes: 1, rejoined: 0, respoke: 0 });
+  });
+
   it("AC-29m 사이에 모름 단추가 낀 조용함 둘은 침묵 묶음 둘이다", () => {
     const checks = chatChecksOf(
       inputOf([row(1, "quiet"), row(2, "dont_know"), row(3, "quiet")]),
