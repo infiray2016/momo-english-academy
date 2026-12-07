@@ -1,8 +1,8 @@
 // 회화 구조 비교 실험(13절 C234 · task-exp-harness · task-exp-arm-p): 선생님 쪽 다섯 방식(A · B · C · C2 · P)과 아이 역(K1 · K2 · K3)이 번갈아 말하는 연속 수업.
 // 사용: node --env-file-if-exists=.env.local --import tsx scripts/exp/arch-compare.ts --out <폴더> [--pilot] [--turns 16]
-//        [--children K1,K2,K3 | SA,SB,SC,SD,SD2,SE,SF,SG] [--seeds 1,2] [--arms A,B,C,C2,P,N,Q,QP,R,R2,R3,R3M,R3O,CHAT]
+//        [--children K1,K2,K3 | SA,SB,SC,SD,SD2,SE,SF,SG,SH] [--seeds 1,2] [--arms A,B,C,C2,P,N,Q,QP,R,R2,R3,R3M,R3O,CHAT]
 //        [--card replay|lesson1 [--level 3] [--unit 1] [--lesson 1]] [--long [--long-seeds 1] [--long-turns 40] [--long-safety-max 40]]
-//        [--shuffle <씨앗>] [--call --max-calls <수>]
+//        [--shuffle <씨앗>] [--silent-input alternate|quiet] [--call --max-calls <수>]
 // 같은 (아이 · 씨앗)의 네 방식은 동시에, 조합 사이는 차례로 돈다. 실패한 수업은 그 수업만 다시 돈다(두 번까지, 기록에 남김).
 // 방식 A 는 앱 코드 그대로(scripts/talk-observe.ts createTalkSim — 프롬프트 조립 · 차례 계획 · 응답 검사 · 다시 쓰기 · 카드 자리 · 고정 문구).
 // 방식 B 는 같은 시스템 프롬프트 · 출력 규격 · 기록 꼴에 사용자 메시지의 행동 지시 줄을 걷고(arch-arms B_REMOVED_PREFIXES) 후처리를 하지
@@ -23,6 +23,8 @@
 // 어림 비용을 찍고 끝낸다. 어림이 상한을 넘으면 부르지 않고, 실행 중 상한에 닿으면 더 부르지 않고 멈춘다.
 // 묶음 T2 fix 3(13절 C245 (3)): --shuffle <씨앗> 이면 조합 차례와 조합 안 방식의 요청 차례를 그 씨앗대로 섞고(setup.json plan.order · progress.log),
 // 계획 단계에서 방식마다 선생님 대화 · 아이 역 호출의 모델 · effort · thinking · max_tokens 를 표로 찍어 다르면 부르기 전에 끝 코드 4 로 멈춘다.
+// 회화 수업 다듬기(13절 C258 plan 묶음 D1): 아이 역 SH(한 번 말이 없다가 다시 말하는 아이, 3단계 글만)와 --silent-input(기본 alternate 는 CHAT 의
+// 말없음 덩이를 누르지 않음 · 들리지 않음으로 번갈아 — 지금 그대로, quiet 는 힌트 없는 말없음 덩이를 늘 누르지 않음으로)을 더했다.
 import { createHash } from "node:crypto";
 import {
   appendFileSync,
@@ -153,9 +155,11 @@ import {
 import {
   C_START_MESSAGE,
   CHAT_LOW_CONFIDENCE,
+  CHAT_SILENT_MODES,
   CHILD_WHY_NONE,
   type ChatHeardSegment,
   type ChatHintShown,
+  type ChatSilentMode,
   type ChildAction,
   type ChildKey,
   type ChildOutput,
@@ -167,11 +171,12 @@ import {
   chatForcedPickOf,
   chatHintTurnOf,
   chatRecognizerOf,
-  chatSilentInputOf,
+  chatSilentInputFor,
   childHasNoise,
   childHistoryTextOf,
   childSystemOf,
   cSystemOf,
+  EXTRA_SCENARIO_CHILDREN,
   heardByChild,
   levelLineOf,
   missingSafetySentences,
@@ -230,10 +235,14 @@ export const CHILDREN = [
   "K2",
   "K3",
 ] as const satisfies readonly ChildKey[];
-/** --children 로 고를 수 있는 아이 역 전부(K1~K3 + 시나리오 SA~SF). */
+/**
+ * --children 로 고를 수 있는 아이 역 전부(K1~K3 + 시나리오 SA~SG + 더한 아이 역 SH). 더한 아이 역은 끝에 붙여 앞 아이 역들의 수업 시작 맥락
+ * 자리(r2LessonContextOf(아이 역 자리 + 씨앗))를 바꾸지 않는다.
+ */
 export const ALL_CHILDREN = [
   ...CHILDREN,
   ...SCENARIO_CHILDREN,
+  ...EXTRA_SCENARIO_CHILDREN,
 ] as const satisfies readonly ChildKey[];
 export const SEEDS = [1, 2] as const;
 /** 3단계 자리 재현 대본(2026-11-08 실제 수업 — 회화 3단계 단원 1 수업 6 · 미나). 카드 · 선생님을 이 대본에서 읽는다. */
@@ -525,6 +534,8 @@ export type LessonLog = {
     start: R2LessonContext;
     /** 아이가 '그만하기'를 골라 정리 토막에 닿았다(옛 기록에는 없다 — 없으면 닿지 않음으로 읽는다). */
     reachedWrap?: boolean;
+    /** 말없음 입력 갈래(--silent-input quiet 로 돈 수업에만 적는다 — 없으면 지금 번갈음, 회화 수업 다듬기 plan 묶음 D1). */
+    silentInput?: "quiet";
   };
 };
 
@@ -2376,6 +2387,8 @@ export type RunLessonOptions = {
   safetyMax?: number;
   /** 실행 전체의 호출 수 상한. */
   budget?: CallBudget;
+  /** CHAT 의 말없음 입력 갈래(--silent-input — 없으면 alternate, 지금 번갈음 그대로). */
+  silentInput?: ChatSilentMode;
 };
 
 /**
@@ -2431,7 +2444,11 @@ async function chatLessonRun(
   child: ChildKey,
   seed: number,
   turns: number,
-  opts: { long: boolean; safetyMax: number | null },
+  opts: {
+    long: boolean;
+    safetyMax: number | null;
+    silentInput: ChatSilentMode;
+  },
   p: ChatProgress,
 ): Promise<void> {
   const values: Record<string, unknown> = {
@@ -2648,7 +2665,7 @@ async function chatLessonRun(
       if (hintTier > 0) input = "nospeech";
       else {
         if (blockInput === null) {
-          blockInput = chatSilentInputOf(silentBlocks);
+          blockInput = chatSilentInputFor(silentBlocks, opts.silentInput);
           silentBlocks += 1;
         }
         input = blockInput;
@@ -2880,7 +2897,11 @@ async function runChatLesson(
       child,
       seed,
       turns,
-      { long: opts.variant === "long", safetyMax: opts.safetyMax ?? null },
+      {
+        long: opts.variant === "long",
+        safetyMax: opts.safetyMax ?? null,
+        silentInput: opts.silentInput ?? "alternate",
+      },
       p,
     );
   } catch (error) {
@@ -2925,6 +2946,9 @@ async function runChatLesson(
       overrides: { ...p.overrides },
       start: { ...p.start },
       reachedWrap: p.reachedWrap,
+      ...(opts.silentInput === "quiet"
+        ? { silentInput: "quiet" as const }
+        : {}),
     },
   });
   return {
@@ -3467,6 +3491,12 @@ export type RunArgs = {
    * 요청을 내는 차례를 이 씨앗으로 정해진 대로 섞는다. null 이면 지금 순서 그대로다. 긴 대본 한 벌은 늘 끝이다.
    */
   shuffle: number | null;
+  /**
+   * CHAT 의 말없음 입력 갈래(--silent-input quiet|alternate, 회화 수업 다듬기 13절 C258 plan 묶음 D1). alternate(기본)는 지금 그대로 말없음 덩이를
+   * 누르지 않음 · 눌렀으나 들리지 않음으로 번갈아 넣고, quiet 는 힌트 없는 말없음 덩이를 늘 누르지 않음(조용함 입구)으로 둔다. 힌트를 누른 차례의
+   * 말없음은 어느 갈래든 눌렀으나 들리지 않음이다(arch-arms chatSilentInputFor).
+   */
+  silentInput: ChatSilentMode;
 };
 
 export function parseRunArgs(argv: readonly string[]): RunArgs {
@@ -3535,6 +3565,22 @@ export function parseRunArgs(argv: readonly string[]): RunArgs {
   const shuffle = shuffleText === undefined ? null : Number(shuffleText);
   if (shuffle !== null && (!Number.isInteger(shuffle) || shuffle < 0))
     throw new Error(`--shuffle 는 0 이상 정수다: ${shuffleText}`);
+  const arms = list(get("--arms"), ARMS);
+  const silentGiven = argv.includes("--silent-input");
+  const silentText = get("--silent-input");
+  if (
+    silentGiven &&
+    !(CHAT_SILENT_MODES as readonly (string | undefined)[]).includes(silentText)
+  )
+    throw new Error(
+      `--silent-input 는 ${CHAT_SILENT_MODES.join(" · ")} 가운데 하나다: ${silentText ?? "(값 없음)"}`,
+    );
+  const silentInput = (silentText ?? "alternate") as ChatSilentMode;
+  // quiet 는 이야기 방식 수업에만 닿으므로, CHAT 없이 주면 말없음 갈래를 바꾼 줄 알고 계획을 지나가지 않게 멈춘다(--long-seeds 와 같은 꼴)
+  if (silentInput === "quiet" && !arms.includes(CHAT_ARM))
+    throw new Error(
+      "--silent-input quiet 는 CHAT 에서만 쓴다(--arms 에 CHAT 을 함께 준다)",
+    );
   return {
     out,
     pilot,
@@ -3549,7 +3595,7 @@ export function parseRunArgs(argv: readonly string[]): RunArgs {
       pilot && !get("--seeds")
         ? [1]
         : (get("--seeds") ?? SEEDS.join(",")).split(",").map(Number),
-    arms: list(get("--arms"), ARMS),
+    arms,
     card: card as SetupCard,
     where,
     call,
@@ -3559,6 +3605,7 @@ export function parseRunArgs(argv: readonly string[]): RunArgs {
     longTurns,
     longSafetyMax: positive("--long-safety-max") ?? longTurns,
     shuffle,
+    silentInput,
   };
 }
 
@@ -3865,6 +3912,8 @@ export function preflightOf(
     shuffle: number | null;
     order: RunCombo[];
     conditions: CallConditions;
+    /** --silent-input quiet 일 때만 둔다(기본 alternate 면 지금 기록 그대로). */
+    silentInput?: "quiet";
   };
 } {
   const plan = runPlanOf(setup, args);
@@ -3874,6 +3923,11 @@ export function preflightOf(
     ...planLinesOf(plan),
     ...runOrderLinesOf(order, args.shuffle),
     ...conditionLinesOf(conditions),
+    ...(args.silentInput === "quiet"
+      ? [
+          "말없음 입력(--silent-input quiet): 힌트 없는 말없음 덩이는 모두 누르지 않음(조용함 입구)으로 넣는다 — 힌트를 누른 차례의 말없음은 지금처럼 눌렀으나 들리지 않음",
+        ]
+      : []),
   ];
   // 이야기 방식 요청을 만들지 못하는 자리(그 단계 · 단원에서 이야기 방식이 열리지 않음)면 같은 조건을 잴 수 없으므로 부르기 전에 멈춘다
   // (13절 C254 — 4단계를 여는 코드가 들어오기 전의 4단계 실행)
@@ -3895,7 +3949,14 @@ export function preflightOf(
     lines,
     exitCode: differ ? CONDITION_DIFFER_EXIT : 0,
     plan,
-    record: { shuffle: args.shuffle, order, conditions },
+    record: {
+      shuffle: args.shuffle,
+      order,
+      conditions,
+      ...(args.silentInput === "quiet"
+        ? { silentInput: "quiet" as const }
+        : {}),
+    },
   };
 }
 
@@ -4406,6 +4467,7 @@ async function main(): Promise<number> {
       arms.map((arm) =>
         runLesson(setup, client, arm, child, seed, args.turns, 1, {
           budget,
+          silentInput: args.silentInput,
         }),
       ),
     );
@@ -4414,6 +4476,7 @@ async function main(): Promise<number> {
       await settle(first, (attempt) =>
         runLesson(setup, client, arm, child, seed, args.turns, attempt, {
           budget,
+          silentInput: args.silentInput,
         }),
       );
     }
@@ -4426,6 +4489,7 @@ async function main(): Promise<number> {
       variant: "long",
       safetyMax: args.longSafetyMax,
       budget,
+      silentInput: args.silentInput,
     };
     say(
       `긴 대본: ${CHAT_ARM} · ${CHAT_LONG_CHILD} · 씨앗 ${longSeed} · 아이 차례 ${args.longTurns} · 안전 상한 ${args.longSafetyMax}`,

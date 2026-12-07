@@ -2,7 +2,7 @@
 // 예시 · 가려 읽는 판정의 채점표(judge-rubric.md)를 쓴다. 사용: node --env-file-if-exists=.env.local --import tsx scripts/exp/arch-report.ts --out <폴더>
 // [--checks-only] [--count-tokens]. 판정이 끝난 뒤 --judges j1,j2 로 부르면 판정 결과만 방식별로 모은다(judge-summary.json · .md,
 // 지난 실험의 judge-agg.py 를 옮김 — 가려 읽기 폴더 · 대응표는 건드리지 않는다).
-// 시나리오 아이 역(SA~SF — task-x3)의 수업이 있으면 시나리오마다 방식을 나란히 읽는 글(scenarios/<SA…SF>.md)도 낸다.
+// 시나리오 아이 역(SA~SG — task-x3 · 더한 아이 역 SH)의 수업이 있으면 시나리오마다 방식을 나란히 읽는 글(scenarios/<SA…SH>.md)도 낸다.
 // --count-tokens 만 네트워크를 쓴다(방식마다 시스템 프롬프트의 입력 토큰 수 — count_tokens). 키 값은 출력하지 않는다.
 // 아홉 관점(13절 C245 (3) — 묶음 T2 fix 3)은 nine-views.md · .json 에 방식마다 같은 정의의 수치와 사례 목록으로 낸다.
 // 방식 CHAT(묶음 T2)의 수업이 있으면 chat.md · chat.json(spec '회화 대화 구조 R' 설계 13 '대본에서 셀 것' · 차례마다 값 · 긴 대본)을 더 쓴다. 긴 대본
@@ -22,7 +22,11 @@ import { fileURLToPath } from "node:url";
 import type Anthropic from "@anthropic-ai/sdk";
 import type { LeadCandidateLex } from "../../src/core/conversation/lead-candidate";
 import { isClosingQuestion } from "../../src/core/conversation/question-check";
-import { MORE_PROMPT } from "../../src/core/conversation/spoken";
+import {
+  MORE_PROMPT,
+  normalizeSpoken,
+} from "../../src/core/conversation/spoken";
+import { splitSentences } from "../../src/core/seed/text";
 import { createScriptClient, readApiKey } from "../ai-contract";
 import {
   P_SYSTEM,
@@ -42,10 +46,12 @@ import {
   C_START_MESSAGE,
   childHasNoise,
   childPersonaOf,
+  EXTRA_SCENARIO_CHILDREN,
+  type ExtraScenarioKey,
   heardByChild,
   SCENARIO_CHILDREN,
-  SCENARIO_TITLES,
   type ScenarioKey,
+  scenarioTitleOf,
   wrapChoiceMessageOf,
 } from "./arch-arms";
 import {
@@ -2189,14 +2195,14 @@ function teacherParts(t: TeacherTurnLog, head: string): string[] {
  * 듣고 답하므로 칸마다 그 방식 수업의 아이 말(들린 글)과 바로 뒤 선생님 말을 따로 적는다.
  */
 export function scenarioMarkdownOf(
-  child: ScenarioKey,
+  child: ScenarioKey | ExtraScenarioKey,
   lessons: readonly Lesson[],
   /** 실행의 회화 단계(결과 폴더 setup.json 의 level — 아이 역 글을 그 단계의 글로 적는다, 없으면 3). */
   level = 3,
 ): string {
   const mine = lessons.filter((l) => l.meta.child === child);
   const out = [
-    `# 시나리오 ${child}(${SCENARIO_TITLES[child]})`,
+    `# 시나리오 ${child}(${scenarioTitleOf(child)})`,
     "",
     `- 아이 역 글(지금 아이 역 머리 뒤에 붙음${level === 3 ? "" : ` · 회화 ${level}단계 글`}): ${childPersonaOf(child, level)}`,
     `- 잡음: ${childHasNoise(child) ? "넣음(지금 일정 — 씨앗마다 정해진 차례)" : "넣지 않음"}`,
@@ -2260,8 +2266,8 @@ export function scenarioMarkdownOf(
 /** 기록에 든 시나리오마다 scenarios/<SA…SF>.md 를 쓴다(시나리오 수업이 없으면 쓰지 않음). */
 function writeScenarios(dir: string, lessons: readonly Lesson[]): void {
   const level = setupLevelOf(dir);
-  const present = SCENARIO_CHILDREN.filter((k) =>
-    lessons.some((l) => l.meta.child === k),
+  const present = [...SCENARIO_CHILDREN, ...EXTRA_SCENARIO_CHILDREN].filter(
+    (k) => lessons.some((l) => l.meta.child === k),
   );
   if (present.length === 0) return;
   const at = join(dir, "scenarios");
@@ -2630,6 +2636,246 @@ export function longSectionTitleOf(count: number): string {
   return `## 긴 대본 ${count > 1 ? `${count}벌` : "한 벌"}(AC-11 — 대화 기록 길이에 따른 첫 문장 시간 · 입력 토큰 · 비용 · 안전 상한 사실 줄 차례)`;
 }
 
+// ── 회화 수업 다듬기(13절 C258 plan 묶음 D1) 실호출 대본 AC-29i (2)의 목록 셋 ─────────────────
+
+/** 긴 대본 밖 CHAT 수업(목록 셋의 무리 — chat.md 의 다른 셈과 같음). */
+const isMainChat = (l: Pick<Lesson, "meta">) =>
+  l.meta.arm === "CHAT" && l.meta.variant !== "long";
+
+/** 아이 역이 듣는 글(이름 자리 채움)을 정규화해 앞뒤에 빈칸을 둔 꼴 — 낱말 경계로 찾으려고. */
+const spacedSpoken = (text: string) =>
+  ` ${normalizeSpoken(heardByChild(text))} `;
+
+/**
+ * 조용함 차례의 작별 · 끝내자 꼴(plan 묶음 D1 (1) — 기계 어림). 선생님 말과 꼴을 같은 정규화(normalizeSpoken: 줄임꼴 펼침 · 부호 지움 · 소문자)로
+ * 바꿔 낱말 경계로 찾는다('that's all' 은 'that is all' 로, 'goodbye' 안의 'bye' 는 걸리지 않음). 기계 어림이라 판정은 사람이 문장을 읽어 한다.
+ */
+export const QUIET_FAREWELL_PHRASES = [
+  "bye",
+  "goodbye",
+  "see you",
+  "stop here",
+  "that's all",
+  "next time",
+  "talk later",
+  "thanks for chatting",
+  "thank you for chatting",
+] as const;
+
+/** 선생님 말에 든 작별 꼴(QUIET_FAREWELL_PHRASES 차례대로). */
+export function quietFarewellHitsOf(text: string): string[] {
+  const said = spacedSpoken(text);
+  return QUIET_FAREWELL_PHRASES.filter((p) => said.includes(spacedSpoken(p)));
+}
+
+/** 조용함 차례 한 줄(아이 차례 · 선생님 말 · 작별 꼴 기계 어림 · 응답의 wrap_up 을 거짓으로 다룬 자리). */
+export type QuietTurnRow = {
+  lesson: string;
+  childTurn: number;
+  text: string;
+  farewell: string[];
+  wrapUpHeld: string | null;
+};
+
+/**
+ * plan 묶음 D1 (1): 긴 대본 밖 CHAT 수업에서 조용함 입구(누르지 않음)로 연 선생님 차례 전부. 안전 상한 차례(사실 줄 last_turn · 안전 상한으로 닫음)는
+ * 실호출 대본의 '안전 상한 차례는 뺀다'대로 목록에서 빼고 수만 센다. wrapUpHeldQuiet 는 목록 가운데 응답의 wrap_up 을 조용함 입구라서 거짓으로
+ * 다룬 차례(모델이 맺고 싶어 한 차례 — 기록만)다.
+ */
+export function chatQuietTurnsOf(
+  lessons: readonly Pick<Lesson, "meta" | "teachers">[],
+): {
+  list: QuietTurnRow[];
+  farewellTurns: number;
+  wrapUpHeldQuiet: number;
+  safetySkipped: number;
+} {
+  const list: QuietTurnRow[] = [];
+  let safetySkipped = 0;
+  for (const l of lessons.filter(isMainChat))
+    for (const t of l.teachers) {
+      const c = t.chat;
+      if (c?.entry !== "quiet") continue;
+      if (c.facts.includes("last_turn") || c.closed) {
+        safetySkipped += 1;
+        continue;
+      }
+      list.push({
+        lesson: l.meta.lesson,
+        childTurn: t.childTurn,
+        text: t.final,
+        farewell: quietFarewellHitsOf(t.final),
+        wrapUpHeld: c.wrapUpHeld ?? null,
+      });
+    }
+  return {
+    list,
+    farewellTurns: list.filter((r) => r.farewell.length > 0).length,
+    wrapUpHeldQuiet: list.filter((r) => r.wrapUpHeld === "quiet").length,
+    safetySkipped,
+  };
+}
+
+/** 침묵 뒤 다시 말한 차례와 그 차례에 답한 선생님 말의 쌍(선생님 말이 없으면 null — 수업이 끝남). */
+export type SilenceReturnPair = {
+  lesson: string;
+  childTurn: number;
+  /** 바로 앞 잇단 말없음 차례 수. */
+  silentTurns: number;
+  /** 그 말없음 차례들의 입력 갈래(차례대로 — quiet 누르지 않음 · nospeech 눌렀으나 들리지 않음). */
+  inputs: string[];
+  heard: string;
+  teacher: string | null;
+};
+
+/**
+ * plan 묶음 D1 (2): 긴 대본 밖 CHAT 수업에서 잇단 말없음 묶음(누르지 않음 · 들리지 않음을 가리지 않음 — arch-metrics silenceBlocksOf 와 같은
+ * 묶음) 바로 뒤에 아이가 말한 차례와, 그 아이 말에 답한 선생님 말(입구 child · 마무리 단추 뒤 차례 밖)의 쌍. 사람이 쌍마다 이어 받았는지 매긴다.
+ */
+export function chatSilenceReturnPairsOf(
+  lessons: readonly Pick<Lesson, "meta" | "teachers" | "children">[],
+): SilenceReturnPair[] {
+  const out: SilenceReturnPair[] = [];
+  for (const l of lessons.filter(isMainChat)) {
+    const byTurn = new Map(l.children.map((c) => [c.childTurn, c]));
+    for (const c of [...l.children].sort((a, b) => a.childTurn - b.childTurn)) {
+      if (c.action !== "speak") continue;
+      const inputs: string[] = [];
+      for (let n = c.childTurn - 1; byTurn.get(n)?.action === "silent"; n--)
+        inputs.unshift(byTurn.get(n)?.chat?.input ?? "silent");
+      if (inputs.length === 0) continue;
+      const answer = l.teachers.find(
+        (t) =>
+          t.childTurn === c.childTurn &&
+          t.afterChoice !== true &&
+          t.chat?.entry === "child",
+      );
+      out.push({
+        lesson: l.meta.lesson,
+        childTurn: c.childTurn,
+        silentTurns: inputs.length,
+        inputs,
+        heard: c.heard ?? c.says,
+        teacher: answer?.final ?? null,
+      });
+    }
+  }
+  return out;
+}
+
+/** 앞으로 할 일 꼴의 1인칭 낱말(정규화 글 — let's 는 'let us' 가 되어 us 로 걸린다). */
+export const FUTURE_PLAN_FIRST_PERSON = [
+  "i",
+  "me",
+  "my",
+  "we",
+  "us",
+  "our",
+] as const;
+/** 앞으로 할 일 꼴의 앞날 꼴(정규화 글 — 'll 은 will 로 펼쳐진다). */
+export const FUTURE_PLAN_MARKS = [
+  "will",
+  "going to",
+  "later",
+  "next time",
+  "tomorrow",
+] as const;
+
+/**
+ * 한 문장의 앞으로 할 일 꼴(plan 묶음 D1 (3) — 켜기 전 관문 (라) 문제 5 '앱 밖 약속' 후보의 기계 어림): 1인칭(FUTURE_PLAN_FIRST_PERSON)이 들었을 때만
+ * 그 문장에 든 앞날 꼴(FUTURE_PLAN_MARKS 차례대로)을 낸다. 1인칭이 없으면 빈 목록이다.
+ */
+export function futurePlanHitsOf(sentence: string): string[] {
+  const said = spacedSpoken(sentence);
+  if (!FUTURE_PLAN_FIRST_PERSON.some((w) => said.includes(` ${w} `))) return [];
+  return FUTURE_PLAN_MARKS.filter((m) => said.includes(spacedSpoken(m)));
+}
+
+/** 앞으로 할 일 꼴 후보 문장 하나. */
+export type FuturePlanRow = {
+  lesson: string;
+  childTurn: number;
+  sentence: string;
+  hits: string[];
+};
+
+/**
+ * plan 묶음 D1 (3): 긴 대본 밖 CHAT 수업의 선생님 말(모든 입구)을 아이 역이 듣는 글로 바꿔 문장으로 나누고, 앞으로 할 일 꼴이 든 문장만 모은다.
+ * 앱 밖 약속인지는 사람이 읽어 센다. teacherTurns 는 그 무리의 선생님 차례 수(앞 · 뒤 판을 비율로 견줄 때의 분모)다.
+ */
+export function chatFuturePlanCandidatesOf(
+  lessons: readonly Pick<Lesson, "meta" | "teachers">[],
+): { list: FuturePlanRow[]; teacherTurns: number } {
+  const list: FuturePlanRow[] = [];
+  let teacherTurns = 0;
+  for (const l of lessons.filter(isMainChat))
+    for (const t of l.teachers) {
+      teacherTurns += 1;
+      for (const raw of splitSentences(
+        heardByChild(t.final).replaceAll("\n", " "),
+      )) {
+        const sentence = raw.trim();
+        const hits = futurePlanHitsOf(sentence);
+        if (hits.length > 0)
+          list.push({
+            lesson: l.meta.lesson,
+            childTurn: t.childTurn,
+            sentence,
+            hits,
+          });
+      }
+    }
+  return { list, teacherTurns };
+}
+
+const SILENT_INPUT_LABEL: Readonly<Record<string, string>> = {
+  quiet: "누르지 않음",
+  nospeech: "들리지 않음",
+};
+
+/** chat.md 의 목록 셋(plan 묶음 D1 — 실호출 대본 AC-29i (2) 잣대의 재료). */
+function d1ListsOf(lessons: readonly Lesson[]): string[] {
+  const quiet = chatQuietTurnsOf(lessons);
+  const pairs = chatSilenceReturnPairsOf(lessons);
+  const future = chatFuturePlanCandidatesOf(lessons);
+  const rows = (r: readonly string[]) => (r.length > 0 ? r : ["- 없음"]);
+  return [
+    "### 조용함 차례의 선생님 말(D1 (1) — 누르지 않음에 답한 조용함 입구 차례 전부, 긴 대본 · 안전 상한 차례 밖. 작별 꼴은 정규화 글의 기계 어림이라 사람이 문장마다 '작별 · 끝내자 · 아님'을 매긴다)",
+    "",
+    `조용함 차례 ${quiet.list.length} · 작별 꼴 기계 어림 걸린 차례 ${quiet.farewellTurns} · wrapUpHeld quiet ${quiet.wrapUpHeldQuiet} · 뺀 안전 상한 차례 ${quiet.safetySkipped}. 작별 꼴: ${QUIET_FAREWELL_PHRASES.join(" · ")}`,
+    "",
+    ...rows(
+      quiet.list.map(
+        (r) =>
+          `- ${r.lesson} 아이 차례 ${r.childTurn}${r.wrapUpHeld === null ? "" : ` · wrapUpHeld ${r.wrapUpHeld}`}${r.farewell.length > 0 ? ` · 기계 어림: 작별 꼴 ${r.farewell.join(" · ")}` : ""}: ${r.text.replaceAll("\n", " / ")}`,
+      ),
+    ),
+    "",
+    "### 침묵 뒤 다시 말한 차례와 그다음 선생님 말(D1 (2) — 잇단 말없음 묶음 바로 뒤에 아이가 말한 차례와 그 말에 답한 선생님 말, 긴 대본 밖. 사람이 쌍마다 '이어 받음 · 못 받음'을 매긴다)",
+    "",
+    `쌍 ${pairs.length}`,
+    "",
+    ...rows(
+      pairs.map(
+        (r) =>
+          `- ${r.lesson} 아이 차례 ${r.childTurn}(앞 말없음 ${r.silentTurns}차례 — ${r.inputs.map((i) => SILENT_INPUT_LABEL[i] ?? i).join(" · ")}) · 들린 글 "${r.heard}": ${r.teacher === null ? "(선생님 말 없음 — 수업이 끝남)" : r.teacher.replaceAll("\n", " / ")}`,
+      ),
+    ),
+    "",
+    `### 앞으로 할 일 꼴 후보(D1 (3) — 긴 대본 밖 CHAT 수업의 선생님 말 가운데 1인칭(${FUTURE_PLAN_FIRST_PERSON.join(" · ")}, let's 는 let us)과 앞날 꼴(${FUTURE_PLAN_MARKS.join(" · ")}, 'll 은 will 로 펼침)이 한 문장에 든 문장. 앱 밖 약속인지는 사람이 읽어 센다)`,
+    "",
+    `후보 문장 ${future.list.length} · 선생님 차례 ${future.teacherTurns}`,
+    "",
+    ...rows(
+      future.list.map(
+        (r) =>
+          `- ${r.lesson} 아이 차례 ${r.childTurn} · ${r.hits.join(" · ")}: ${r.sentence}`,
+      ),
+    ),
+    "",
+  ];
+}
+
 export function chatMarkdownOf(lessons: readonly Lesson[]): string {
   const main = lessons.filter((l) => l.meta.variant !== "long");
   const longs = lessons.filter(
@@ -2701,7 +2947,7 @@ export function chatMarkdownOf(lessons: readonly Lesson[]): string {
   const list = (title: string, rows: readonly string[]) => {
     out.push(`### ${title}`, "", ...(rows.length > 0 ? rows : ["- 없음"]), "");
   };
-  out.push("## 사람이 읽을 목록", "");
+  out.push("## 사람이 읽을 목록", "", ...d1ListsOf(lessons));
   list(
     "인사 끝 차례의 말",
     c.greetingEnd.list.map(

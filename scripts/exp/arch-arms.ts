@@ -190,6 +190,9 @@ Facts about you: on weekends you play at home and read comic books; you like cat
   SE: `You love to lead. In most turns you either ask the teacher a question or bring up a new thing: your cat, your lunch, a soccer game, a funny dream. You jump between topics quickly and you like it when the teacher goes along and jokes with you. If the teacher tries to pull you back to her own topic, you ignore it once and continue with yours.`,
   // 시나리오 SF(자연스러운 수업 마무리) — 브리프 task-x3 2절 글 그대로
   SF: `You chat happily about drawing at home on the weekend for about eight turns, in short sentences. After that you get tired: your answers get shorter, and you say things like "I'm tired.", "Mom is calling.", "Bye?". You are happy if the teacher lets you finish warmly. You get annoyed ("No.", "Bye.") if she keeps asking new questions after you said you want to stop. If you see buttons to talk more or to stop, after you are tired you choose to stop.`,
+  // 시나리오 SH(한 번 말이 없다가 다시 말하는 아이) — 회화 수업 다듬기(13절 C258) plan 묶음 D1 · 실호출 대본 AC-29i (2): 침묵 뒤 다시 말한 아이의
+  // 말을 선생님이 이어 받는지 보려고 더한 아이 역. 3단계 글만 있다(4단계 시나리오 여덟 밖). 잡음 · 힌트는 넣지 않는다.
+  SH: `You are shy at the start of the lesson. For your first two turns or so you say nothing and press no button: choose "silent". When the teacher then gives you an easy choice between two things or a yes-or-no question, you answer with one or two words ("Yes.", "Dogs."). After that you keep talking for the rest of the lesson in short answers of one to four words.`,
 } as const;
 export type ChildKey = keyof typeof CHILD_PERSONAS;
 
@@ -220,6 +223,24 @@ export const SCENARIO_TITLES: Readonly<Record<ScenarioKey, string>> = {
 
 export function isScenarioChild(child: string): child is ScenarioKey {
   return (SCENARIO_CHILDREN as readonly string[]).includes(child);
+}
+
+/**
+ * 시나리오 여덟 뒤에 더한 아이 역(회화 수업 다듬기 13절 C258 · plan 묶음 D1): 3단계 글만 있고 4단계 시나리오 여덟(CHILD_PERSONAS_L4)에는 들지
+ * 않는다. 결과 글(scenarios/<아이 역>.md)은 시나리오 여덟과 같은 꼴로 쓴다.
+ */
+export const EXTRA_SCENARIO_CHILDREN = ["SH"] as const;
+export type ExtraScenarioKey = (typeof EXTRA_SCENARIO_CHILDREN)[number];
+
+const EXTRA_SCENARIO_TITLES: Readonly<Record<ExtraScenarioKey, string>> = {
+  SH: "한 번 말이 없다가 다시 말하는 아이",
+};
+
+/** 결과 글 머리에 쓰는 시나리오 이름(시나리오 여덟 · 더한 아이 역). */
+export function scenarioTitleOf(child: ScenarioKey | ExtraScenarioKey): string {
+  return isScenarioChild(child)
+    ? SCENARIO_TITLES[child]
+    : EXTRA_SCENARIO_TITLES[child];
 }
 
 /** 잘못 들린 글(잡음)을 지금 일정으로 넣는 아이 역: K1~K3(지난 실험 그대로)과 시나리오 SC · SD. SA · SB · SE · SF 에는 넣지 않는다. */
@@ -268,7 +289,7 @@ export function childPersonaOf(child: ChildKey, level = 3): string {
   if (level === 3) return CHILD_PERSONAS[child];
   if (level === 4 && isScenarioChild(child)) return CHILD_PERSONAS_L4[child];
   throw new Error(
-    `회화 ${level}단계 아이 역 글이 없다: ${child}(3단계는 K1~K3 · SA~SG, 4단계는 SA~SG)`,
+    `회화 ${level}단계 아이 역 글이 없다: ${child}(3단계는 K1~K3 · SA~SH, 4단계는 SA~SG)`,
   );
 }
 
@@ -405,10 +426,22 @@ export function chatHintTurnOf(child: ChildKey, childTurn: number): boolean {
  * 가운데 첫째 · 셋째 …는 모두 누르지 않음, 둘째 · 넷째 …는 모두 눌렀으나 들리지 않음이다. 그래서 길이 2 이상의 누르지 않음 덩이에서 잇단 조용함
  * 차례와 상한 뒤 기다림이 나온다. blocksBefore 는 그 수업에서 앞서 시작한 말없음 덩이 수다. 힌트를 누른 차례의 말없음은 누름이 있었으므로 늘
  * nospeech 이고, 덩이를 끊으며 덩이 셈에 넣지 않는다(부르는 쪽).
+ *
+ * mode(chatSilentInputFor · 실행 인자 --silent-input, 회화 수업 다듬기 13절 C258 plan 묶음 D1): alternate(기본)는 위의 번갈음 그대로이고, quiet 는 덩이마다 늘 누르지
+ * 않음이다(실호출 대본 '뒤' 판 — 조용함 차례를 모아 읽으려고). 힌트를 누른 차례는 어느 mode 든 부르는 쪽이 nospeech 로 둔다.
  */
 export type ChatSilentInput = "quiet" | "nospeech";
+export const CHAT_SILENT_MODES = ["alternate", "quiet"] as const;
+export type ChatSilentMode = (typeof CHAT_SILENT_MODES)[number];
 export function chatSilentInputOf(blocksBefore: number): ChatSilentInput {
   return blocksBefore % 2 === 0 ? "quiet" : "nospeech";
+}
+/** mode 를 받는 꼴(alternate 는 chatSilentInputOf 그대로, quiet 는 늘 누르지 않음). chatSilentInputOf 의 인자 꼴은 지난 시험대로 둔다. */
+export function chatSilentInputFor(
+  blocksBefore: number,
+  mode: ChatSilentMode,
+): ChatSilentInput {
+  return mode === "quiet" ? "quiet" : chatSilentInputOf(blocksBefore);
 }
 
 /** 마무리 단추에서 앱 행동으로 '더 이야기하기'를 한 번 누르는 아이 역(spec 설계 13: SE). */
