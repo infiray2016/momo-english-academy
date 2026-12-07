@@ -149,8 +149,9 @@ export function chatListenLiteralOf(
 // ── wrap_up 을 거짓으로 다룰 자리(spec 설계 5) ─────────────────────────
 
 /**
- * 이 선생님 차례에서 응답의 wrap_up 참을 거짓으로 다룰 자리: 수업 첫 말(입구 start) · 짧은 준비 뒤 돌아옴(입구 back) · 인사 토막의 차례.
- * 그 밖(대화 · 더 이야기하기)은 null 이다. greeting 은 이 차례가 인사 토막 안인지(서버가 위치로 안다).
+ * 이 선생님 차례에서 응답의 wrap_up 참을 거짓으로 다룰 자리: 수업 첫 말(입구 start) · 짧은 준비 뒤 돌아옴(입구 back) · 조용함 입구(quiet,
+ * 13절 C258 — 침묵을 끝낼 뜻으로 보지 않음. 인사 토막 안이어도 quiet) · 인사 토막의 차례. 그 밖(대화 · 더 이야기하기 · 모름 단추 · 말소리 없음)은
+ * null 이다. greeting 은 이 차례가 인사 토막 안인지(서버가 위치로 안다).
  */
 export function chatWrapUpHeldAtOf({
   input,
@@ -161,6 +162,7 @@ export function chatWrapUpHeldAtOf({
 }): TalkChatWrapHeld | null {
   if (input === "start") return "start";
   if (input === "back") return "back";
+  if (input === "quiet") return "quiet";
   return greeting ? "greeting" : null;
 }
 

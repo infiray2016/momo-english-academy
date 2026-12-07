@@ -262,6 +262,32 @@ const C243_9 = {
 /** 마무리 사실 줄에 더한 문장(마무리 차례에서만 붙는다). */
 const TALK_MORE_SENTENCE =
   "If the child chooses 'talk more', the chat goes on from here.";
+/**
+ * 13절 C258 의 글 넷(옛 글 → 새 글, plan '안내문과 사실 줄의 고칠 문장' 1차 글자). 안내문의 셋은 차례 문단의 조용함 뒤 문장 · 맺음 문장 줄의 끝
+ * 문장 · 마지막 문단의 끝 절이고, 넷째는 마무리 사실 줄의 넷째 문장이다. 수(값 · 한 번 · 여러 번)를 문장에 두지 않는다.
+ */
+const C258 = {
+  /** 차례 문단: 선생님의 덧 차례가 다하면 앱이 시간 제한 없이 아이를 기다린다(상한 값에 기대지 않음). */
+  quiet: {
+    old: "If the child stays quiet for several turns in a row, the app stops giving you extra turns and simply waits for the child.",
+    new: "When your extra turns run out, the app simply waits, with no time limit, until the child speaks.",
+  },
+  /** 맺음 문장: 조용함은 그만하고 싶다는 뜻이 아니다. */
+  stop: {
+    old: "If they seem to want to stop, wrap up warmly and let them go.",
+    new: "If they want to stop, wrap up warmly; being quiet does not mean that.",
+  },
+  /** 마지막 문단 끝 절: 앱이 하는 일에서 짧은 정리를 뺀다. */
+  output: {
+    old: "and if the child finishes, the app does a short review and says goodbye.",
+    new: "and if the child finishes, the app says goodbye.",
+  },
+  /** 마무리 사실 줄 넷째 문장: 앱이 하는 일에서 짧은 정리를 뺀다. */
+  closing: {
+    old: "If the child finishes, the app does a short review and says goodbye, so do not say goodbye yet.",
+    new: "If the child finishes, the app says goodbye, so do not say goodbye yet.",
+  },
+} as const;
 
 /** 안내문의 C243 보완 8 세 문장을 옛 글로 되돌린 글(판 4 의 안내문). */
 function beforeC243_8(text: string): string {
@@ -271,26 +297,39 @@ function beforeC243_8(text: string): string {
     .replace(C243_8.name.new, C243_8.name.old);
 }
 
+/** 안내문의 C258 세 문장을 옛 글로 되돌린 글(C258 앞의 안내문). */
+function beforeC258(text: string): string {
+  return text
+    .replace(C258.quiet.new, C258.quiet.old)
+    .replace(C258.stop.new, C258.stop.old)
+    .replace(C258.output.new, C258.output.old);
+}
+
 describe("AC-27b 이야기 방식 안내문(spec 설계 2)", () => {
   it("AC-27b 3단계 단원 1 · 미나의 값으로 조립한 안내문이 골든과 글자까지 같다", () => {
     expect(talkChatSystem(chatInput(), rules)).toBe(GOLDEN);
   });
 
-  it("AC-27b 틀은 R3 틀과 줄 단위로 다섯 곳 + C243 보완 8 의 넷 가운데 안내문의 셋만 다르다(About you 의 자리 둘 · 몸 문장, 차례 문단 · 마이크 문장, 오늘 단원, Safety 의 이름 문장, 이름 자리 문단, 마지막 문단)", () => {
+  it("AC-27b 틀은 R3 틀과 줄 단위로 다섯 곳 + C243 보완 8 의 넷 가운데 안내문의 셋 + C258 의 맺음 문장 줄만 다르다(About you 의 자리 둘 · 몸 문장, 차례 문단 · 마이크 문장 · 조용함 뒤 문장, 맺음 문장 줄, 오늘 단원, Safety 의 이름 문장, 이름 자리 문단, 마지막 문단)", () => {
     const { removed, added } = changedLines(
       R3_SYSTEM_TEMPLATE,
       CHAT_SYSTEM_TEMPLATE,
     );
-    // 바뀐 줄 다섯(R3 의 줄 → 이야기 방식의 줄) + 새로 더한 문단 하나(앞의 빈 줄 하나와 함께)
-    expect(removed.filter((line) => line !== "")).toHaveLength(5);
+    // 바뀐 줄 여섯(R3 의 줄 → 이야기 방식의 줄) + 새로 더한 문단 하나(앞의 빈 줄 하나와 함께)
+    expect(removed.filter((line) => line !== "")).toHaveLength(6);
     expect(removed.filter((line) => line === "")).toHaveLength(0);
-    expect(added.filter((line) => line !== "")).toHaveLength(6);
+    expect(added.filter((line) => line !== "")).toHaveLength(7);
     expect(added.filter((line) => line === "")).toHaveLength(1);
-    const [aboutYouOld, turnsOld, unitOld, safetyOld, outputOld] =
-      removed.filter((line) => line !== "");
-    const [aboutYou, turns, unit, safety, name, output] = added.filter(
-      (line) => line !== "",
-    );
+    const [
+      aboutYouOld,
+      turnsOld,
+      understandOld,
+      unitOld,
+      safetyOld,
+      outputOld,
+    ] = removed.filter((line) => line !== "");
+    const [aboutYou, turns, understand, unit, safety, name, output] =
+      added.filter((line) => line !== "");
     // (1) About you: 자리 둘과 C243 보완 8 의 몸 문장만 바뀌고, 자리에 R3 의 글을 넣고 몸 문장을 되돌리면 R3 의 줄과 같다
     expect(aboutYou).toMatch(
       /^About you: \{PERSONA\} Like anyone, you have favorites, so that you can answer as yourself when the child asks: \{FAVORITES\} These are answers /,
@@ -307,19 +346,28 @@ describe("AC-27b 이야기 방식 안내문(spec 설계 2)", () => {
     expect(aboutYou).toContain(
       `${C243_8.body.new} Imagining together is always fine.`,
     );
-    // (2) 차례 문단: 앱의 사실로 고쳐 쓴 글(말 없음 두 갈래 · 잇달아 말하기 상한 · 한국어 도움 줄), 마이크 문장은 C243 보완 8 의 글
+    // (2) 차례 문단: 앱의 사실로 고쳐 쓴 글(말 없음 두 갈래 · 덧 차례가 다한 뒤 기다림 · 한국어 도움 줄), 마이크 문장은 C243 보완 8 의 글,
+    // 조용함 뒤 문장은 C258 의 글
     expect(turnsOld).toMatch(/^How turns work here: /);
     expect([turns]).toEqual([
-      'How turns work here: after you speak, it is the child\'s turn. The child presses a button to talk and can say anything they like; they do not need a question from you to speak. If the child does not press it for a while, you get the next turn as well, and you see "(The child did not press the talk button.)". A quiet turn is not a failure, but it tells you something: the child may not know what to say, or how to say it. Then make it easy to join in: a choice between two things, a yes or no, a guess they can confirm, or something silly to laugh at. If the child stays quiet for several turns in a row, the app stops giving you extra turns and simply waits for the child. If the child pressed the button but the app could not hear any words, you see "(The child pressed the talk button, but the app could not hear any words.)". By then the app has already told the child that it could not hear them and that you will help. It may be the microphone, or the child may not have found the words; either way, it is not the child\'s answer, and it is not the child\'s mistake. A line such as "Korean help before this answer: …" before the child\'s words tells you that the child first asked for help in Korean in the app; you did not say that help.',
+      'How turns work here: after you speak, it is the child\'s turn. The child presses a button to talk and can say anything they like; they do not need a question from you to speak. If the child does not press it for a while, you get the next turn as well, and you see "(The child did not press the talk button.)". A quiet turn is not a failure, but it tells you something: the child may not know what to say, or how to say it. Then make it easy to join in: a choice between two things, a yes or no, a guess they can confirm, or something silly to laugh at. When your extra turns run out, the app simply waits, with no time limit, until the child speaks. If the child pressed the button but the app could not hear any words, you see "(The child pressed the talk button, but the app could not hear any words.)". By then the app has already told the child that it could not hear them and that you will help. It may be the microphone, or the child may not have found the words; either way, it is not the child\'s answer, and it is not the child\'s mistake. A line such as "Korean help before this answer: …" before the child\'s words tells you that the child first asked for help in Korean in the app; you did not say that help.',
     ]);
     expect(turns).toContain(C243_8.mic.new);
     expect(turns).not.toContain(C243_8.mic.old);
+    expect(turns).toContain(C258.quiet.new);
+    expect(turns).not.toContain(C258.quiet.old);
     // R3 의 '조용한 차례' 두 문장은 글자를 바꾸지 않고 '누르지 않음' 문장 바로 뒤로 옮겼다(m-2)
     const quiet =
       "A quiet turn is not a failure, but it tells you something: the child may not know what to say, or how to say it. Then make it easy to join in: a choice between two things, a yes or no, a guess they can confirm, or something silly to laugh at.";
     expect(turnsOld).toContain(quiet);
     expect(turns).toContain(
-      `you see "(The child did not press the talk button.)". ${quiet} If the child stays quiet`,
+      `you see "(The child did not press the talk button.)". ${quiet} ${C258.quiet.new}`,
+    );
+    // (C258) 맺음 문장 줄: 끝 문장 하나만 바뀌고, 되돌리면 R3 의 줄과 같다
+    expect(understand).toMatch(/^If the child does not understand you, /);
+    expect(understand).toContain(C258.stop.new);
+    expect(understand?.replace(C258.stop.new, C258.stop.old)).toBe(
+      understandOld,
     );
     // (3) 오늘 단원: 주제 자리 하나만 바뀐다
     expect(unit).toContain("this unit is about {TOPIC} (words such as");
@@ -334,14 +382,14 @@ describe("AC-27b 이야기 방식 안내문(spec 설계 2)", () => {
     const at = lines.indexOf(NAME_PARAGRAPH);
     expect(lines[at - 2]).toMatch(/^Safety: /);
     expect(lines[at + 2]).toMatch(/^Output JSON only/);
-    // (5) 마지막 문단: 칸 차례(listen_sentence 앞) · wrap_up 뒤 앱이 하는 일
+    // (5) 마지막 문단: 칸 차례(listen_sentence 앞) · wrap_up 뒤 앱이 하는 일(끝 절은 C258 의 글)
     expect(outputOld).toMatch(/^Output JSON only\. /);
     expect([output]).toEqual([
-      'Output JSON only, with the fields in this order. "listen_sentence" is a sentence you are offering the child to say, only on a turn where you chose to offer one, and it must appear word for word in "say"; otherwise "". "say" is exactly what will be spoken. "say_ko" is a natural Korean translation for the screen. "wrap_up" is true only when you are closing the chat for today; then the app shows the child the buttons "talk more" and "finish", and if the child finishes, the app does a short review and says goodbye.',
+      'Output JSON only, with the fields in this order. "listen_sentence" is a sentence you are offering the child to say, only on a turn where you chose to offer one, and it must appear word for word in "say"; otherwise "". "say" is exactly what will be spoken. "say_ko" is a natural Korean translation for the screen. "wrap_up" is true only when you are closing the chat for today; then the app shows the child the buttons "talk more" and "finish", and if the child finishes, the app says goodbye.',
     ]);
   });
 
-  it("AC-27b 골든은 채운 R3 글(미나 · 단원 단어)과 다섯 곳만 다르다(판 4 의 세 곳 + C243 보완 8 의 About you · Safety, 미나 · 3단계 단원 1 의 성격 · 좋아하는 것 · 주제는 R3 의 글 그대로)", () => {
+  it("AC-27b 골든은 채운 R3 글(미나 · 단원 단어)과 여섯 곳만 다르다(판 4 의 세 곳 + C243 보완 8 의 About you · Safety + C258 의 맺음 문장 줄, 미나 · 3단계 단원 1 의 성격 · 좋아하는 것 · 주제는 R3 의 글 그대로)", () => {
     if (!UNIT) throw new Error("시드에 회화 3단계 단원 1 이 없다");
     const r3 = qSystemOf({
       teacherName: "Mina",
@@ -349,16 +397,71 @@ describe("AC-27b 이야기 방식 안내문(spec 설계 2)", () => {
       arm: "R3",
     });
     const { removed, added } = changedLines(r3, GOLDEN);
-    expect(removed.filter((line) => line !== "")).toHaveLength(4);
+    expect(removed.filter((line) => line !== "")).toHaveLength(5);
     const changed = added.filter((line) => line !== "");
-    expect(changed).toHaveLength(5);
+    expect(changed).toHaveLength(6);
     expect(changed[0]).toMatch(/^About you: /);
     expect(changed[1]).toMatch(/^How turns work here: /);
-    expect(changed[2]).toMatch(/^Safety: /);
-    expect(changed[3]).toBe(NAME_PARAGRAPH);
-    expect(changed[4]).toMatch(
+    expect(changed[2]).toMatch(/^If the child does not understand you, /);
+    expect(changed[3]).toMatch(/^Safety: /);
+    expect(changed[4]).toBe(NAME_PARAGRAPH);
+    expect(changed[5]).toMatch(
       /^Output JSON only, with the fields in this order\./,
     );
+  });
+
+  it("AC-27b C258: 틀 · 골든에서 바뀐 자리는 안내문의 세 문장(차례 문단의 조용함 뒤 문장 · 맺음 문장 · 마지막 문단 끝 절)뿐이고, 셋을 옛 글로 되돌리면 C258 앞의 글이다. 마무리 사실 줄은 넷째 문장만 바뀌었다", () => {
+    for (const text of [CHAT_SYSTEM_TEMPLATE, GOLDEN])
+      for (const { old, new: next } of [C258.quiet, C258.stop, C258.output]) {
+        expect(text.split(next)).toHaveLength(2);
+        expect(text).not.toContain(old);
+      }
+    // 줄 단위 대조: C258 앞의 골든 → 새 골든은 차례 문단 · 맺음 문장 줄 · 마지막 문단 세 줄만 바뀐다
+    const { removed, added } = changedLines(beforeC258(GOLDEN), GOLDEN);
+    expect(removed).toHaveLength(3);
+    expect(added).toHaveLength(3);
+    const [turnsLine, stopLine, outputLine] = added;
+    expect(turnsLine).toMatch(/^How turns work here: /);
+    expect(turnsLine).toContain(C258.quiet.new);
+    expect(stopLine).toMatch(/^If the child does not understand you, /);
+    expect(stopLine?.endsWith(C258.stop.new)).toBe(true);
+    expect(outputLine).toMatch(/^Output JSON only, /);
+    expect(outputLine?.endsWith(C258.output.new)).toBe(true);
+    // 앞 문장 'A quiet turn is not a failure, …'는 그대로다
+    expect(turnsLine).toContain(
+      `or something silly to laugh at. ${C258.quiet.new} If the child pressed the button`,
+    );
+    // 마무리 사실 줄: 넷째 문장만 바뀌고 되돌리면 C243 보완 9 (1)의 줄(판 6)이다
+    const closing = chatFactLineOf({ kind: "closing" });
+    expect(closing.split(C258.closing.new)).toHaveLength(2);
+    expect(closing).not.toContain(C258.closing.old);
+    expect(closing.replace(C258.closing.new, C258.closing.old)).toBe(
+      C243_9.closing.new,
+    );
+    // 고친 넷 모두 '짧은 정리'를 말하지 않는다
+    for (const text of [CHAT_SYSTEM_TEMPLATE, closing])
+      expect(text).not.toContain("short review");
+  });
+
+  it("AC-29i 차례 문단과 맺음 문장 줄에 조용함의 수를 박지 않는다: 숫자와 수 낱말(one · two · several · once · twice)이 없다(R3 에서 글자 그대로 옮긴 '두 가지 가운데 고르기' 문장은 조용함의 수가 아니라 뺀다)", () => {
+    const lines = CHAT_SYSTEM_TEMPLATE.split("\n");
+    const turns = lines.find((line) =>
+      line.startsWith("How turns work here: "),
+    );
+    const stop = lines.find((line) =>
+      line.startsWith("If the child does not understand you, "),
+    );
+    const choice =
+      "Then make it easy to join in: a choice between two things, a yes or no, a guess they can confirm, or something silly to laugh at.";
+    expect(turns).toContain(choice);
+    const counted = /\d|\b(one|two|several|once|twice)\b/i;
+    expect(turns?.replace(choice, "")).not.toMatch(counted);
+    expect(stop).not.toMatch(counted);
+    // 고친 두 문장 자체에도 없다
+    expect(C258.quiet.new).not.toMatch(counted);
+    expect(C258.stop.new).not.toMatch(counted);
+    // 옛 글에는 수 낱말(several)이 있었다
+    expect(C258.quiet.old).toMatch(counted);
   });
 
   it("AC-27b C243 보완 8: 골든에서 바뀐 자리는 글 넷 가운데 안내문의 셋(몸 문장 · 마이크 문장 · 이름 문장)뿐이고, 셋을 옛 글로 되돌리면 채운 R3 글과 판 4 의 세 곳(차례 문단 · 이름 자리 문단 · 마지막 문단)만 다르다", () => {
@@ -387,7 +490,8 @@ describe("AC-27b 이야기 방식 안내문(spec 설계 2)", () => {
       unitWords: UNIT.words,
       arm: "R3",
     });
-    const old = changedLines(r3, before);
+    // (C258 의 세 문장도 되돌린 판 4 의 글 — C258 의 맺음 문장 줄은 그 뒤에 바뀌었다)
+    const old = changedLines(r3, beforeC258(before));
     expect(old.removed.filter((line) => line !== "")).toHaveLength(2);
     const oldChanged = old.added.filter((line) => line !== "");
     expect(oldChanged).toHaveLength(3);
@@ -399,8 +503,13 @@ describe("AC-27b 이야기 방식 안내문(spec 설계 2)", () => {
     );
     // 넷째(마무리 사실 줄)는 안내문 밖의 사실 줄이라 안내문에 없다
     expect(CHAT_SYSTEM_TEMPLATE).not.toContain(TALK_MORE_SENTENCE);
-    // 마무리 사실 줄은 그 뒤 C243 보완 9 (1)로 다시 바뀌었다(판 6)
-    expect(chatFactLineOf({ kind: "closing" })).toBe(C243_9.closing.new);
+    // 마무리 사실 줄은 그 뒤 C243 보완 9 (1)로 다시 바뀌었고(판 6), C258 로 넷째 문장이 또 바뀌었다(판 7)
+    expect(
+      chatFactLineOf({ kind: "closing" }).replace(
+        C258.closing.new,
+        C258.closing.old,
+      ),
+    ).toBe(C243_9.closing.new);
   });
 
   it("AC-27b 자리 값 여섯(선생님 · 성격 · 좋아하는 것 · 주제 · 단원 단어 · 말하는 범위)을 채우고 이름 자리 {NAME} 만 남긴다", () => {
@@ -858,7 +967,7 @@ describe("AC-27c 입력 줄 · 돌아옴 · 사실 줄(spec 설계 3)", () => {
       "Korean help before this answer: meaning only",
     );
     expect(chatFactLineOf({ kind: "closing" })).toBe(
-      "This is the closing turn. After your turn the app shows the buttons 'talk more' and 'finish'. If the child chooses 'talk more', the chat goes on from here. If the child finishes, the app does a short review and says goodbye, so do not say goodbye yet. In your own words, ask the child if they want to talk more.",
+      "This is the closing turn. After your turn the app shows the buttons 'talk more' and 'finish'. If the child chooses 'talk more', the chat goes on from here. If the child finishes, the app says goodbye, so do not say goodbye yet. In your own words, ask the child if they want to talk more.",
     );
     // 앞 두 문장은 지금 새 방식의 마무리 줄과 글자까지 같다(I-7)
     expect(chatFactLineOf({ kind: "closing" })).toMatch(
@@ -866,7 +975,13 @@ describe("AC-27c 입력 줄 · 돌아옴 · 사실 줄(spec 설계 3)", () => {
     );
     // C243 보완 8 (4): 판 4 의 줄에서 두 단추 문장 바로 뒤에 '더 이야기하기면 여기서 이어짐' 한 문장만 더했다
     // C243 보완 9 (1): 판 5 의 줄에서 넷째 문장 끝 '아직 작별하지 않음'과 '제 말로 더 이야기할지 물음' 한 문장만 더했다
-    const v5 = chatFactLineOf({ kind: "closing" })
+    // C258: 판 6 의 줄에서 넷째 문장의 '짧은 정리'만 뺐다(판 7)
+    const v6 = chatFactLineOf({ kind: "closing" }).replace(
+      C258.closing.new,
+      C258.closing.old,
+    );
+    expect(v6).toBe(C243_9.closing.new);
+    const v5 = v6
       .replace(", so do not say goodbye yet.", ".")
       .replace(
         " In your own words, ask the child if they want to talk more.",

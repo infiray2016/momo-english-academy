@@ -322,7 +322,7 @@ export function chatFactLineOf(fact: ChatFact): string {
         : `Korean help before this answer: taught ${taught.map((t) => `'${t}'`).join("; ")}`;
     }
     case "closing":
-      return "This is the closing turn. After your turn the app shows the buttons 'talk more' and 'finish'. If the child chooses 'talk more', the chat goes on from here. If the child finishes, the app does a short review and says goodbye, so do not say goodbye yet. In your own words, ask the child if they want to talk more.";
+      return "This is the closing turn. After your turn the app shows the buttons 'talk more' and 'finish'. If the child chooses 'talk more', the chat goes on from here. If the child finishes, the app says goodbye, so do not say goodbye yet. In your own words, ask the child if they want to talk more.";
     case "last_turn":
       return "This is the last turn of today's chat. After your turn the app ends the chat.";
   }

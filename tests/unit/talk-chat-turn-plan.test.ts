@@ -545,6 +545,29 @@ describe("입구와 인사 토막(spec 설계 3 · 5 · 보완 4 (5))", () => {
     expect(sim.accepts("quiet")).toBe(true);
   });
 
+  it("AC-29i (1) 조용함 입구 차례의 계획은 wrap_up 을 거짓으로 다룰 자리 quiet 를 갖고, 그 차례의 wrap_up 참은 마무리 제안(next closing)이 되지 않는다. 말함 차례는 null 이고 참이면 마무리 제안이다", () => {
+    const sim = lessonSim();
+    sim.toTalk();
+    const q = sim.step({ kind: "quiet" }, "Let's stop here. Bye!", "", true);
+    expect(q.input).toEqual({ kind: "quiet" });
+    expect(q.plan.wrapUpHeldAt).toBe("quiet");
+    expect(q.plan.closing).toBe(false);
+    expect(readTalkMove(q.move)?.next).toBe("none");
+    expect(readTalkMove(q.move)?.chat).toMatchObject({
+      quiet: true,
+      wrapUpHeld: "quiet",
+    });
+    const s = sim.step(
+      { kind: "say", text: "I like soccer." },
+      "That was fun!",
+      "",
+      true,
+    );
+    expect(s.plan.wrapUpHeldAt).toBeNull();
+    expect(readTalkMove(s.move)?.next).toBe("closing");
+    expect(readTalkMove(s.move)?.chat?.wrapUpHeld).toBeUndefined();
+  });
+
   it("AC-27c 짧은 준비가 열리지 않은 수업은 대화 첫 질문 차례로 아이 차례를 막지 않는다(호출 사이에 끼우는 차례가 없음)", () => {
     expect(
       chatFirstQuestionBlocksOf({

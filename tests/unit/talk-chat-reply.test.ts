@@ -1,6 +1,7 @@
 // 회화 이야기 방식(talk.lead_mode 'chat')의 응답 처리(intent 2026-11-13-회화-대화-구조-R spec 설계 4 · 5 · 데이터 move 행, plan 묶음 P2).
 // 글을 바꾸는 것은 셋뿐이다: say 에 든 따라 할 문장(listen_sentence)을 소리 줄로 빼기 · 앱이 아는 막힘 뒤의 or 물음 빼기 · say_ko 의 영어 문장 거르기.
-// 어긋남 · 수준 검사 · 지어낸 경험 꼴 검사는 기록만 한다. 인사 · 첫 말 · 돌아옴 차례의 wrap_up 참은 거짓으로 다루고 기록한다. 정리 되짚을 말의 출처도 본다.
+// 어긋남 · 수준 검사 · 지어낸 경험 꼴 검사는 기록만 한다. 인사 · 첫 말 · 돌아옴 · 조용함 입구(13절 C258) 차례의 wrap_up 참은 거짓으로 다루고 기록한다.
+// 정리 되짚을 말의 출처도 본다.
 import { describe, expect, it } from "vitest";
 import type { TalkChatOutput } from "@/core/ai/calls/talk-chat";
 import { isSupportMove } from "@/core/conversation/chances";
@@ -671,11 +672,56 @@ describe("wrap_up 처리(spec 설계 5 · 9 · AC-5)", () => {
     expect(chatWrapUpHeldAtOf({ input: "speech", greeting: true })).toBe(
       "greeting",
     );
+    // 인사 토막 안의 조용함 입구는 조용함 입구로 남긴다(13절 C258 — quiet 가 greeting 앞)
     expect(chatWrapUpHeldAtOf({ input: "quiet", greeting: true })).toBe(
-      "greeting",
+      "quiet",
     );
     expect(chatWrapUpHeldAtOf({ input: "speech", greeting: false })).toBeNull();
     expect(chatWrapUpHeldAtOf({ input: "more", greeting: false })).toBeNull();
+  });
+
+  it("AC-29i (1) 조용함 입구 차례의 wrap_up 참은 거짓으로 다루고 move.chat 에 quiet 를 남기며 마무리 제안(next closing)으로 가지 않는다. 보통 차례의 참은 지금처럼 마무리 제안이다", () => {
+    expect(chatWrapUpHeldAtOf({ input: "quiet", greeting: false })).toBe(
+      "quiet",
+    );
+    // 말이 없는 다른 입구(모름 단추 · 말소리 없음)와 말함 · 더 이야기하기는 거짓으로 다루지 않는다
+    for (const input of ["speech", "dont_know", "not_heard", "more"] as const)
+      expect(chatWrapUpHeldAtOf({ input, greeting: false })).toBeNull();
+    const r = reply(
+      { say: "Let's stop here. Bye!", wrap_up: true },
+      { wrapUpHeldAt: "quiet" },
+    );
+    expect(r.wrapUp).toBe(false);
+    expect(r.record.wrapUpHeld).toBe("quiet");
+    const move = chatTeacherMoveOf({
+      reply: r,
+      closingSlot: false,
+      firstQuestion: false,
+      stage: 0,
+      extra: { facts: [], run: 1 },
+    });
+    expect(move.next).toBe("none");
+    expect(move.chat?.wrapUpHeld).toBe("quiet");
+    expect(TalkMoveSchema.safeParse(move).success).toBe(true);
+    expect(readTalkMove(JSON.parse(JSON.stringify(move)))).toEqual(move);
+    // 조용함 입구에서 wrap_up 이 거짓이면 기록이 없다
+    expect(
+      reply({ say: "Soccer or tennis?" }, { wrapUpHeldAt: "quiet" }).record
+        .wrapUpHeld,
+    ).toBeUndefined();
+    // 보통 차례(말함 뒤)의 wrap_up 참은 그대로 참이고 두 단추(next closing)다
+    const plain = reply({ say: "That was fun.", wrap_up: true });
+    expect(plain.wrapUp).toBe(true);
+    expect(plain.record.wrapUpHeld).toBeUndefined();
+    expect(
+      chatTeacherMoveOf({
+        reply: plain,
+        closingSlot: false,
+        firstQuestion: false,
+        stage: 0,
+        extra: { facts: [], run: 0 },
+      }).next,
+    ).toBe("closing");
   });
 
   it("AC-27e 인사 · 첫 말 · 돌아옴 차례의 wrap_up 참은 거짓으로 다루고 move.chat 에 그 자리를 남기며 마무리 제안(next closing)으로 가지 않는다", () => {

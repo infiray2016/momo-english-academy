@@ -35,6 +35,9 @@ const CLOSING_V5 =
 /** 판 6 의 마무리 사실 줄(13절 C243 보완 9 (1)). */
 const CLOSING_V6 =
   "This is the closing turn. After your turn the app shows the buttons 'talk more' and 'finish'. If the child chooses 'talk more', the chat goes on from here. If the child finishes, the app does a short review and says goodbye, so do not say goodbye yet. In your own words, ask the child if they want to talk more.";
+/** 판 7 의 마무리 사실 줄(13절 C258 — 넷째 문장에서 '짧은 정리'를 뺌). */
+const CLOSING_V7 =
+  "This is the closing turn. After your turn the app shows the buttons 'talk more' and 'finish'. If the child chooses 'talk more', the chat goes on from here. If the child finishes, the app says goodbye, so do not say goodbye yet. In your own words, ask the child if they want to talk more.";
 
 const range: LowLevelLineOptions = {
   sentenceMaxWords: 8,
@@ -148,12 +151,18 @@ const ASK_LINE = {
   ko: MORE_PROMPT.ko,
 } as const;
 
-describe("마무리 사실 줄(13절 C243 보완 9 (1))", () => {
-  it("AC-27j 마무리 사실 줄은 판 5 의 줄에 '아직 작별하지 않음 · 제 말로 더 이야기할지 물음'을 더한 글이다(앞 두 문장 · 이어짐 문장은 그대로)", () => {
-    expect(chatFactLineOf({ kind: "closing" })).toBe(CLOSING_V6);
+describe("마무리 사실 줄(13절 C243 보완 9 (1) · C258)", () => {
+  it("AC-27j 마무리 사실 줄은 판 5 의 줄에 '아직 작별하지 않음 · 제 말로 더 이야기할지 물음'을 더하고(판 6) 넷째 문장의 '짧은 정리'를 뺀 글이다(판 7, 앞 두 문장 · 이어짐 문장은 그대로)", () => {
+    expect(chatFactLineOf({ kind: "closing" })).toBe(CLOSING_V7);
+    // 판 6 의 넷째 문장에서 'does a short review and ' 만 뺐다(C258)
+    const v6 = chatFactLineOf({ kind: "closing" }).replace(
+      "the app says goodbye, so do not say goodbye yet.",
+      "the app does a short review and says goodbye, so do not say goodbye yet.",
+    );
+    expect(v6).toBe(CLOSING_V6);
     // 판 5 의 넷째 문장 끝 마침표 자리에 ', so do not say goodbye yet.' 과 물음 문장 하나만 더했다
     expect(
-      chatFactLineOf({ kind: "closing" })
+      v6
         .replace(", so do not say goodbye yet.", ".")
         .replace(
           " In your own words, ask the child if they want to talk more.",
@@ -167,7 +176,7 @@ describe("마무리 사실 줄(13절 C243 보완 9 (1))", () => {
     // 마무리 차례의 사용자 메시지에만 든다(안전 상한 차례는 마무리 줄을 내지 않음)
     expect(
       chatUserMessageOf({ facts: [{ kind: "closing" }], input: SAY }),
-    ).toContain(CLOSING_V6);
+    ).toContain(CLOSING_V7);
     expect(
       chatUserMessageOf({
         facts: [{ kind: "closing" }, { kind: "last_turn" }],

@@ -159,9 +159,15 @@ export type TalkLead = z.infer<typeof TalkLeadSchema>;
 
 /**
  * 이야기 방식(talk.lead_mode chat)에서 응답의 wrap_up 참을 거짓으로 다룬 차례의 자리(spec '회화 대화 구조 R' 설계 5): 수업 첫 말 · 인사 토막 ·
- * 짧은 준비 뒤 돌아옴.
+ * 짧은 준비 뒤 돌아옴 · 조용함 입구(13절 C258 — 말이 없어 선생님이 다시 말한 차례, 침묵을 끝낼 뜻으로 보지 않음). 열거를 넓히기만 해서 옛 행은
+ * 그대로 읽힌다.
  */
-export const TALK_CHAT_WRAP_HELD = ["start", "greeting", "back"] as const;
+export const TALK_CHAT_WRAP_HELD = [
+  "start",
+  "greeting",
+  "back",
+  "quiet",
+] as const;
 export type TalkChatWrapHeld = (typeof TALK_CHAT_WRAP_HELD)[number];
 
 /**
