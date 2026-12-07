@@ -802,7 +802,8 @@ async function lessonStateOf(
   const lemmaEntries = await lemmaEntriesOf(db, lesson.unitWords);
   const segment = talkSegmentOf(session.talkSegment);
   // 이야기 방식 수업은 짧은 준비를 열지 않는다(회화 수업 다듬기 13절 C258 · FR-14, plan 묶음 B2 접점 다): 인사 토막이면 처음 스냅숏의 계획을 비워
-  // 읽는다(배포 때 인사 토막에 있던 수업도). 이미 준비 토막에 든 수업은 그대로 두어 지금 길대로 끝낸다. 기존 방식은 그대로다
+  // 읽는다(배포 때 인사 토막에 있던 수업도). 이미 준비 토막에 든 수업(준비 토막 안이거나 쪽지 낱말을 보임)은 그대로 두어 지금 길대로 끝내고 돌아옴으로
+  // 잇는다. 준비 없이 대화 토막으로 넘어간 수업은 보인 낱말이 없어 계획이 빈다(고침 1). 기존 방식은 그대로다
   if (start)
     start = {
       ...start,
@@ -810,6 +811,7 @@ async function lessonStateOf(
         chat: isChatSession({ start, level }),
         segment,
         prepPlan: start.prepPlan,
+        prepShown: prepWords,
       }),
     };
   const turns = lessonFlowTurnsOf(live, { start, level });

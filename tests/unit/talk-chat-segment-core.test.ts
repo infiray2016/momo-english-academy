@@ -271,6 +271,76 @@ describe("AC-29a 준비 계획 거름(chatPrepPlanOf — 서버 처음 열기 ·
     ).toEqual(PLAN3);
   });
 
+  it("AC-29n 고침 1: 준비를 건너뛰고(보인 준비 낱말 없음) 대화 · 더 이야기하기 토막에 든 이야기 방식 수업은 계획이 빈 목록이고, 준비 토막에서 낱말을 보인 수업만 계획을 둔다", () => {
+    for (const segment of ["talk", "more_talk"] as const) {
+      expect(
+        chatPrepPlanOf({ chat: true, segment, prepPlan: PLAN3, prepShown: [] }),
+      ).toEqual([]);
+      expect(
+        chatPrepPlanOf({
+          chat: true,
+          segment,
+          prepPlan: PLAN3,
+          prepShown: PLAN3,
+        }),
+      ).toEqual(PLAN3);
+    }
+    // 준비 토막 안이면 아직 보인 낱말이 없어도 계획을 둔다(쪽지 낱말을 계획에서 읽음)
+    expect(
+      chatPrepPlanOf({
+        chat: true,
+        segment: "prep",
+        prepPlan: PLAN3,
+        prepShown: [],
+      }),
+    ).toEqual(PLAN3);
+    // 기존 방식은 보인 낱말과 상관없이 그대로
+    expect(
+      chatPrepPlanOf({
+        chat: false,
+        segment: "talk",
+        prepPlan: PLAN3,
+        prepShown: [],
+      }),
+    ).toEqual(PLAN3);
+  });
+
+  it("AC-29n 고침 1: 배포 전 판의 인사 끝 행(prep_next)을 남긴 채 준비 없이 대화 토막으로 넘어간 수업을 다시 열면 첫 아이 차례 신호에 힌트 · 조용함 기다림이 실린다", () => {
+    const prepNext = rowOf({
+      segment: "greeting",
+      move: chatMove({ facts: ["prep_next"] }),
+    });
+    const prepPlan = chatPrepPlanOf({
+      chat: true,
+      segment: "talk",
+      prepPlan: PLAN3,
+      prepShown: [],
+    });
+    expect(
+      chatResumeSignalOf(
+        { liveRows: [prepNext], settings: LOW, start: { prepPlan } },
+        false,
+      ),
+    ).toEqual({
+      quietSeconds: LOW.chat.quietSeconds,
+      hint: true,
+      alternatives: LOW.chat.alternatives,
+    });
+    // 준비 토막에서 낱말을 보이고 넘어와 돌아옴 차례가 아직 없으면 지금 길대로 빈 신호(화면은 돌아옴 넘김을 부름)
+    const shown = chatPrepPlanOf({
+      chat: true,
+      segment: "talk",
+      prepPlan: PLAN3,
+      prepShown: PLAN3,
+    });
+    expect(
+      chatResumeSignalOf(
+        { liveRows: [prepNext], settings: LOW, start: { prepPlan: shown } },
+        false,
+      ),
+    ).toEqual({});
+  });
+
   it("AC-N36 기존 방식(app · claude) 수업의 계획은 토막과 상관없이 그대로이고, 돌려준 목록은 사본이다", () => {
     const greetingPlan = chatPrepPlanOf({
       chat: false,

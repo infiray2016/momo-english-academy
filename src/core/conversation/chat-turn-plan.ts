@@ -734,17 +734,26 @@ const NO_RECOGNIZER: ChatRecognizerRules = {
  * 지금 길대로 끝내고 돌아옴으로 잇는다(plan 어긋남 7). 기존 방식(chat 거짓)은 늘 그대로다(AC-N36). plan 접점 다는 chat-segments.ts 에 두라고
  * 했으나, 공식 흐름 파일(state.ts)이 판정 맥락 모듈(chat-segments — chat-judge 형을 가져옴)을 가져오지 못하게 막는 격리 시험(talk-chat-isolation
  * AC-27h)을 지키려고 판정 기록에 닿지 않는 이 모듈에 둔다.
+ * 고침 1(CI 통합 AC-29n): 인사 토막에서 계획을 비운 수업이 준비 없이 대화 · 더 이야기하기 토막으로 넘어가면 토막만으로는 '준비에 든 수업'과 가를 수
+ * 없어 계획이 되살아나고, 배포 전 판의 인사 끝 행에 남은 prep_next 때문에 다시 연 첫 아이 차례의 신호가 비었다. 그래서 상태 읽기는 준비 토막에서 실제로
+ * 보인 낱말(prepShown — state.prepWords, talk-prep 시도)을 함께 넘기고, 이야기 방식은 준비 토막 안이거나 보인 낱말이 있을 때만 계획을 둔다. prepShown 을
+ * 넘기지 않는 부르는 곳(서버 처음 열기 — 토막 인사 · 대본 도구)은 고치기 전과 같다(인사 토막이면 빈 목록, 그 밖은 계획 그대로).
  */
 export function chatPrepPlanOf({
   chat,
   segment,
   prepPlan,
+  prepShown,
 }: {
   chat: boolean;
   segment: (typeof TALK_SEGMENTS)[number];
   prepPlan: readonly string[];
+  /** 준비 토막에서 보인 낱말(상태 읽기의 prepWords). 없으면 모름 — 토막만으로 거른다. */
+  prepShown?: readonly string[];
 }): string[] {
-  return chat && segment === "greeting" ? [] : [...prepPlan];
+  if (!chat || segment === "prep") return [...prepPlan];
+  if (segment === "greeting") return [];
+  return prepShown === undefined || prepShown.length > 0 ? [...prepPlan] : [];
 }
 
 /**
