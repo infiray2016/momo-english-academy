@@ -93,6 +93,18 @@ describe("G (나) 자리 재현 — 가짜 실행에서 열다섯 자리에 닿�
     expect(wait.turns[0]?.no).toBe((quiet[0]?.no ?? 0) + 1);
   });
 
+  it("AC-29c wrap_up 뒤 끝인사: 마무리 제안에서 그만하기를 고르면 정리의 되짚을 말 없이 닫힌다(회화 수업 다듬기 B3)", () => {
+    expect(SPOT_LABELS.wrap_after_suggestion).toBe(
+      "wrap_up 뒤 끝인사(정리 없음)",
+    );
+    const spot = spotOf("wrap_after_suggestion");
+    expect(spot.conditions.map((c) => [c.name, c.ok])).toEqual([
+      ["선생님이 맺은 차례(wrap_up → 마무리 제안)가 있다", true],
+      ["그 뒤 그만하기를 골랐다", true],
+      ["수업이 닫혔고 정리의 되짚을 말이 없다(끝인사만)", true],
+    ]);
+  });
+
   it("인식기 알림 줄의 세 갈래: 다른 후보 있음 · 없음 · 중간 결과만(끔이면 없음, 켬이면 첫 꼴)", () => {
     const [alt, low, off, on] = spotOf("recognizer").turns;
     expect(alt?.app.recognizerNote).toBe("alternative");
@@ -372,7 +384,8 @@ describe("G (나) 자리 재현 — 실호출의 문 · 화면 자료", () => {
       en: "What do you drink?",
     });
     expect(of("stuck_explain")?.explain).toMatchObject({ ok: true });
-    expect(of("wrap_after_suggestion")?.wrap?.length).toBeGreaterThan(0);
+    // 그만하기 뒤 정리는 열리되 되짚을 말이 없다(AC-29c — 끝인사 뒤 곧바로 마무리 장, 회화 수업 다듬기 B3)
+    expect(of("wrap_after_suggestion")?.wrap).toEqual([]);
     expect(of("safety_last")?.replies[0]?.close?.en).toContain(NAME_SLOT);
     expect(of("name_mask")?.heard).toBe(`My name is ${NAME_SLOT}.`);
   });

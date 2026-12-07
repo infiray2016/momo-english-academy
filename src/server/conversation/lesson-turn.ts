@@ -31,7 +31,6 @@ import {
   slotChanceOf,
 } from "@/core/conversation/chances";
 import type { ChatRecognizer } from "@/core/conversation/chat-message";
-import { chatWrapSourcesOf } from "@/core/conversation/chat-reply";
 import type { ChatEndSignal } from "@/core/conversation/chat-turn-core";
 import {
   chatFirstQuestionBlocksOf,
@@ -397,6 +396,11 @@ export type TalkLessonLine =
       reason: "resting" | "safety";
       lines?: { en: string; ko?: string }[];
       farewell: { en: string; ko?: string };
+      /**
+       * 이야기 방식 수업의 쉬는 중 닫기만 싣는 표지(회화 수업 다듬기 묶음 B3 · 13절 C258 — lessonRestCloseLineOf): 되짚을 말 없이(lines 빈 목록) 카드
+       * 끝인사 뒤 마무리 장으로 간다. 화면은 방식을 읽지 않고 이 칸만 따른다. 다른 방식의 줄에는 칸이 없다.
+       */
+      farewellOnly?: true;
     }
   | { t: "stale" }
   | { t: "error" };
@@ -2190,7 +2194,8 @@ export function lessonExplanationFitOf({
 /**
  * 정리 되짚을 말(쉬는 중 닫기 — 오늘 쓸 말 · 카드 정리 대사, C33). 문장 출처는 새 엔진 세션인가(isLeadSession — 처음 스냅숏 · 단계)로 고른다:
  * 지금 방식은 선생님 행의 되받은 말(recast), 새 엔진은 recast 칸이 비므로 앱이 확인한 따라 할 문장(core leadWrapRecastsOf — index.ts
- * lessonWrapSourcesOf 와 같은 판단 · 같은 출처, plan 확인할 것 9 · 검토 rev-s1 I-1).
+ * lessonWrapSourcesOf 와 같은 판단 · 같은 출처, plan 확인할 것 9 · 검토 rev-s1 I-1). 이야기 방식 수업은 되짚을 말을 만들지 않는다(빈 목록 —
+ * 회화 수업 다듬기 묶음 B3 · 13절 C258, index.ts lessonWrapLinesOf 와 같은 판단).
  */
 export function lessonWrapLinesOf(
   state: Pick<
@@ -2200,16 +2205,34 @@ export function lessonWrapLinesOf(
     start?: TalkLessonState["start"];
   },
 ): { en: string; ko?: string }[] {
+  if (isChatSession({ start: state.start, level: state.level })) return [];
   return wrapUpLinesOf({
-    // 이야기 방식은 say 에 든 것으로 확인된 따라 할 문장(묶음 P2 chatWrapSourcesOf — spec 설계 5 정리, 묶음 S1)
-    recasts: isChatSession({ start: state.start, level: state.level })
-      ? chatWrapSourcesOf(state.rows.filter((r) => r.speaker === "tori"))
-      : leadWrapRecastsOf({ ...state, start: state.start }),
+    recasts: leadWrapRecastsOf({ ...state, start: state.start }),
     todayWords: state.card.todayWords.map((w) => w.word),
     closingLines: state.card.closingLines,
     koMeaning: state.spec.koMeaning,
     lemmaOf: state.lemmaOf,
   }).map(({ en, ko }) => ({ en, ...(ko === undefined ? {} : { ko }) }));
+}
+
+/**
+ * 쉬는 중 닫는 줄(참여 완료 뒤 하루 안전 상한 — 기존 턴 길 · 이야기 방식 턴 길 두 자리가 이 함수로 만든다, 회화 수업 다듬기 묶음 B3): 되짚을 말과
+ * 카드 끝인사. 이야기 방식 수업은 되짚을 말이 빈 목록이고 표지 farewellOnly 를 덧붙인다(칸 차례는 지금 그대로 — 기존 두 방식의 줄은 글자까지 같다).
+ */
+export function lessonRestCloseLineOf(
+  state: Parameters<typeof lessonWrapLinesOf>[0] & {
+    card: Pick<TalkLessonState["card"], "farewell">;
+  },
+): Extract<TalkLessonLine, { t: "close" }> {
+  return {
+    t: "close",
+    reason: "resting",
+    lines: lessonWrapLinesOf(state),
+    farewell: lineOf(state.card.farewell, state.spec.koMeaning),
+    ...(isChatSession({ start: state.start, level: state.level })
+      ? { farewellOnly: true as const }
+      : {}),
+  };
 }
 
 /**
@@ -3099,12 +3122,8 @@ async function lessonTurnAfterChild(
     // 검토 rev-chat-s2 6절 S1). 다른 방식은 지금 그대로다
     if (isChatSession(state))
       scheduleChatClose(state.session.id, deps, { closing: false });
-    write({
-      t: "close",
-      reason: "resting",
-      lines: lessonWrapLinesOf(state),
-      farewell: lineOf(state.card.farewell, state.spec.koMeaning),
-    });
+    // 닫는 줄은 두 턴 길이 같은 함수로(이야기 방식은 되짚을 말 없이 farewellOnly — 묶음 B3)
+    write(lessonRestCloseLineOf(state));
     return;
   }
 

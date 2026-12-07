@@ -3641,8 +3641,8 @@ export type ChatSim = {
   /** 수업을 닫는다(구석 '그만하기' — 정리 토막으로). */
   close(): void;
   /**
-   * 정리 토막의 되짚을 말(서버 lesson-turn.ts lessonWrapLinesOf 의 이야기 방식 갈래 — core chatWrapSourcesOf 의 따라 할 문장, 모자라면 카드 정리
-   * 대사). 대본에서 셀 것 M-1(되짚을 말이 카드 정리 대사였던 수업)의 재료다.
+   * 정리 토막의 되짚을 말(서버 lesson-turn.ts lessonWrapLinesOf). 이야기 방식 수업은 빈 목록이다(회화 수업 다듬기 묶음 B3 · 13절 C258). 대본에서 셀
+   * 것 M-1(되짚을 말이 카드 정리 대사였던 수업)의 재료였다.
    */
   wrapLines(): { en: string; ko?: string }[];
 };
@@ -6236,15 +6236,20 @@ export function createTalkSim(
     close() {
       segment = "wrap_up";
     },
+    // 이야기 방식 수업은 되짚을 말을 만들지 않는다(서버 lessonWrapLinesOf 두 자리와 같은 판단 — 회화 수업 다듬기 묶음 B3 · 13절 C258)
     wrapLines: () =>
-      wrapUpLinesOf({
-        recasts: chatWrapSourcesOf(rows.filter((r) => r.speaker === "tori")),
-        todayWords: card.todayWords.map((w) => w.word),
-        closingLines: card.closingLines,
-        koMeaning: spec.koMeaning,
-        // 서버 lessonWrapLinesOf 와 같은 수업 상태의 원형 표
-        lemmaOf: chatLessonLemmaOf,
-      }).map(({ en, ko }) => ({ en, ...(ko === undefined ? {} : { ko }) })),
+      chatOn
+        ? []
+        : wrapUpLinesOf({
+            recasts: chatWrapSourcesOf(
+              rows.filter((r) => r.speaker === "tori"),
+            ),
+            todayWords: card.todayWords.map((w) => w.word),
+            closingLines: card.closingLines,
+            koMeaning: spec.koMeaning,
+            // 서버 lessonWrapLinesOf 와 같은 수업 상태의 원형 표
+            lemmaOf: chatLessonLemmaOf,
+          }).map(({ en, ko }) => ({ en, ...(ko === undefined ? {} : { ko }) })),
   };
 
   /**

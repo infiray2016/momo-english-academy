@@ -1199,7 +1199,7 @@ describe("마무리 차례(spec 설계 9)", () => {
 // ── 정리 되짚을 말의 출처(브리프 · plan S1 행 '정리 되짚을 말(lessonWrapLinesOf 의 출처만)') ───────────
 
 describe("정리 되짚을 말의 출처", () => {
-  it("AC-27j 이야기 방식 수업은 say 에 든 것으로 확인된 따라 할 문장을 되짚을 말로 쓰고(카드 대사보다 앞), 다른 방식은 지금 출처 그대로다", () => {
+  it("AC-27j AC-29c 이야기 방식 수업은 되짚을 말을 만들지 않고(빈 목록 — 13절 C258), 다른 방식은 지금 출처 그대로다", () => {
     const sim = lessonSim();
     sim.toTalk();
     sim.step(
@@ -1218,7 +1218,7 @@ describe("정리 되짚을 말의 출처", () => {
       level: 3,
     } as unknown as Parameters<typeof lessonWrapLinesOf>[0];
     expect(lessonWrapLinesOf({ ...state, start: CHAT_START } as never)).toEqual(
-      [{ en: "I play soccer." }],
+      [],
     );
     expect(lessonWrapLinesOf({ ...state, start: null } as never)).toEqual([
       { en: "Bye!" },

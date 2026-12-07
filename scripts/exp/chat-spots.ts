@@ -104,7 +104,7 @@ export const SPOT_LABELS: Readonly<Record<SpotId, string>> = {
   wait_after_cap: "상한 뒤 기다림",
   not_heard: "눌렀으나 들리지 않음",
   closing: "앱의 마무리 차례",
-  wrap_after_suggestion: "wrap_up 뒤 정리",
+  wrap_after_suggestion: "wrap_up 뒤 끝인사(정리 없음)",
   safety_last: "안전 상한 차례",
   recognizer: "인식기 알림(다른 후보 있음 · 없음 · 중간 결과만)",
   listen_sentence: "1~3단계 따라 할 문장(say 에 듦 · 어긋남)",
@@ -1223,9 +1223,10 @@ const FINDERS: Readonly<Record<SpotId, Finder>> = {
           "그 뒤 그만하기를 골랐다",
           next?.t.entry === "choose" && next.t.note === "stop",
         ),
+        // 이야기 방식은 그만하기 뒤 되짚을 말 · 따라 말하기 없이 끝인사 뒤 마무리 장으로 간다(회화 수업 다듬기 B3 · 13절 C258)
         cond(
-          "정리의 되짚을 말이 나왔다",
-          wrap.length > 0,
+          "수업이 닫혔고 정리의 되짚을 말이 없다(끝인사만)",
+          sr.run.wrap !== undefined && wrap.length === 0,
           wrap.map((w) => w.en).join(" / "),
         ),
       ],
@@ -1652,7 +1653,7 @@ export type SpotScreen = {
   /** 힌트 누름마다의 응답(차례대로). */
   hints: ChatHintReply[];
   explain: { ok: true; text: string } | { ok: false } | null;
-  /** 그만하기 뒤 정리(되짚을 말). */
+  /** 그만하기 뒤 정리(되짚을 말 — 이야기 방식은 빈 목록, 회화 수업 다듬기 B3). 그만하기를 누르지 않는 자리는 null. */
   wrap: { en: string; ko?: string }[] | null;
   /** 화면에 보여야 할 글 조각(사진 장면의 판정 — 선생님 말 첫 글 등). */
   expect: string[];

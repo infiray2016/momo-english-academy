@@ -2680,7 +2680,8 @@ describe("묶음 T2 방식 CHAT 수업 하나(가짜 client — 앱 행동이 �
     expect(meta?.chat?.calls.dialog).toBe(10);
     // 짧은 준비가 열리지 않아 보인 준비 낱말이 없다(B2)
     expect(meta?.chat?.prepWords).toEqual([]);
-    expect(meta?.chat?.wrap.length).toBeGreaterThan(0);
+    // 이야기 방식은 정리의 되짚을 말을 만들지 않는다(13절 C258 · 회화 수업 다듬기 B3)
+    expect(meta?.chat?.wrap).toEqual([]);
     // 상한으로 끝난 수업은 정리에 닿지 않았다(m-4)
     expect(meta?.chat?.reachedWrap).toBe(false);
     // 차례마다 첫 문장 시간 · 입력 토큰 · 비용 · 호출 수

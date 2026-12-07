@@ -324,6 +324,11 @@ export type WrapView = {
   friendship: { value: number; max: number } | null;
   /** 다음 이야기(수업 목록 '여기부터 해요'의 회화 수업). 없으면 null. */
   nextLesson: { lessonId: string; title: string } | null;
+  /**
+   * 이야기 방식 수업만 싣는 표지(회화 수업 다듬기 묶음 B3 · 13절 C258): 되짚을 말 · 따라 말하기 없이 카드 끝인사 뒤 마무리 장으로 간다. 이때 lines 는
+   * 빈 목록이고 metWords 는 이 대화에 나온 것만이다. 기존 두 방식의 자료에는 이 칸이 없다(DB 칸이 아님).
+   */
+  farewellOnly?: true;
 };
 
 async function nextTalkLessonOf(
@@ -2087,8 +2092,17 @@ export function lessonWrapSourcesOf(
   );
 }
 
-/** 새 흐름 되짚을 말(정리 토막, C33): 선생님이 되풀이한 바른 문장(새 엔진은 확인된 따라 할 문장) 가운데 오늘 쓸 말이 든 것과 카드 정리 대사. */
-function lessonWrapLinesOf(state: TalkLessonState): WrapUpLine[] {
+/**
+ * 새 흐름 되짚을 말(정리 토막, C33): 선생님이 되풀이한 바른 문장(새 엔진은 확인된 따라 할 문장) 가운데 오늘 쓸 말이 든 것과 카드 정리 대사.
+ * 이야기 방식 수업은 되짚을 말을 만들지 않는다(빈 목록 — 회화 수업 다듬기 묶음 B3 · 13절 C258, lesson-turn.ts lessonWrapLinesOf 와 같은 판단).
+ */
+function lessonWrapLinesOf(
+  state: Pick<
+    TalkLessonState,
+    "start" | "level" | "rows" | "card" | "spec" | "lemmaOf"
+  >,
+): WrapUpLine[] {
+  if (isChatSession(state)) return [];
   return wrapUpLinesOf({
     recasts: lessonWrapSourcesOf(state),
     todayWords: state.card.todayWords.map((w) => w.word),
@@ -2257,6 +2271,45 @@ export async function chooseLessonMoreTalk(
   }
 }
 
+/**
+ * 마무리 자료의 정리 몫(순수 — 되짚을 말 · 오늘 만난 단어 · 표지). 오늘 만난 단어의 inTalk 는 정리 토막 앞 행(선생님 · 아이 말)에 그 낱말이 나왔는가다.
+ * 이야기 방식 수업(회화 수업 다듬기 묶음 B3 · 13절 C258 · spec FR-7)은 되짚을 말이 빈 목록이고, 오늘 만난 단어는 이 대화에 나온 것만이며(하나도
+ * 없으면 빈 목록) 표지 farewellOnly 를 싣는다. 기존 두 방식은 지금 값 그대로이고 표지 칸이 없다.
+ */
+export function lessonWrapContentOf(
+  state: Pick<
+    TalkLessonState,
+    "start" | "level" | "rows" | "card" | "spec" | "lemmaOf"
+  >,
+  {
+    shown,
+    info,
+  }: {
+    shown: readonly string[];
+    info: readonly { word: string; meaningKo: string; example: string }[];
+  },
+): Pick<WrapView, "lines" | "metWords" | "farewellOnly"> {
+  const talkText = state.rows
+    .filter((r) => r.segment !== "wrap_up")
+    .map((r) => r.text ?? "")
+    .join("\n");
+  const inTalk = new Set(
+    metWordsIn(talkText, { unitWords: [...shown], lemmaOf: state.lemmaOf }),
+  );
+  const chat = isChatSession(state);
+  const metWords = info.map((w) => ({
+    word: w.word,
+    meaningKo: w.meaningKo,
+    example: w.example,
+    inTalk: inTalk.has(w.word),
+  }));
+  return {
+    lines: lessonWrapLinesOf(state),
+    metWords: chat ? metWords.filter((w) => w.inTalk) : metWords,
+    ...(chat ? { farewellOnly: true as const } : {}),
+  };
+}
+
 /** 새 갈래 마무리 자료(옛 WrapView 꼴 그대로 — 마무리 화면이 같은 칸을 읽는다). */
 async function lessonWrapViewOf(
   db: Db,
@@ -2267,13 +2320,7 @@ async function lessonWrapViewOf(
   // 다지기 · 보강(오늘 쓸 말 없음)은 짧은 준비에서 보인 낱말을 오늘 만난 단어로
   const shown = today.length > 0 ? today : state.prepWords;
   const info = await prepNoteFor(db, state, shown);
-  const talkText = state.rows
-    .filter((r) => r.segment !== "wrap_up")
-    .map((r) => r.text ?? "")
-    .join("\n");
-  const inTalk = new Set(
-    metWordsIn(talkText, { unitWords: shown, lemmaOf: state.lemmaOf }),
-  );
+  const content = lessonWrapContentOf(state, { shown, info });
   const farewell = farewellOf({
     closing: null,
     card: state.card,
@@ -2288,7 +2335,7 @@ async function lessonWrapViewOf(
     { db, profileId: state.profileId },
   );
   return {
-    lines: lessonWrapLinesOf(state),
+    lines: content.lines,
     farewell: {
       en: farewell.en,
       ...(farewell.ko === undefined ? {} : { ko: farewell.ko }),
@@ -2297,12 +2344,7 @@ async function lessonWrapViewOf(
     retry,
     kind: state.session.kind,
     starsPerLesson: values["reward.star_complete"] as number,
-    metWords: info.map((w) => ({
-      word: w.word,
-      meaningKo: w.meaningKo,
-      example: w.example,
-      inTalk: inTalk.has(w.word),
-    })),
+    metWords: content.metWords,
     friendship: retry
       ? null
       : {
@@ -2310,6 +2352,8 @@ async function lessonWrapViewOf(
           max: values["talk.friendship_max"] as number,
         },
     nextLesson: await nextTalkLessonOf(db, at),
+    // 이야기 방식만(묶음 B3): 끝인사 뒤 곧바로 마무리 장 — 기존 두 방식은 칸이 없어 자료가 지금과 글자까지 같다
+    ...(content.farewellOnly ? { farewellOnly: true as const } : {}),
   };
 }
 

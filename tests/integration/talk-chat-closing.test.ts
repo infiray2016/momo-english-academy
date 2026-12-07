@@ -5,17 +5,29 @@
 //     값이라 닫은 뒤의 다시 세기가 앞 차례의 판정 기록을 바꾸지 않는다(I-2).
 // (2) 끝맺음 턴의 입력은 지금 길 그대로 대화 기록의 짝(아이 행의 보낸 사용자 메시지 · 다음 선생님 행의 기록 글)이고, 조용함 행은 '누르지 않음' 입력
 //     줄로 들어가며 입구로 연 선생님 차례의 말(수업 첫 말 · 짧은 준비 뒤 돌아옴)은 짝에 들지 않는다. 그 꼴로 끝맺음 응답 검증 · 끝인사 검사를 지난다.
+// (3) 회화 수업 다듬기 묶음 B3(13절 C258 — AC-29c ~ AC-29g · AC-N36 · AC-N38): 이야기 방식 수업은 그만하기 · 쉬는 중 닫기 뒤 되짚을 말이 빈 목록이고
+//     마무리 자료 · 닫는 줄에 farewellOnly 표지와 카드 끝인사가 실린다(끝맺음 턴을 기다리지 않음). 오늘 만난 단어는 대화에 나온 것만이고, 평가 ·
+//     비교 표지 · 대화 요약 · '말했다' 기록은 지금과 같다(고정 표본 tests/fixtures/talk-chat-lesson-1207 — 지어낸 대화).
 // 이야기 방식의 턴 길(묶음 S1)을 거치지 않고 행을 바로 넣는다(턴 길이 쓰는 꼴 — 아이 행 첫 chat_judge 는 기다림 · 부르지 않음). 수업 상태 읽기가 조용함
 // 행을 거르는 것은 묶음 S1 몫이다. 공용 재료(talk-fixture.ts)는 고치지 않는다. 이 기기에서는 돌지 않고 CI 가 돌린다.
+import { readFileSync } from "node:fs";
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { TALK_CHAT_EVAL_SYSTEM } from "@/core/ai/calls/talk-chat-eval";
 import { TALK_LEAD_TEXT_L3U1 } from "@/core/ai/calls/talk-lead";
+import { parseTalkAttemptInput } from "@/core/conversation/attempt";
 import { chatJudgesOf, readChatJudge } from "@/core/conversation/chat-judge";
 import { talkMoveOf } from "@/core/conversation/move";
+import { farewellOf } from "@/core/conversation/wrap-up";
 import { TalkLessonSchema } from "@/core/seed/schema/lesson";
 import { lessons, vocab } from "@/db/schema/content";
-import { attempts, sessions, talkTurns } from "@/db/schema/learning";
+import {
+  attempts,
+  sessions,
+  talkSummaries,
+  talkTurns,
+  vocabProgress,
+} from "@/db/schema/learning";
 import { aiCalls } from "@/db/schema/operations";
 import { insertAiCall } from "@/server/ai/store";
 import {
@@ -23,6 +35,8 @@ import {
   closeIdleTalks,
   leaveTalkLesson,
   loadTalkLessonView,
+  readTalkLessonWrap,
+  saveLessonFollowAlong,
   stopTalkLesson,
   talkClosingStatus,
 } from "@/server/conversation";
@@ -36,14 +50,17 @@ import {
   chatJudgeContextFrom,
   readChatUnitWords,
 } from "@/server/conversation/chat-unit-words";
+import type { TalkLessonLine } from "@/server/conversation/lesson-turn";
 import {
   readTalkAnyState,
   type TalkLessonState,
 } from "@/server/conversation/state";
+import { runTalkTurnRequest } from "@/server/conversation/turn";
 import type { Db } from "@/server/db";
 import { levelContextOf } from "@/server/session/ai-context";
 import { messageBody } from "../fixtures/ai/fake-anthropic";
 import { TEST_SETTINGS } from "../fixtures/settings";
+import { chatOpenBody, chatSayBody } from "./talk-chat-requests";
 import {
   CLOSING_MARK,
   capAtCurrentCalls,
@@ -652,5 +669,373 @@ describe("AC-27u 이야기 방식 수업의 끝맺음 턴 입력(지금 길 그�
       farewell: { en: "Bye! See you soon." },
     });
     expect(body).not.toContain("Momo");
+  });
+});
+
+// ── 정리 빼기 · 마무리 자료(회화 수업 다듬기 묶음 B3 — 13절 C258) ─────────────────────────
+
+/** 이야기 방식 수업의 단계를 바꾼다(시험 시드는 회화 1단계뿐이라, 처음 스냅숏을 연 뒤 세션 단계만 3 · 4 로 둔다 — 상태는 세션 행의 단계로 읽음). */
+async function atLevel(sessionId: string, level: number) {
+  await db.update(sessions).set({ level }).where(eq(sessions.id, sessionId));
+}
+
+/** 그만하기(참여가 적어 확인이 필요하면 확인 뒤 그만두기). */
+async function stopNow(sessionId: string) {
+  const first = await stopTalkLesson({ sessionId, confirmed: false }, h.deps());
+  if (first.ok || first.reason !== "needs_confirm") return first;
+  return stopTalkLesson({ sessionId, confirmed: true }, h.deps());
+}
+
+/** 카드 끝인사(끝맺음 결과 없이 고른 끝인사 — 화면이 곧바로 보이는 글). */
+function cardFarewellOf(state: TalkLessonState) {
+  const { source: _source, ...line } = farewellOf({
+    closing: null,
+    card: state.card,
+    koMeaning: state.spec.koMeaning,
+  });
+  return line;
+}
+
+/** 그 수업의 따라 말하기 시도 행 수(짧은 준비 talk-prep · 정리 talk-wrapup). */
+async function followAttemptsOf(sessionId: string) {
+  const rows = await db
+    .select({ input: attempts.input })
+    .from(attempts)
+    .where(eq(attempts.sessionId, sessionId));
+  const kinds = rows.map((r) => parseTalkAttemptInput(r.input)?.kind);
+  return {
+    "talk-prep": kinds.filter((k) => k === "talk-prep").length,
+    "talk-wrapup": kinds.filter((k) => k === "talk-wrapup").length,
+  };
+}
+
+async function summariesOf(sessionId: string) {
+  return (
+    await db
+      .select({ summary: talkSummaries.summary })
+      .from(talkSummaries)
+      .where(eq(talkSummaries.sessionId, sessionId))
+  ).map((r) => r.summary);
+}
+
+/** 턴 요청 하나를 돌려 흘린 줄을 모은다(이야기 방식 주제 재료는 의존으로). */
+async function turnLines(body: Record<string, unknown>) {
+  const lines: TalkLessonLine[] = [];
+  await runTalkTurnRequest(body, {
+    ...h.deps(),
+    write: (line) => lines.push(line),
+    chatTopic: () => "weekends and nature",
+  });
+  return lines;
+}
+
+/** 참여 완료 뒤 더 이야기하는 중인 대화(마지막 행이 선생님의 보통 차례 — 아이 차례가 열림). */
+const TALK_AFTER_COMPLETE: Turn[] = [
+  { teacher: "Where do you go on weekends?" },
+  { child: "I go to the beach." },
+  { teacher: "Nice! What do you see there?" },
+];
+
+describe("AC-29c 이야기 방식 수업의 그만하기는 정리(되짚을 말 · 따라 말하기) 없이 끝인사 뒤 마무리 장(묶음 B3)", () => {
+  it("AC-29c 3단계 · 4단계 이야기 방식 수업의 그만하기: 마무리 자료의 되짚을 말이 빈 목록이고 farewellOnly 표지가 실리며, 정리 따라 말하기는 받지 않아 talk-wrapup 시도 행이 0 이다", async () => {
+    for (const level of [3, 4]) {
+      const { sessionId } = await chatSession();
+      // 행과 첫 판정은 1단계 맥락으로 넣고(시험 시드의 단계 맥락은 1단계뿐) 닫기 앞에 단계를 바꾼다. 응답 뒤 작업(평가 · 끝맺음)은 이 시험의 몫이
+      // 아니라 돌리지 않는다(다음 시험의 하네스는 새로 만든다)
+      await seed(sessionId, "talk", TALK_TO_CLOSING);
+      await atLevel(sessionId, level);
+      expect((await stateOf(sessionId)).level).toBe(level);
+      const out = await stopNow(sessionId);
+      if (!out.ok) throw new Error(`그만하기 실패: ${out.reason}`);
+      expect(out.wrap.lines).toEqual([]);
+      expect(out.wrap.farewellOnly).toBe(true);
+      // 정리 토막의 따라 말하기는 되짚을 말이 없어 받지 않는다(화면이 보내도 invalid)
+      expect(
+        await saveLessonFollowAlong(
+          {
+            sessionId,
+            clientAttemptId: `wrap-${sessionId}`,
+            segment: "wrap_up",
+            index: 0,
+            target: "We go to the lake.",
+            heard: ["We go to the lake."],
+            failures: 0,
+          },
+          h.deps(),
+        ),
+      ).toEqual({ ok: false, reason: "invalid" });
+      expect(await followAttemptsOf(sessionId)).toEqual({
+        "talk-prep": 0,
+        "talk-wrapup": 0,
+      });
+    }
+  });
+
+  it("AC-N36 기존 방식(app) 수업의 그만하기 마무리 자료는 지금 꼴 그대로다(되짚을 말 있음 · farewellOnly 칸 없음)", async () => {
+    await setHouseholdSetting(db, "talk.lead_mode", "app");
+    const { sessionId } = await chatSession();
+    await seed(sessionId, "talk", TALK_TO_CLOSING);
+    h.fake.push(lessonClosingRule());
+    const out = await stopNow(sessionId);
+    if (!out.ok) throw new Error(`그만하기 실패: ${out.reason}`);
+    expect(out.wrap.lines.length).toBeGreaterThan(0);
+    expect("farewellOnly" in out.wrap).toBe(false);
+    await h.runTasks();
+  });
+});
+
+describe("AC-29d 이야기 방식 수업의 끝인사는 카드 끝인사이고 끝맺음 턴을 기다리지 않는다(묶음 B3)", () => {
+  it("AC-29d 끝맺음 응답이 늦어도(다른 끝인사) 그만하기 응답의 끝인사는 카드 끝인사이고, 끝맺음은 응답 뒤에 돌아 대화 요약을 지금처럼 저장한다", async () => {
+    const { profileId, sessionId } = await chatSession();
+    await seed(sessionId, "talk", TALK_TO_CLOSING);
+    const expected = cardFarewellOf(await stateOf(sessionId));
+    h.fake.push(evalRule(2));
+    h.fake.push(
+      lessonClosingRule(
+        { farewell: "Bye! See you soon.", summary: "바닷가 이야기를 했어요." },
+        { delayMs: 3_000 },
+      ),
+    );
+    const out = await stopNow(sessionId);
+    if (!out.ok) throw new Error(`그만하기 실패: ${out.reason}`);
+    expect(out.wrap.farewell).toEqual(expected);
+    expect(out.wrap.farewellOnly).toBe(true);
+    // 응답은 끝맺음을 부르기 전에 돌아온다(응답 뒤 작업)
+    expect(requestsOf(h, CLOSING_MARK)).toBe(0);
+    await h.runTasks();
+    expect(requestsOf(h, CLOSING_MARK)).toBe(1);
+    expect(await summariesOf(sessionId)).toEqual(["바닷가 이야기를 했어요."]);
+    expect(await evalCallsOf(profileId)).toBe(2);
+    // 끝맺음 결과가 온 뒤에 다시 읽어도 마무리 자료의 끝인사는 카드 끝인사다(화면은 끝맺음 끝인사 칸을 쓰지 않는다)
+    const wrap = await readTalkLessonWrap({ sessionId }, h.deps());
+    expect(wrap.ok && wrap.wrap.farewell).toEqual(expected);
+  });
+
+  it("AC-29d 끝맺음 호출이 실패해도 그만하기 응답의 끝인사는 같은 카드 끝인사다", async () => {
+    const { sessionId } = await chatSession();
+    await seed(sessionId, "talk", TALK_TO_CLOSING);
+    const expected = cardFarewellOf(await stateOf(sessionId));
+    h.fake.push(evalRule(2));
+    h.fake.push({
+      when: { bodyIncludes: CLOSING_MARK },
+      reply: { kind: "network-error" },
+    });
+    const out = await stopNow(sessionId);
+    if (!out.ok) throw new Error(`그만하기 실패: ${out.reason}`);
+    expect(out.wrap.farewell).toEqual(expected);
+    expect(out.wrap.lines).toEqual([]);
+    await h.runTasks();
+  });
+
+  it("AC-29d 확인 뒤 중단과 'AI 쉬는 중'의 그만하기도 같은 카드 끝인사 · 빈 되짚을 말 · farewellOnly 표지다", async () => {
+    // 확인 뒤 중단(참여가 거의 없음)
+    const aborted = await chatSession("greeting");
+    await seed(aborted.sessionId, "greeting", [
+      { teacher: "Good evening! How was your day?" },
+      { child: "Good." },
+      { teacher: "Nice!" },
+    ]);
+    const abortedFarewell = cardFarewellOf(await stateOf(aborted.sessionId));
+    h.fake.push(evalRule(1));
+    expect(
+      await stopTalkLesson(
+        { sessionId: aborted.sessionId, confirmed: false },
+        h.deps(),
+      ),
+    ).toEqual({ ok: false, reason: "needs_confirm" });
+    const stopped = await stopTalkLesson(
+      { sessionId: aborted.sessionId, confirmed: true },
+      h.deps(),
+    );
+    if (!stopped.ok) throw new Error(`그만두기 실패: ${stopped.reason}`);
+    expect(stopped.wrap).toMatchObject({
+      aborted: true,
+      lines: [],
+      farewell: abortedFarewell,
+      farewellOnly: true,
+    });
+    await h.runTasks();
+    // 'AI 쉬는 중'인 날의 그만하기
+    const resting = await chatSession();
+    await seed(resting.sessionId, "talk", TALK_TO_CLOSING);
+    await restToday(resting.profileId);
+    const restingFarewell = cardFarewellOf(await stateOf(resting.sessionId));
+    const out = await stopNow(resting.sessionId);
+    if (!out.ok) throw new Error(`그만하기 실패: ${out.reason}`);
+    expect(out.wrap).toMatchObject({
+      lines: [],
+      farewell: restingFarewell,
+      farewellOnly: true,
+    });
+    await h.runTasks();
+    expect(requestsOf(h, CLOSING_MARK)).toBe(0);
+  });
+});
+
+describe("AC-29e 참여 완료 뒤 쉬는 중으로 닫힌 이야기 방식 수업은 끝인사 → 마무리 첫 장(묶음 B3)", () => {
+  it("AC-29e 아이 차례 · 조용함 입구 모두 닫는 줄이 lines 빈 목록 · 카드 끝인사 · farewellOnly 이고, 닫힌 수업의 마무리 자료도 같은 표지 · 별(중단 아님)이다", async () => {
+    for (const via of ["child", "quiet"] as const) {
+      const { profileId, sessionId } = await chatSession();
+      await seed(sessionId, "talk", TALK_AFTER_COMPLETE);
+      await db
+        .update(sessions)
+        .set({ status: "completed", completedAt: NOW })
+        .where(eq(sessions.id, sessionId));
+      const expected = cardFarewellOf(await stateOf(sessionId));
+      await restToday(profileId);
+      const lines =
+        via === "child"
+          ? await turnLines(chatSayBody(sessionId, "I like cats."))
+          : await turnLines(chatOpenBody(sessionId, "quiet"));
+      expect(lines.at(-1), via).toEqual({
+        t: "close",
+        reason: "resting",
+        lines: [],
+        farewell: expected,
+        farewellOnly: true,
+      });
+      await h.runTasks();
+      const wrap = await readTalkLessonWrap({ sessionId }, h.deps());
+      if (!wrap.ok) throw new Error(`마무리 자료 실패: ${wrap.reason}`);
+      expect(wrap.wrap).toMatchObject({
+        aborted: false,
+        lines: [],
+        farewell: expected,
+        farewellOnly: true,
+      });
+    }
+  });
+});
+
+describe("AC-29f 고정 표본(tests/fixtures/talk-chat-lesson-1207)의 이야기 방식 수업을 닫으면 대화 기록이 기대값과 같다(묶음 B3)", () => {
+  type Fixture = {
+    turns: Turn[];
+    eval: Record<string, unknown>;
+    closing: { farewell: string; farewell_ko: string; summary: string };
+    expect: {
+      childRows: { text: string; inputMode: string }[];
+      legacy: string[];
+      compare: { done: number; failed: number; waiting: number };
+      summaries: string[];
+      attempts: { "talk-prep": number; "talk-wrapup": number };
+    };
+  };
+  const fixture = JSON.parse(
+    readFileSync(
+      `${process.cwd()}/tests/fixtures/talk-chat-lesson-1207/lesson.json`,
+      "utf8",
+    ),
+  ) as Fixture;
+
+  it("AC-29f 아이 행 · chat_judge(평가 끝남) · talk-chat-compare 표지 행 · talk_summaries 가 기대값이고 talk-prep · talk-wrapup 시도 행이 없다", async () => {
+    const { sessionId } = await chatSession();
+    await seed(sessionId, "talk", fixture.turns);
+    h.fake.push({
+      when: { bodyIncludes: EVAL_MARK },
+      reply: {
+        kind: "message" as const,
+        body: messageBody({ model: EVAL_MODEL, json: fixture.eval }),
+      },
+      times: fixture.expect.legacy.length,
+    });
+    h.fake.push(lessonClosingRule(fixture.closing));
+    const out = await stopNow(sessionId);
+    if (!out.ok) throw new Error(`그만하기 실패: ${out.reason}`);
+    await h.runTasks();
+    const children = (await rowsOf(sessionId)).filter(
+      (r) => r.speaker === "child",
+    );
+    expect(
+      children.map((r) => ({ text: r.text, inputMode: r.inputMode })),
+    ).toEqual(fixture.expect.childRows);
+    expect(await legacyStatusesOf(sessionId)).toEqual(fixture.expect.legacy);
+    expect((await compareOf(sessionId))?.summary.counts).toMatchObject(
+      fixture.expect.compare,
+    );
+    expect(await summariesOf(sessionId)).toEqual(fixture.expect.summaries);
+    expect(await followAttemptsOf(sessionId)).toEqual(fixture.expect.attempts);
+  });
+});
+
+describe("AC-29g 이야기 방식 마무리 첫 장의 오늘 만난 단어는 이 대화에 나온 오늘 쓸 말만(묶음 B3)", () => {
+  it("AC-29g 대화에 나온 오늘 쓸 말만 싣고(모두 inTalk 참), 하나도 나오지 않은 수업은 빈 목록이다", async () => {
+    const { sessionId } = await chatSession();
+    const today = (await stateOf(sessionId)).card.todayWords.map((w) => w.word);
+    const used = today[0];
+    if (used === undefined) throw new Error("오늘 쓸 말이 없는 수업이다");
+    await seed(sessionId, "talk", [
+      { teacher: "What do you like?" },
+      { child: `I like ${used}.` },
+      {
+        teacher: "Great talk! Do you want to talk more?",
+        kind: "closing_slot",
+      },
+    ]);
+    h.fake.push(evalRule(1));
+    h.fake.push(lessonClosingRule());
+    const out = await stopNow(sessionId);
+    if (!out.ok) throw new Error(`그만하기 실패: ${out.reason}`);
+    expect(out.wrap.metWords.map((w) => w.word)).toContain(used);
+    expect(out.wrap.metWords.every((w) => w.inTalk)).toBe(true);
+    expect(out.wrap.metWords.every((w) => today.includes(w.word))).toBe(true);
+    await h.runTasks();
+
+    // 오늘 쓸 말이 하나도 나오지 않은 대화
+    const quiet = await chatSession();
+    const plain: Turn[] = [
+      { teacher: "Hmm?" },
+      { child: "Yes." },
+      { teacher: "Okay.", kind: "closing_slot" },
+    ];
+    const plainTokens = new Set(
+      plain
+        .flatMap((t) =>
+          "teacher" in t ? [t.teacher] : "child" in t ? [t.child] : [],
+        )
+        .join(" ")
+        .toLowerCase()
+        .split(/[^a-z']+/),
+    );
+    // 앞 조건: 이 대화의 낱말에 오늘 쓸 말이 없다(시험 시드가 바뀌면 여기서 먼저 알린다)
+    expect(today.filter((w) => plainTokens.has(w.toLowerCase()))).toEqual([]);
+    await seed(quiet.sessionId, "talk", plain);
+    h.fake.push(evalRule(1));
+    h.fake.push(lessonClosingRule());
+    const none = await stopNow(quiet.sessionId);
+    if (!none.ok) throw new Error(`그만하기 실패: ${none.reason}`);
+    expect(none.wrap.metWords).toEqual([]);
+    await h.runTasks();
+  });
+});
+
+describe("AC-N38 이야기 방식 수업을 닫은 뒤의 '말했다' 기록은 이 변경 앞과 같은 규칙이다(묶음 B3)", () => {
+  it("AC-N38 아이가 오늘 쓸 말을 말하고 그만하기로 닫아도(평가 · 끝맺음까지) vocab_progress 의 said_days 는 늘지 않고, 수업은 참여 완료로 남는다", async () => {
+    const { profileId, sessionId } = await chatSession();
+    const today = (await stateOf(sessionId)).card.todayWords.map((w) => w.word);
+    await seed(sessionId, "talk", [
+      { teacher: "What do you like?" },
+      { child: `I like ${today[0] ?? "apples"}.` },
+      { teacher: "Nice! What else?" },
+      { child: `I like ${today[1] ?? today[0] ?? "apples"} too.` },
+      {
+        teacher: "Great talk! Do you want to talk more?",
+        kind: "closing_slot",
+      },
+    ]);
+    h.fake.push(evalRule(2));
+    h.fake.push(lessonClosingRule());
+    const out = await stopTalkLesson({ sessionId, confirmed: false }, h.deps());
+    expect(out.ok).toBe(true);
+    await h.runTasks();
+    const said = await db
+      .select({ saidDays: vocabProgress.saidDays })
+      .from(vocabProgress)
+      .where(eq(vocabProgress.profileId, profileId));
+    expect(said.every((r) => (r.saidDays ?? []).length === 0)).toBe(true);
+    const [row] = await db
+      .select({ status: sessions.status, segment: sessions.talkSegment })
+      .from(sessions)
+      .where(eq(sessions.id, sessionId));
+    expect(row).toEqual({ status: "completed", segment: "wrap_up" });
   });
 });

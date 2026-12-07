@@ -307,7 +307,7 @@
     },
     {
       "id": "wrap_after_suggestion",
-      "label": "wrap_up 뒤 정리",
+      "label": "wrap_up 뒤 끝인사(정리 없음)",
       "trigger": "speech",
       "reached": true,
       "why": [],
@@ -355,28 +355,7 @@
       ],
       "hints": [],
       "explain": null,
-      "wrap": [
-        {
-          "en": "We go to the lake.",
-          "ko": "우리는 호수에 가."
-        },
-        {
-          "en": "We eat rice and fish.",
-          "ko": "우리는 밥이랑 생선을 먹어."
-        },
-        {
-          "en": "I drink the juice.",
-          "ko": "나는 주스를 마셔."
-        },
-        {
-          "en": "I wash my hands.",
-          "ko": "나는 손을 씻어."
-        },
-        {
-          "en": "We come home.",
-          "ko": "우리는 집에 와."
-        }
-      ],
+      "wrap": [],
       "expect": ["Okay!"],
       "heard": "I have to go now. Bye!"
     },

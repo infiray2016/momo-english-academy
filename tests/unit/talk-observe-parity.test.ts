@@ -106,6 +106,7 @@ import {
 } from "@/core/conversation/situation";
 import { MORE_PROMPT, normalizeSpoken } from "@/core/conversation/spoken";
 import { createToriSentenceGate, safeLineOf } from "@/core/conversation/stream";
+import { wrapUpLinesOf } from "@/core/conversation/wrap-up";
 import { bandOf, FUNCTION_POS } from "@/core/seed/structure";
 import { splitSentences } from "@/core/seed/text";
 import { createAnthropicClient } from "@/server/ai/client";
@@ -125,6 +126,8 @@ import {
   lessonAdvanceLeadOf,
   lessonMoreLeadOf,
   lessonMoreOf,
+  lessonWrapContentOf,
+  lessonWrapSourcesOf,
   TALK_TEXT_MAX,
 } from "@/server/conversation/index";
 import { leadTurnApplies } from "@/server/conversation/lead-turn";
@@ -148,6 +151,7 @@ import {
   lessonOutcomeViewOf,
   lessonOverLengthOf,
   lessonReplayLinesOf,
+  lessonRestCloseLineOf,
   lessonWrapLinesOf,
   questionRetryFits,
   seedLessonTalkLists,
@@ -4611,8 +4615,9 @@ describe("AC-27r 서버 턴 길과 createTalkSim 이 같은 함수를 부름(이
     );
     const rows = sim.chat.serverRows();
     const serverRows = rows as unknown as ChatTurnRowLikeServer[];
-    // 정리 되짚을 말(lesson-turn.ts lessonWrapLinesOf — 이야기 방식 갈래)
-    expect(sim.chat.wrapLines()).toEqual(
+    // 정리 되짚을 말(lesson-turn.ts lessonWrapLinesOf — 이야기 방식 갈래): 이야기 방식은 되짚을 말을 만들지 않아 두 쪽 모두 빈 목록이다(AC-29c)
+    expect(sim.chat.wrapLines()).toEqual([]);
+    expect(
       lessonWrapLinesOf({
         rows: serverRows as unknown as TalkTurnRow[],
         card: m.card,
@@ -4621,7 +4626,7 @@ describe("AC-27r 서버 턴 길과 createTalkSim 이 같은 함수를 부름(이
         level: 3,
         start: { leadMode: "chat" } as never,
       }),
-    );
+    ).toEqual([]);
     // 저장할 사용자 메시지(talkChatSentUserMessageOf)
     const ready = sim.chat.prepare(
       chatChild({ say: `I am ${SAMPLE_CHILD_NAME}.` }),
@@ -4645,6 +4650,110 @@ describe("AC-27r 서버 턴 길과 createTalkSim 이 같은 함수를 부름(이
       expect(sim.chat.prepare(chatOpen("start"))).toMatchObject({ ok: false });
       expect(sim.prepare({ input: "quiet" }, 0)).toMatchObject({ ok: false });
     }
+  });
+});
+
+// ── 정리 빼기 · 마무리 자료(회화 수업 다듬기 묶음 B3 — 13절 C258) ──────────────────────────────────────
+
+describe("AC-29c 이야기 방식 수업의 정리 빼기 · 마무리 자료(서버 두 자리와 대본 도구가 같은 규칙)", () => {
+  const m = materialsAt(3);
+  const CHAT = { leadMode: "chat" } as never;
+  /** 지어낸 대화(이름 없음): 오늘 쓸 말 가운데 eat · go 만 대화에 나오고, drink 는 정리 토막 행에만 있다. */
+  const rows = [
+    { speaker: "tori", segment: "talk", text: "What do you eat at the lake?" },
+    { speaker: "child", segment: "talk", text: "I eat fish. Then I go home." },
+    { speaker: "tori", segment: "talk", text: "Fish is yummy!" },
+    { speaker: "tori", segment: "wrap_up", text: "I drink the juice." },
+  ] as unknown as TalkTurnRow[];
+  const stateOf = (start: unknown, level = 3, rs = rows) =>
+    ({
+      rows: rs,
+      card: m.card,
+      spec: lessonSpecOfMaterials(m),
+      lemmaOf: lessonLemmaOfServer(m),
+      level,
+      start,
+    }) as never;
+  const shown = m.card.todayWords.map((w) => w.word);
+  const info = m.card.todayWords.map((w) => ({
+    word: w.word,
+    meaningKo: w.meaningKo,
+    example: w.example,
+  }));
+  const cardFarewell = {
+    en: m.card.farewell.en,
+    ...(lessonSpecOfMaterials(m).koMeaning && m.card.farewell.ko !== undefined
+      ? { ko: m.card.farewell.ko }
+      : {}),
+  };
+
+  it("AC-29c 이야기 방식 수업(3단계 · 4단계)은 되짚을 말이 빈 목록이다: 정리 토막 자료(index) · 쉬는 중 닫기(lesson-turn) · 대본 도구가 같다", () => {
+    for (const level of [3, 4]) {
+      expect(
+        lessonWrapContentOf(stateOf(CHAT, level), { shown, info }).lines,
+      ).toEqual([]);
+      expect(lessonWrapLinesOf(stateOf(CHAT, level))).toEqual([]);
+    }
+    expect(chatSimOf(m).chat.wrapLines()).toEqual([]);
+  });
+
+  it("AC-N36 기존 두 방식(app · claude) 수업의 되짚을 말은 지금 출처 그대로이고 마무리 자료에 표지 칸이 없다", () => {
+    for (const start of [null, { leadMode: "app" }, { leadMode: "claude" }]) {
+      const content = lessonWrapContentOf(stateOf(start), { shown, info });
+      expect(content.lines).toEqual(
+        wrapUpLinesOf({
+          recasts: lessonWrapSourcesOf(stateOf(start)),
+          todayWords: shown,
+          closingLines: m.card.closingLines,
+          koMeaning: lessonSpecOfMaterials(m).koMeaning,
+          lemmaOf: lessonLemmaOfServer(m),
+        }),
+      );
+      expect(content.lines.length).toBeGreaterThan(0);
+      expect("farewellOnly" in content).toBe(false);
+      // 오늘 만난 단어는 지금처럼 오늘 쓸 말 전부(대화에 나왔는지는 inTalk 칸)
+      expect(content.metWords.map((w) => [w.word, w.inTalk])).toEqual(
+        shown.map((w) => [w, w === "eat" || w === "go"]),
+      );
+    }
+  });
+
+  it("AC-29e 쉬는 중 닫는 줄: 이야기 방식은 lines 빈 목록 · 카드 끝인사 · farewellOnly 표지, 기존 두 방식은 표지 없이 지금 꼴 그대로다", () => {
+    expect(lessonRestCloseLineOf(stateOf(CHAT))).toEqual({
+      t: "close",
+      reason: "resting",
+      lines: [],
+      farewell: cardFarewell,
+      farewellOnly: true,
+    });
+    for (const start of [null, { leadMode: "app" }, { leadMode: "claude" }]) {
+      const line = lessonRestCloseLineOf(stateOf(start));
+      // 칸 차례까지 지금과 같다(AC-N36 — 스트림 줄 글자 그대로)
+      expect(JSON.stringify(line)).toBe(
+        JSON.stringify({
+          t: "close",
+          reason: "resting",
+          lines: lessonWrapLinesOf(stateOf(start)),
+          farewell: cardFarewell,
+        }),
+      );
+    }
+  });
+
+  it("AC-29g 이야기 방식 마무리 첫 장의 오늘 만난 단어는 이 대화에 나온 오늘 쓸 말만(모두 inTalk 참)이고, 하나도 없으면 빈 목록이다 · 자료에 farewellOnly 표지", () => {
+    const content = lessonWrapContentOf(stateOf(CHAT), { shown, info });
+    expect(content.metWords.map((w) => w.word)).toEqual(["eat", "go"]);
+    expect(content.metWords.every((w) => w.inTalk)).toBe(true);
+    expect(content.farewellOnly).toBe(true);
+    // 정리 토막 행의 낱말(drink)은 대화에 나온 것이 아니다
+    const quiet = [
+      { speaker: "tori", segment: "talk", text: "Hello! How are you?" },
+      { speaker: "child", segment: "talk", text: "Good." },
+      { speaker: "tori", segment: "wrap_up", text: "I drink the juice." },
+    ] as unknown as TalkTurnRow[];
+    expect(
+      lessonWrapContentOf(stateOf(CHAT, 3, quiet), { shown, info }).metWords,
+    ).toEqual([]);
   });
 });
 
@@ -5238,7 +5347,8 @@ describe("T1 fix 1 — 힌트 단 재료 · 더 이야기하기 입구 · 힌트
       ],
       { call, evalOn: true },
     );
-    expect(run.wrap?.length).toBeGreaterThan(0);
+    // 닫힌 수업이라 칸은 있고, 이야기 방식은 되짚을 말이 없어 빈 목록이다(AC-29c — 회화 수업 다듬기 묶음 B3)
+    expect(run.wrap).toEqual([]);
     expect(
       run.rows?.some((r) => r.speaker === "child" && r.chatJudge !== null),
     ).toBe(true);

@@ -108,7 +108,6 @@ import {
   scheduleChatClose,
 } from "./closing";
 import {
-  cardLineOf,
   type LeadOpenClaim,
   readLexiconEntries,
   releaseOpenClaim,
@@ -129,7 +128,7 @@ import {
   type LessonTurnShared,
   lessonArgsOf,
   lessonNextOf,
-  lessonWrapLinesOf,
+  lessonRestCloseLineOf,
   SAFETY_ALERT_KEY,
   SAFETY_ALERT_KIND,
   seedLessonTalkLists,
@@ -481,15 +480,8 @@ export async function runChatOpenTurn(
     if (begun.kind === "close") {
       // 쉬는 중 닫기: 끝맺음은 쉬는 중이 풀린 뒤 홈 진입이 부르고, 남은 평가 · 비교 표지 행만 응답 뒤 작업으로(묶음 S2 의 닫기)
       scheduleChatClose(begun.state.session.id, deps, { closing: false });
-      write({
-        t: "close",
-        reason: "resting",
-        lines: lessonWrapLinesOf(begun.state),
-        farewell: cardLineOf(
-          begun.state.card.farewell,
-          begun.state.spec.koMeaning,
-        ),
-      });
+      // 이야기 방식은 되짚을 말 없이 카드 끝인사 뒤 마무리 장으로(lines 빈 목록 · farewellOnly — 회화 수업 다듬기 묶음 B3)
+      write(lessonRestCloseLineOf(begun.state));
       return;
     }
     if (begun.kind === "replay") {

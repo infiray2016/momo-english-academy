@@ -1,0 +1,37 @@
+{
+  "note": "13절 C258 · 회화 수업 다듬기 AC-29f 의 고정 표본: 이야기 방식 회화 수업 하나(지어낸 대화 — 실제 아이의 말이 아니고 이름을 넣지 않았다). 선생님 행 넷(마지막은 마무리 물음) · 아이 행 셋, 평가 응답 하나(아이 행마다 같은 응답), 끝맺음 응답 하나와 수업을 '그만하기'로 닫은 뒤의 기대값(아이 행 · chat_judge 의 평가 상태 · talk-chat-compare 표지 행의 셈 · talk_summaries · 따라 말하기 시도 행 수). 시험은 tests/integration/talk-chat-closing.test.ts 의 AC-29f.",
+  "turns": [
+    { "teacher": "Hi! What do you do after school?" },
+    { "child": "I play with my dog." },
+    { "teacher": "A dog! What is your dog like?" },
+    { "child": "He is big and he runs fast." },
+    { "teacher": "Wow, fast! Where do you run together?" },
+    { "child": "We run in the park." },
+    {
+      "teacher": "That sounds fun! Do you want to talk more?",
+      "kind": "closing_slot"
+    }
+  ],
+  "eval": {
+    "reading": "clear_answer",
+    "teacher_move": "react_and_follow_up",
+    "model_sentence": "",
+    "child_used_on_own": []
+  },
+  "closing": {
+    "farewell": "Bye! Say hi to your dog.",
+    "farewell_ko": "안녕! 강아지한테 인사 전해 줘.",
+    "summary": "강아지와 공원에서 달린 이야기를 했어요."
+  },
+  "expect": {
+    "childRows": [
+      { "text": "I play with my dog.", "inputMode": "speech" },
+      { "text": "He is big and he runs fast.", "inputMode": "speech" },
+      { "text": "We run in the park.", "inputMode": "speech" }
+    ],
+    "legacy": ["done", "done", "done"],
+    "compare": { "done": 3, "failed": 0, "waiting": 0 },
+    "summaries": ["강아지와 공원에서 달린 이야기를 했어요."],
+    "attempts": { "talk-prep": 0, "talk-wrapup": 0 }
+  }
+}
