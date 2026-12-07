@@ -23,6 +23,7 @@ import { chatCompareAttemptId } from "@/server/conversation/chat-eval";
 import type { TalkLessonLine } from "@/server/conversation/lesson-turn";
 import { runTalkTurnRequest } from "@/server/conversation/turn";
 import type { Db } from "@/server/db";
+import { TEST_SETTINGS } from "../fixtures/settings";
 import {
   chatDontKnowBody,
   chatOpenBody,
@@ -51,6 +52,8 @@ import {
 const TOPIC = "weekends and nature";
 const SAFETY_KEY = "talk.safety_max_turns";
 const LEAD_MODE_KEY = "talk.lead_mode";
+/** 조용함 기다림 시간(시험 설정 = 시드 = 12절, 13절 C258 로 15) — 끝 줄 신호에 실리는 값. */
+const QUIET_SECONDS = TEST_SETTINGS["talk.chat_quiet_seconds"].value;
 
 let talk: TalkDb;
 let db: Db;
@@ -252,7 +255,7 @@ describe("이야기 방식 턴 길(묶음 S1)", () => {
     expect(chat).not.toHaveProperty("wrapUpHeld");
     expect(textOf(lines)).toBe(teacher?.text);
     expect(endOf(lines)?.chat).toEqual({
-      quietSeconds: 8,
+      quietSeconds: QUIET_SECONDS,
       hint: true,
       alternatives: 2,
     });
@@ -312,7 +315,7 @@ describe("이야기 방식 턴 길(묶음 S1)", () => {
     expect(h.tasks).toHaveLength(1);
   });
 
-  it("AC-27f 조용함 → 조용함 → 상한: quiet 행(글 없음 · 판정 '부르지 않음') · 잇달아 말한 수 1 · 2 · 둘째 뒤 기다림 시간 없음 · 셋째는 받지 않음", async () => {
+  it("AC-27f AC-29h 조용함 → 상한(talk.chat_teacher_run_max 1): quiet 행(글 없음 · 판정 '부르지 않음') · 잇달아 말한 수 1 · 첫 조용함 끝 줄에 기다림 시간 없음 · 둘째 조용함은 받지 않음 · 그 뒤 말하면 보통 차례로 이어짐", async () => {
     const { sessionId } = await startedChat();
     await toTalk(sessionId);
     h.fake.push(chatTurnRule({ say: "Soccer or tennis?" }));
@@ -320,16 +323,13 @@ describe("이야기 방식 턴 길(묶음 S1)", () => {
     expect(lastUserMessage()).toBe(
       "(The child did not press the talk button.)",
     );
-    expect(endOf(a)?.chat?.quietSeconds).toBe(8);
-    h.fake.push(chatTurnRule({ say: "I like soccer!" }));
+    expect(endOf(a)?.chat?.quietSeconds).toBeUndefined();
+    expect(endOf(a)?.chat?.hint).toBe(true);
     const b = await turn(open(sessionId, "quiet"));
-    expect(endOf(b)?.chat?.quietSeconds).toBeUndefined();
-    expect(endOf(b)?.chat?.hint).toBe(true);
-    const c = await turn(open(sessionId, "quiet"));
-    expect(c).toEqual([{ t: "stale" }]);
+    expect(b).toEqual([{ t: "stale" }]);
     const rows = await turnsOf(db, sessionId);
     const quiet = rows.filter((r) => r.inputMode === "quiet");
-    expect(quiet).toHaveLength(2);
+    expect(quiet).toHaveLength(1);
     for (const q of quiet) {
       expect(q.text).toBeNull();
       expect(q.sentUserMessage).toBe(
@@ -341,9 +341,16 @@ describe("이야기 방식 턴 길(묶음 S1)", () => {
       rows
         .filter((r) => r.speaker === "tori")
         .map((r) => readTalkMove(r.move)?.chat?.run),
-    ).toEqual([0, 1, 2]);
+    ).toEqual([0, 1]);
     // 조용함 차례는 평가를 부르지 않는다
     expect(h.tasks).toHaveLength(0);
+    // 조용함 뒤 아이가 말하면 잇달아 말한 수가 0 으로 돌아가 끝 줄에 다시 기다림 시간이 실린다
+    h.fake.push(chatTurnRule({ say: "Soccer is fun! Do you play it?" }));
+    const c = await turn(say(sessionId, "I like soccer."));
+    expect(endOf(c)?.chat?.quietSeconds).toBe(QUIET_SECONDS);
+    expect(
+      readTalkMove((await turnsOf(db, sessionId)).at(-1)?.move)?.chat?.run,
+    ).toBe(0);
   });
 
   it("AC-27f 조용함 요청이 끊긴 뒤 다시 보냄: 고아 quiet 행을 새로 쓰지 않고 그 행으로 다시 부른다", async () => {

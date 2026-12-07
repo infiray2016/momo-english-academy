@@ -4,6 +4,12 @@
 import { describe, expect, it } from "vitest";
 import type { ChatInput } from "@/core/conversation/chat-message";
 import {
+  CHAT_QUIET_OFF,
+  type ChatQuietEvent,
+  type ChatQuietState,
+  reduceChatQuiet,
+} from "@/core/conversation/chat-quiet";
+import {
   CHAT_QUIET_INPUT_MODE,
   type ChatRowLike,
   chatAppStuckOf,
@@ -22,20 +28,23 @@ import {
   chatSupportStageOf,
   chatTeacherRunOf,
   chatTurnEndOf,
+  isChatQuietRow,
 } from "@/core/conversation/chat-turn-core";
 import { talkNearlySilent } from "@/core/conversation/ending";
 import { talkLessonPositionOf } from "@/core/conversation/lesson-flow";
-import type {
-  TalkChatSettings,
-  TalkLessonChildTurn,
-  TalkLessonSettings,
-  TalkLessonTurn,
+import {
+  type TalkChatSettings,
+  type TalkLessonChildTurn,
+  type TalkLessonSettings,
+  type TalkLessonTurn,
+  talkLessonSettingsFrom,
 } from "@/core/conversation/lesson-turns";
 import {
   TALK_SUPPORT_STAGE_EASY,
   TALK_SUPPORT_STAGE_MAX,
   TALK_SUPPORT_STAGE_TOGETHER,
 } from "@/core/conversation/move";
+import { testSettingValues } from "../fixtures/settings";
 import {
   CARD3,
   LOW,
@@ -977,6 +986,151 @@ describe("끝 줄 신호(spec 설계 6 · 7 · 11)", () => {
     expect(
       signal({ settings: { ...CHAT, alternatives: 3 } }).alternatives,
     ).toBe(3);
+  });
+});
+
+// ── 조용함 값 15 · 1(회화 수업 다듬기 13절 C258 · 묶음 F) ─────────────────────
+
+/** 시험 설정(= 시드 · 12절 — check:ids fixture-setting)의 이야기 방식 값. 지역 값 CHAT(8 · 2)과 달리 기본값이 바뀌면 이 시험이 따라 바뀐다. */
+const SEEDED = talkLessonSettingsFrom(
+  (k) => testSettingValues()[k],
+  "1-3",
+).chat;
+
+/** 사건을 차례로 넣으며 상태가 sent 로 바뀐 횟수를 센다(화면은 이 바뀜에서 quiet 요청을 보낸다). */
+function quietSends(events: readonly ChatQuietEvent[]): {
+  sends: number;
+  state: ChatQuietState;
+} {
+  let state = CHAT_QUIET_OFF;
+  let sends = 0;
+  for (const event of events) {
+    const next = reduceChatQuiet(state, event);
+    if (next.phase === "sent" && state.phase !== "sent") sends += 1;
+    state = next;
+  }
+  return { sends, state };
+}
+
+/** 초 → ms(시험 안 단위 바꿈). */
+const MS = 1000;
+
+describe("조용함 값 15 · 1(13절 C258 — 선생님의 덧 차례는 한 번)", () => {
+  const signal = (over: Partial<Parameters<typeof chatEndSignalOf>[0]> = {}) =>
+    chatEndSignalOf({
+      end: null,
+      run: 0,
+      aiResting: false,
+      prepNext: false,
+      input: SAY,
+      settings: SEEDED,
+      ...over,
+    });
+
+  it("AC-29h 시험 설정(= 시드)의 기다림 시간은 15초 · 잇달아 말한 수 상한은 1 이다", () => {
+    expect({
+      quietSeconds: SEEDED.quietSeconds,
+      teacherRunMax: SEEDED.teacherRunMax,
+    }).toEqual({ quietSeconds: 15, teacherRunMax: 1 });
+  });
+
+  it("AC-29h 상한 1: run 0 의 끝 줄에 기다림이 실리고, 조용함 하나 뒤(run 1) 끝 줄에는 없다 · 힌트 단추와 후보 수는 그대로", () => {
+    expect(signal().quietSeconds).toBe(SEEDED.quietSeconds);
+    const afterQuiet = [tori(), speech(), tori(), quiet()];
+    const run = chatTeacherRunOf(afterQuiet);
+    expect(run).toBe(1);
+    const capped = signal({ run, input: QUIET });
+    expect("quietSeconds" in capped).toBe(false);
+    expect(capped).toEqual({ hint: true, alternatives: SEEDED.alternatives });
+  });
+
+  it("AC-29h 조용함 행 하나 뒤에는 서버가 둘째 조용함을 받지 않는다", () => {
+    const before = [tori(), speech(), tori()];
+    expect(
+      chatQuietAcceptsOf({ rows: before, choice: null, settings: SEEDED }),
+    ).toBe(true);
+    expect(
+      chatQuietAcceptsOf({
+        rows: [...before, quiet(), tori()],
+        choice: null,
+        settings: SEEDED,
+      }),
+    ).toBe(false);
+  });
+
+  it("AC-29h 조용함 뒤 아이가 말하면 잇달아 말한 수가 0 으로 돌아가 다시 기다림이 실리고 조용함을 받는다", () => {
+    const rows = [tori(), speech(), tori(), quiet(), tori(), speech()];
+    expect(chatTeacherRunOf(rows)).toBe(0);
+    expect(signal({ run: chatTeacherRunOf(rows) }).quietSeconds).toBe(
+      SEEDED.quietSeconds,
+    );
+    expect(
+      chatQuietAcceptsOf({
+        rows: [...rows, tori()],
+        choice: null,
+        settings: SEEDED,
+      }),
+    ).toBe(true);
+  });
+
+  it("AC-29h 가짜 시계: 읽기 끝 뒤 15초에 조용함 요청이 한 번 나가고, 그 선생님 말의 끝 줄에 기다림이 없어 요청이 더 나가지 않는다", () => {
+    const readEnd = 2 * MS;
+    const quietAt = readEnd + SEEDED.quietSeconds * MS;
+    // 보통 차례의 끝 줄 → 아이 차례 열림 → 읽기 끝 → 기다림 시간 직전에는 보내지 않음
+    const first = signal();
+    const early = quietSends([
+      { type: "open", now: 0, turnKey: "t1", signal: first },
+      { type: "read-end", now: readEnd },
+      { type: "tick", now: quietAt - 1 },
+    ]);
+    expect(early.sends).toBe(0);
+    const sent = quietSends([
+      { type: "open", now: 0, turnKey: "t1", signal: first },
+      { type: "read-end", now: readEnd },
+      { type: "tick", now: quietAt },
+    ]);
+    expect(sent.sends).toBe(1);
+    expect(sent.state).toMatchObject({ phase: "sent", at: quietAt });
+    // 그 조용함 차례의 선생님 말 끝 줄(run 1)로 연 다음 아이 차례는 오래 가만히 있어도 보내지 않는다
+    const next = signal({
+      run: chatTeacherRunOf([tori(), speech(), tori(), quiet()]),
+      input: QUIET,
+    });
+    const after = quietSends([
+      { type: "open", now: 0, turnKey: "t1", signal: first },
+      { type: "read-end", now: readEnd },
+      { type: "tick", now: quietAt },
+      { type: "open", now: quietAt + MS, turnKey: "t2", signal: next },
+      { type: "read-end", now: quietAt + 3 * MS },
+      { type: "tick", now: quietAt + 3 * MS + SEEDED.quietSeconds * MS },
+      { type: "tick", now: quietAt + 3_600 * MS },
+    ]);
+    expect(after.sends).toBe(1);
+    expect(after.state).toMatchObject({ phase: "off", turnKey: "t2" });
+  });
+
+  it("AC-29k 눌렀으나 듣지 못함 행은 조용함 행이 아니라 잇달아 말한 수를 끊는다 — 그 뒤 선생님 차례는 다시 기다리고 조용함을 받는다", () => {
+    expect(isChatQuietRow(notHeard())).toBe(false);
+    expect(chatChildFlowOf({ kind: "not_heard" })).toEqual({
+      input: "dont_know",
+      stuck: false,
+      nospeech: true,
+    });
+    const rows = [tori(), speech(), tori(), quiet(), tori(), notHeard()];
+    expect(chatTeacherRunOf(rows)).toBe(0);
+    expect(
+      signal({ run: chatTeacherRunOf(rows), input: { kind: "not_heard" } })
+        .quietSeconds,
+    ).toBe(SEEDED.quietSeconds);
+    expect(
+      chatQuietAcceptsOf({
+        rows: [...rows, tori()],
+        choice: null,
+        settings: SEEDED,
+      }),
+    ).toBe(true);
+    // 듣지 못함 행은 조용함이 아니므로 대화 안전 상한 셈에서는 아이 차례 하나로 센다(조용함과 같은 셈 — 가름은 입력 방식)
+    expect(chatChildTurnCountOf(rows)).toBe(3);
   });
 });
 

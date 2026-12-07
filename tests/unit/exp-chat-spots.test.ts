@@ -1,5 +1,5 @@
 // 켜기 전 관문 (나) 자리 재현 도구(scripts/exp/chat-spots.ts)의 가짜 실행 시험(plan 'G 의 차례' (나) · spec 설계 13 '자리 재현 실호출').
-// 가짜 응답으로 대본 일곱 벌을 돌려 열여섯 자리마다 그 자리의 조건(마무리 사실 줄 · 조용함 둘 · 알림 세 갈래 · 따라 할 문장 듦 · 어긋남 ·
+// 가짜 응답으로 대본 일곱 벌을 돌려 열여섯 자리마다 그 자리의 조건(마무리 사실 줄 · 조용함 하나 뒤 상한 · 알림 세 갈래 · 따라 할 문장 듦 · 어긋남 ·
 // {NAME} 가림 …)이 실제로 걸렸는지 본다. 자리에 닿지 못한 대본은 판정이 실패하는지도 본다. AI · DB · 네트워크를 쓰지 않는다.
 import { readFileSync } from "node:fs";
 import Anthropic from "@anthropic-ai/sdk";
@@ -79,15 +79,17 @@ describe("G (나) 자리 재현 — 가짜 실행에서 열여섯 자리에 닿�
     expect(t?.shown.some((l) => l.startsWith("두 단추"))).toBe(true);
   });
 
-  it("조용함 입구가 둘 잇달아 가고 셋째는 호출 없는 기다림이다", () => {
-    const quiet = spotOf("quiet_twice").turns;
-    expect(quiet.map((t) => t.entry)).toEqual(["quiet", "quiet"]);
-    expect(quiet[1]?.no).toBe((quiet[0]?.no ?? 0) + 1);
-    expect(quiet.every((t) => t.userMessage === MESSAGE_TEXT.quiet)).toBe(true);
+  it("AC-29h 조용함 입구는 한 번이고 그 끝 줄에 기다림이 없으며, 다음 조용함은 호출 없는 기다림이다(13절 C258 — 상한 1)", () => {
+    const quiet = spotOf("quiet_once").turns;
+    expect(quiet.map((t) => t.entry)).toEqual(["quiet"]);
+    expect(quiet[0]?.userMessage).toBe(MESSAGE_TEXT.quiet);
+    expect(quiet[0]?.app.signal).not.toBeNull();
+    expect(quiet[0]?.app.signal).not.toHaveProperty("quietSeconds");
     const wait = spotOf("wait_after_cap");
     expect(wait.call).toBe("none");
     expect(wait.liveCalls).toBe(0);
     expect(wait.turns[0]?.calls).toEqual([]);
+    expect(wait.turns[0]?.no).toBe((quiet[0]?.no ?? 0) + 1);
   });
 
   it("인식기 알림 줄의 세 갈래: 다른 후보 있음 · 없음 · 중간 결과만(끔이면 없음, 켬이면 첫 꼴)", () => {
@@ -180,7 +182,7 @@ describe("G (나) 자리 재현 — 가짜 실행에서 열여섯 자리에 닿�
 });
 
 describe("G (나) 자리 재현 — 자리에 닿지 못한 대본은 실패한다", () => {
-  it("조용함 차례를 뺀 대본은 조용함 둘 · 상한 뒤 기다림에 닿지 못한다", async () => {
+  it("조용함 차례를 뺀 대본은 조용함 하나 · 상한 뒤 기다림에 닿지 못한다", async () => {
     const base = scriptOf("opening");
     const cut: SpotScript = {
       ...base,
@@ -189,7 +191,7 @@ describe("G (나) 자리 재현 — 자리에 닿지 못한 대본은 실패한�
     const run = await runSpotScript(env, cut);
     const broken = spotsOf(new Map([...runs, ["opening", run]]));
     const of = (id: SpotId) => broken.find((s) => s.id === id);
-    expect(of("quiet_twice")?.reached).toBe(false);
+    expect(of("quiet_once")?.reached).toBe(false);
     expect(of("wait_after_cap")?.reached).toBe(false);
     expect(of("first_words")?.reached).toBe(true);
   });
@@ -248,7 +250,7 @@ describe("G (나) 자리 재현 — 자리에 닿지 못한 대본은 실패한�
     });
     const broken = new Map([...runs, ["opening", run]]);
     const screen = screensOf(spotsOf(broken), broken).find(
-      (s) => s.id === "quiet_twice",
+      (s) => s.id === "quiet_once",
     );
     expect(screen?.trigger).toBe("missing");
     expect(screen?.reached).toBe(false);
@@ -302,9 +304,9 @@ describe("G (나) 자리 재현 — 자리에 닿지 못한 대본은 실패한�
 });
 
 describe("G (나) 자리 재현 — 실호출의 문 · 화면 자료", () => {
-  it("실호출 계획은 자리 표지 호출만 센다(대화 17 · 힌트 · 설명 3) — 기본 상한 안", () => {
+  it("실호출 계획은 자리 표지 호출만 센다(대화 16 · 힌트 · 설명 3 — 조용함 자리는 하나, 13절 C258) — 기본 상한 안", () => {
     const plan = livePlanOf(runs);
-    expect(plan).toMatchObject({ dialog: 17, help: 3, total: 20 });
+    expect(plan).toMatchObject({ dialog: 16, help: 3, total: 19 });
     expect(plan.usd).toBeGreaterThan(0);
     expect(plan.total).toBeLessThanOrEqual(DEFAULT_MAX_CALLS);
     expect(spots.reduce((n, s) => n + s.liveCalls, 0)).toBe(plan.total);
@@ -348,7 +350,8 @@ describe("G (나) 자리 재현 — 실호출의 문 · 화면 자료", () => {
     for (const s of screens) expect(s.expect.length).toBeGreaterThan(0);
     const of = (id: SpotId) => screens.find((s) => s.id === id);
     expect(of("first_words")?.trigger).toBe("initial");
-    expect(of("quiet_twice")?.replies).toHaveLength(2);
+    expect(of("quiet_once")?.trigger).toBe("quiet");
+    expect(of("quiet_once")?.replies).toHaveLength(1);
     expect(of("wait_after_cap")?.trigger).toBe("none");
     expect(of("hint_no_frame")?.hints).toHaveLength(2);
     // 힌트 자리는 앞 선생님 차례에서 단만 연다(아이 말 · 새 차례 없음 — 앱과 같은 차례)

@@ -370,15 +370,15 @@ describe("quiet 행을 거르는 한 자리(state.ts lessonFlowTurnsOf — 보�
 // ── 말이 적은 아이(브리프 11) ─────────────────────────────────────────
 
 describe("말이 적은 아이의 차례: 저장될 행과 끝 줄 신호", () => {
-  it("AC-27f 조용함 → 조용함 → 상한: 잇달아 말한 수 1 · 2, 둘째 뒤 기다림 시간이 빠지고 셋째 조용함 입구는 받지 않는다", () => {
+  it("AC-27f AC-29h 조용함 → 상한(talk.chat_teacher_run_max 1): 잇달아 말한 수 1, 첫 조용함 뒤 끝 줄에 기다림 시간이 없고 둘째 조용함 입구는 받지 않으며, 아이가 말한 뒤에는 다시 기다림이 실린다", () => {
     const sim = lessonSim();
     sim.toTalk();
     const talkBefore = sim.position().talkCount;
+    const childBefore = sim.position().childTurns;
     expect(sim.accepts("quiet")).toBe(true);
     const a = sim.step({ kind: "quiet" }, "Do you like soccer or tennis?");
-    expect(a.finish.run).toBe(1);
+    expect(a.finish.run).toBe(LOW.chat.teacherRunMax);
     expect(a.finish.signal).toEqual({
-      quietSeconds: LOW.chat.quietSeconds,
       hint: true,
       alternatives: LOW.chat.alternatives,
     });
@@ -390,15 +390,15 @@ describe("말이 적은 아이의 차례: 저장될 행과 끝 줄 신호", () =
       hintLevel: 0,
     });
     expect(readTalkMove(a.move)?.chat).toMatchObject({ quiet: true, run: 1 });
-    expect(sim.accepts("quiet")).toBe(true);
-    const b = sim.step({ kind: "quiet" }, "I like soccer. It is fun!");
-    expect(b.finish.run).toBe(LOW.chat.teacherRunMax);
-    expect(b.finish.signal.quietSeconds).toBeUndefined();
-    expect(b.finish.signal.hint).toBe(true);
     expect(sim.accepts("quiet")).toBe(false);
     // quiet 행은 흐름(참고 턴 · 막힘)에 들지 않는다
-    expect(sim.position().childTurns).toBe(2);
+    expect(sim.position().childTurns).toBe(childBefore);
     expect(sim.position().talkCount).toBe(talkBefore);
+    // 아이가 말하면 잇달아 말한 수가 0 으로 돌아가 다시 기다림 시간이 실리고 조용함 입구를 받는다
+    const b = sim.step({ kind: "say", text: "Soccer." }, "Soccer is fun!");
+    expect(b.finish.run).toBe(0);
+    expect(b.finish.signal.quietSeconds).toBe(LOW.chat.quietSeconds);
+    expect(sim.accepts("quiet")).toBe(true);
   });
 
   it("AC-27f 모름 단추가 이어짐: 받침 단계 1 · 2 · 3, 넣기 전 자리 막힘 수 0 · 1 · 2(힌트 종류의 이어진 막힘 수), 이번 아이 행 뒤 1 · 2 · 3, 끝 줄(저장 뒤 위치)의 자리 막힘 수 1 · 2 · 0, 설명 기다림이 실린다", () => {

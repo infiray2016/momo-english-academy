@@ -3531,6 +3531,8 @@ const CHAT_VALUES: Record<string, unknown> = {
   ...config.values,
   [TALK_LEAD_MODE_KEY]: "chat",
 };
+/** 시드의 조용함 기다림 시간(초, talk.chat_quiet_seconds — 13절 C258 로 15). 끝 줄 신호 · 타이머 기다림이 이 값을 따른다. */
+const CHAT_QUIET_SECONDS = config.values["talk.chat_quiet_seconds"] as number;
 /** 수업 시작 시각(서울 토요일 아침 — 수업 시작 줄의 요일 · 때). */
 const CHAT_AT = new Date("2026-11-14T01:00:00.000Z");
 /** 미나의 이야기 방식 재료(시드 teachers.json — 서버 chatMaterialOf 가 읽는 두 칸). */
@@ -4470,7 +4472,7 @@ describe("AC-27r 서버 턴 길과 createTalkSim 이 같은 함수를 부름(이
     expect(sim.stopBefore()?.reason).toBe("대화가 닫혔다");
   });
 
-  it("AC-27r 말이 적은 아이: 조용함 → 조용함 → 상한(셋째는 입구를 받지 않고 끝 줄에 기다림 시간이 없음) · 조용함 뒤 말함은 셈을 끊는다", async () => {
+  it("AC-27r AC-29h 말이 적은 아이: 조용함 → 상한(talk.chat_teacher_run_max 1 — 그 조용함 차례 끝 줄에 기다림 시간이 없고 둘째는 입구를 받지 않음) · 조용함 뒤 말함은 셈을 끊는다", async () => {
     const m = materialsAt(3);
     const sim = await chatTalking(m);
     const q1 = await bothChat(
@@ -4480,18 +4482,11 @@ describe("AC-27r 서버 턴 길과 createTalkSim 이 같은 함수를 부름(이
       chatOpen("quiet"),
       chatAnswerOf({ say: "I like the park." }),
     );
-    expect(q1.signal).toMatchObject({ quietSeconds: 8 });
-    const q2 = await bothChat(
-      m,
-      CHAT_VALUES,
-      sim,
-      chatOpen("quiet"),
-      chatAnswerOf({ say: "Parks have trees." }),
-    );
-    expect(q2.run).toBe(2);
-    expect(q2.signal).not.toHaveProperty("quietSeconds");
+    expect(q1.run).toBe(1);
+    expect(q1.signal).not.toHaveProperty("quietSeconds");
+    expect(q1.signal).toMatchObject({ hint: true });
     expect(sim.chat.prepare(chatOpen("quiet"))).toMatchObject({ ok: false });
-    // 조용함 뒤 말함: 잇달아 말한 수가 0 으로 돌아가 다시 기다림 시간이 실린다
+    // 조용함 뒤 말함: 잇달아 말한 수가 0 으로 돌아가 다시 기다림 시간(시드 talk.chat_quiet_seconds)이 실린다
     const spoke = await bothChat(
       m,
       CHAT_VALUES,
@@ -4500,7 +4495,7 @@ describe("AC-27r 서버 턴 길과 createTalkSim 이 같은 함수를 부름(이
       chatAnswerOf({ say: "Trees are tall! Do you climb trees?" }),
     );
     expect(spoke.run).toBe(0);
-    expect(spoke.signal).toMatchObject({ quietSeconds: 8 });
+    expect(spoke.signal).toMatchObject({ quietSeconds: CHAT_QUIET_SECONDS });
   });
 
   it("AC-27r 말이 적은 아이: 모름 단추가 이어지면 받침 단계 1 · 2 · 3(talk.dontknow_max 번째에 닫기) · 말소리 없음 → 조용함 → 말소리 없음은 서로 다른 입력 줄이다", async () => {
@@ -4676,7 +4671,7 @@ function fakeChatCaller(
 const NICE = chatAnswerOf({ say: "Nice! What do you do on weekends?" });
 
 describe("AC-27r 앱 행동(runChatScenario — 가짜 시계 · 조용함 타이머 · 힌트 누름 · 설명 · 평가 켜고 끄기)", () => {
-  it("말이 적은 아이: 조용함 → 조용함 → 상한에서 기다림(호출 없음) → 말함", async () => {
+  it("말이 적은 아이: 조용함 하나 → 상한에서 기다림(호출 없음, 더 가만히 있어도 기다림) → 말함(13절 C258 — 상한 1)", async () => {
     const sim = chatSimOf();
     const { call, calls } = fakeChatCaller([NICE]);
     const run = await runChatScenario(
@@ -4692,25 +4687,26 @@ describe("AC-27r 앱 행동(runChatScenario — 가짜 시계 · 조용함 타�
     );
     expect(run.stopped).toBeNull();
     const kinds = run.turns.map((t) => t.entry);
-    // 입구 start · 인사 끝 차례 · 돌아옴 · 조용함 둘 · 셋째는 기다림 · 말함
+    // 입구 start · 인사 끝 차례 · 돌아옴 · 조용함 하나 · 둘째 · 셋째는 기다림 · 말함
     expect(kinds).toEqual([
       "start",
       "child",
       "back",
       "quiet",
-      "quiet",
+      "wait",
       "wait",
       "child",
     ]);
-    const waited = run.turns.find((t) => t.entry === "wait");
-    expect(waited?.note).toContain("조용함 신호 없음");
+    const waited = run.turns.filter((t) => t.entry === "wait");
+    expect(waited).toHaveLength(2);
+    for (const t of waited) expect(t.note).toContain("조용함 신호 없음");
     // 조용함 차례는 타이머 함수가 정한 기다림(talk.chat_quiet_seconds) 뒤에 보냈다
     expect(
       run.turns.filter((t) => t.entry === "quiet").map((t) => t.waitedMs),
-    ).toEqual([8000, 8000]);
-    expect(calls.filter((k) => k === "dialog")).toHaveLength(6);
+    ).toEqual([CHAT_QUIET_SECONDS * 1000]);
+    expect(calls.filter((k) => k === "dialog")).toHaveLength(5);
     expect(run.calls).toMatchObject({
-      dialog: 6,
+      dialog: 5,
       hint: 0,
       explain: 0,
       eval: 0,
@@ -4722,7 +4718,10 @@ describe("AC-27r 앱 행동(runChatScenario — 가짜 시계 · 조용함 타�
     const { call } = fakeChatCaller([NICE]);
     const run = await runChatScenario(
       sim,
-      [{ say: "I am fine." }, { say: "Soccer.", chat: { waitSeconds: 10 } }],
+      [
+        { say: "I am fine." },
+        { say: "Soccer.", chat: { waitSeconds: CHAT_QUIET_SECONDS + 2 } },
+      ],
       { call, evalOn: false },
     );
     expect(run.turns.map((t) => t.entry)).toEqual([

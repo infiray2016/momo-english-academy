@@ -80,7 +80,7 @@ export const SPOT_IDS = [
   "first_words",
   "greeting_end",
   "back",
-  "quiet_twice",
+  "quiet_once",
   "wait_after_cap",
   "not_heard",
   "closing",
@@ -101,7 +101,7 @@ export const SPOT_LABELS: Readonly<Record<SpotId, string>> = {
   first_words: "수업 첫 말",
   greeting_end: "인사 끝 차례(짧은 준비가 열림)",
   back: "짧은 준비 뒤 돌아옴",
-  quiet_twice: "조용함 입구 둘이 잇달아",
+  quiet_once: "조용함 입구 하나(그 끝 줄에 기다림 없음 — 13절 C258 상한 1)",
   wait_after_cap: "상한 뒤 기다림",
   not_heard: "눌렀으나 들리지 않음",
   closing: "앱의 마무리 차례",
@@ -291,13 +291,12 @@ export const SPOT_SCRIPTS: readonly SpotScript[] = [
   {
     name: "opening",
     title:
-      "수업 첫 말 · 인사 끝 · 돌아옴 · 이름 · 들리지 않음 · 조용함 둘 · 상한 뒤 기다림",
+      "수업 첫 말 · 인사 끝 · 돌아옴 · 이름 · 들리지 않음 · 조용함 하나 · 상한 뒤 기다림",
     settings: {},
     steps: [
       { say: "I am good." },
       { say: `My name is ${SPOT_CHILD_NAME}.` },
       { input: "nospeech" },
-      { input: "quiet" },
       { input: "quiet" },
       { input: "quiet" },
     ],
@@ -323,15 +322,9 @@ export const SPOT_SCRIPTS: readonly SpotScript[] = [
         }),
       },
       {
-        spot: "quiet_twice",
+        spot: "quiet_once",
         answer: say("It's okay. Take your time.", {
           say_ko: "괜찮아. 천천히 해.",
-        }),
-      },
-      {
-        spot: "quiet_twice",
-        answer: say("I like the sea. It is so blue.", {
-          say_ko: "나는 바다가 좋아. 정말 파래.",
         }),
       },
     ],
@@ -1074,7 +1067,7 @@ const userOf = (sr: SpotScriptRun, index: number) =>
 const hasLine = (t: ChatScenarioTurn, pred: (l: ChatReplayLine) => boolean) =>
   (t.record?.lines ?? []).some(pred);
 
-/** 자리마다 찾는 차례와 조건(brief 의 예: 마무리 사실 줄 · 조용함 둘 · 알림 세 갈래 · 따라 할 문장 듦 · 어긋남 · {NAME} 가림). */
+/** 자리마다 찾는 차례와 조건(brief 의 예: 마무리 사실 줄 · 조용함 하나 뒤 상한 · 알림 세 갈래 · 따라 할 문장 듦 · 어긋남 · {NAME} 가림). */
 const FINDERS: Readonly<Record<SpotId, Finder>> = {
   first_words(runs) {
     const sr = runs.get("opening") as SpotScriptRun;
@@ -1137,23 +1130,24 @@ const FINDERS: Readonly<Record<SpotId, Finder>> = {
       ],
     };
   },
-  quiet_twice(runs) {
+  quiet_once(runs) {
     const sr = runs.get("opening") as SpotScriptRun;
-    const list = turnsOf(sr);
-    const at = list.findIndex(
-      ({ t }, i) => t.entry === "quiet" && list[i + 1]?.t.entry === "quiet",
-    );
-    const pair =
-      at < 0 ? [] : [list[at], list[at + 1]].filter((x) => x !== undefined);
+    const hit = turnsOf(sr).find(({ t }) => t.entry === "quiet");
+    const signal = hit?.t.record?.signal;
     return {
       call: "dialog",
-      picks: pair.map((p) => ({ run: sr, index: p.index })),
+      picks: hit ? [{ run: sr, index: hit.index }] : [],
       conditions: [
-        cond("조용함 입구 차례가 둘 잇달아 간다", pair.length === 2),
+        cond("조용함 입구 차례가 있다", hit !== undefined),
         cond(
-          "두 차례 모두 사용자 메시지가 누르지 않음 줄이다",
-          pair.length === 2 &&
-            pair.every((p) => userOf(sr, p.index) === MESSAGE_TEXT.quiet),
+          "사용자 메시지가 누르지 않음 줄이다",
+          hit !== undefined && userOf(sr, hit.index) === MESSAGE_TEXT.quiet,
+        ),
+        cond(
+          "그 차례 끝 줄에 조용함 기다림이 없다(잇달아 말한 수 상한)",
+          signal !== undefined &&
+            signal !== null &&
+            signal.quietSeconds === undefined,
         ),
       ],
     };
@@ -1162,10 +1156,7 @@ const FINDERS: Readonly<Record<SpotId, Finder>> = {
     const sr = runs.get("opening") as SpotScriptRun;
     const list = turnsOf(sr);
     const at = list.findIndex(
-      ({ t }, i) =>
-        t.entry === "wait" &&
-        list[i - 1]?.t.entry === "quiet" &&
-        list[i - 2]?.t.entry === "quiet",
+      ({ t }, i) => t.entry === "wait" && list[i - 1]?.t.entry === "quiet",
     );
     const hit = list[at];
     const prev = list[at - 1];
@@ -1174,7 +1165,7 @@ const FINDERS: Readonly<Record<SpotId, Finder>> = {
       call: "none",
       picks: hit ? [{ run: sr, index: hit.index }] : [],
       conditions: [
-        cond("조용함 둘 뒤에 기다림 차례가 있다", hit !== undefined),
+        cond("조용함 하나 뒤에 기다림 차례가 있다", hit !== undefined),
         cond("그 차례에는 호출이 없다(앱 행동만)", calls === 0),
         cond(
           "앞 조용함 차례의 끝 줄에 조용함 기다림이 없다(잇달아 말한 수 상한)",
@@ -1759,15 +1750,6 @@ function screenOf(
       },
       expect: [firstText(turn)].filter((s) => s !== ""),
     };
-  if (spot.id === "quiet_twice") {
-    const second = list[at + 1];
-    return {
-      ...base,
-      trigger: "quiet",
-      replies: [turn, second].filter((t) => t !== undefined).map(replyOf),
-      expect: [firstText(turn), firstText(second)].filter((s) => s !== ""),
-    };
-  }
   if (turn.entry === "wait") {
     const quiet = list.slice(0, at).findLast((t) => t.record?.teacher);
     return {

@@ -70,12 +70,12 @@ const startOf = (raw: unknown) => {
 const settingsWith = (key: string, value: unknown, band = "1-3" as const) =>
   talkLessonSettingsFrom((k) => (k === key ? value : testValues[k]), band);
 
-/** spec 설정 표의 잠정 값(12절 행 · 시드 · 시험 설정이 같아야 함). */
+/** spec 설정 표의 잠정 값(12절 행 · 시드 · 시험 설정이 같아야 함). 조용함 두 값은 13절 C258(회화 수업 다듬기 묶음 F)로 15 · 1. */
 const CHAT_VALUES: Record<string, unknown> = {
   "talk.chat_turn_words.1-3": 12,
   "talk.chat_turn_words.4-6": 12,
-  "talk.chat_quiet_seconds": 8,
-  "talk.chat_teacher_run_max": 2,
+  "talk.chat_quiet_seconds": 15,
+  "talk.chat_teacher_run_max": 1,
   "talk.chat_hint_context_turns": 6,
   "talk.chat_hint_retry_max": 1,
   "talk.chat_eval_context_turns": 6,
@@ -236,8 +236,8 @@ describe("설정 읽기(이야기 방식 묶음 C — 설계 1 · 설정 표)", 
         ).toEqual({
           turnWords: 12,
           turnWords46: 12,
-          quietSeconds: 8,
-          teacherRunMax: 2,
+          quietSeconds: 15,
+          teacherRunMax: 1,
           hintContextTurns: 6,
           hintRetryMax: 1,
           evalContextTurns: 6,

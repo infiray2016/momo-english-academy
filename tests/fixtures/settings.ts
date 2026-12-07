@@ -199,8 +199,9 @@ export const TEST_SETTINGS = {
   // 이야기 방식(talk.lead_mode chat — 이야기 방식 묶음 C · 13절 C243, 값은 잠정)
   "talk.chat_turn_words.1-3": { scope: "household", value: 12 },
   "talk.chat_turn_words.4-6": { scope: "household", value: 12 },
-  "talk.chat_quiet_seconds": { scope: "household", value: 8 },
-  "talk.chat_teacher_run_max": { scope: "household", value: 2 },
+  // 조용함 두 값은 13절 C258(회화 수업 다듬기 묶음 F)로 15 · 1
+  "talk.chat_quiet_seconds": { scope: "household", value: 15 },
+  "talk.chat_teacher_run_max": { scope: "household", value: 1 },
   "talk.chat_hint_context_turns": { scope: "household", value: 6 },
   "talk.chat_hint_retry_max": { scope: "household", value: 1 },
   "talk.chat_eval_context_turns": { scope: "household", value: 6 },

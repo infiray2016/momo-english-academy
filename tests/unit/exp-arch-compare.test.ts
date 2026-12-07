@@ -2718,7 +2718,7 @@ describe("묶음 T2 방식 CHAT 수업 하나(가짜 client — 앱 행동이 �
     expect(dialogs[4]).toContain("(The child did not press the talk button.)");
   });
 
-  it("AC-27n SG: 말없음 갈래는 잇단 말없음 한 덩이 단위다 — 첫 덩이는 모두 누르지 않음(조용함 → 조용함 → 상한 뒤 기다림), 둘째 덩이는 모두 눌렀으나 들리지 않음", async () => {
+  it("AC-27n AC-29h SG: 말없음 갈래는 잇단 말없음 한 덩이 단위다 — 첫 덩이는 모두 누르지 않음(조용함 하나 → 상한 뒤 기다림, 시드 talk.chat_teacher_run_max 1 · 13절 C258), 둘째 덩이는 모두 눌렀으나 들리지 않음", async () => {
     const { client, requests } = chatClient({
       plays: [
         { action: "speak", says: "Hi." },
@@ -2746,16 +2746,16 @@ describe("묶음 T2 방식 CHAT 수업 하나(가짜 client — 앱 행동이 �
       "nospeech",
       "say",
     ]);
+    // 상한 1(13절 C258)이라 첫 조용함(2) 뒤의 끝 줄에 기다림이 없어, 그 덩이의 나머지 말없음(3 · 4 · 5)은 모두 선생님이 말하지 않는 기다림이다
     expect(
       children.filter((c) => c.chat?.waited).map((c) => c.childTurn),
-    ).toEqual([4, 5]);
+    ).toEqual([3, 4, 5]);
     const teachers = chatTeachers(run.lines);
     expect(teachers.map((t) => [t.childTurn, t.chat?.entry])).toEqual([
       [0, "start"],
       [1, "child"],
       [1, "back"],
       [2, "quiet"],
-      [3, "quiet"],
       [6, "child"],
       [7, "child"],
       [8, "child"],
@@ -2766,11 +2766,12 @@ describe("묶음 T2 방식 CHAT 수업 하나(가짜 client — 앱 행동이 �
     expect(plays[4]).toContain("(The teacher said nothing.)");
     // 말 없음 뒤 말함(I-2): 말없음에 답한 선생님 차례(조용함 · 들리지 않음 모두) 뒤의 다음 아이 차례 — 기다림 차례는 답이 없어 빠진다
     const meta = chatMeta(run.lines) as LessonLog;
+    // 조용함에 답한 선생님 차례는 상한 1 이라 하나다(그 뒤 아이 차례 3 도 말없음)
     expect(afterSilenceOf({ meta, teachers, children })).toEqual({
-      turns: 4,
+      turns: 3,
       spokeAfter: 1,
       byInput: {
-        quiet: { turns: 2, spokeAfter: 0 },
+        quiet: { turns: 1, spokeAfter: 0 },
         nospeech: { turns: 2, spokeAfter: 1 },
       },
     });

@@ -10,6 +10,7 @@ import {
   chatQuietStartOf,
   reduceChatQuiet,
 } from "@/core/conversation/chat-quiet";
+import { testSettingValues } from "../fixtures/settings";
 
 /** 사건을 차례로 넣은 상태. */
 function run(events: readonly ChatQuietEvent[]): ChatQuietState {
@@ -604,5 +605,66 @@ describe("조용함 타이머 — 대화 기록 칸 넘김(13절 C243 보완 7 (
     expect(run([...dropped, away(1_000), back(2_000)])).toEqual(run(dropped));
     expect(run([open(0), away(1_000), back(2_000)])).toEqual(run([open(0)]));
     expect(run([away(1_000), back(2_000)])).toEqual(CHAT_QUIET_OFF);
+  });
+});
+
+describe("조용함 타이머 — 침묵과 듣지 못함의 가름(13절 C258 · 회화 수업 다듬기 묶음 F)", () => {
+  /** 시험 설정(= 시드 · 12절)의 기다림 시간(초) — 끝 줄 신호에 실리는 값. */
+  const QUIET = testSettingValues()["talk.chat_quiet_seconds"] as number;
+  const SEC = 1000;
+
+  // 말하기를 누른 뒤 듣기가 끝나는 세 꼴. 화면은 누를 때 talk 입력을 넣고, 결과 없음 · 마이크 안 잡힘 · 오류는 턴을 보내지 않고 같은 차례에
+  // 짧은 안내만 읽는다(읽기 끝이 다시 옴). 같은 차례를 다시 그리면 같은 열쇠의 열림이 온다.
+  for (const outcome of ["결과 없음", "마이크 안 잡힘", "오류"] as const) {
+    it(`AC-29k 말하기를 눌렀으나 ${outcome}로 끝난 차례: 누름이 그 차례를 거두고, 같은 열쇠의 다시 엶을 무시하며, 기다림이 지나도 보내지 않는다`, () => {
+      const events: ChatQuietEvent[] = [
+        open(0, QUIET, undefined, "row-29k"),
+        readEnd(2 * SEC),
+        { type: "input", now: 5 * SEC, input: "talk" },
+        // 듣기 끝 뒤 안내 읽기 · 같은 차례 다시 그림 · 그 안내의 읽기 끝
+        readEnd(8 * SEC),
+        open(9 * SEC, QUIET, undefined, "row-29k"),
+        readEnd(11 * SEC),
+        tick(11 * SEC + QUIET * SEC),
+        tick(3_600 * SEC),
+      ];
+      expect(run(events)).toMatchObject({
+        phase: "dropped",
+        turnKey: "row-29k",
+        why: "input",
+        at: 5 * SEC,
+      });
+      expect(sendCount(events)).toBe(0);
+    });
+  }
+
+  it("AC-29k 같은 차례에서 누르지 않고 가만히 있으면 읽기 끝 뒤 기다림 시간에 한 번 보낸다(침묵은 듣지 못함과 다르다)", () => {
+    const events: ChatQuietEvent[] = [
+      open(0, QUIET, undefined, "row-29k"),
+      readEnd(2 * SEC),
+      tick(2 * SEC + QUIET * SEC - 1),
+    ];
+    expect(sendCount(events)).toBe(0);
+    const all = [...events, tick(2 * SEC + QUIET * SEC), tick(3_600 * SEC)];
+    expect(sendCount(all)).toBe(1);
+    expect(run(all)).toMatchObject({
+      phase: "sent",
+      startAt: 2 * SEC,
+      at: 2 * SEC + QUIET * SEC,
+    });
+  });
+
+  it("AC-29k 말소리 없음이 이어져 '눌렀으나 듣지 못함' 줄이 나간 뒤의 새 선생님 차례는 새 열쇠라 그 차례에서 다시 한 번 잰다", () => {
+    const events: ChatQuietEvent[] = [
+      open(0, QUIET, undefined, "row-a"),
+      readEnd(2 * SEC),
+      { type: "input", now: 4 * SEC, input: "talk" },
+      // 듣지 못함 줄을 보낸 턴의 선생님 말 → 새 차례
+      open(20 * SEC, QUIET, undefined, "row-b"),
+      readEnd(23 * SEC),
+      tick(23 * SEC + QUIET * SEC),
+    ];
+    expect(sendCount(events)).toBe(1);
+    expect(run(events)).toMatchObject({ phase: "sent", turnKey: "row-b" });
   });
 });

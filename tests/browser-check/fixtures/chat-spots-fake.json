@@ -27,7 +27,7 @@
           }
         ],
         "signal": {
-          "quietSeconds": 8,
+          "quietSeconds": 15,
           "hint": true,
           "alternatives": 2
         }
@@ -64,7 +64,7 @@
           }
         ],
         "signal": {
-          "quietSeconds": 8,
+          "quietSeconds": 15,
           "hint": true,
           "alternatives": 2
         }
@@ -118,7 +118,7 @@
           }
         ],
         "signal": {
-          "quietSeconds": 8,
+          "quietSeconds": 15,
           "hint": true,
           "alternatives": 2
         }
@@ -130,8 +130,8 @@
       "expect": ["You did great!"]
     },
     {
-      "id": "quiet_twice",
-      "label": "조용함 입구 둘이 잇달아",
+      "id": "quiet_once",
+      "label": "조용함 입구 하나(그 끝 줄에 기다림 없음 — 13절 C258 상한 1)",
       "trigger": "quiet",
       "reached": true,
       "why": [],
@@ -151,7 +151,7 @@
           }
         ],
         "signal": {
-          "quietSeconds": 8,
+          "quietSeconds": 15,
           "hint": true,
           "alternatives": 2
         }
@@ -173,29 +173,6 @@
             }
           ],
           "signal": {
-            "quietSeconds": 8,
-            "hint": true,
-            "alternatives": 2
-          },
-          "turnEnd": null,
-          "close": null
-        },
-        {
-          "lines": [
-            {
-              "t": "s",
-              "en": "I like the sea."
-            },
-            {
-              "t": "s",
-              "en": "It is so blue."
-            },
-            {
-              "t": "ko",
-              "ko": "나는 바다가 좋아. 정말 파래."
-            }
-          ],
-          "signal": {
             "hint": true,
             "alternatives": 2
           },
@@ -206,7 +183,7 @@
       "hints": [],
       "explain": null,
       "wrap": null,
-      "expect": ["It's okay.", "I like the sea."]
+      "expect": ["It's okay."]
     },
     {
       "id": "wait_after_cap",
@@ -218,15 +195,15 @@
         "lines": [
           {
             "t": "s",
-            "en": "I like the sea."
+            "en": "It's okay."
           },
           {
             "t": "s",
-            "en": "It is so blue."
+            "en": "Take your time."
           },
           {
             "t": "ko",
-            "ko": "나는 바다가 좋아. 정말 파래."
+            "ko": "괜찮아. 천천히 해."
           }
         ],
         "signal": {
@@ -238,7 +215,7 @@
       "hints": [],
       "explain": null,
       "wrap": null,
-      "expect": ["I like the sea."]
+      "expect": ["It's okay."]
     },
     {
       "id": "not_heard",
@@ -262,7 +239,7 @@
           }
         ],
         "signal": {
-          "quietSeconds": 8,
+          "quietSeconds": 15,
           "hint": true,
           "alternatives": 2
         }
@@ -284,7 +261,7 @@
             }
           ],
           "signal": {
-            "quietSeconds": 8,
+            "quietSeconds": 15,
             "hint": true,
             "alternatives": 2
           },
@@ -319,7 +296,7 @@
           }
         ],
         "signal": {
-          "quietSeconds": 8,
+          "quietSeconds": 15,
           "hint": true,
           "alternatives": 2
         }
@@ -379,7 +356,7 @@
           }
         ],
         "signal": {
-          "quietSeconds": 8,
+          "quietSeconds": 15,
           "hint": true,
           "alternatives": 2
         }
@@ -450,7 +427,7 @@
           }
         ],
         "signal": {
-          "quietSeconds": 8,
+          "quietSeconds": 15,
           "hint": true,
           "alternatives": 2
         }
@@ -494,7 +471,7 @@
           }
         ],
         "signal": {
-          "quietSeconds": 8,
+          "quietSeconds": 15,
           "hint": true,
           "alternatives": 2
         }
@@ -516,7 +493,7 @@
             }
           ],
           "signal": {
-            "quietSeconds": 8,
+            "quietSeconds": 15,
             "hint": true,
             "alternatives": 2
           },
@@ -552,7 +529,7 @@
           }
         ],
         "signal": {
-          "quietSeconds": 8,
+          "quietSeconds": 15,
           "hint": true,
           "alternatives": 2
         }
@@ -579,7 +556,7 @@
             }
           ],
           "signal": {
-            "quietSeconds": 8,
+            "quietSeconds": 15,
             "hint": true,
             "alternatives": 2
           },
@@ -633,7 +610,7 @@
           }
         ],
         "signal": {
-          "quietSeconds": 8,
+          "quietSeconds": 15,
           "hint": true,
           "alternatives": 2
         }
@@ -656,7 +633,7 @@
             }
           ],
           "signal": {
-            "quietSeconds": 8,
+            "quietSeconds": 15,
             "hint": true,
             "explainWait": 6,
             "alternatives": 2
@@ -695,7 +672,7 @@
           }
         ],
         "signal": {
-          "quietSeconds": 8,
+          "quietSeconds": 15,
           "hint": true,
           "alternatives": 2
         }
@@ -718,7 +695,7 @@
             }
           ],
           "signal": {
-            "quietSeconds": 8,
+            "quietSeconds": 15,
             "hint": true,
             "explainWait": 6,
             "alternatives": 2
@@ -757,7 +734,7 @@
           }
         ],
         "signal": {
-          "quietSeconds": 8,
+          "quietSeconds": 15,
           "hint": true,
           "alternatives": 2
         }
@@ -813,7 +790,7 @@
           }
         ],
         "signal": {
-          "quietSeconds": 8,
+          "quietSeconds": 15,
           "hint": true,
           "alternatives": 2
         }
@@ -875,7 +852,7 @@
           }
         ],
         "signal": {
-          "quietSeconds": 8,
+          "quietSeconds": 15,
           "hint": true,
           "alternatives": 2
         }
@@ -897,7 +874,7 @@
             }
           ],
           "signal": {
-            "quietSeconds": 8,
+            "quietSeconds": 15,
             "hint": true,
             "alternatives": 2
           },
