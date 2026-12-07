@@ -11,7 +11,7 @@
 // 이야기 방식의 턴 길(묶음 S1)을 거치지 않고 행을 바로 넣는다(턴 길이 쓰는 꼴 — 아이 행 첫 chat_judge 는 기다림 · 부르지 않음). 수업 상태 읽기가 조용함
 // 행을 거르는 것은 묶음 S1 몫이다. 공용 재료(talk-fixture.ts)는 고치지 않는다. 이 기기에서는 돌지 않고 CI 가 돌린다.
 import { readFileSync } from "node:fs";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { TALK_CHAT_EVAL_SYSTEM } from "@/core/ai/calls/talk-chat-eval";
 import { TALK_LEAD_TEXT_L3U1 } from "@/core/ai/calls/talk-lead";
@@ -26,6 +26,7 @@ import {
   sessions,
   talkSummaries,
   talkTurns,
+  unitProgress,
   vocabProgress,
 } from "@/db/schema/learning";
 import { aiCalls } from "@/db/schema/operations";
@@ -837,6 +838,8 @@ describe("AC-29d 이야기 방식 수업의 끝인사는 카드 끝인사이고 
     ]);
     const abortedFarewell = cardFarewellOf(await stateOf(aborted.sessionId));
     h.fake.push(evalRule(1));
+    // 끝맺음 턴이 실제로 돌아 다른 끝인사를 내도 마무리 자료의 끝인사는 카드 끝인사로 남는지 본다(검토 m4)
+    h.fake.push(lessonClosingRule({ farewell: "Bye! See you soon." }));
     expect(
       await stopTalkLesson(
         { sessionId: aborted.sessionId, confirmed: false },
@@ -858,6 +861,16 @@ describe("AC-29d 이야기 방식 수업의 끝인사는 카드 끝인사이고 
     // 확인 뒤 중단은 쉬는 중이 아니면 지금 규칙대로 끝맺음 턴을 응답 뒤에서 한 번 부른다(closing.ts lessonClosingOf — 이 변경이 바꾸지 않는다).
     // 화면의 끝인사는 그 응답과 상관없이 위에서 본 카드 끝인사다
     expect(requestsOf(h, CLOSING_MARK)).toBe(1);
+    const reread = await readTalkLessonWrap(
+      { sessionId: aborted.sessionId },
+      h.deps(),
+    );
+    if (!reread.ok) throw new Error(`마무리 자료 실패: ${reread.reason}`);
+    expect(reread.wrap).toMatchObject({
+      aborted: true,
+      farewell: abortedFarewell,
+      farewellOnly: true,
+    });
     // 'AI 쉬는 중'인 날의 그만하기
     const resting = await chatSession();
     await seed(resting.sessionId, "talk", TALK_TO_CLOSING);
@@ -1013,9 +1026,69 @@ describe("AC-29g 이야기 방식 마무리 첫 장의 오늘 만난 단어는 �
 });
 
 describe("AC-N38 이야기 방식 수업을 닫은 뒤의 '말했다' 기록은 이 변경 앞과 같은 규칙이다(묶음 B3)", () => {
-  it("AC-N38 아이가 오늘 쓸 말을 말하고 그만하기로 닫아도(평가 · 끝맺음까지) vocab_progress 의 said_days 는 늘지 않고, 수업은 참여 완료로 남는다", async () => {
+  it("AC-N38 이미 말한 날이 있는 오늘 쓸 말을 아이가 다시 말하고 그만하기로 닫아도(평가 · 끝맺음까지) vocab_progress 의 said_days 와 단원 진행 판정이 닫기 앞과 같고, 수업은 참여 완료로 남는다", async () => {
     const { profileId, sessionId } = await chatSession();
     const today = (await stateOf(sessionId)).card.todayWords.map((w) => w.word);
+    // 앞 조건: 오늘 쓸 말의 '말함' 행에 앞 학습일의 말한 날을 넣어 둔다(빈 표본으로 참이 되지 않게 — 검토 m1)
+    const ids = await db
+      .select({ id: vocab.id })
+      .from(vocab)
+      .where(inArray(vocab.word, today));
+    expect(ids.length).toBeGreaterThan(0);
+    await db
+      .insert(vocabProgress)
+      .values(
+        ids.map(({ id }) => ({
+          profileId,
+          vocabId: id,
+          state: "say" as const,
+          firstArea: "talk" as const,
+          metAreas: ["talk" as const],
+          firstMetDay: "2026-10-21",
+          saidDays: ["2026-10-21"],
+        })),
+      )
+      .onConflictDoNothing();
+    const sayRows = async () =>
+      (
+        await db
+          .select({
+            vocabId: vocabProgress.vocabId,
+            state: vocabProgress.state,
+            saidDays: vocabProgress.saidDays,
+          })
+          .from(vocabProgress)
+          .where(eq(vocabProgress.profileId, profileId))
+      ).sort((a, b) =>
+        `${a.vocabId}${a.state}`.localeCompare(`${b.vocabId}${b.state}`),
+      );
+    const unitRows = () =>
+      db
+        .select({
+          round: unitProgress.round,
+          remedialCount: unitProgress.remedialCount,
+          parentCheck: unitProgress.parentCheck,
+          lastJudgement: unitProgress.lastJudgement,
+          lastJudgedAt: unitProgress.lastJudgedAt,
+          passedAt: unitProgress.passedAt,
+        })
+        .from(unitProgress)
+        .where(
+          and(
+            eq(unitProgress.profileId, profileId),
+            eq(unitProgress.area, "talk"),
+          ),
+        )
+        .orderBy(unitProgress.level, unitProgress.unit, unitProgress.round);
+    const saidBefore = await sayRows();
+    const unitBefore = await unitRows();
+    expect(
+      saidBefore.filter(
+        (r) => r.state === "say" && (r.saidDays ?? []).length > 0,
+      ).length,
+    ).toBe(ids.length);
+    // 첫 실행이 회화 1단계 단원 1 의 진행 행을 만든다(판정 칸을 견줄 행이 있음)
+    expect(unitBefore.length).toBeGreaterThan(0);
     await seed(sessionId, "talk", [
       { teacher: "What do you like?" },
       { child: `I like ${today[0] ?? "apples"}.` },
@@ -1031,11 +1104,10 @@ describe("AC-N38 이야기 방식 수업을 닫은 뒤의 '말했다' 기록은 
     const out = await stopTalkLesson({ sessionId, confirmed: false }, h.deps());
     expect(out.ok).toBe(true);
     await h.runTasks();
-    const said = await db
-      .select({ saidDays: vocabProgress.saidDays })
-      .from(vocabProgress)
-      .where(eq(vocabProgress.profileId, profileId));
-    expect(said.every((r) => (r.saidDays ?? []).length === 0)).toBe(true);
+    expect(requestsOf(h, CLOSING_MARK)).toBe(1);
+    // 이야기 방식에서는 닫기 · 평가 · 끝맺음이 '말했다'를 쓰지 않는다(이 변경 앞과 같은 규칙) — 오늘 학습일이 더해지지 않는다
+    expect(await sayRows()).toEqual(saidBefore);
+    expect(await unitRows()).toEqual(unitBefore);
     const [row] = await db
       .select({ status: sessions.status, segment: sessions.talkSegment })
       .from(sessions)
