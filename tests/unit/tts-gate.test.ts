@@ -20,6 +20,7 @@ import { ttsGate, ttsLineFor } from "@/lib/tts/gate";
 import {
   cleanupDevice,
   type EndpointReply,
+  type FakeWake,
   fakeAudio,
   fakeEndpoint,
   fakeSpeech,
@@ -39,6 +40,7 @@ function chain(
     audio?: Partial<FakeAudioConfig>;
     plan?: EndpointReply[];
     fallback?: EndpointReply;
+    wake?: FakeWake;
   } = {},
 ) {
   installDevice({
@@ -46,7 +48,10 @@ function chain(
     recognitions: [{ events: [{ at: 5, type: "start" }] }],
   });
   const endpoint = fakeEndpoint(options.plan ?? [], options.fallback);
-  const doc = makeDocument(endpoint);
+  const doc = makeDocument(
+    endpoint,
+    options.wake === undefined ? {} : { wake: options.wake },
+  );
   const trace: SpeechTraceEntry[] = [];
   const browser = createBrowserSpeech({
     settings: speech,
@@ -338,5 +343,137 @@ describe("고침 1: 감싸개를 닫으면(검토 rev-ra M-5)", () => {
     await vi.advanceTimersByTimeAsync(5000);
     expect(endpoint.bodies).toHaveLength(sent);
     expect(endpoint.aborted).toHaveLength(sent);
+  });
+});
+
+describe("누름이 소리 출력을 깨우는 중(C255 보완 4)", () => {
+  const FIXED: SpeakOptions = { rate: 1, tts: { kind: "fixed", named: false } };
+  /** 깨우기를 부른 뒤 깨어나기까지(시작 상한 안 — 시험 값). */
+  const WAKE_MS = Math.floor(ttsClient.startTimeoutMs / 4);
+  /** 소리 없는 잠금 풀기 글을 뺀 기기 발화. */
+  const deviceSpoken = () => fakeSpeech().spoken.filter((t) => t.trim() !== "");
+
+  it("AC-28g 누름이 깨우는 중에 같은 차례로 부른 읽기는 깨어나기를 기다린 뒤 AI 음성이다(기기 발화 0 · 합성 요청 1)", async () => {
+    const c = chain({
+      audio: { initial: "suspended" },
+      wake: { afterMs: WAKE_MS },
+    });
+    c.gate.unlockFromGesture();
+    const p = c.gate.speak("Hello from Mina.", FIXED);
+    await vi.advanceTimersByTimeAsync(WAKE_MS - 1);
+    expect(c.endpoint.bodies).toEqual([]);
+    expect(c.gate.isFetching()).toBe(true);
+    await vi.advanceTimersByTimeAsync(ttsClient.fetchTimeoutMs + 6000);
+    expect(await p).toEqual(PLAYED);
+    expect(c.paths()).toEqual([["Hello from Mina.", "ai", undefined]]);
+    expect(deviceSpoken()).toEqual([]);
+    expect(c.endpoint.bodies).toHaveLength(1);
+  });
+
+  it("AC-28g 누름이 깨우는 중이면 미리 받아 둔 줄도 깨어나기를 기다린 뒤 새 요청 없이 AI 음성이다", async () => {
+    const c = chain({
+      audio: { initial: "suspended" },
+      wake: { afterMs: WAKE_MS, ignoreFirst: 1 },
+    });
+    const ctx = { teacherKey: "mina", settings: ttsClient, speech };
+    const l = ttsLineFor("Hello from Mina.", FIXED, ctx);
+    if (l) c.doc.prefetch(l);
+    await vi.advanceTimersByTimeAsync(ttsClient.fetchTimeoutMs);
+    expect(c.endpoint.bodies).toHaveLength(1);
+    c.gate.unlockFromGesture();
+    expect(await c.read("Hello from Mina.", FIXED)).toEqual(PLAYED);
+    expect(c.paths()).toEqual([["Hello from Mina.", "ai", undefined]]);
+    expect(deviceSpoken()).toEqual([]);
+    expect(c.endpoint.bodies).toHaveLength(1);
+  });
+
+  it("AC-28g 누름의 깨우기가 끝내 깨우지 못하면 tts.start_timeout_ms 뒤에 기기 음성(잠김)이고 합성 요청은 0 이다", async () => {
+    const c = chain({ audio: { initial: "suspended" }, wake: "pending" });
+    c.gate.unlockFromGesture();
+    const p = c.gate.speak("Hello from Mina.", FIXED);
+    await vi.advanceTimersByTimeAsync(ttsClient.startTimeoutMs - 1);
+    expect(deviceSpoken()).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(deviceSpoken()).toEqual(["Hello from Mina."]);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(await p).toEqual(PLAYED);
+    expect(c.paths()).toEqual([["Hello from Mina.", "device", "locked"]]);
+    expect(c.endpoint.bodies).toEqual([]);
+    expect(c.doc.lesson()).toEqual({ streak: 0, stopped: null });
+  });
+
+  it("AC-28g 누름에서 깨우기를 부른 적이 없는 문서는 기다리지 않고 곧바로 기기 음성(잠김)이다(수업을 열 때의 깨워 보기는 셈에 들지 않는다)", async () => {
+    const c = chain({
+      audio: { initial: "suspended" },
+      wake: { afterMs: WAKE_MS },
+    });
+    const p = c.gate.speak("Hello from Mina.", FIXED);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(deviceSpoken()).toEqual(["Hello from Mina."]);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(await p).toEqual(PLAYED);
+    expect(c.paths()).toEqual([["Hello from Mina.", "device", "locked"]]);
+    expect(c.endpoint.bodies).toEqual([]);
+  });
+
+  it("AC-28g 깨어나기를 기다리는 동안 새 읽기가 오면 앞 읽기는 fetching 표지로 끊기고, 뒤 읽기가 깨어난 뒤 AI 음성으로 나며 소리가 겹치지 않는다", async () => {
+    const c = chain({
+      audio: { initial: "suspended" },
+      wake: { afterMs: WAKE_MS },
+    });
+    c.gate.unlockFromGesture();
+    const first = c.gate.speak("First line.", FIXED);
+    await vi.advanceTimersByTimeAsync(Math.floor(WAKE_MS / 2));
+    const second = c.gate.speak("Second line.", FIXED);
+    expect(await first).toEqual({ kind: "cancelled", fetching: true });
+    await vi.advanceTimersByTimeAsync(ttsClient.fetchTimeoutMs + 6000);
+    expect(await second).toEqual(PLAYED);
+    expect(c.paths()).toEqual([["Second line.", "ai", undefined]]);
+    expect(c.endpoint.bodies.map((b) => b.text)).toEqual(["Second line."]);
+    expect(deviceSpoken()).toEqual([]);
+    expect(fakeAudio().sounded).toBe(1);
+  });
+
+  it("AC-28g 깨어나기를 기다리는 동안 읽기 끊기 · 쪽 숨김 · 닫기가 오면 그 읽기는 fetching 표지로 끝나고 늦은 소리 · 요청이 없다", async () => {
+    const stops: [string, (c: ReturnType<typeof chain>) => void][] = [
+      ["cancel", (c) => c.gate.cancelSpeaking()],
+      ["hidden", () => hidePage()],
+      ["dispose", (c) => c.gate.dispose()],
+    ];
+    for (const [name, stop] of stops) {
+      const c = chain({
+        audio: { initial: "suspended" },
+        wake: { afterMs: WAKE_MS },
+      });
+      c.gate.unlockFromGesture();
+      const p = c.gate.speak("Waiting line.", FIXED);
+      await vi.advanceTimersByTimeAsync(Math.floor(WAKE_MS / 2));
+      stop(c);
+      expect(await p, name).toEqual({ kind: "cancelled", fetching: true });
+      expect(c.gate.isFetching(), name).toBe(false);
+      await vi.advanceTimersByTimeAsync(ttsClient.fetchTimeoutMs + 6000);
+      expect(c.endpoint.bodies, name).toEqual([]);
+      expect(fakeAudio().starts, name).toEqual([]);
+      expect(deviceSpoken(), name).toEqual([]);
+      cleanupDevice();
+      vi.useFakeTimers({
+        toFake: ["setTimeout", "clearTimeout", "performance"],
+      });
+    }
+  });
+
+  it("AC-28g 깨우는 중에도 이름 확인에 걸린 글은 기다리지 않고 곧바로 기기 음성(이름)이고 요청이 없다", async () => {
+    const c = chain({
+      audio: { initial: "suspended" },
+      wake: { afterMs: WAKE_MS },
+    });
+    c.gate.unlockFromGesture();
+    const p = c.gate.speak("Is Jimin your friend?", MADE);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(deviceSpoken()).toEqual(["Is Jimin your friend?"]);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(await p).toEqual(PLAYED);
+    expect(c.paths()).toEqual([["Is Jimin your friend?", "device", "name"]]);
+    expect(c.endpoint.bodies).toEqual([]);
   });
 });

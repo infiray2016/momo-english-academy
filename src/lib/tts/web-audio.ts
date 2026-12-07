@@ -47,11 +47,24 @@ export type TtsPlayback = {
   stop(): void;
 };
 
+/**
+ * 깨우기를 부른 자리: gesture(누름 처리 안 — 끝날 때까지 '깨우는 중'으로 센다) · open(수업을 열 때의 깨워 보기 — 누름 밖일 수 있어 크로뮴은
+ * 약속이 끝내 끝나지 않으므로 '깨우는 중'으로 세지 않는다, C255 보완 4 '깨우기를 부른 적이 없는 문서').
+ */
+export type TtsWakeFrom = "gesture" | "open";
+
 export interface TtsAudioOutput {
   /** 누름 처리 안에서 동기로 부른다: 소리 출력이 없으면 만들고, 깨어 있지 않으면 resume 한다. 실패는 삼킨다. */
-  wake(): void;
+  wake(from?: TtsWakeFrom): void;
   /** 소리 출력이 깨어 있는가(있고 state 가 running). */
   isAwake(): boolean;
+  /** 누름에서 부른 깨우기(resume)가 아직 끝나지 않았는가(C255 보완 4). */
+  waking(): boolean;
+  /**
+   * 깨어나기를 기다린다(C255 보완 4): 깨어 있으면 곧바로 참, 깨우는 중이 아니면 곧바로 거짓. 깨우는 중이면 깨어나면 참, 깨우기가 깨우지
+   * 못하고 끝나거나 timeoutMs 가 지나거나 signal 이 끊으면 거짓.
+   */
+  whenAwake(timeoutMs: number, signal?: AbortSignal): Promise<boolean>;
   play(bytes: ArrayBuffer, options: TtsPlayOptions): TtsPlayback;
   /** 시작한 재생이 소리를 내는 중인가(읽는 중 — spec 설계 4 '접점이 지킬 약속'). */
   playing(): boolean;
@@ -97,6 +110,10 @@ export function createTtsAudioOutput(
   let context: AudioContextLike | undefined;
   let playingCount = 0;
   let preparingCount = 0;
+  /** 누름에서 부른 resume 중 아직 끝나지 않은 수. */
+  let pendingWakes = 0;
+  /** 누름의 깨우기가 하나 끝날 때마다 부른다(깨어남 기다림). */
+  const wakeListeners = new Set<() => void>();
 
   function ensure(): AudioContextLike | undefined {
     if (context === undefined || context.state === CLOSED) {
@@ -109,18 +126,60 @@ export function createTtsAudioOutput(
     return context;
   }
 
-  function resume(ctx: AudioContextLike) {
+  /** tracked 면 끝날 때까지 '깨우는 중'으로 센다(누름의 깨우기만). */
+  function resume(ctx: AudioContextLike, tracked = false) {
     if (ctx.state === RUNNING) return;
     try {
-      ctx.resume().catch(() => {});
+      const resumed = ctx.resume();
+      if (!tracked) {
+        resumed.catch(() => {});
+        return;
+      }
+      pendingWakes += 1;
+      const settled = () => {
+        pendingWakes -= 1;
+        for (const listener of [...wakeListeners]) listener();
+      };
+      resumed.then(settled, settled);
     } catch {
       // 깨우지 못함 — 시작 상한이 받는다
     }
   }
 
-  function wake() {
+  function wake(from: TtsWakeFrom = "gesture") {
     const ctx = ensure();
-    if (ctx !== undefined) resume(ctx);
+    if (ctx !== undefined) resume(ctx, from === "gesture");
+  }
+
+  const isAwake = () => context !== undefined && context.state === RUNNING;
+
+  function whenAwake(timeoutMs: number, signal?: AbortSignal) {
+    return new Promise<boolean>((resolve) => {
+      if (isAwake()) {
+        resolve(true);
+        return;
+      }
+      if (pendingWakes === 0 || signal?.aborted) {
+        resolve(false);
+        return;
+      }
+      let timer: number | undefined;
+      const finish = (awake: boolean) => {
+        if (timer !== undefined) window.clearTimeout(timer);
+        timer = undefined;
+        wakeListeners.delete(check);
+        signal?.removeEventListener("abort", onAbort);
+        resolve(awake);
+      };
+      function check() {
+        if (isAwake()) finish(true);
+        else if (pendingWakes === 0) finish(false);
+      }
+      const onAbort = () => finish(false);
+      wakeListeners.add(check);
+      signal?.addEventListener("abort", onAbort, { once: true });
+      timer = window.setTimeout(() => finish(isAwake()), timeoutMs);
+    });
   }
 
   function play(bytes: ArrayBuffer, options: TtsPlayOptions): TtsPlayback {
@@ -254,7 +313,9 @@ export function createTtsAudioOutput(
 
   return {
     wake,
-    isAwake: () => context !== undefined && context.state === RUNNING,
+    isAwake,
+    waking: () => pendingWakes > 0,
+    whenAwake,
     play,
     playing: () => playingCount > 0,
     preparing: () => preparingCount > 0,

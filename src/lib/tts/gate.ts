@@ -6,13 +6,19 @@
 // 기다리는 동안은 안쪽(층 · 접점)에 읽기가 넘어가 있지 않다(기계는 가져오는 중을 보지 않는다). 읽기 끊기 · 다른 읽기 · 듣기 · 마이크 확인 ·
 // 쪽 숨김 · 닫기는 기다림과 가져오는 중인 요청을 함께 끊고, 그 읽기는 { kind: "cancelled", fetching: true } 로 끝난다(정한 것 11).
 // 감싸개 하나가 수업 하나다: 만들 때 문서 단위 객체의 수업 상태를 비운다.
+// 누름이 소리 출력을 깨우는 중이면(C255 보완 4) 잠김으로 정하기 전에 tts.start_timeout_ms 까지 깨어나기를 기다린 뒤 길을 다시 정한다.
+// 이 기다림도 위의 기다림과 같이 끊기고 같은 꼴로 끝난다.
 import type { DeviceVerdict } from "@/core/speech/device";
 import type { SpeechSettings } from "@/core/speech/listen";
 import { isKoreanLang, type VoiceUse } from "@/core/teacher/voice";
 import { normalizeTtsText, ttsTextKindOf } from "@/core/tts/key";
 import { ttsFallbackUnit } from "@/core/tts/mode";
 import type { NameGuardPeople } from "@/core/tts/name-guard";
-import { type TtsFallbackWhy, ttsLinePlan } from "@/core/tts/path";
+import {
+  type TtsFallbackWhy,
+  type TtsLinePlan,
+  ttsLinePlan,
+} from "@/core/tts/path";
 import { ttsRateOf } from "@/core/tts/rate";
 import type { TtsClientSettings } from "@/core/tts/settings";
 import type {
@@ -149,6 +155,16 @@ export function ttsGate(
     });
   }
 
+  /** 그 줄의 길(차례: 멈춘 수업 → 글 길이 → 이름 → 깨어 있음 — core/tts/path 그대로). */
+  function planOf(text: string, line: TtsLine): TtsLinePlan {
+    return ttsLinePlan({
+      lesson: doc.lesson(),
+      text: normalizeTtsText(text),
+      nameHit: line.kind === "made" && doc.nameHit(text, line.koHelp),
+      awake: doc.isAwake(),
+    });
+  }
+
   function speak(
     text: string,
     speakOptions?: SpeakOptions,
@@ -159,12 +175,56 @@ export function ttsGate(
     if (line === undefined)
       return speakArmed(text, speakOptions, { path: "plain" });
     const calledAt = now();
-    const plan = ttsLinePlan({
-      lesson: doc.lesson(),
-      text: normalizeTtsText(text),
-      nameHit: line.kind === "made" && doc.nameHit(text, line.koHelp),
-      awake: doc.isAwake(),
+    const plan = planOf(text, line);
+    // 잠김의 까닭이 '누름이 아직 깨우는 중'뿐이면 깨어나기를 기다린 뒤 길을 다시 정한다(C255 보완 4). 잠김은 판정의 마지막 차례라
+    // 멈춘 수업 · 글 길이 · 이름 확인에 걸린 글은 여기 오지 않는다(기다림과 상관없이 곧바로 기기 음성)
+    if (plan.path === "device" && plan.why === "locked" && doc.isWaking())
+      return afterWake(text, speakOptions, line, calledAt);
+    return route(text, speakOptions, line, calledAt, plan);
+  }
+
+  /**
+   * 깨어나기를 tts.start_timeout_ms 까지 기다린 뒤 길을 정한다. 기다리는 동안 합성 요청을 내지 않는다(끝내 깨지 않으면 요청 0 으로 잠김).
+   * 기다린 줄도 뒤의 시작 상한(재생을 부른 뒤 소리 시작까지)은 그대로 받는다: 기다린 시간을 시작 상한에서 빼지 않는다(두 구간은 따로 —
+   * 깨어나기는 소리 출력의 일, 시작 상한은 그 줄의 재생 일이다). 준비 기다림의 상한(읽기를 부른 때 + tts.fetch_timeout_ms)은 지금 규칙
+   * 그대로 읽기를 부른 때부터 잰다.
+   */
+  function afterWake(
+    text: string,
+    speakOptions: SpeakOptions | undefined,
+    line: TtsLine,
+    calledAt: number,
+  ): Promise<SpeakOutcome> {
+    return new Promise<SpeakOutcome>((resolve) => {
+      const controller = new AbortController();
+      const wait = {
+        cancel() {
+          controller.abort();
+          resolve({ kind: "cancelled", fetching: true });
+        },
+      };
+      // 기다리는 읽기는 하나뿐이다: 새 읽기는 이 기다림을 끊으므로 같은 문서의 다른 줄이 먼저 길을 정해 차례가 뒤바뀌지 않는다
+      waiting = wait;
+      void doc
+        .whenAwake(settings.startTimeoutMs, controller.signal)
+        .then(() => {
+          if (waiting !== wait) return;
+          waiting = undefined;
+          resolve(
+            route(text, speakOptions, line, calledAt, planOf(text, line)),
+          );
+        });
     });
+  }
+
+  /** 정한 길로 읽는다(기기 음성 · 받아 둔 소리 · 준비 기다림). */
+  function route(
+    text: string,
+    speakOptions: SpeakOptions | undefined,
+    line: TtsLine,
+    calledAt: number,
+    plan: TtsLinePlan,
+  ): Promise<SpeakOutcome> {
     if (plan.path === "device")
       return speakDevice(text, speakOptions, plan.why, calledAt);
     // 이미 받아 둔 소리는 기다리지 않고 같은 차례에서 읽는다(다시 듣기 누름 안)

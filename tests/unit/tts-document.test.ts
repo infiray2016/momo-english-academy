@@ -425,3 +425,42 @@ describe("고침 1: 보내는 길 한 곳 · 미리 받기 차례열(검토 rev-
     expect(endpoint.bodies).toHaveLength(sent);
   });
 });
+
+describe("누름이 깨우는 중(C255 보완 4)", () => {
+  const WAKE_MS = Math.floor(ttsClient.startTimeoutMs / 4);
+
+  it("AC-28g 누름에서 부른 깨우기가 끝나기 전까지만 '깨우는 중'이고, 깨어남 기다림은 깨어나면 참 · 상한이 지나면 거짓 · 깨우는 중이 아니면 곧바로 지금 값이다", async () => {
+    installDevice({ audio: { initial: "suspended" } });
+    const doc = makeDocument(fakeEndpoint(), { wake: { afterMs: WAKE_MS } });
+    doc.beginLesson(lessonContext());
+    // 수업을 열 때의 깨워 보기(누름 밖일 수 있음)는 '깨우는 중'이 아니다
+    expect(doc.isWaking()).toBe(false);
+    expect(await doc.whenAwake(ttsClient.startTimeoutMs)).toBe(false);
+    doc.wake();
+    expect(doc.isWaking()).toBe(true);
+    const awake = doc.whenAwake(ttsClient.startTimeoutMs);
+    await vi.advanceTimersByTimeAsync(WAKE_MS);
+    expect(await awake).toBe(true);
+    expect(doc.isWaking()).toBe(false);
+    expect(await doc.whenAwake(ttsClient.startTimeoutMs)).toBe(true);
+  });
+
+  it("AC-28g 끝나지 않는 깨우기는 tts.start_timeout_ms 에서 거짓으로 끝나고, 끊으면 곧바로 거짓이다", async () => {
+    installDevice({ audio: { initial: "suspended" } });
+    const doc = makeDocument(fakeEndpoint(), { wake: "pending" });
+    doc.beginLesson(lessonContext());
+    doc.wake();
+    let settled: boolean | undefined;
+    void doc.whenAwake(ttsClient.startTimeoutMs).then((v) => {
+      settled = v;
+    });
+    await vi.advanceTimersByTimeAsync(ttsClient.startTimeoutMs - 1);
+    expect(settled).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(settled).toBe(false);
+    const controller = new AbortController();
+    const cut = doc.whenAwake(ttsClient.startTimeoutMs, controller.signal);
+    controller.abort();
+    expect(await cut).toBe(false);
+  });
+});

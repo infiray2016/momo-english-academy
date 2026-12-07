@@ -130,9 +130,13 @@ export interface TtsDocument {
   disarm(text: string, arm: TtsArm): void;
   /** 음성 접점용: 걸린 길을 꺼낸다. 걸린 것이 없으면 그 글의 준비된 소리를 찾는다(기계가 스스로 부른 줄, spec 설계 4). */
   claim(text: string): TtsClaim | undefined;
-  /** 누름 처리 안에서: 소리 출력을 깨운다. */
+  /** 누름 처리 안에서: 소리 출력을 깨운다(끝날 때까지 '깨우는 중' — C255 보완 4). */
   wake(): void;
   isAwake(): boolean;
+  /** 누름에서 부른 깨우기가 아직 끝나지 않았는가(C255 보완 4). */
+  isWaking(): boolean;
+  /** 깨어나기를 timeoutMs 까지 기다린다(깨어 있으면 곧바로 참, 깨우는 중이 아니면 곧바로 거짓 — web-audio whenAwake). */
+  whenAwake(timeoutMs: number, signal?: AbortSignal): Promise<boolean>;
   readonly output: TtsAudioOutput;
   /** 이름 확인 재료: 아이 인식 글 · 화면에 온 선생님 문장. */
   noteChild(text: string): void;
@@ -350,7 +354,8 @@ export function createTtsDocument(
     for (const [key, state] of [...lines]) {
       if (state.status !== "ready") dropLine(key, state);
     }
-    output.wake();
+    // 누름 밖일 수 있는 깨워 보기라 '깨우는 중'으로 세지 않는다(C255 보완 4: 누름의 깨우기만 기다린다)
+    output.wake("open");
   }
 
   function prefetch(line: TtsLine) {
@@ -495,8 +500,10 @@ export function createTtsDocument(
       if (armed.get(key) === arm) armed.delete(key);
     },
     claim,
-    wake: () => output.wake(),
+    wake: () => output.wake("gesture"),
     isAwake: () => output.isAwake(),
+    isWaking: () => output.waking(),
+    whenAwake: (timeoutMs, signal) => output.whenAwake(timeoutMs, signal),
     output,
     noteChild: (text) => {
       if (lexicon !== undefined)

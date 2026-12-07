@@ -30,7 +30,10 @@ import {
   installFakeAudio,
 } from "@/lib/tts/fake-audio";
 import type { TtsFetched, TtsRequestBody } from "@/lib/tts/request";
-import { createTtsAudioOutput } from "@/lib/tts/web-audio";
+import {
+  type AudioContextLike,
+  createTtsAudioOutput,
+} from "@/lib/tts/web-audio";
 import { testSettingValues } from "../fixtures/settings";
 
 const values = testSettingValues();
@@ -200,14 +203,62 @@ export function fakeEndpoint(
   };
 }
 
+/**
+ * 소리 출력의 깨어나기 흉내(C255 보완 4): 진짜 브라우저처럼 resume 을 부른 뒤 조금 있다가 깨어나거나(afterMs), 끝내 끝나지 않는다(pending —
+ * 누를 수 없는 때의 크로뮴처럼 약속이 남아 있음). 가짜 소리 출력(initial suspended · resume ok)을 감싼다.
+ */
+export type FakeWake =
+  | {
+      afterMs: number;
+      /** 처음 이만큼의 resume 은 끝나지 않는다(누름 없이 부른 깨우기 — 수업을 열 때의 깨워 보기). */
+      ignoreFirst?: number;
+    }
+  | "pending";
+
+function slowWakeContext(wake: FakeWake): AudioContextLike {
+  let calls = 0;
+  const Ctor = (
+    globalThis as unknown as { AudioContext: new () => AudioContextLike }
+  ).AudioContext;
+  const inner = new Ctor();
+  return {
+    get state() {
+      return inner.state;
+    },
+    get currentTime() {
+      return inner.currentTime;
+    },
+    get destination() {
+      return inner.destination;
+    },
+    resume() {
+      if (inner.state === "running") return inner.resume();
+      calls += 1;
+      if (wake === "pending" || calls <= (wake.ignoreFirst ?? 0))
+        return new Promise<void>(() => {});
+      return new Promise<void>((resolve) => {
+        setTimeout(() => {
+          void inner.resume().then(resolve);
+        }, wake.afterMs);
+      });
+    },
+    decodeAudioData: (data) => inner.decodeAudioData(data),
+    createBufferSource: () => inner.createBufferSource(),
+  };
+}
+
 /** 가짜 끝점 · 가짜 화면 틀로 문서 단위 객체를 만든다(소리 출력은 가짜 소리 출력을 쓴다). */
 export function makeDocument(
   endpoint: ReturnType<typeof fakeEndpoint>,
-  options: { frames?: "run" | "never" } = {},
+  options: { frames?: "run" | "never"; wake?: FakeWake } = {},
 ): TtsDocument {
+  const wake = options.wake;
   return createTtsDocument({
     request: endpoint.request,
     output: createTtsAudioOutput({
+      ...(wake === undefined
+        ? {}
+        : { createContext: () => slowWakeContext(wake) }),
       // never: 화면 틀이 끝내 오지 않는 창(멈추거나 늦은 창 · 막힌 주 스레드)
       frame:
         options.frames === "never"
