@@ -1,0 +1,151 @@
+{
+  "note": "13절 C258 확인 셋(AC-29m)의 고정 표본: 2026-12-06 이야기 방식 회화 수업 하나의 구조만 옮겼다(3단계 단원 1). 글 칸 · 이름 · 세션 id 는 넣지 않았다. 아이 행 17(차례 번호 · 입력 방식 · 힌트 종류 · 그 차례 한국어 도움 유무 · 듣기 결과 종류), 한국어 문답 세 행(차례 11)의 듣기 결과 종류, 세션 상태, 끝맺음 까닭.",
+  "lessons": [
+    {
+      "label": "2026-12-06 수업",
+      "input": {
+        "rows": [
+          {
+            "turnNo": 1,
+            "inputMode": "quiet",
+            "nospeech": false,
+            "hintKind": "none",
+            "koHelpBefore": false,
+            "listens": []
+          },
+          {
+            "turnNo": 2,
+            "inputMode": "quiet",
+            "nospeech": false,
+            "hintKind": "none",
+            "koHelpBefore": false,
+            "listens": []
+          },
+          {
+            "turnNo": 3,
+            "inputMode": "speech",
+            "nospeech": false,
+            "hintKind": "meaning_only",
+            "koHelpBefore": false,
+            "listens": ["result"]
+          },
+          {
+            "turnNo": 5,
+            "inputMode": "quiet",
+            "nospeech": false,
+            "hintKind": "none",
+            "koHelpBefore": false,
+            "listens": []
+          },
+          {
+            "turnNo": 6,
+            "inputMode": "quiet",
+            "nospeech": false,
+            "hintKind": "none",
+            "koHelpBefore": false,
+            "listens": []
+          },
+          {
+            "turnNo": 7,
+            "inputMode": "speech",
+            "nospeech": false,
+            "hintKind": "none",
+            "koHelpBefore": false,
+            "listens": ["result"]
+          },
+          {
+            "turnNo": 8,
+            "inputMode": "speech",
+            "nospeech": false,
+            "hintKind": "none",
+            "koHelpBefore": false,
+            "listens": ["result"]
+          },
+          {
+            "turnNo": 9,
+            "inputMode": "quiet",
+            "nospeech": false,
+            "hintKind": "none",
+            "koHelpBefore": false,
+            "listens": []
+          },
+          {
+            "turnNo": 10,
+            "inputMode": "quiet",
+            "nospeech": false,
+            "hintKind": "none",
+            "koHelpBefore": false,
+            "listens": []
+          },
+          {
+            "turnNo": 11,
+            "inputMode": "speech",
+            "nospeech": false,
+            "hintKind": "english",
+            "koHelpBefore": true,
+            "listens": ["result"]
+          },
+          {
+            "turnNo": 12,
+            "inputMode": "quiet",
+            "nospeech": false,
+            "hintKind": "none",
+            "koHelpBefore": false,
+            "listens": []
+          },
+          {
+            "turnNo": 13,
+            "inputMode": "quiet",
+            "nospeech": false,
+            "hintKind": "none",
+            "koHelpBefore": false,
+            "listens": []
+          },
+          {
+            "turnNo": 15,
+            "inputMode": "speech",
+            "nospeech": false,
+            "hintKind": "none",
+            "koHelpBefore": false,
+            "listens": ["result"]
+          },
+          {
+            "turnNo": 16,
+            "inputMode": "speech",
+            "nospeech": false,
+            "hintKind": "none",
+            "koHelpBefore": false,
+            "listens": ["result"]
+          },
+          {
+            "turnNo": 17,
+            "inputMode": "speech",
+            "nospeech": false,
+            "hintKind": "none",
+            "koHelpBefore": false,
+            "listens": ["result"]
+          },
+          {
+            "turnNo": 18,
+            "inputMode": "quiet",
+            "nospeech": false,
+            "hintKind": "none",
+            "koHelpBefore": false,
+            "listens": []
+          },
+          {
+            "turnNo": 19,
+            "inputMode": "quiet",
+            "nospeech": false,
+            "hintKind": "none",
+            "koHelpBefore": false,
+            "listens": []
+          }
+        ],
+        "koListens": ["deaf", "deaf", "result", "result", "result"],
+        "status": "completed",
+        "closingReason": "suggestion"
+      }
+    }
+  ]
+}

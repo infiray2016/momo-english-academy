@@ -1,0 +1,153 @@
+{
+  "note": "13절 C258 확인 셋(AC-29m)의 지어낸 표본: 모름 단추 · 눌렀으나 듣지 못함 행이 이어진 말 사이와 침묵 묶음 뒤에 오는 꼴, 한국어 문답 행의 듣기 실패, 진행으로 남은 수업과 말 없이 중단된 수업. 실제 수업이 아니다.",
+  "lessons": [
+    {
+      "label": "모름 · 듣지 못함이 낀 수업(진행으로 남음)",
+      "input": {
+        "rows": [
+          {
+            "turnNo": 1,
+            "inputMode": "speech",
+            "nospeech": false,
+            "hintKind": null,
+            "koHelpBefore": false,
+            "listens": ["result"]
+          },
+          {
+            "turnNo": 2,
+            "inputMode": "dont_know",
+            "nospeech": false,
+            "hintKind": null,
+            "koHelpBefore": false,
+            "listens": []
+          },
+          {
+            "turnNo": 3,
+            "inputMode": "speech",
+            "nospeech": false,
+            "hintKind": "none",
+            "koHelpBefore": false,
+            "listens": ["result"]
+          },
+          {
+            "turnNo": 4,
+            "inputMode": "dont_know",
+            "nospeech": true,
+            "hintKind": null,
+            "koHelpBefore": false,
+            "listens": ["no-result"]
+          },
+          {
+            "turnNo": 5,
+            "inputMode": "speech",
+            "nospeech": false,
+            "hintKind": "english",
+            "koHelpBefore": false,
+            "listens": ["result"]
+          },
+          {
+            "turnNo": 6,
+            "inputMode": "quiet",
+            "nospeech": false,
+            "hintKind": null,
+            "koHelpBefore": false,
+            "listens": []
+          },
+          {
+            "turnNo": 7,
+            "inputMode": "speech",
+            "nospeech": false,
+            "hintKind": "none",
+            "koHelpBefore": true,
+            "listens": ["stalled", "result"]
+          },
+          {
+            "turnNo": 8,
+            "inputMode": "quiet",
+            "nospeech": false,
+            "hintKind": null,
+            "koHelpBefore": false,
+            "listens": []
+          },
+          {
+            "turnNo": 9,
+            "inputMode": "quiet",
+            "nospeech": false,
+            "hintKind": null,
+            "koHelpBefore": false,
+            "listens": []
+          },
+          {
+            "turnNo": 10,
+            "inputMode": "dont_know",
+            "nospeech": false,
+            "hintKind": null,
+            "koHelpBefore": false,
+            "listens": []
+          },
+          {
+            "turnNo": 11,
+            "inputMode": "quiet",
+            "nospeech": false,
+            "hintKind": null,
+            "koHelpBefore": false,
+            "listens": []
+          },
+          {
+            "turnNo": 12,
+            "inputMode": "dont_know",
+            "nospeech": true,
+            "hintKind": null,
+            "koHelpBefore": false,
+            "listens": ["deaf"]
+          },
+          {
+            "turnNo": 13,
+            "inputMode": "speech",
+            "nospeech": false,
+            "hintKind": "none",
+            "koHelpBefore": false,
+            "listens": ["result"]
+          }
+        ],
+        "koListens": ["result", "error:network", "result"],
+        "status": "in_progress",
+        "closingReason": null
+      }
+    },
+    {
+      "label": "말 없이 중단된 수업",
+      "input": {
+        "rows": [
+          {
+            "turnNo": 1,
+            "inputMode": "quiet",
+            "nospeech": false,
+            "hintKind": null,
+            "koHelpBefore": false,
+            "listens": []
+          },
+          {
+            "turnNo": 2,
+            "inputMode": "quiet",
+            "nospeech": false,
+            "hintKind": null,
+            "koHelpBefore": false,
+            "listens": []
+          },
+          {
+            "turnNo": 3,
+            "inputMode": "quiet",
+            "nospeech": false,
+            "hintKind": null,
+            "koHelpBefore": false,
+            "listens": []
+          }
+        ],
+        "koListens": ["deaf"],
+        "status": "aborted",
+        "closingReason": null
+      }
+    }
+  ]
+}
