@@ -342,7 +342,7 @@ export type ChatTurnPlan = {
   prepNext: boolean;
   /** 이번 입력이 앱이 아는 막힘(막힌 뒤 고르기 물음 빼기 · 설명 기다림). */
   appStuck: boolean;
-  /** 응답의 wrap_up 참을 거짓으로 다룰 자리(수업 첫 말 · 인사 토막 · 돌아옴). */
+  /** 응답의 wrap_up 참을 거짓으로 다룰 자리(수업 첫 말 · 인사 토막 · 돌아옴 · 조용함 입구). */
   wrapUpHeldAt: ReturnType<typeof chatWrapUpHeldAtOf>;
   /** 대화 첫 선생님 행(first_question)으로 적는가 — 돌아옴 차례(위치 되짚기의 대화 첫 질문 차례를 닫는다). */
   firstQuestion: boolean;

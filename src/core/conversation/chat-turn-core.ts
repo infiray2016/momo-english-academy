@@ -267,7 +267,7 @@ export function chatKoHelpOf(
 export type ChatTurnEnd = "closing" | "suggestion" | "last_turn" | null;
 
 /**
- * 차례 끝 갈래. wrapUp 은 응답 처리(묶음 P2)를 지난 값이다 — 인사 토막 · 수업 첫 말 · 돌아옴 차례의 wrap_up 참을 거짓으로 다루는 일은 P2 가 한다.
+ * 차례 끝 갈래. wrapUp 은 응답 처리(묶음 P2)를 지난 값이다 — 인사 토막 · 수업 첫 말 · 돌아옴 · 조용함 입구 차례의 wrap_up 참을 거짓으로 다루는 일은 P2 가 한다.
  */
 export function chatTurnEndOf({
   closing,
