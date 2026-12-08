@@ -6,6 +6,7 @@ import {
   closedWrapStageOf,
   leaveDiscard,
   lessonCloseActionOf,
+  restCloseClosesLayerOf,
   wrapClosesLayerOf,
   wrapFarewellOf,
 } from "@/components/conversation/talk-frame";
@@ -163,5 +164,32 @@ describe("정리가 읽을 끝인사 고르기(wrapFarewellOf)", () => {
     );
     expect(await wrapFarewellOf(read, CARD)).toEqual({ closing, bye: closing });
     expect(read).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("쉬는 중 닫는 줄을 받은 그 자리에서 층을 닫는가(restCloseClosesLayerOf — 고침 1 · 검토 M1)", () => {
+  it("AC-29l 표지가 있는 쉬는 중 닫는 줄은 마무리 자료를 읽으러 가기 전에 층을 닫는다(13절 C258 보완 2 (4) '닫는 줄을 받은 때')", () => {
+    expect(restCloseClosesLayerOf(chatRestClose)).toBe(true);
+    const { calls, layer } = fakeLayer();
+    if (restCloseClosesLayerOf(chatRestClose))
+      leaveDiscard(layer, { close: true });
+    expect(calls).toEqual(["serverWait:false", "leave", "dispose"]);
+  });
+
+  it("AC-N36 표지가 없는 닫는 줄(기존 방식의 정리 줄 · 안전 닫기)은 그 자리에서 닫지 않는다(지금 길 그대로)", () => {
+    expect(
+      restCloseClosesLayerOf({
+        t: "close",
+        reason: "resting",
+        lines: [{ en: "You talked about cats today." }],
+        farewell: CARD,
+      }),
+    ).toBe(false);
+    expect(
+      restCloseClosesLayerOf({ t: "close", reason: "safety", farewell: CARD }),
+    ).toBe(false);
+    expect(restCloseClosesLayerOf({ ...chatRestClose, reason: "safety" })).toBe(
+      false,
+    );
   });
 });

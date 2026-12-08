@@ -142,6 +142,8 @@ type ChatConfig = {
   resumeKoHelps: TalkLessonView["koHelps"];
   /** 이 글의 읽기를 시작 전에 실패시킨다(times 번, error 는 onerror 의 코드 — interrupted · canceled 는 끊김, 그 밖은 들려주지 못함). */
   speakFails: { text: string; error: string; times: number }[];
+  /** 마무리 자료 읽기(readTalkLessonWrap)의 늦춤(ms — 쉬는 중 닫는 줄을 받은 뒤 그 응답까지의 틈을 넓혀 층을 닫는 때를 본다, 묶음 C 고침 1). */
+  wrapReadDelayMs: number;
 };
 
 const params = new URLSearchParams(location.search);
@@ -188,6 +190,7 @@ const cfg: ChatConfig = {
   unitWords: [],
   resumeKoHelps: [],
   speakFails: [],
+  wrapReadDelayMs: 0,
   ...given,
 };
 const chatMode = cfg.mode === "chat";
@@ -304,6 +307,8 @@ const chat = {
   pageErrors: [] as string[],
   /** 한국어 질문 요청(본문). */
   koCalls: [] as Rec[],
+  /** 닫는 줄(t close)을 흘려 보낸 때(없으면 null — 묶음 C 고침 1). */
+  closeLineAt: null as number | null,
   async action(name: string, input: unknown): Promise<unknown> {
     chat.actions.push({ at: clock(), name, input });
     if (name === "revealTalkLessonHint") {
@@ -361,10 +366,12 @@ const chat = {
         ? { ok: true, wrap: wrapOf(cfg.wrap) }
         : { ok: false, reason: "needs_confirm" };
     }
-    if (name === "readTalkLessonWrap")
+    if (name === "readTalkLessonWrap") {
+      if (cfg.wrapReadDelayMs > 0) await wait(cfg.wrapReadDelayMs);
       return cfg.wrap
         ? { ok: true, wrap: wrapOf(cfg.wrap) }
         : { ok: false, reason: "unavailable" };
+    }
     if (name === "leaveTalkLesson") return { ok: true, closed: false };
     if (name === "talkClosingStatus") return { ok: true, closing: "none" };
     if (name === "reportSessionMic" || name === "recheckAiRest")
@@ -399,7 +406,9 @@ function streamOf(
         else controller.close();
         return;
       }
-      controller.enqueue(encoder.encode(`${JSON.stringify(lines[i])}\n`));
+      const line = lines[i] as { t?: string };
+      if (line.t === "close") chat.closeLineAt = clock();
+      controller.enqueue(encoder.encode(`${JSON.stringify(line)}\n`));
       i += 1;
     },
   });

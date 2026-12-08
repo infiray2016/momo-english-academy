@@ -789,6 +789,17 @@ export function wrapClosesLayerOf(wrap: WrapView): boolean {
   return wrap.farewellOnly === true;
 }
 
+/**
+ * 쉬는 중 닫는 줄을 받은 그 자리에서 버리는 듣기 층을 닫는가(순수 함수, 13절 C258 보완 2 (4) '쉬는 중 닫는 줄을 받은 때' · 묶음 C 고침 1 · 검토 M1):
+ * 표지 farewellOnly 가 있고 정리(끝인사부터)로 가는 줄이면 참 — 마무리 자료를 읽으러 가기 전에 닫아 그 응답을 기다리는 사이 버림이 다시 열리지
+ * 않게 한다. 표지가 없는 줄(기존 방식의 정리 줄 · 안전 닫기)은 거짓으로 지금 길 그대로다.
+ */
+export function restCloseClosesLayerOf(
+  line: Extract<TalkLessonLine, { t: "close" }>,
+): boolean {
+  return line.farewellOnly === true && lessonCloseActionOf(line) === "wrap";
+}
+
 /** 닫힌 채 열 때의 단계(순수 함수, plan 어긋남 9): 표지 farewellOnly 가 있으면 끝인사부터(정리 단계), 없으면 지금처럼 마무리 첫 장. */
 export function closedWrapStageOf(wrap: WrapView): "wrap" | "closing" {
   return wrap.farewellOnly === true ? "wrap" : "closing";
@@ -2789,14 +2800,14 @@ function TalkLessonFrameBody({
         retryAction.current = null;
         setWaitingSince(null);
         if (lessonCloseActionOf(line) === "wrap") {
+          // 표지가 있는 닫는 줄은 서버가 닫은 뒤라 받은 그 자리에서 층을 닫는다 — 마무리 자료를 읽으러 가기 전(13절 C258 보완 2 (4) · 고침 1)
+          if (restCloseClosesLayerOf(line))
+            leaveDiscard(discardRef.current, { close: true });
           // 참여 완료 뒤 1-가 하루 안전 상한: 정리 → 마무리(8절). 마무리 자료를 못 읽으면 끝인사와 '수업 목록'
           void readTalkLessonWrap({ sessionId: view.sessionId })
             .catch(() => undefined)
             .then((out) => {
               if (out?.ok) {
-                // 표지가 있으면 서버가 닫은 뒤라 끝인사 앞에 층을 닫는다(13절 C258 보완 2 (4))
-                if (wrapClosesLayerOf(out.wrap))
-                  leaveDiscard(discardRef.current, { close: true });
                 showWrap(out.wrap);
                 setStage("wrap");
                 return;

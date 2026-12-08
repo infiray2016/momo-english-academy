@@ -3,7 +3,9 @@
 // 가는지, 버리는 듣기를 켠 기기(speech.discard_mode all — 시험용)에서 층을 끝인사 앞에 닫아 그 뒤로 인식 start 가 하나도 없고 끝인사를 열린
 // 인식이 모두 멈춘 뒤에(음성 접점으로 바로) 읽는지 본다. 갈래 넷:
 //   A 그만하기가 곧바로 받아들여짐 · B 확인 쪽지에서 '더 이야기할래요'(층을 닫지 않고 대화가 이어지며 다음 선생님 말이 다시 버림 안에서 읽힘) 뒤
-//   '그만할래요' · C 참여 완료 뒤 쉬는 중 닫는 줄(close resting · 표지) · D 기존 방식(표지 없음 — 되짚을 말이 지금처럼 보임, AC-N36).
+//   '그만할래요' · C 참여 완료 뒤 쉬는 중 닫는 줄(close resting · 표지 — 마무리 자료 응답을 늦춰 층이 닫는 줄을 받은 그 자리에서 닫히는지,
+//   고침 1 · 검토 M1) · D 기존 방식(표지 없음 — 되짚을 말이 지금처럼 보임, AC-N36) · E 오늘 만난 단어가 하나도 없는 마무리 자료(첫 장에 그 칸 ·
+//   듣기 단추가 없음, AC-29g · 검토 M4).
 // 사진: 환경 변수 CHAT_FAREWELL_SHOTS(폴더), 주지 않으면 운영체제 임시 폴더의 chat-farewell-shots(저장소 밖).
 import { mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -21,6 +23,10 @@ export const page = "talk-chat";
 
 /** 쪽의 카드 끝인사(entry.tsx wrapOf — 이름 자리를 채운 글). */
 const FAREWELL = "Bye, Momo!";
+/** 첫 장의 오늘 만난 단어 칸 머리 글(closing-cards CLOSING_TEXT.metWords — 칸이 없으면 보이지 않아야 한다). */
+const MET_WORDS_HEAD = "오늘 만난 단어";
+/** 마무리 자료 읽기 응답의 늦춤(ms, 시험 값 — 그 사이 버림 층이 다시 열 수 있는 틈, 고침 1). */
+const WRAP_READ_DELAY_MS = 2000;
 
 const HEARD = {
   events: [
@@ -279,11 +285,13 @@ export async function run({ browserType, browserName, url, check }) {
         ...base,
         replies: [{ kind: "close-rest" }],
         wrap: { words: ["duck"], farewellOnly: true },
+        wrapReadDelayMs: WRAP_READ_DELAY_MS,
       },
     });
     const opened = await untilChild(p);
     await talkOnce(p);
     const seen = await watchWrap(p, { dir, name: `${browserName}-C-rest` });
+    const closeAt = await p.evaluate(() => window.__chat.closeLineAt);
     const r = await recordOf(p);
     const calls = await callsOf(p);
     const starts = calls.filter((c) => c.method === "start").map((c) => c.at);
@@ -305,6 +313,36 @@ export async function run({ browserType, browserName, url, check }) {
         r.pageErrors.length === 0,
       `열림 ${opened} · 자료 읽음 ${readAt !== null} · 그 뒤 start ${readAt === null ? "-" : starts.filter((t) => t >= readAt).length} · 끝인사 읽기 앞 멈춤 ${closedBefore(calls, bye).join(" / ") || "읽기 없음"} · 쪽 오류 ${r.pageErrors.length}`,
     );
+    // 고침 1(검토 M1 · 13절 C258 보완 2 (4) '쉬는 중 닫는 줄을 받은 때'): 닫는 줄을 받은 뒤로 버림 start 가 없고, 그때 열려 있던 인식은 마무리
+    // 자료를 읽으러 가는 때(readAt) 앞에 멈춘다 — 응답(readAt + 늦춤)을 기다린 뒤에 닫으면 그 사이 버림이 열린다
+    const openAtClose =
+      closeAt === null
+        ? []
+        : calls.filter(
+            (c) =>
+              c.method === "start" &&
+              c.at <= closeAt &&
+              !calls.some(
+                (d) => d.id === c.id && d.method !== "start" && d.at < closeAt,
+              ),
+          );
+    const stoppedByRead = openAtClose.map((c) =>
+      calls.some(
+        (d) =>
+          d.id === c.id &&
+          d.method !== "start" &&
+          readAt !== null &&
+          d.at <= readAt,
+      ),
+    );
+    check(
+      "C 닫는 줄을 받은 뒤 버림 시작 0 · 그때 열린 인식은 마무리 자료를 읽으러 가기 전에 멈춤",
+      closeAt !== null &&
+        readAt !== null &&
+        starts.filter((t) => t > closeAt).length === 0 &&
+        stoppedByRead.every(Boolean),
+      `닫는 줄 ${closeAt} · 자료 읽기 ${readAt} · 닫는 줄 뒤 start ${closeAt === null ? "-" : starts.filter((t) => t > closeAt).length} · 그때 열린 인식 ${openAtClose.length}(읽기 앞 멈춤 ${stoppedByRead.join(" / ") || "-"})`,
+    );
     wrapChecks(check, "C", seen);
     await p.context().close();
   }
@@ -325,6 +363,40 @@ export async function run({ browserType, browserName, url, check }) {
       opened && all > 0 && r.pageErrors.length === 0,
       `열림 ${opened} · 되짚을 말 장 ${all} · 쪽 오류 ${r.pageErrors.length}`,
     );
+    await p.context().close();
+  }
+
+  // E 오늘 만난 단어가 하나도 없는 마무리 자료(AC-29g · 검토 M4): 첫 장에 그 칸(머리 글 · 낱말) · 듣기 단추가 없다
+  {
+    const p = await openChat(browser, url, {
+      config: {
+        ...base,
+        replies: [{ kind: "turn", chat: { hint: true } }],
+        wrap: { words: [], farewellOnly: true },
+      },
+    });
+    const opened = await untilChild(p);
+    await talkOnce(p);
+    await untilChild(p, 20_000);
+    await p.getByRole("button", { name: "그만하기" }).click();
+    const seen = await watchWrap(p, { dir, name: `${browserName}-E-no-words` });
+    const first = p.locator('[data-closing-card="1"]');
+    const words = await first.locator("[data-closing-word]").count();
+    const listen = await first.locator("[data-word-listen]").count();
+    const head = (await first.count()) > 0 ? await first.innerText() : "";
+    const r = await recordOf(p);
+    check(
+      "E 오늘 만난 단어가 없으면 첫 장에 그 칸 · 듣기 단추가 없음",
+      opened &&
+        seen.first &&
+        words === 0 &&
+        listen === 0 &&
+        !head.includes(MET_WORDS_HEAD) &&
+        head.includes(FAREWELL) &&
+        r.pageErrors.length === 0,
+      `열림 ${opened} · 첫 장 ${seen.first} · 낱말 ${words} · 듣기 단추 ${listen} · 머리 글 ${head.includes(MET_WORDS_HEAD)} · 끝인사 글 ${head.includes(FAREWELL)} · 쪽 오류 ${r.pageErrors.length}`,
+    );
+    wrapChecks(check, "E", seen);
     await p.context().close();
   }
   await browser.close();
