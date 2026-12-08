@@ -7,6 +7,7 @@
 // 화면 · 문구 판정(2026-11-07, 묶음 3 fix 2): 단추 너비 그대로(I-1) · 장면 3 · 4 의 세로 · 가로 화면 안(I-2) · 따라 말하기 회복 중 흐린 누름(I-3) ·
 // iPhone 부모 줄(I-4) 단언과 판정 4절의 사진 없는 장면(회복 뒤 진짜 · 확인 칸 · 회복 중 누름 · iPhone · 정리) 사진을 더했다.
 // 재판정(묶음 3 fix 3): 가로 화면의 말하기 단추 x 가 누르기 전 · 기다림 · '말해 보세요' · 회복 '잠깐만요, …' 때 같다(N-1).
+// 회화 수업 다듬기 묶음 C(13절 C258 보완 2 (4) · AC-29l): 이야기 방식 수업의 그만하기가 받아들여지면 층을 끝인사 앞에 닫는다 — 맨 아래 묶음.
 import { readFileSync } from "node:fs";
 import type { BrowserContext, Locator, Page } from "@playwright/test";
 import { AVATARS, TOPIC_BUNDLES } from "../../src/core/profile/start";
@@ -16,6 +17,7 @@ import type { TalkCard } from "../../src/core/seed/schema/talk";
 import { bandOf } from "../../src/core/seed/structure";
 import { DISCARD_MODE_KEY } from "../../src/core/speech/discard-settings";
 import type { RecognitionRun } from "../../src/core/speech/script";
+import { type FakeRule, messageBody } from "../fixtures/ai/fake-anthropic";
 import { TEST_SETTINGS } from "../fixtures/settings";
 import { CHILD_VIEWPORTS } from "./child-size";
 import { closeE2eDb, resetHousehold, withHouseholdSetting } from "./db";
@@ -66,6 +68,7 @@ import {
   saidRun,
   skipStartPrep,
   speechRecord,
+  TALK_MODEL_LOW,
   talkHousehold,
   talkLessonCard,
   talkLessonReply,
@@ -1646,5 +1649,136 @@ test.describe("iPad 버리는 듣기 — 첫 실행 부모 줄(데스크톱)", (
     await firstRunToMic(page);
     await expect(page.locator("[data-ipad-guide]")).toHaveCount(0);
     await expect(page.locator("[data-mic-discard]")).toHaveCount(0);
+  });
+});
+
+// ── 회화 수업 다듬기 묶음 C(13절 C258 보완 2 (4) — AC-29l) ──
+
+const LEAD_MODE_KEY = "talk.lead_mode";
+/** 이야기 방식 대화 호출을 가르는 글(talk-chat.spec CHAT_MARK 와 같은 글 — 안내문 마지막 문단). */
+const CHAT_MARK = "Output JSON only, with the fields in this order.";
+/** 확인 쪽지의 계속 단추(화면 TALK_TEXT.stopNo). */
+const STOP_NO = "더 이야기할래요";
+const CHAT_SAY = {
+  opening: "Hi Momo! I went to the lake today.",
+  greetingEnd: "Good job! What do you see?",
+  talk: "Wow, that is cool! Tell me more.",
+} as const;
+
+/** 이야기 방식 대화 호출 응답(네 칸 — wrap_up 거짓, 흘려 받기). */
+function chatSayReply(say: string): FakeRule {
+  return {
+    when: { bodyIncludes: CHAT_MARK },
+    reply: {
+      kind: "stream",
+      body: messageBody({
+        model: TALK_MODEL_LOW,
+        json: { listen_sentence: "", say, say_ko: "", wrap_up: false },
+      }),
+      chunks: 4,
+    },
+    times: 1,
+  };
+}
+
+/** 이야기 방식 수업을 연다(처음 열 때 설정 chat — 견본은 talk-chat.spec 과 같은 3단계 단원 1 배정 수업, 짧은 준비 건너뜀). */
+async function openChatTalk(
+  context: BrowserContext,
+  s: DiscardScript,
+): Promise<Opened> {
+  const profileId = await talkHousehold(LEVEL);
+  await skipStartPrep(profileId, LEVEL);
+  const lesson = talkLessonCard(LEVEL);
+  const row = await insertTalkLesson({ level: LEVEL, lesson });
+  const sessionId = await openTalkSession(profileId, row);
+  const page = await speechPage(context, s.script);
+  current = { page, s };
+  await page.addInitScript(installDiscardWatch);
+  const sent = captureSent(page);
+  await pushFakeAi([
+    chatSayReply(CHAT_SAY.opening),
+    chatSayReply(CHAT_SAY.greetingEnd),
+    chatSayReply(CHAT_SAY.talk),
+  ]);
+  await withHouseholdSetting(LEAD_MODE_KEY, "chat", async () => {
+    await page.goto(`/session/${sessionId}`);
+    await expect(page.locator("[data-talk-start]")).toBeVisible();
+  });
+  await page.getByRole("button", { name: T.start }).click();
+  await expect(page.locator("[data-mic-notice]")).toBeVisible();
+  await page.getByRole("button", { name: T.micOk }).click();
+  return { page, profileId, sessionId, lesson, card: lesson.card, sent, s };
+}
+
+test.describe("iPad 버리는 듣기 — 이야기 방식 그만하기(회화 수업 다듬기 · AC-29l)", () => {
+  test("AC-29l 확인 쪽지에서 계속을 고르면 층이 그대로라 다음 아이 차례의 버림 갈래가 수업 도중과 같고, 받아들여진 그만하기 뒤에는 버림 start 가 없으며 끝인사는 열린 버림이 모두 멈춘 뒤 음성 접점으로 바로 읽힌다", async ({
+    context,
+  }) => {
+    test.setTimeout(LONG);
+    const s = discardScript(
+      realsThenDead([saidRun("I'm good."), saidRun("I see a duck.")]),
+    );
+    const o = await openChatTalk(context, s);
+    await expect(bubble(o.page)).toContainText("I went to the lake today.", {
+      timeout: STREAM_END_MS,
+    });
+    await untilChildTurn(o.page);
+    // 인사 한 차례 → 대화 토막(인사 끝 반응 뒤 토막 넘김, AI 없음)
+    await sayTurn(o);
+    await expect(bubble(o.page)).toContainText("What do you see?", {
+      timeout: STREAM_END_MS,
+    });
+    await untilChildTurn(o.page);
+    // 대화에서 말한 차례가 없다 → 확인 쪽지 → 계속(층을 닫지 않는다)
+    await o.page.locator("[data-talk-stop]").click();
+    const keep = o.page.getByRole("button", { name: STOP_NO });
+    await expect(keep).toBeVisible();
+    await keep.click();
+    await expect(keep).toBeHidden();
+    await sayTurn(o);
+    await expect(bubble(o.page)).toContainText("Tell me more.", {
+      timeout: STREAM_END_MS,
+    });
+    await untilChildTurn(o.page);
+    // 대화 도중: 누름마다 진짜 하나 · 그 뒤 죽은 버림 하나(AC-N25 의 켬과 같은 차례), 계속 뒤 아이 행의 버림 갈래는 수업 도중의 갈래(discard)
+    const uses = await recognizersOf(o.page, s);
+    expect(uses.map((u) => u.role)).toEqual([
+      "real",
+      "discard",
+      "real",
+      "discard",
+    ]);
+    expect(uses[1]?.close).toBe("stop");
+    const talkRow = (await childRowsOf(o.sessionId)).at(-1);
+    if (!talkRow) throw new Error("대화 아이 행이 없다");
+    expect(talkRow.text).toBe("I see a duck.");
+    expect(listensOf(talkRow).at(-1)?.dc?.g).toBe("discard");
+    await expectDiscardRules(o);
+    // 그만하기(받아들여짐) → 끝인사 → 마무리 첫 장: 그 뒤 버림 start 0
+    const startsBefore = await startsOf(o.page);
+    await o.page.locator("[data-talk-stop]").click();
+    await expect(o.page.locator("[data-wrap-farewell]")).toBeVisible({
+      timeout: STREAM_END_MS,
+    });
+    await expect(o.page.locator('[data-closing-card="1"]')).toBeVisible({
+      timeout: STREAM_END_MS,
+    });
+    await o.page.waitForTimeout(NO_NEW_MS);
+    expect(await startsOf(o.page)).toBe(startsBefore);
+    // 끝인사 읽기 앞에 열린 버림은 모두 멈췄다(닫힌 층은 읽기를 음성 접점에 그대로 넘긴다)
+    const record = await speechRecord(o.page);
+    const farewellFirst = o.card.farewell.en.split(" ")[0] ?? "";
+    const byeAt = record.spokenAt.filter(
+      (_, i) => record.spoken[i]?.includes(farewellFirst) ?? false,
+    );
+    expect(byeAt.length).toBeGreaterThanOrEqual(1);
+    const after = await recognizersOf(o.page, s);
+    for (const at of byeAt)
+      for (const u of after.filter((r) => r.startAt <= at))
+        expect(
+          u.closeAt !== undefined && u.closeAt <= at,
+          `인식 ${u.id}(${u.role})가 끝인사 앞에 멈춤`,
+        ).toBe(true);
+    await expectDiscardRules(o);
   });
 });

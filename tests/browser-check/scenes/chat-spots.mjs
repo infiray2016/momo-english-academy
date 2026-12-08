@@ -3,6 +3,8 @@
 // '쪽이 열림 · 그 자리의 선생님 글(또는 닫는 줄)이 화면에 보임 · {NAME} 이 화면에 남지 않음 · 쪽 오류 없음'이고, 기다림 자리는 조용함 요청이 없음,
 // 힌트 자리는 힌트 응답 글이 보임, 설명 자리는 설명 글이 보임, 정리 자리는 정리가 열림, 들리지 않음 자리는 말소리 없음 듣기 뒤 턴 요청 한 번과
 // 회색 '못 들었어요' 말풍선을 더 본다. 채점이 아니라 사람이 사진을 보는 자리다.
+// 정리 자리의 되짚을 말이 빈 목록이면(이야기 방식 — 회화 수업 다듬기 묶음 B3 · C, 13절 C258) 그 자리의 선생님 글은 '그만하기'를 누르기 전에 보고,
+// 누른 뒤에는 '되짚을 말 · 따라 말하기 없음 · 끝인사가 보임 · 그 뒤 마무리 첫 장'을 본다(끝인사 장의 사진 -farewell 을 더 남긴다).
 // 닿지 못한 자리(화면 자료 reached 거짓 — 실호출 응답이 그 자리의 조건을 세우지 않음)는 통과 · 실패로 세지 않고 '닿지 못함' 줄로 따로 센다
 // (검토 rev-g-spots I-1). 차례가 있으면 화면을 띄워 사진(-unreached)을 남기고, 차례가 없으면(trigger missing) 화면 없이 까닭만 적는다. 끝에
 // '자리 N · 통과 · 실패 · 닿지 못함' 한 줄을 찍는다.
@@ -182,10 +184,51 @@ export async function run({ browserType, browserName, url, check, log }) {
     } else if (spot.trigger === "none") await advance(p, 30_000);
     if (spot.trigger !== "hint") await settle(p);
     if (spot.explain) await advance(p, 3000);
+    /** 끝인사만 정리(되짚을 말 빈 목록)의 관찰 — 그만하기 앞 글 · 되짚을 말 장 · 정리 말하기 단추 · 끝인사 장 · 그 뒤 첫 장. */
+    const farewellOnly = Array.isArray(spot.wrap) && spot.wrap.length === 0;
+    const bye = {
+      beforeText: "",
+      all: false,
+      follow: false,
+      farewell: false,
+      first: false,
+      firstAfter: false,
+    };
     if (spot.wrap) {
+      if (farewellOnly) bye.beforeText = await p.locator("body").innerText();
       const stop = p.getByRole("button", { name: "그만하기" });
       if ((await stop.count()) > 0) await stop.first().click();
-      await advance(p, 6000);
+      if (!farewellOnly) await advance(p, 6000);
+      else
+        for (let t = 0; t <= 20_000; t += 200) {
+          const s = await p.evaluate(() => ({
+            all: document.querySelectorAll("[data-wrap-all]").length,
+            farewell: document.querySelectorAll("[data-wrap-farewell]").length,
+            first: document.querySelectorAll('[data-closing-card="1"]').length,
+          }));
+          const follow = await p
+            .locator("[data-talk-wrap]")
+            .getByRole("button", { name: "말하기", exact: true })
+            .count();
+          if (s.all > 0) bye.all = true;
+          if (follow > 0) bye.follow = true;
+          if (s.farewell > 0 && !bye.farewell) {
+            bye.farewell = true;
+            await advance(p, 1200);
+            await p.screenshot({
+              path: join(
+                dir,
+                `${browserName}-${String(i + 1).padStart(2, "0")}-${spot.id}-farewell.png`,
+              ),
+            });
+          }
+          if (s.first > 0) {
+            bye.first = true;
+            bye.firstAfter = bye.farewell;
+            break;
+          }
+          await advance(p, 200);
+        }
     }
     const reached = spot.reached !== false;
     const shot = join(
@@ -195,14 +238,21 @@ export async function run({ browserType, browserName, url, check, log }) {
     await p.screenshot({ path: shot });
     const text = await p.locator("body").innerText();
     const r = await recordOf(p);
-    const seen = spot.expect.map(fill).filter((e) => !text.includes(e));
+    // 끝인사만 정리는 그 자리의 선생님 글을 그만하기 앞에서 본다(누른 뒤에는 마무리 첫 장이라)
+    const seen = spot.expect
+      .map(fill)
+      .filter((e) => !(farewellOnly ? bye.beforeText : text).includes(e));
     if (spot.trigger === "none")
       extra.push(["조용함 요청 없음", r.quiet === 0]);
     if (spot.trigger === "quiet")
       extra.push(["조용함 요청 수", r.quiet === spot.replies.length]);
     if (spot.explain?.ok)
       extra.push(["설명 글 보임", text.includes(spot.explain.text)]);
-    if (spot.wrap)
+    if (spot.wrap && farewellOnly) {
+      extra.push(["되짚을 말 · 따라 말하기 없음", !bye.all && !bye.follow]);
+      extra.push(["끝인사가 보임", bye.farewell]);
+      extra.push(["그 뒤 첫 장", bye.first && bye.firstAfter]);
+    } else if (spot.wrap)
       extra.push([
         "정리 열림",
         (await p.locator("[data-wrap-log]").count()) > 0,

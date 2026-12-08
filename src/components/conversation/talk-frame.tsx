@@ -282,14 +282,17 @@ type Blocked = keyof typeof TALK_TEXT.blocked;
 /**
  * 정리가 읽을 끝인사 고르기(순수 · 비동기 — 검토 B N-2): 끝맺음 상태를 한 번 묻고, 와 있으면 그 끝인사(closing), 아니거나 묻기가 실패하면
  * 카드 끝인사를 정리가 읽는다. bye 는 정리가 실제로 읽는 끝인사 — 실패해도 첫 장에 남긴다('읽은 것은 남김', C167 (1)).
+ * 마무리 자료에 표지 farewellOnly 가 있으면(이야기 방식 · 13절 C258 FR-4) 묻지 않고 카드 끝인사다 — 끝인사가 AI 응답을 기다리지 않는다(AC-N37).
  */
 export async function wrapFarewellOf(
   read: () => Promise<ClosingStatus>,
   card: { en: string; ko?: string },
+  { farewellOnly = false }: { farewellOnly?: boolean } = {},
 ): Promise<{
   closing: { en: string; ko?: string } | undefined;
   bye: { en: string; ko?: string };
 }> {
+  if (farewellOnly) return { closing: undefined, bye: card };
   const status = await read().catch(() => undefined);
   const closing = status?.state === "ready" ? status.farewell : undefined;
   return { closing, bye: closing ?? card };
@@ -765,14 +768,30 @@ export function submitPlanOf(
 
 /**
  * 닫는 줄을 받은 화면의 처리(순수 함수, 묶음 S3 고침 1): 쉬는 중으로 닫혔고 정리 줄이 있으면(참여 완료 뒤 — 아이 차례 길 · '더 이야기하기'
- * 입구 모두) 정리로, 아니면 끝인사와 '수업 목록'이다.
+ * 입구 모두) 정리로, 아니면 끝인사와 '수업 목록'이다. 표지 farewellOnly 가 있는 쉬는 중 닫기(이야기 방식 · 13절 C258 FR-5)는 정리 줄이 없어도
+ * 정리(끝인사부터)로 간다 — 화면은 방식을 읽지 않고 표지만 읽는다(plan 접점 사).
  */
 export function lessonCloseActionOf(
   line: Extract<TalkLessonLine, { t: "close" }>,
 ): "wrap" | "closed" {
-  return line.reason === "resting" && (line.lines?.length ?? 0) > 0
+  return line.reason === "resting" &&
+    (line.farewellOnly === true || (line.lines?.length ?? 0) > 0)
     ? "wrap"
     : "closed";
+}
+
+/**
+ * 마무리 자료를 받은 때 버리는 듣기 층을 곧바로 닫는가(순수 함수, 13절 C258 보완 2 (4) · FR-12): 표지 farewellOnly 가 있으면 서버가 수업을
+ * 닫은 뒤라 끝인사 앞에 닫는다 — 닫힌 층은 끝인사 읽기를 음성 접점에 그대로 넘기므로 끝인사 동안 버림이 다시 열리지 않는다. 표지가 없으면
+ * 지금처럼 정리 끝(onDone)에서 닫는다(정리 따라 말하기는 떠남이 아님).
+ */
+export function wrapClosesLayerOf(wrap: WrapView): boolean {
+  return wrap.farewellOnly === true;
+}
+
+/** 닫힌 채 열 때의 단계(순수 함수, plan 어긋남 9): 표지 farewellOnly 가 있으면 끝인사부터(정리 단계), 없으면 지금처럼 마무리 첫 장. */
+export function closedWrapStageOf(wrap: WrapView): "wrap" | "closing" {
+  return wrap.farewellOnly === true ? "wrap" : "closing";
 }
 
 /**
@@ -2441,7 +2460,7 @@ function TalkLessonFrameBody({
     void advance("talk");
   }
 
-  /** 닫힌 채로 열렸다(정리 토막) — 마무리 첫 장. */
+  /** 닫힌 채로 열렸다(정리 토막) — 마무리 첫 장. 표지 farewellOnly 가 있으면 끝인사부터(closedWrapStageOf, 층은 닫은 채). */
   async function openClosedWrap() {
     const out = await readTalkLessonWrap({ sessionId: view.sessionId }).catch(
       () => undefined,
@@ -2452,6 +2471,10 @@ function TalkLessonFrameBody({
     }
     leaveDiscard(discardRef.current, { close: true });
     showWrap(out.wrap);
+    if (closedWrapStageOf(out.wrap) === "wrap") {
+      setStage("wrap");
+      return;
+    }
     setClosingMode("first");
     setStage("closing");
   }
@@ -2771,6 +2794,9 @@ function TalkLessonFrameBody({
             .catch(() => undefined)
             .then((out) => {
               if (out?.ok) {
+                // 표지가 있으면 서버가 닫은 뒤라 끝인사 앞에 층을 닫는다(13절 C258 보완 2 (4))
+                if (wrapClosesLayerOf(out.wrap))
+                  leaveDiscard(discardRef.current, { close: true });
                 showWrap(out.wrap);
                 setStage("wrap");
                 return;
@@ -3151,6 +3177,9 @@ function TalkLessonFrameBody({
     }
     abortInflight();
     queue.cancel();
+    // 서버가 받아들였고 표지가 있으면 끝인사 앞에 층을 닫는다(13절 C258 보완 2 (4)) — 확인 쪽지 · 실패 갈래는 위에서 돌아가 층이 그대로다
+    if (wrapClosesLayerOf(out.wrap))
+      leaveDiscard(discardRef.current, { close: true });
     retryAction.current = null;
     // 지금 말풍선(마지막 선생님 말)도 정리의 대화 기록 칸에 남긴다(묶음 11 재검토 N-4 (라))
     pushBubbleToLog();
@@ -3543,6 +3572,7 @@ function TalkLessonFrameBody({
               const { closing, bye } = await wrapFarewellOf(
                 () => talkClosingStatus({ sessionId: view.sessionId }),
                 wrap.farewell,
+                { farewellOnly: wrap.farewellOnly === true },
               );
               setBye(bye);
               return closing;

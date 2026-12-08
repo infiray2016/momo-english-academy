@@ -59,6 +59,11 @@ type ReplyBody =
   | { kind: "error" }
   /** 'AI 쉬는 중'(쉼 줄). */
   | { kind: "resting" }
+  /**
+   * 참여 완료 뒤 쉬는 중 닫기(닫는 줄 close resting — 서버 lessonRestCloseLineOf 꼴). cfg.wrap 의 farewellOnly 가 참이면 이야기 방식 꼴(lines 빈 목록 ·
+   * 표지), 아니면 기존 방식 꼴(되짚을 말 둘). 화면은 뒤이어 마무리 자료를 읽는다(readTalkLessonWrap — cfg.wrap 이 있으면 그 자료).
+   */
+  | { kind: "close-rest" }
   /** 끝 줄 없이 오래 기다림(응답이 오지 않음). */
   | { kind: "hang" };
 
@@ -107,8 +112,16 @@ type ChatConfig = {
   settings: Record<string, unknown>;
   /** 처음 기록 칸의 아이 말(차례 i 의 글 — 모자라면 'I like it.', 정리의 반짝이는 줄 장면). */
   childTexts: string[];
-  /** 있으면 '그만하기'가 확인 쪽지 없이 이 오늘 쓸 말로 정리를 연다(stopTalkLesson ok — S5 fix 9 · D-8). 없으면 확인 쪽지(needs_confirm). */
-  wrap: { words: string[] } | null;
+  /**
+   * 있으면 '그만하기'가 확인 쪽지 없이 이 오늘 쓸 말로 정리를 연다(stopTalkLesson ok — S5 fix 9 · D-8). 없으면 확인 쪽지(needs_confirm). farewellOnly 면
+   * 이야기 방식의 마무리 자료(되짚을 말 빈 목록 · 표지 farewellOnly — 회화 수업 다듬기 묶음 B3 · 13절 C258)다. confirmFirst 면 확인하지 않은 첫
+   * 그만하기는 확인 쪽지(needs_confirm)이고 확인한 그만하기만 받아들인다.
+   */
+  wrap: {
+    words: string[];
+    farewellOnly?: boolean;
+    confirmFirst?: boolean;
+  } | null;
   /** 수업 단계(1~3 이면 소리 줄 꼴 구간 TALK_LOW_BAND, 4 부터는 4-6 구간 — 한국어 도움의 가르친 표현 글을 보이는가). */
   level: number;
   /** 한국어 질문마다 차례로 쓸 응답(모자라면 표현 답). */
@@ -341,10 +354,17 @@ const chat = {
     if (name === "loadTalkLessonView") return viewOf();
     if (name === "advanceTalkLesson") return advanceOf();
     if (name === "markTalkNotice") return { ok: true };
-    if (name === "stopTalkLesson")
-      return cfg.wrap
-        ? { ok: true, wrap: wrapOf(cfg.wrap.words) }
+    if (name === "stopTalkLesson") {
+      const confirmed = (input as { confirmed?: boolean } | undefined)
+        ?.confirmed;
+      return cfg.wrap && !(cfg.wrap.confirmFirst && confirmed !== true)
+        ? { ok: true, wrap: wrapOf(cfg.wrap) }
         : { ok: false, reason: "needs_confirm" };
+    }
+    if (name === "readTalkLessonWrap")
+      return cfg.wrap
+        ? { ok: true, wrap: wrapOf(cfg.wrap) }
+        : { ok: false, reason: "unavailable" };
     if (name === "leaveTalkLesson") return { ok: true, closed: false };
     if (name === "talkClosingStatus") return { ok: true, closing: "none" };
     if (name === "reportSessionMic" || name === "recheckAiRest")
@@ -486,6 +506,24 @@ window.fetch = (async (
         { cut: false },
       ),
     );
+  if (reply.kind === "close-rest") {
+    const only = cfg.wrap?.farewellOnly === true;
+    const wrap = wrapOf({ words: [], farewellOnly: only });
+    return new Response(
+      streamOf(
+        [
+          {
+            t: "close",
+            reason: "resting",
+            lines: wrap.lines.map(({ en, ko }) => ({ en, ko })),
+            farewell: wrap.farewell,
+            ...(only ? { farewellOnly: true } : {}),
+          },
+        ],
+        { cut: false },
+      ),
+    );
+  }
   if (reply.kind === "hang")
     return new Response(
       new ReadableStream({ pull: () => new Promise(() => {}) }),
@@ -734,21 +772,32 @@ function advanceOf() {
   };
 }
 
-/** 정리 자료(WrapView 꼴 — 오늘 쓸 말 words, 되짚을 말 둘 · 끝인사). */
-function wrapOf(words: string[]) {
+/**
+ * 정리 자료(WrapView 꼴 — 오늘 쓸 말 words, 되짚을 말 둘 · 끝인사). farewellOnly 면 이야기 방식 꼴(서버 lessonWrapContentOf — 되짚을 말 빈 목록 ·
+ * 맨 끝 칸 표지 farewellOnly).
+ */
+function wrapOf({
+  words,
+  farewellOnly = false,
+}: {
+  words: string[];
+  farewellOnly?: boolean;
+}) {
   return {
-    lines: [
-      {
-        en: "You talked about the lake.",
-        ko: "호수 이야기를 했어요.",
-        source: "card",
-      },
-      {
-        en: "You said, I like ducks.",
-        ko: "오리가 좋다고 말했어요.",
-        source: "recast",
-      },
-    ],
+    lines: farewellOnly
+      ? []
+      : [
+          {
+            en: "You talked about the lake.",
+            ko: "호수 이야기를 했어요.",
+            source: "card",
+          },
+          {
+            en: "You said, I like ducks.",
+            ko: "오리가 좋다고 말했어요.",
+            source: "recast",
+          },
+        ],
     farewell: { en: "Bye, {NAME}!", ko: "안녕!" },
     aborted: false,
     retry: false,
@@ -762,6 +811,7 @@ function wrapOf(words: string[]) {
     })),
     friendship: null,
     nextLesson: null,
+    ...(farewellOnly ? { farewellOnly: true } : {}),
   };
 }
 
