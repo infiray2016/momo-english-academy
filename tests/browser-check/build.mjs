@@ -96,23 +96,27 @@ async function buildTailwind(pageDir, outDir) {
   });
   await writeFile(join(outDir, "app.css"), compiler.build(scanner.scan()));
   const chunks = join(ROOT, ".next", "static", "chunks");
-  let fonts = "";
+  // 글꼴 선언(@font-face)과 글꼴 변수(--font-jua …)의 정의는 next/font 가 만든 css 조각에 있고, 앱 css 조각에는 그 변수를 쓰는 줄만 있다.
+  // 변수 이름이 든 첫 조각에서 뽑고 멈추면(조각 이름의 차례는 빌드마다 다르다) 선언 없이 대체 글꼴로 그리면서도 글꼴을 썼다고 알리게 된다
+  // (화면 검토 des-talk-c I-1). 모든 조각에서 모으고, 선언과 변수가 둘 다 있을 때만 글꼴을 썼다고 알린다
+  const faces = [];
+  const vars = [];
   if (existsSync(chunks)) {
-    for (const f of await readdir(chunks)) {
+    const media = pathToFileURL(join(ROOT, ".next", "static", "media")).href;
+    for (const f of (await readdir(chunks)).sort()) {
       if (!f.endsWith(".css")) continue;
       const text = await readFile(join(chunks, f), "utf8");
-      if (!text.includes("--font-jua")) continue;
-      const media = pathToFileURL(join(ROOT, ".next", "static", "media")).href;
-      const faces = (text.match(/@font-face\{[^}]*\}/g) ?? []).map((r) =>
-        r.replaceAll("url(../media/", `url(${media}/`),
-      );
-      const vars = (text.match(/\{--font-(?:jua|gowun|fredoka):[^}]*\}/g) ?? [])
-        .map((r) => `:root${r}`)
-        .join("\n");
-      fonts = `${faces.join("\n")}\n${vars}\n`;
-      break;
+      for (const r of text.match(/@font-face\{[^}]*\}/g) ?? [])
+        faces.push(r.replaceAll("url(../media/", `url(${media}/`));
+      for (const r of text.match(/\{--font-(?:jua|gowun|fredoka):[^}]*\}/g) ??
+        [])
+        vars.push(`:root${r}`);
     }
   }
+  const fonts =
+    faces.length > 0 && vars.length > 0
+      ? `${faces.join("\n")}\n${vars.join("\n")}\n`
+      : "";
   await writeFile(join(outDir, "fonts.css"), fonts);
   return fonts
     ? "글꼴: 마지막 빌드(.next/static)의 Jua · Gowun Dodum · Fredoka"
