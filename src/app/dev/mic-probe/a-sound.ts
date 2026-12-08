@@ -98,6 +98,8 @@ const now = () => performance.now();
 export class WebAudioPath implements RoundSpeech {
   private ctx: AudioContext | null = null;
   private source: AudioBufferSourceNode | null = null;
+  /** 지금 소스를 시작한 때의 AudioContext 시각(끊음 꼴이 끊기까지 재생된 ms 를 잰다). */
+  private sourceAt: number | null = null;
   private loading = false;
   private playing = false;
   private turn = 0;
@@ -292,6 +294,7 @@ export class WebAudioPath implements RoundSpeech {
           this.playing = true;
           const begin = (note: string) => {
             source.start();
+            this.sourceAt = ctx.currentTime;
             handlers.start(`${ctx.state}${note}`);
           };
           if (ctx.state === "running") {
@@ -341,9 +344,25 @@ export class WebAudioPath implements RoundSpeech {
     this.halt();
   }
 
+  /**
+   * 끊음 꼴(M9): 재생 중인 소스를 멈춘다. 앱의 AI 음성이 읽는 중 누름 · 떠남에서 끊는 길(`lib/tts/web-audio.ts` 의 finish → source.stop())과
+   * 같게 소스만 멈추고 AudioContext 는 그대로 둔다(재우지도 닫지도 않는다). 끊는 법 · 그때 상태 · 재생된 ms 를 돌려준다.
+   */
+  cut(): string {
+    const ctx = this.ctx;
+    const playing = this.playing;
+    const playedMs =
+      ctx === null || this.sourceAt === null
+        ? null
+        : Math.round((ctx.currentTime - this.sourceAt) * 1000);
+    this.cancel();
+    return `stop ${playing ? "playing" : "idle"} played=${playedMs ?? "-"}ms ctx=${ctx?.state ?? "none"}`;
+  }
+
   private halt() {
     this.loading = false;
     this.playing = false;
+    this.sourceAt = null;
     const source = this.source;
     this.source = null;
     if (source === null) return;
@@ -467,6 +486,20 @@ export class ElementPath implements RoundSpeech {
     this.playing = false;
     const el = this.el;
     if (el !== null) tryCall(() => el.pause());
+  }
+
+  /**
+   * 끊음 꼴(M9): 재생 중인 요소를 pause 로만 멈춘다. src 를 떼거나 load() 를 부르지 않는다 — 저절로 끝나 src 가 남는 '버림 안' 칸과 '끊김'
+   * 하나만 달라야 M9 가 깨끗하고, load() 가 iOS 의 누름 허락을 되돌릴 위험(확인 안 됨)을 피한다(fix 1 I1). 다음 소리는 새 src 로 재생한다.
+   * 끊는 법 · 그때 재생 상태 · 재생된 ms 를 돌려준다.
+   */
+  cut(): string {
+    const el = this.el;
+    if (el === null) return "no-element";
+    const playing = this.playing;
+    const playedMs = Math.round(el.currentTime * 1000);
+    this.cancel();
+    return `pause ${playing ? "playing" : "idle"} played=${playedMs}ms`;
   }
 
   /** 형식 하나: src 를 둔 때 → playing 알림(첫 소리) ms. 그 뒤 잠깐 재생해 재생 자리가 나아가는지 보고 멈춘다. */

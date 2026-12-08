@@ -828,6 +828,13 @@ class ProbeRunner {
         if (via === "webaudio") web.measure(format, reply);
         else element.measure(format, reply);
       },
+      // 끊음 꼴(M9)은 받아 온 소리의 두 길만 돈다. speechSynthesis 는 건드리지 않는다(앞 두 길 차례의 '읽기 부름 0' 을 지킨다)
+      cut: (via) =>
+        via === "webaudio"
+          ? web.cut()
+          : via === "element"
+            ? element.cut()
+            : "none",
       synthCalls: synthCallsNow,
       audioState: () => web.audioState(),
     };

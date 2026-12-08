@@ -5,8 +5,9 @@
 // 첫 speak() 를 누름 안에서만 받는다) → 형식 측정(Web Audio · 오디오 요소만, 세 형식 × 정한 횟수) → 차례.
 // 차례 꼴은 W 라운드 2 와 같다: (버림 안) 버림 start → audiostart 0.2초 뒤 소리 → '소리 끝 + 0.3초'와 '버림 하한'을 둘 다 채운 뒤 stop →
 // end → 소리 멈춤 확인 → 1초 → 진짜. (세션 없이) 소리 → 끝 → 1초 → 진짜. 진짜는 화면에 크게 'apple' 을 보이고 'apple' 이 든 결과 뒤
-// 1.5초 조용하면 stop, 정한 시간 안에 없으면 stop. 꼴은 다섯: 쉰 뒤 첫 차례(세션 없이 소리 → 진짜 — 차례 0 은 문서의 첫 듣기, 그 밖은 앞
-// 듣기 끝 45초 뒤) · 버림 안 · 세션 없이 · 재우는 꼴 둘(소리가 끝나면 AudioContext 를 suspend 한 뒤 진짜를 열고, 다음 소리 앞에 누름 밖
+// 1.5초 조용하면 stop, 정한 시간 안에 없으면 stop. 꼴은 여섯: 쉰 뒤 첫 차례(세션 없이 소리 → 진짜 — 차례 0 은 문서의 첫 듣기, 그 밖은 앞
+// 듣기 끝 45초 뒤, 세 길 모두) · 버림 안 · 세션 없이 · 버림 안(끊음 — 버림 안에서 낸 받아 온 소리를 시작 알림 0.8초 뒤 끊고 그 때를 소리
+// 끝으로 삼는다, M9 · 브리프 task-probe-add2) · 재우는 꼴 둘(소리가 끝나면 AudioContext 를 suspend 한 뒤 진짜를 열고, 다음 소리 앞에 누름 밖
 // resume 이 되는지 본다 — 기록 8: AudioContext 가 도는 동안 진짜 audiostart 가 14 · 12ms 라 앱의 '마이크 안 잡힘' 감지에 걸린다).
 // 읽기 길이 끝난 뒤(M6): Web Audio · 오디오 요소로 같은 파일을 한 번씩 다시 재생해 시작 · 끝 · 시간 흐름을 적고, 화면에서
 // '방금 두 소리가 들렸나요?'의 답을 받는다(speechSynthesis 를 쓰면 Web Audio 가 무음이 된다는 보고 — 기계는 들렸는지 알 수 없다).
@@ -17,6 +18,7 @@ import {
   A_AFTER_GAP_MS,
   A_ASK_WAIT_MS,
   A_AUDIO_URL,
+  A_CUT_AFTER_START_MS,
   A_FORMAT_REPS,
   A_FORMATS,
   A_MEASURE_WAIT_MS,
@@ -37,6 +39,7 @@ import {
   type AVia,
   type AVolume,
   aIsBare,
+  aIsCut,
   aIsSleep,
   aLineOf,
   aLinesOf,
@@ -107,6 +110,11 @@ export type ARoundDeps = Omit<RoundDeps, "speech"> & {
    * 다음 소리는 sound(via).speak 가 스스로 깨워(resume) 내고, 누름 밖이라 못 깨우면 'resume-blocked…' 오류로 알린다.
    */
   sleep(via: AVia, reply: (state: string) => void): void;
+  /**
+   * 끊음 꼴(M9): 그 길의 소리를 재생 도중 끊는다(앱이 읽는 중 누름 · 떠남에서 소리를 끊는 길 — Web Audio 는 소스 stop, 오디오 요소는 pause
+   * 만). 끝 알림은 오지 않는다. 끊는 법과 그때 재생된 ms 를 덧붙임 글로 돌려준다.
+   */
+  cut(via: AVia): string;
   /** 이 쪽을 연 뒤 speechSynthesis 를 부른 수(speak · cancel). */
   synthCalls(): number;
   /** Web Audio 길의 AudioContext 상태(없으면 null). */
@@ -203,6 +211,7 @@ export class ARoundRunner {
     readonly autoRun: string,
   ) {
     this.report = {
+      count: plan.reduce((max, step) => Math.max(max, step.rep), 0),
       synthBefore: 0,
       taps: 0,
       canPlay: { wav: "", mp3: "", ogg: "" },
@@ -836,7 +845,45 @@ export class ARoundRunner {
       run.soundDone = true;
       this.maybeClose(run);
     });
-    this.playLine(run, "line", ended, rearm);
+    // 끊음 꼴(M9): 시작 알림 뒤 정한 때에 소리를 끊고, 끊은 때를 소리 끝으로 삼아 같은 0.3초 뒤 버림을 닫는다(F5 · F9)
+    const cut = () => {
+      if (settled || !this.isCurrent(run, attempt) || run.phase !== "decoy") {
+        return;
+      }
+      const at = this.deps.now();
+      const state = this.deps.sound(run.plan.via)?.state();
+      let detail: string;
+      try {
+        detail = this.deps.cut(run.plan.via);
+      } catch (error) {
+        detail = `cut-threw(${errorFields(error).code})`;
+      }
+      this.push(run, {
+        type: "speak-cancel",
+        at,
+        attempt,
+        code: "cut",
+        speaking: state?.speaking === true,
+        pending: state?.pending === true,
+        message: detail,
+      });
+      // 끝 알림은 오지 않는다: 끊은 때를 소리 끝으로 적는다(덧붙임은 서버 기록에 가는 code 자리에)
+      this.push(run, {
+        type: "speak-end",
+        at,
+        attempt,
+        utterance: "line",
+        code: `cut ${detail}`,
+      });
+      ended();
+    };
+    const onStart = aIsCut(run.plan.shape)
+      ? () => {
+          rearm();
+          this.after(run, A_CUT_AFTER_START_MS, cut);
+        }
+      : rearm;
+    this.playLine(run, "line", ended, onStart);
   }
 
   /**

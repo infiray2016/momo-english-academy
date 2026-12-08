@@ -69,7 +69,8 @@ export const A_VIAS = ["webaudio", "element", "synth"] as const;
 export type AVia = (typeof A_VIAS)[number];
 /**
  * A 라운드 차례의 꼴: first 쉰 뒤(또는 문서의) 첫 차례 — 세션 없이 소리 → 진짜 · inside 버림 안에서 소리 → 진짜 · bare 세션 없이 소리 → 진짜 ·
- * inside-sleep · bare-sleep 은 소리가 끝난 뒤 소리 출력을 재우고(AudioContext.suspend) 진짜를 여는 꼴(Web Audio 길만).
+ * inside-sleep · bare-sleep 은 소리가 끝난 뒤 소리 출력을 재우고(AudioContext.suspend) 진짜를 여는 꼴(Web Audio 길만) ·
+ * inside-cut 은 버림 안에서 낸 소리를 재생 도중 끊은 뒤 진짜를 여는 꼴(M9 — Web Audio · 오디오 요소 길, 브리프 task-probe-add2 · 13절 C259 (1)).
  */
 export const A_SHAPES = [
   "first",
@@ -77,6 +78,7 @@ export const A_SHAPES = [
   "bare",
   "inside-sleep",
   "bare-sleep",
+  "inside-cut",
 ] as const;
 export type AShape = (typeof A_SHAPES)[number];
 /** A 라운드가 재는 소리 형식 셋(WAV 16비트 PCM · MP3 · Ogg Opus). 차례의 소리는 이 순서로 처음 재생이 된 형식을 쓴다. */
@@ -1069,6 +1071,13 @@ export function autoPlanOf(): AutoStep[] {
 export const LOG_TAG = "[mic-probe]";
 /** 로그 몸 상한(글자 — 브리프 8KB). 보내는 쪽은 넘지 않게 줄이고, 받는 쪽은 넘으면 413. */
 export const LOG_BODY_MAX_CHARS = 8_000;
+/**
+ * 로그 몸이 서버 상한 안인가. 서버는 content-length(바이트)를 LOG_BODY_MAX_CHARS 와 견주므로 쪽도 글자 수가 아니라 UTF-8 바이트로 견준다
+ * (fix 1 M4 — 한국어 한 글자는 3바이트라 글자 수로 줄이면 413 으로 요약이 사라질 수 있다).
+ */
+export function fitsLogBody(body: string): boolean {
+  return new TextEncoder().encode(body).length <= LOG_BODY_MAX_CHARS;
+}
 /** 들은 글이 들 수 있는 칸. 로그에는 원문 대신 길이(<칸>Length)만 남긴다. */
 const TEXT_KEYS = ["finalText", "lastText", "heardText", "text"] as const;
 
@@ -1135,9 +1144,9 @@ export function recordLogOf(record: ProbeRecord, env: ProbeEnv): string {
     ...base,
     events: record.events.map((e) => compactEvent(record, e)),
   });
-  if (full.length <= LOG_BODY_MAX_CHARS) return full;
+  if (fitsLogBody(full)) return full;
   const lean = JSON.stringify({ ...base, truncated: true });
-  if (lean.length <= LOG_BODY_MAX_CHARS) return lean;
+  if (fitsLogBody(lean)) return lean;
   return JSON.stringify({
     ...base,
     env: { ...base.env, userAgent: "" },
@@ -1174,7 +1183,7 @@ export function summaryLogOf(
     ];
   });
   const full = JSON.stringify({ ...base, steps });
-  return full.length <= LOG_BODY_MAX_CHARS
+  return fitsLogBody(full)
     ? full
     : JSON.stringify({ ...base, truncated: true });
 }
@@ -1500,7 +1509,7 @@ export function roundLogOf(
     })
     .filter((s) => s !== null);
   const full = JSON.stringify({ ...base, steps });
-  return full.length <= LOG_BODY_MAX_CHARS
+  return fitsLogBody(full)
     ? full
     : JSON.stringify({ ...base, truncated: true });
 }
@@ -2059,7 +2068,7 @@ export function round2LogOf(
     })
     .filter((s) => s !== null);
   const full = JSON.stringify({ ...base, steps });
-  return full.length <= LOG_BODY_MAX_CHARS
+  return fitsLogBody(full)
     ? full
     : JSON.stringify({ ...base, truncated: true });
 }
@@ -2078,25 +2087,35 @@ export const A_SHAPE_LABEL: Record<AShape, string> = {
   bare: "세션 없이",
   "inside-sleep": "버림 안(재움)",
   "bare-sleep": "세션 없이(재움)",
+  "inside-cut": "버림 안(끊음)",
 };
 /** 버림 세션 없이 소리를 내는 꼴인가 · 소리 뒤 소리 출력을 재우는 꼴인가. */
 export const aIsBare = (shape: AShape) =>
   shape === "first" || shape === "bare" || shape === "bare-sleep";
 export const aIsSleep = (shape: AShape) =>
   shape === "inside-sleep" || shape === "bare-sleep";
+export const aIsCut = (shape: AShape) => shape === "inside-cut";
 /**
- * '쉰 뒤 첫 차례'를 도는 길: Web Audio(라운드 맨 앞 — 문서를 연 뒤 첫 듣기라 쉼을 기다리지 않는다)와 지금 읽기(앞 듣기 끝 뒤 45초 쉼).
- * 오디오 요소는 돌지 않는다(쉼 45초가 한 번 더 들어 전체가 6분을 넘는다 — 컨트롤러 2026-11-10 'Web Audio 길만 해도 된다').
+ * '쉰 뒤 첫 차례'를 도는 길: Web Audio(라운드 맨 앞 — 문서를 연 뒤 첫 듣기라 쉼을 기다리지 않는다), 오디오 요소 · 지금 읽기(앞 듣기 끝 뒤
+ * 45초 쉼). 오디오 요소는 M2 가를 재려고 더했다(브리프 task-probe-add2 — 라운드가 45초쯤 는다, 13절 C259 (1)).
  */
-export const A_FIRST_VIAS: readonly AVia[] = ["webaudio", "synth"];
+export const A_FIRST_VIAS: readonly AVia[] = ["webaudio", "element", "synth"];
 /** 소리 출력을 재우는 꼴을 도는 길(AudioContext 가 있는 Web Audio 만). */
 export const A_SLEEP_VIAS: readonly AVia[] = ["webaudio"];
-/** 길마다 도는 꼴(요약 줄 · 셈의 순서). */
+/** 재생 도중 끊는 꼴(M9)을 도는 길: 받아 온 소리의 두 길(읽기 길은 지금 앱이 이미 쓰는 길이라 재지 않는다). */
+export const A_CUT_VIAS: readonly AVia[] = ["webaudio", "element"];
+/**
+ * 끊는 때: 소리의 시작 알림 뒤 이만큼(시험 소리 2.04초의 40%쯤). 앱의 F9 는 시작 알림을 경계로 '끊긴 읽기'를 소리로 치므로 시작 알림 뒤이고,
+ * 끝 알림과 헷갈리지 않게 끝보다 1초 넘게 앞이다. 끊은 뒤 버림을 닫는 여유는 소리 끝과 같은 0.3초(F5 · speech.discard_after_sound_ms).
+ */
+export const A_CUT_AFTER_START_MS = 800;
+/** 길마다 도는 꼴(요약 줄 · 셈의 순서 — 계획의 순서와 같다). */
 export function aShapesOf(via: AVia): AShape[] {
   return [
     ...(A_FIRST_VIAS.includes(via) ? (["first"] as const) : []),
     "inside",
     "bare",
+    ...(A_CUT_VIAS.includes(via) ? (["inside-cut"] as const) : []),
     ...(A_SLEEP_VIAS.includes(via)
       ? (["inside-sleep", "bare-sleep"] as const)
       : []),
@@ -2115,7 +2134,10 @@ export const A_AUDIO_URL: Record<AFormat, string> = {
 };
 /** 소리 파일의 문장이자 읽기 길이 읽는 문장(세 길의 소리 길이를 비슷하게 — 따라 말하게 유도하지 않는 서술문). */
 export const A_SENTENCE = W_ROUND_SENTENCE;
-/** 길 · 꼴마다 도는 횟수(화면에서 고른다). 기본 3번이 5분 남짓이다(컨트롤러 2026-11-10 '전체 6분 안, 3번으로 내려도 좋다'). */
+/**
+ * 길 · 꼴마다 도는 횟수(화면에서 고른다). 기본 3번이 7분 안쪽이다(컨트롤러 2026-11-10 '3번으로 내려도 좋다', 꼴 둘을 더한 뒤 8분 안 —
+ * 브리프 task-probe-add2). 4번은 8분을 넘는다.
+ */
 export const A_COUNTS = [2, 3, 4] as const;
 export const A_COUNT_DEFAULT = 3;
 /** '쉰 뒤 첫 차례' 앞의 쉼: 앞 듣기 end 뒤 이만큼 지난 뒤에 소리를 낸다(문서의 첫 듣기면 기다리지 않는다). */
@@ -2163,8 +2185,9 @@ export type APlanStep = {
 
 /**
  * 자동 차례. 길마다(Web Audio → 오디오 요소 → 지금 읽기): [쉰 뒤 첫 차례 한 번(A_FIRST_VIAS)] → '버림 안 → 세션 없이'를 count 번 번갈아 →
- * [재우는 꼴 '버림 안(재움) → 세션 없이(재움)'를 count 번(A_SLEEP_VIAS)]. 차례 0 은 Web Audio 의 첫 차례라 문서를 연 뒤 첫 듣기다.
- * '세션 없이' 차례가 늘 '소리를 받았을 듣기' 바로 뒤에 오게 번갈아 돈다.
+ * [버림 안(끊음)을 count 번(A_CUT_VIAS)] → [재우는 꼴 '버림 안(재움) → 세션 없이(재움)'를 count 번(A_SLEEP_VIAS)]. 차례 0 은 Web Audio 의
+ * 첫 차례라 문서를 연 뒤 첫 듣기다. '세션 없이' 차례가 늘 '소리를 받았을 듣기' 바로 뒤에 오게 번갈아 돈다. 끊음은 버림 안 꼴이라 번갈아
+ * 돌 짝이 없고, 재우는 꼴 앞에 둔다(누름 밖에서 못 깨우는 기기에서도 '한 번 더' 없이 재어지게 — 재움 뒤에는 길을 다시 연다).
  */
 export function aPlanOf(count: number): APlanStep[] {
   const plan: APlanStep[] = [];
@@ -2186,6 +2209,9 @@ export function aPlanOf(count: number): APlanStep[] {
     for (let rep = 1; rep <= count; rep++) {
       add(via, "inside", rep);
       add(via, "bare", rep);
+    }
+    if (A_CUT_VIAS.includes(via)) {
+      for (let rep = 1; rep <= count; rep++) add(via, "inside-cut", rep);
     }
     if (!A_SLEEP_VIAS.includes(via)) continue;
     for (let rep = 1; rep <= count; rep++) {
@@ -2263,6 +2289,8 @@ export const A_VOLUME_LABEL: Record<AVolume | "no-answer", string> = {
 
 /** 라운드가 차례 밖에서 잰 것(기록에 안 들어가는 몫 — 라운드 끝 로그 · 요약 줄에 쓴다). */
 export type AReport = {
+  /** 길 · 꼴마다 계획한 횟수(화면에서 고른 수 — 쉰 뒤 첫 차례는 1). 칸의 '모자람'을 이 수와 견준다(fix 1 I2). */
+  count: number;
   /** 라운드를 시작할 때까지 이 쪽에서 speechSynthesis 를 부른 수(0 이어야 깨끗한 측정). */
   synthBefore: number;
   /** '한 번 더 눌러 주세요'를 누른 수(처음 '시작' 누름은 빼고). */
@@ -2365,6 +2393,8 @@ export type ARow = Omit<Round2Row, "group" | "sound" | "real"> & {
   firstSoundMs: number | null;
   /** 재우는 꼴: 소리 끝 뒤 suspend 를 부른 뒤의 AudioContext 상태(suspended · closed · 답 없음 no-reply)와 걸린 ms. 재우지 않았으면 null. */
   sleep: { state: string; ms: number | null } | null;
+  /** 끊음 꼴(M9): 소리 시작 알림 → 끊은 때 ms 와 끊은 덧붙임(끊는 법 · 그때 재생된 ms). 끊지 않았으면 null(끊음 꼴이면 깨끗에서 뺀다). */
+  cut: { afterStartMs: number | null; detail: string } | null;
   /** 진짜 듣기를 열 때 Web Audio 길의 AudioContext 상태(running · suspended · …, 없으면 none). 진짜가 안 열렸으면 null. */
   audioAtReal: string | null;
   /** 앞 듣기 end → 이 차례의 첫 start 호출 ms(쉰 뒤 첫 차례를 읽을 때 쓴다 — 문서의 첫 듣기면 null). */
@@ -2391,6 +2421,22 @@ export function aRowOf(record: ProbeRecord): ARow | null {
   const sleepReply = record.events.find(
     (e) => e.type === "webaudio-sleep" && e.message === "reply",
   );
+  const cutEvent = record.events.find(
+    (e) => e.type === "speak-cancel" && e.code === "cut",
+  );
+  const soundStartEvent = record.events.find(
+    (e) => e.type === "speak-start" && e.utterance === "line",
+  );
+  const cut =
+    cutEvent === undefined
+      ? null
+      : {
+          afterStartMs:
+            soundStartEvent === undefined
+              ? null
+              : round(cutEvent.at - soundStartEvent.at),
+          detail: cutEvent.message ?? "",
+        };
   return {
     step: base.step,
     via: a.via,
@@ -2407,7 +2453,8 @@ export function aRowOf(record: ProbeRecord): ARow | null {
     soundEndMissing: base.soundEndMissing,
     decoy: base.decoy,
     session: s,
-    clean: base.clean,
+    // 끊음 꼴은 소리를 정말 도중에 끊은 차례만 깨끗하다(끊기 전에 저절로 끝났으면 끊음을 잰 것이 아니다)
+    clean: base.clean && (!aIsCut(a.shape) || cut !== null),
     firstSoundMs:
       base.soundCall === null || base.soundStart === null
         ? null
@@ -2422,6 +2469,7 @@ export function aRowOf(record: ProbeRecord): ARow | null {
                 ? null
                 : round(sleepReply.at - sleepCall.at),
           },
+    cut,
     audioAtReal:
       record.events.find(
         (e) => e.type === "webaudio-start" && e.message === "real",
@@ -2450,7 +2498,13 @@ export function aCellOf(row: ARow): string {
     row.sleep === null
       ? ""
       : ` · 재움 ${row.sleep.state}(${cell(row.sleep.ms)})`;
-  const sound = `부름 ${cell(row.soundCall)} → 첫 소리 ${cell(row.firstSoundMs)} · 소리 ${cell(row.soundStart)}~${row.soundEndMissing ? "끝 없음" : cell(row.soundEnd)}${sleep}`;
+  const cut =
+    row.cut === null
+      ? aIsCut(row.shape)
+        ? " · 끊지 못함"
+        : ""
+      : ` · 끊음 ${cell(row.cut.afterStartMs)}(${row.cut.detail})`;
+  const sound = `부름 ${cell(row.soundCall)} → 첫 소리 ${cell(row.firstSoundMs)} · 소리 ${cell(row.soundStart)}~${row.soundEndMissing ? "끝 없음" : cell(row.soundEnd)}${cut}${sleep}`;
   const s = row.session;
   const real =
     s === null
@@ -2561,14 +2615,100 @@ export function aLinesOf(
   return { cells, firstSound, excluded };
 }
 
-/** 길마다 살아난 수 / 깨끗한 차례 수: 'Web Audio 쉰 뒤 첫 차례 1/1 · 버림 안 3/3 · 세션 없이 0/3 · … | 오디오 요소 … | 지금 읽기 …'. 돈 차례가 없는 길은 '안 돎'. */
+/**
+ * 길을 고르는 칸(fix 1 M1): 버림 안(M1) · 쉰 뒤 첫 차례(M2 가) · 끊음(M9). 이 칸이 섞이면 그 길은 불합격이다(13절 C259 (2)).
+ * '세션 없이'(M2 나 — spec 232줄 '좋게 나오면 기록만')와 재움(M11 — 컨트롤러가 칸 값으로 따로 읽음)은 섞여도 표시만 한다.
+ */
+export const A_DECISIVE_SHAPES: readonly AShape[] = [
+  "first",
+  "inside",
+  "inside-cut",
+];
+
+/** 칸 하나의 계획한 수: 쉰 뒤 첫 차례는 1, 나머지는 길 · 꼴마다 횟수. 횟수를 모르면(복사 글 등) 돈 차례 수. */
+function plannedOf(c: ACell, count: number | undefined): number {
+  if (count === undefined) return c.tries;
+  return c.shape === "first" ? Math.min(1, count) : count;
+}
+
+/**
+ * 칸 하나의 판정 표지(13절 C259 (2) — 세 번 잰 칸이 섞이면 다시 재지 않는다): mixed 깨끗한 차례 가운데 소리를 받은(결과가 온, heard) 것과
+ * 못 받은 것이 섞임(fix 1 M2 — 다른 낱말로 들린 차례도 산 것으로 본다, apple 수는 칸에 따로 남는다) · short 섞이지는 않았으나 깨끗한 차례가
+ * 계획한 수(planned — 주지 않으면 돈 차례 수)보다 적음(fix 1 I2 — 뺀 차례 · 못 깨워 안 돈 재움 차례 · 중간에 끊긴 라운드) · same 계획한 만큼
+ * 깨끗하고 모두 받았거나 모두 못 받음 · none 계획도 돈 차례도 없음.
+ */
+export type ACellMark = "same" | "mixed" | "short" | "none";
+export function aCellMarkOf(c: ACell, planned: number = c.tries): ACellMark {
+  if (c.heard > 0 && c.heard < c.clean) return "mixed";
+  if (planned === 0 && c.tries === 0) return "none";
+  if (c.clean < Math.max(planned, c.tries)) return "short";
+  return "same";
+}
+
+/**
+ * 길 하나의 칸 판정: 돌았는가 · 섞인 꼴(모든 칸) · 모자란 꼴 · 불합격(길을 고르는 칸 A_DECISIVE_SHAPES 가운데 섞인 칸이 있음).
+ * count 는 길 · 꼴마다 계획한 횟수(AReport.count). 주지 않으면 돈 차례와 견준다.
+ */
+export type AVerdict = {
+  via: AVia;
+  ran: boolean;
+  mixed: AShape[];
+  short: AShape[];
+  fail: boolean;
+};
+export function aVerdictsOf(lines: ALines, count?: number): AVerdict[] {
+  return A_VIAS.map((via) => {
+    const mine = lines.cells.filter((c) => c.via === via);
+    const of = (mark: ACellMark) =>
+      mine
+        .filter((c) => aCellMarkOf(c, plannedOf(c, count)) === mark)
+        .map((c) => c.shape);
+    const mixed = of("mixed");
+    return {
+      via,
+      ran: mine.some((c) => c.tries > 0),
+      mixed,
+      short: of("short"),
+      fail: mixed.some((s) => A_DECISIVE_SHAPES.includes(s)),
+    };
+  });
+}
+
+const shapeList = (shapes: readonly AShape[]) =>
+  shapes.map((s) => A_SHAPE_LABEL[s]).join("·");
+
+/**
+ * 칸 판정 줄: '칸 판정(버림 안 · 쉰 뒤 첫 차례 · 끊음 칸이 섞이면 불합격) Web Audio 판정 칸 같음 · 기록 칸 섞임: 세션 없이 | 오디오 요소
+ * 불합격(섞임: 버림 안(끊음)) | 지금 읽기 판정 칸 같음 · 모자람: 세션 없이'. 돈 차례가 없는 길은 '안 돎'.
+ */
+export function aVerdictLineOf(lines: ALines, count?: number): string {
+  const parts = aVerdictsOf(lines, count).map((v) => {
+    const label = A_VIA_LABEL[v.via];
+    if (!v.ran) return `${label} 안 돎`;
+    const decisive = v.mixed.filter((s) => A_DECISIVE_SHAPES.includes(s));
+    const record = v.mixed.filter((s) => !A_DECISIVE_SHAPES.includes(s));
+    return [
+      v.fail
+        ? `${label} 불합격(섞임: ${shapeList(decisive)})`
+        : `${label} 판정 칸 같음`,
+      ...(record.length === 0 ? [] : [`기록 칸 섞임: ${shapeList(record)}`]),
+      ...(v.short.length === 0 ? [] : [`모자람: ${shapeList(v.short)}`]),
+    ].join(" · ");
+  });
+  return `칸 판정(버림 안 · 쉰 뒤 첫 차례 · 끊음 칸이 섞이면 불합격) ${parts.join(" | ")}`;
+}
+
+/**
+ * 길마다 살아난 수 / 깨끗한 차례 수: 'Web Audio 쉰 뒤 첫 차례 1/1 · 버림 안 3/3 · 세션 없이 0/3 · … | 오디오 요소 … | 지금 읽기 …'.
+ * 섞인 칸은 뒤에 '(섞임)'. 돈 차례가 없는 길은 '안 돎'.
+ */
 export function aCellsLineOf(lines: ALines): string {
   return A_VIAS.map((via) => {
     const mine = lines.cells.filter((c) => c.via === via);
     if (mine.every((c) => c.tries === 0)) return `${A_VIA_LABEL[via]} 안 돎`;
     const parts = mine.map(
       (c) =>
-        `${A_SHAPE_LABEL[c.shape]} ${c.apple}/${c.clean}${c.heard > c.apple ? `(소리 받음 ${c.heard})` : ""}`,
+        `${A_SHAPE_LABEL[c.shape]} ${c.apple}/${c.clean}${aCellMarkOf(c) === "mixed" ? "(섞임)" : ""}${c.heard > c.apple ? `(소리 받음 ${c.heard})` : ""}`,
     );
     return `${A_VIA_LABEL[via]} ${parts.join(" · ")}`;
   }).join(" | ");
@@ -2628,7 +2768,7 @@ export function aWakeLineOf(report: AReport): string | null {
 }
 
 /**
- * 요약 한 줄(화면 끝 · 서버 로그): 길마다 살아난 수/깨끗한 차례 수 || audiostart 분포 || 형식마다 재생 여부(decodeAudioData · 오디오 요소 ·
+ * 요약 한 줄(화면 끝 · 서버 로그): 길마다 살아난 수/깨끗한 차례 수 || 칸 판정(섞인 칸 · 그 길의 불합격, C259 (2)) || audiostart 분포 || 형식마다 재생 여부(decodeAudioData · 오디오 요소 ·
  * canPlayType 값) || 첫 소리까지의 중앙값(차례의 길마다 · 형식 측정의 Web Audio/오디오 요소) || 읽기 뒤 다시 재생 || 시작 전 speechSynthesis
  * 부른 수 · 누른 수 · 깨우기 · 소리 크기 답 · 뺀 차례.
  */
@@ -2663,6 +2803,7 @@ export function aLineOf(lines: ALines, report: AReport): string {
   ].join(" · ");
   return [
     `살아남 ${aCellsLineOf(lines)}`,
+    aVerdictLineOf(lines, report.count),
     `audiostart(가장 작은 값·중앙값·200ms 안) ${aAsLineOf(lines)}`,
     `형식 ${formats}`,
     `첫 소리 중앙값 ${stepMs} · 형식 측정(Web Audio/요소) ${formatMs}`,
@@ -2673,10 +2814,12 @@ export function aLineOf(lines: ALines, report: AReport): string {
 
 /** 로그의 cells 줄 순서(칸 이름). */
 export const A_CELL_KEYS =
-  "via,shape,tries,clean,apple,heard,slow,firstSoundMs,realAs[n,min,median,fast200],decoyAs[n,min,median,fast200]";
+  "via,shape,tries,clean,apple,heard,slow,firstSoundMs,realAs[n,min,median,fast200],decoyAs[n,min,median,fast200],mark";
+/** 로그의 verdicts 줄 순서(칸 이름). */
+export const A_VERDICT_KEYS = "via,ran,mixed,short,fail";
 /** 로그의 steps 줄 순서(칸 이름). */
 export const A_STEP_KEYS =
-  "step,via,shape,format,synthCalls,sincePrevEndMs,sound[call,start,end,endMissing],sleep[state,ms],decoy[as,actualMs,endedEarly,echo],real[as,speechstart,interims,finals,apple,heard,echo,audioAtReal],clean,stopReason";
+  "step,via,shape,format,synthCalls,sincePrevEndMs,sound[call,start,end,endMissing],sleep[state,ms],cut[afterStartMs,detail],decoy[as,actualMs,endedEarly,echo],real[as,speechstart,interims,finals,apple,heard,echo,audioAtReal],clean,stopReason";
 
 const statArray = (s: AAsStat) => [s.n, s.min, s.median, s.fast];
 const opensLog = (report: AReport) =>
@@ -2739,15 +2882,24 @@ export function aLogOf(
       c.firstSoundMs,
       statArray(c.realAs),
       c.decoyAs === null ? null : statArray(c.decoyAs),
+      aCellMarkOf(c, plannedOf(c, report.count)),
+    ]),
+    verdictKeys: A_VERDICT_KEYS,
+    verdicts: aVerdictsOf(lines, report.count).map((v) => [
+      v.via,
+      v.ran,
+      v.mixed,
+      v.short,
+      v.fail,
     ]),
     excluded: lines.excluded,
     formats: aFormatRowsOf(report),
     env: logEnvOf(env),
   };
   const full = JSON.stringify({ ...base, samples: samplesLog(report) });
-  if (full.length <= LOG_BODY_MAX_CHARS) return full;
+  if (fitsLogBody(full)) return full;
   const lean = JSON.stringify(base);
-  return lean.length <= LOG_BODY_MAX_CHARS
+  return fitsLogBody(lean)
     ? lean
     : JSON.stringify({ ...base, opens: [], truncated: true });
 }
@@ -2777,6 +2929,7 @@ export function aStepLogsOf(
         row.sincePrevEndMs,
         [row.soundCall, row.soundStart, row.soundEnd, row.soundEndMissing],
         row.sleep === null ? null : [row.sleep.state, row.sleep.ms],
+        row.cut === null ? null : [row.cut.afterStartMs, row.cut.detail],
         row.decoy === null
           ? null
           : [
@@ -2831,7 +2984,7 @@ export function aFormatLogOf(
     env: logEnvOf(env),
   };
   const full = JSON.stringify({ ...base, samples: samplesLog(report) });
-  return full.length <= LOG_BODY_MAX_CHARS
+  return fitsLogBody(full)
     ? full
     : JSON.stringify({ ...base, truncated: true });
 }

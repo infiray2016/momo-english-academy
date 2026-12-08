@@ -8,12 +8,16 @@ import {
   ARoundRunner,
   type ARoundView,
 } from "../../src/app/dev/mic-probe/a-round";
+import { ElementPath } from "../../src/app/dev/mic-probe/a-sound";
 import {
   A_AFTER_GAP_MS,
   A_ASK_WAIT_MS,
   A_AUDIO_URL,
   A_COUNT_DEFAULT,
   A_COUNTS,
+  A_CUT_AFTER_START_MS,
+  A_CUT_VIAS,
+  A_DECISIVE_SHAPES,
   A_DECOY_MS,
   A_FORMAT_REPS,
   A_FORMATS,
@@ -36,6 +40,7 @@ import {
   type AVia,
   type AVolume,
   aAsStatOf,
+  aCellMarkOf,
   aCellOf,
   aEstimateMinutes,
   aFormatLogOf,
@@ -48,9 +53,12 @@ import {
   aPlayFormatOf,
   aRowOf,
   aStepLogsOf,
+  aVerdictLineOf,
+  aVerdictsOf,
   BUTTON_STRATEGIES,
   copyTextOf,
   DECOY_GAP_MS,
+  fitsLogBody,
   LOG_BODY_MAX_CHARS,
   medianOf,
   type ProbeEnv,
@@ -74,6 +82,10 @@ import type {
   RoundSpeakOptions,
   RoundSpeech,
 } from "../../src/app/dev/mic-probe/w-round";
+
+/** 요약의 칸 판정 줄 머리(fix 1 M1 — 판정 칸만 불합격을 낸다). */
+const VERDICT_HEAD =
+  "칸 판정(버림 안 · 쉰 뒤 첫 차례 · 끊음 칸이 섞이면 불합격)";
 
 /** 가짜 시계: 예약을 시각 차례로 돌린다. */
 class Clock {
@@ -174,8 +186,11 @@ const SLEEP_MS = 5;
 class FakeSound implements RoundSpeech {
   plays: (RoundSpeakOptions & { at: number })[] = [];
   cancels: number[] = [];
+  /** 재생 도중 끊은 때(M9 — 끝 알림 없이 멈춘다). */
+  cuts: number[] = [];
   mode: "ok" | "fail" | "silent" | "no-end" = "ok";
   latency = SOUND_LATENCY_MS;
+  length = SOUND_LENGTH_MS;
   private speaking = false;
   private timers: number[] = [];
   constructor(private readonly clock: Clock) {}
@@ -202,11 +217,18 @@ class FakeSound implements RoundSpeech {
       this.clock.later(() => {
         this.speaking = false;
         handlers.end();
-      }, this.latency + SOUND_LENGTH_MS),
+      }, this.latency + this.length),
     );
   }
   cancel() {
     this.cancels.push(this.clock.t);
+    this.halt();
+  }
+  cut() {
+    this.cuts.push(this.clock.t);
+    this.halt();
+  }
+  private halt() {
     for (const id of this.timers) this.clock.cancel(id);
     this.timers = [];
     this.speaking = false;
@@ -430,6 +452,10 @@ function harness(
           reply("suspended");
         }, SLEEP_MS);
       },
+      cut: (via) => {
+        sounds[via].cut();
+        return via === "webaudio" ? "stop played=800ms" : "pause played=800ms";
+      },
       synthCalls: () => synthCalls,
       audioState: () => audio,
     },
@@ -537,20 +563,37 @@ const stepOf = (
   ) as ProbeRecord;
 
 describe("자동 A 라운드 계획(aPlanOf)", () => {
-  it("길마다 [쉰 뒤 첫 차례] → '버림 안 → 세션 없이'를 정한 횟수만큼 → [재우는 꼴 둘을 정한 횟수만큼] 순서로 돈다", () => {
+  it("길마다 쉰 뒤 첫 차례 → '버림 안 → 세션 없이'를 정한 횟수만큼 → [버림 안(끊음)을 정한 횟수만큼] → [재우는 꼴 둘을 정한 횟수만큼] 순서로 돈다", () => {
     const plan = aPlanOf(3);
-    expect(plan).toHaveLength(2 + 8 * 3);
+    // 쉰 뒤 첫 차례 셋(길마다) + 번갈아 18 + 끊음 6(Web Audio · 오디오 요소) + 재움 6(Web Audio)
+    expect(plan).toHaveLength(3 + 10 * 3);
     expect(plan.map((s) => s.step)).toEqual(plan.map((_, i) => i));
     const shapesOf = (via: AVia) =>
       plan.filter((s) => s.via === via).map((s) => s.shape);
     const pairs = (a: string, b: string) => [a, b, a, b, a, b];
+    const cut3 = ["inside-cut", "inside-cut", "inside-cut"];
     expect(shapesOf("webaudio")).toEqual([
       "first",
       ...pairs("inside", "bare"),
+      ...cut3,
       ...pairs("inside-sleep", "bare-sleep"),
     ]);
-    expect(shapesOf("element")).toEqual(pairs("inside", "bare"));
+    expect(shapesOf("element")).toEqual([
+      "first",
+      ...pairs("inside", "bare"),
+      ...cut3,
+    ]);
     expect(shapesOf("synth")).toEqual(["first", ...pairs("inside", "bare")]);
+    // 오디오 요소의 쉰 뒤 첫 차례(M2 가)는 앞 듣기 끝 45초 뒤, 끊음(M9)은 버림 안 꼴이다
+    expect(
+      plan.find((s) => s.via === "element" && s.shape === "first"),
+    ).toMatchObject({ restMs: A_REST_MS, decoyMs: 0, resetStep: "pause-45" });
+    for (const s of plan.filter((p) => p.shape === "inside-cut")) {
+      expect(s).toMatchObject({ decoyMs: A_DECOY_MS, cancel: false });
+    }
+    expect(
+      plan.filter((s) => s.shape === "inside-cut").map((s) => s.rep),
+    ).toEqual([1, 2, 3, 1, 2, 3]);
     expect(
       plan
         .filter((s) => s.via === "webaudio" && s.shape === "bare-sleep")
@@ -582,13 +625,13 @@ describe("자동 A 라운드 계획(aPlanOf)", () => {
     for (const s of plan) expect(s.cancel).toBe(s.via === "synth");
   });
 
-  it("횟수는 2 · 3 · 4 가운데 고르고 기본 3번의 어림 시간은 6분 안이다", () => {
+  it("횟수는 2 · 3 · 4 가운데 고르고 기본 3번의 어림 시간은 8분 안이다", () => {
     expect(A_COUNTS).toEqual([2, 3, 4]);
     expect(A_COUNT_DEFAULT).toBe(3);
-    expect(aPlanOf(2)).toHaveLength(18);
-    expect(aPlanOf(4)).toHaveLength(34);
-    expect(aEstimateMinutes(A_COUNT_DEFAULT)).toBeGreaterThanOrEqual(4);
-    expect(aEstimateMinutes(A_COUNT_DEFAULT)).toBeLessThan(6);
+    expect(aPlanOf(2)).toHaveLength(23);
+    expect(aPlanOf(4)).toHaveLength(43);
+    expect(aEstimateMinutes(A_COUNT_DEFAULT)).toBeGreaterThanOrEqual(6);
+    expect(aEstimateMinutes(A_COUNT_DEFAULT)).toBeLessThan(8);
     expect(aEstimateMinutes(4)).toBeGreaterThan(
       aEstimateMinutes(A_COUNT_DEFAULT),
     );
@@ -750,6 +793,8 @@ describe("자동 A 라운드 러너 — 길의 순서와 speechSynthesis 를 부
     });
     runAll(h);
     expect(h.records.map((r) => r.round?.a?.via)).toEqual([
+      "element",
+      "element",
       "element",
       "element",
       "synth",
@@ -1080,6 +1125,114 @@ describe("자동 A 라운드 러너 — 차례의 때 맞춤", () => {
   });
 });
 
+describe("자동 A 라운드 러너 — 재생 도중 끊은 뒤(M9)와 오디오 요소의 쉰 뒤 첫 차례(M2 가)", () => {
+  it("버림 안(끊음): 버림 안에서 낸 소리를 시작 알림 뒤 정한 때에 끊고, 끊은 때 + 0.3초에 버림을 닫아 1초 뒤 진짜를 연다", () => {
+    const h = harness(() => apple);
+    runAll(h);
+    for (const via of A_CUT_VIAS) {
+      const record = stepOf(h, via, "inside-cut");
+      const start = eventOf(record, "speak-start");
+      const cut = eventOf(record, "speak-cancel", (e) => e.code === "cut");
+      expect((cut?.at ?? 0) - (start?.at ?? 0)).toBe(A_CUT_AFTER_START_MS);
+      // 끊기 직전에는 소리가 나는 중이었다
+      expect(cut?.speaking).toBe(true);
+      // 소리의 끝은 끊은 때다(끝 알림은 오지 않는다) — 덧붙임은 서버 기록에 가는 code 자리에
+      const end = eventOf(record, "speak-end");
+      expect(end?.at).toBe(cut?.at);
+      expect(end?.code).toContain("cut");
+      // 버림 stop 은 '끊은 때 + 0.3초'와 '버림 하한 1.5초' 가운데 늦은 때다(소리 끝과 같은 규칙)
+      const stop = eventOf(record, "stop-call", (e) => e.code === "decoy");
+      const decoyStart = record.attempts[0]?.startCallAt ?? 0;
+      expect(stop?.at).toBe(
+        Math.max(
+          (cut?.at ?? 0) + ROUND2_SOUND_TAIL_MS,
+          decoyStart + A_DECOY_MS,
+        ),
+      );
+      const decoyEnd = eventOf(record, "end", (e) => e.attempt === 0);
+      expect((record.attempts[1]?.startCallAt ?? 0) - (decoyEnd?.at ?? 0)).toBe(
+        DECOY_GAP_MS,
+      );
+      // 진짜 직전에 소리가 멈춰 있다(A8 — 끊으면 곧 '읽는 중 아님')
+      expect(
+        eventOf(record, "speak-state", (e) => e.code === "gap")?.speaking,
+      ).toBe(false);
+      const row = aRowOf(record);
+      expect(row).toMatchObject({
+        via,
+        shape: "inside-cut",
+        clean: true,
+        apple: true,
+        cut: { afterStartMs: A_CUT_AFTER_START_MS },
+      });
+      expect(row?.cut?.detail).toBe(
+        via === "webaudio" ? "stop played=800ms" : "pause played=800ms",
+      );
+      expect(aCellOf(row as NonNullable<typeof row>)).toContain(
+        `끊음 ${A_CUT_AFTER_START_MS}`,
+      );
+      expect(h.sounds[via].cuts).toHaveLength(1);
+    }
+    // 읽기 길은 끊는 꼴을 돌지 않고, 끊지 않는 꼴의 칸에는 끊음이 없다
+    expect(h.sounds.synth.cuts).toHaveLength(0);
+    expect(aRowOf(stepOf(h, "webaudio", "inside"))?.cut).toBeNull();
+    // 끊음 꼴도 Web Audio · 오디오 요소 길에서는 speechSynthesis 를 부르지 않는다
+    expect(stepOf(h, "element", "inside-cut").round?.a?.synthCalls).toBe(0);
+
+    // 소리가 늦게 시작해 버림 하한을 넘기면 끊은 때 + 0.3초에 닫는다
+    const slow = harness(() => apple);
+    slow.sounds.element.latency = 500;
+    runAll(slow);
+    const late = stepOf(slow, "element", "inside-cut");
+    const lateCut = eventOf(late, "speak-cancel", (e) => e.code === "cut");
+    const lateStop = eventOf(late, "stop-call", (e) => e.code === "decoy");
+    expect((lateStop?.at ?? 0) - (lateCut?.at ?? 0)).toBe(ROUND2_SOUND_TAIL_MS);
+  });
+
+  it("끊기 전에 소리가 저절로 끝난 차례는 끊음을 잰 것이 아니라 깨끗에서 뺀다", () => {
+    const h = harness(() => apple);
+    h.sounds.element.length = A_CUT_AFTER_START_MS / 2;
+    runAll(h);
+    const record = stepOf(h, "element", "inside-cut");
+    expect(eventOf(record, "speak-cancel", (e) => e.code === "cut")).toBe(
+      undefined,
+    );
+    expect(h.sounds.element.cuts).toHaveLength(0);
+    expect(aRowOf(record)).toMatchObject({ cut: null, clean: false });
+    // 끊지 않는 꼴은 그대로 깨끗하다
+    expect(aRowOf(stepOf(h, "element", "inside"))?.clean).toBe(true);
+  });
+
+  it("오디오 요소의 쉰 뒤 첫 차례: 형식 측정 뒤 앞 듣기 끝 45초를 채우고('쉬는 중') 세션 없이 소리 → 진짜", () => {
+    const h = harness(() => apple);
+    runAll(h);
+    const first = stepOf(h, "element", "first");
+    const prev = h.records[h.records.indexOf(first) - 1] as ProbeRecord;
+    expect(prev.round?.a?.via).toBe("webaudio");
+    const prevEnd = prev.events.findLast((e) => e.type === "end")?.at ?? 0;
+    const call = eventOf(first, "speak-call");
+    expect(call?.utterance).toBe("bare");
+    expect((call?.at ?? 0) - prevEnd).toBe(A_REST_MS);
+    expect(first.attempts).toHaveLength(1);
+    expect(first.resetStep).toBe("pause-45");
+    expect(first.sincePrevEndMs ?? 0).toBeGreaterThan(A_REST_MS);
+    expect(h.views.map((v) => v.view)).toContainEqual({
+      kind: "rest",
+      until: prevEnd + A_REST_MS,
+    });
+    // 오디오 요소의 형식 측정은 쉬는 동안 먼저 끝난다
+    const elementMeasures = h.measures.filter((m) => m.via === "element");
+    expect(Math.max(...elementMeasures.map((m) => m.at))).toBeLessThan(
+      call?.at ?? 0,
+    );
+    expect(aRowOf(first)).toMatchObject({
+      via: "element",
+      shape: "first",
+      clean: true,
+    });
+  });
+});
+
 describe("자동 A 라운드 러너 — 소리 출력을 재우는 꼴", () => {
   it("버림 안(재움): 소리가 끝나면 소리 출력을 재우고, 그 답 0.3초 뒤 버림을 닫아 진짜는 재운 채로 연다", () => {
     const h = harness(() => apple);
@@ -1175,6 +1328,21 @@ describe("자동 A 라운드 러너 — 소리 출력을 재우는 꼴", () => {
     h.runner.resume();
     runAll(h, false);
     const report = h.done[0]?.report as AReport;
+    // 못 깨워 돌지 않은 재움 차례가 있으니 재움 칸 둘은 모자람이다(fix 1 I2 — 돈 차례가 아니라 계획한 수와 견준다)
+    const sleepLines = aLinesOf(h.records, "run-a");
+    const sleepCell = sleepLines.cells.find(
+      (c) => c.via === "webaudio" && c.shape === "inside-sleep",
+    ) as NonNullable<(typeof sleepLines.cells)[number]>;
+    expect(sleepCell).toMatchObject({ tries: 1, clean: 1 });
+    expect(aCellMarkOf(sleepCell)).toBe("same");
+    expect(aCellMarkOf(sleepCell, report.count)).toBe("short");
+    expect(aVerdictsOf(sleepLines, report.count)[0]?.short).toEqual([
+      "inside-sleep",
+      "bare-sleep",
+    ]);
+    expect(aLineOf(sleepLines, report)).toContain(
+      "Web Audio 판정 칸 같음 · 모자람: 버림 안(재움)·세션 없이(재움)",
+    );
     const dropped = h.plan
       .filter((s) => s.shape.endsWith("-sleep") && s.rep === 2)
       .map((s) => s.step);
@@ -1194,7 +1362,7 @@ describe("자동 A 라운드 러너 — 소리 출력을 재우는 꼴", () => {
     ]);
     // 나머지 길은 그대로 돈다
     expect(h.records.filter((r) => r.round?.a?.via === "element")).toHaveLength(
-      4,
+      7,
     );
     expect(aLineOf(aLinesOf(h.records), report)).toContain(
       `깨우기 누름 밖 0/2 · 누름 필요 2 · 안 돈 재움 차례 ${dropped.join("·")}`,
@@ -1235,10 +1403,13 @@ describe("자동 A 라운드 — 판정 · audiostart 분포 · 요약 줄 · �
       ["webaudio", "first", 1, 1, 1],
       ["webaudio", "inside", 3, 3, 3],
       ["webaudio", "bare", 3, 3, 3],
+      ["webaudio", "inside-cut", 3, 3, 3],
       ["webaudio", "inside-sleep", 3, 3, 3],
       ["webaudio", "bare-sleep", 3, 3, 3],
+      ["element", "first", 0, 1, 1],
       ["element", "inside", 3, 3, 3],
       ["element", "bare", 0, 3, 3],
+      ["element", "inside-cut", 3, 3, 3],
       ["synth", "first", 0, 1, 1],
       ["synth", "inside", 3, 3, 3],
       ["synth", "bare", 0, 3, 3],
@@ -1249,9 +1420,15 @@ describe("자동 A 라운드 — 판정 · audiostart 분포 · 요약 줄 · �
     const report = h.done[0]?.report as AReport;
     const line = aLineOf(lines, report);
     expect(line).toContain(
-      "Web Audio 쉰 뒤 첫 차례 1/1 · 버림 안 3/3 · 세션 없이 3/3 · 버림 안(재움) 3/3 · 세션 없이(재움) 3/3",
+      "Web Audio 쉰 뒤 첫 차례 1/1 · 버림 안 3/3 · 세션 없이 3/3 · 버림 안(끊음) 3/3 · 버림 안(재움) 3/3 · 세션 없이(재움) 3/3",
     );
-    expect(line).toContain("오디오 요소 버림 안 3/3 · 세션 없이 0/3");
+    expect(line).toContain(
+      "오디오 요소 쉰 뒤 첫 차례 0/1 · 버림 안 3/3 · 세션 없이 0/3 · 버림 안(끊음) 3/3",
+    );
+    // 칸이 모두 같으면(세 번 모두 삶 또는 모두 죽음) 길마다 '판정 칸 같음'
+    expect(line).toContain(
+      `${VERDICT_HEAD} Web Audio 판정 칸 같음 | 오디오 요소 판정 칸 같음 | 지금 읽기 판정 칸 같음`,
+    );
     expect(line).toContain(
       "지금 읽기 쉰 뒤 첫 차례 0/1 · 버림 안 3/3 · 세션 없이 0/3",
     );
@@ -1319,7 +1496,216 @@ describe("자동 A 라운드 — 판정 · audiostart 분포 · 요약 줄 · �
       SOUND_LATENCY_MS,
       [3, 14, 14, 3],
       [3, 35, 35, 3],
+      "same",
     ]);
+    expect(log.cellKeys.endsWith(",mark")).toBe(true);
+  });
+
+  it("세 번 잰 칸이 섞이면(살고 죽음이 섞임) 요약 줄 · 로그에 '섞임'과 그 길의 불합격이 보인다(C259 (2))", () => {
+    // 오디오 요소의 끊음만 2번째에 죽는다
+    const h = harness(
+      (step) =>
+        step.via === "element" && step.shape === "inside-cut" && step.rep === 2
+          ? dead
+          : apple,
+      { count: 3 },
+    );
+    runAll(h);
+    const lines = aLinesOf(h.records, "run-a");
+    const cut = lines.cells.find(
+      (c) => c.via === "element" && c.shape === "inside-cut",
+    ) as NonNullable<(typeof lines.cells)[number]>;
+    expect(cut).toMatchObject({ apple: 2, clean: 3, tries: 3 });
+    expect(aCellMarkOf(cut)).toBe("mixed");
+    const report = h.done[0]?.report as AReport;
+    const line = aLineOf(lines, report);
+    expect(line).toContain("버림 안(끊음) 2/3(섞임)");
+    expect(line).toContain(
+      `${VERDICT_HEAD} Web Audio 판정 칸 같음 | 오디오 요소 불합격(섞임: 버림 안(끊음)) | 지금 읽기 판정 칸 같음`,
+    );
+    expect(aVerdictsOf(lines)).toEqual([
+      { via: "webaudio", ran: true, mixed: [], short: [], fail: false },
+      {
+        via: "element",
+        ran: true,
+        mixed: ["inside-cut"],
+        short: [],
+        fail: true,
+      },
+      { via: "synth", ran: true, mixed: [], short: [], fail: false },
+    ]);
+    const log = JSON.parse(aLogOf(h.records, ENV, "run-a", 0, false, report));
+    expect(
+      log.cells
+        .find((c: unknown[]) => c[0] === "element" && c[1] === "inside-cut")
+        .at(-1),
+    ).toBe("mixed");
+    expect(log.verdicts).toEqual([
+      ["webaudio", true, [], [], false],
+      ["element", true, ["inside-cut"], [], true],
+      ["synth", true, [], [], false],
+    ]);
+  });
+
+  it("뺀 차례가 있어 세 번을 다 못 잰 칸은 '모자람'으로 따로 보이고(불합격은 섞임만), 돌지 않은 칸은 판정하지 않는다", () => {
+    expect(
+      aCellMarkOf({
+        via: "webaudio",
+        shape: "inside",
+        tries: 0,
+        clean: 0,
+        apple: 0,
+        heard: 0,
+        slow: 0,
+        firstSoundMs: null,
+        realAs: aAsStatOf([]),
+        decoyAs: aAsStatOf([]),
+      }),
+    ).toBe("none");
+    const h = harness(() => apple, { count: 2 });
+    h.sounds.element.mode = "silent";
+    runAll(h);
+    const lines = aLinesOf(h.records);
+    const element = lines.cells.filter((c) => c.via === "element");
+    expect(element.map((c) => aCellMarkOf(c))).toEqual([
+      "short",
+      "short",
+      "short",
+      "short",
+    ]);
+    const line = aLineOf(lines, h.done[0]?.report as AReport);
+    expect(line).toContain(
+      "오디오 요소 판정 칸 같음 · 모자람: 쉰 뒤 첫 차례·버림 안·세션 없이·버림 안(끊음)",
+    );
+    expect(aVerdictsOf(lines)[1]).toMatchObject({ fail: false });
+  });
+
+  it("'세션 없이' · 재움 칸은 섞여도 '(섞임)'과 '기록 칸 섞임'만 보이고 그 길을 불합격으로 치지 않는다(fix 1 M1)", () => {
+    // Web Audio 의 세션 없이 · 버림 안(재움) 2번째만 죽는다
+    const h = harness(
+      (step) =>
+        step.via === "webaudio" &&
+        (step.shape === "bare" || step.shape === "inside-sleep") &&
+        step.rep === 2
+          ? dead
+          : apple,
+      { count: 3 },
+    );
+    runAll(h);
+    const lines = aLinesOf(h.records, "run-a");
+    const report = h.done[0]?.report as AReport;
+    const line = aLineOf(lines, report);
+    expect(line).toContain("세션 없이 2/3(섞임)");
+    expect(line).toContain("버림 안(재움) 2/3(섞임)");
+    expect(line).toContain(
+      `${VERDICT_HEAD} Web Audio 판정 칸 같음 · 기록 칸 섞임: 세션 없이·버림 안(재움) | 오디오 요소`,
+    );
+    expect(aVerdictsOf(lines, report.count)[0]).toEqual({
+      via: "webaudio",
+      ran: true,
+      mixed: ["bare", "inside-sleep"],
+      short: [],
+      fail: false,
+    });
+    // 판정 칸(버림 안 · 쉰 뒤 첫 차례 · 끊음)은 셋이다
+    expect([...A_DECISIVE_SHAPES]).toEqual(["first", "inside", "inside-cut"]);
+  });
+
+  it("섞임은 소리를 받았는지(결과가 온 차례)로 가린다: 다른 낱말로 들린 차례는 산 것으로 보고, apple 수는 칸에 따로 남는다(fix 1 M2)", () => {
+    const h = harness(
+      (step) =>
+        step.via === "element" && step.shape === "inside" && step.rep === 2
+          ? other
+          : apple,
+      { count: 3 },
+    );
+    runAll(h);
+    const lines = aLinesOf(h.records, "run-a");
+    const inside = lines.cells.find(
+      (c) => c.via === "element" && c.shape === "inside",
+    ) as NonNullable<(typeof lines.cells)[number]>;
+    expect(inside).toMatchObject({ apple: 2, heard: 3, clean: 3 });
+    expect(aCellMarkOf(inside, 3)).toBe("same");
+    const line = aLineOf(lines, h.done[0]?.report as AReport);
+    expect(line).toContain("버림 안 2/3(소리 받음 3)");
+    expect(line).not.toContain("버림 안 2/3(섞임)");
+    expect(line).toContain("오디오 요소 판정 칸 같음");
+  });
+
+  it("모자람은 칸마다 계획한 수와 견준다: 라운드가 중간에 끊겨 덜 돈 칸 · 안 돈 칸도 모자람이다(fix 1 I2)", () => {
+    const h = harness(() => apple, { count: 3 });
+    h.runner.start();
+    // Web Audio 의 버림 안 · 세션 없이를 두 번씩 돈 뒤 멈춘다
+    for (let i = 0; i < 300; i++) {
+      h.clock.advance(500);
+      if (h.records.length >= 5) break;
+    }
+    h.runner.stop();
+    const report = h.done[0]?.report as AReport;
+    expect(report.count).toBe(3);
+    const lines = aLinesOf(h.records, "run-a");
+    const web = aVerdictsOf(lines, report.count)[0];
+    expect(web?.short).toEqual([
+      "inside",
+      "bare",
+      "inside-cut",
+      "inside-sleep",
+      "bare-sleep",
+    ]);
+    // 돌지 않은 길은 '안 돎'
+    expect(aVerdictLineOf(lines, report.count)).toContain("오디오 요소 안 돎");
+    // 계획한 수를 모르면(복사 글 등) 돈 차례와 견준다
+    expect(aVerdictsOf(lines)[0]?.short).not.toContain("inside-cut");
+  });
+
+  it("쪽은 로그 몸을 글자 수가 아니라 UTF-8 바이트로 서버 상한과 견줘 줄인다(fix 1 M4)", () => {
+    expect(fitsLogBody("x".repeat(LOG_BODY_MAX_CHARS))).toBe(true);
+    // 한국어 3,000자는 9,000바이트라 상한을 넘는다
+    expect(fitsLogBody("가".repeat(3_000))).toBe(false);
+    const h = harness(() => apple, { count: 3 });
+    runAll(h);
+    const report = h.done[0]?.report as AReport;
+    const heavy: AReport = {
+      ...report,
+      opens: [
+        ...report.opens,
+        {
+          via: "element",
+          gesture: false,
+          result: "failed",
+          detail: "가".repeat(1_200),
+          purpose: "enter",
+          step: null,
+        },
+      ],
+    };
+    const body = aLogOf(h.records, ENV, "run-a", 0, false, heavy);
+    expect(new TextEncoder().encode(body).length).toBeLessThanOrEqual(
+      LOG_BODY_MAX_CHARS,
+    );
+    // 글자 수로는 상한 안인 몸이 바이트로는 넘어 측정 표본부터 뺐다
+    const withSamples = JSON.stringify({
+      ...JSON.parse(body),
+      samples: [],
+    });
+    expect(withSamples.length).toBeLessThan(LOG_BODY_MAX_CHARS);
+    expect(JSON.parse(body).samples).toBeUndefined();
+  });
+
+  it("오디오 요소 끊음은 pause 만 하고 src 를 떼거나 다시 불러오지 않는다(fix 1 I1 — 누름 허락을 건드리지 않게)", () => {
+    const calls: string[] = [];
+    const fake = {
+      currentTime: 0.8,
+      pause: () => calls.push("pause"),
+      removeAttribute: () => calls.push("removeAttribute"),
+      load: () => calls.push("load"),
+      removeEventListener: () => undefined,
+    };
+    const path = new ElementPath();
+    (path as unknown as { el: unknown }).el = fake;
+    const detail = path.cut();
+    expect(calls).toEqual(["pause"]);
+    expect(detail).toBe("pause idle played=800ms");
   });
 
   it("다른 낱말로 들린 진짜는 살아남에 세지 않고 '소리 받음'으로 따로 센다, 살아 있는 띠(as > 250)도 따로 센다", () => {
@@ -1350,6 +1736,8 @@ describe("자동 A 라운드 — 판정 · audiostart 분포 · 요약 줄 · �
     const lines = aLinesOf(h.records);
     const element = lines.cells.filter((c) => c.via === "element");
     expect(element.map((c) => [c.clean, c.tries])).toEqual([
+      [0, 1],
+      [0, 2],
       [0, 2],
       [0, 2],
     ]);
@@ -1402,7 +1790,7 @@ describe("자동 A 라운드 — 판정 · audiostart 분포 · 요약 줄 · �
     expect(log.hiddenCount).toBe(1);
     expect(log.stopped).toBe(false);
     expect(log.line).toBe(aLineOf(aLinesOf(h.records, "run-a"), report));
-    expect(log.cells).toHaveLength(10);
+    expect(log.cells).toHaveLength(13);
     expect(log.formats).toHaveLength(3);
     // 차례 줄은 따로 나눠 보낸다(몸마다 상한 안)
     const parts = aStepLogsOf(h.records, "run-a");
@@ -1413,12 +1801,31 @@ describe("자동 A 라운드 — 판정 · audiostart 분포 · 요약 줄 · �
     }
     const stepLogs = parts.map((part) => JSON.parse(part));
     expect(stepLogs.map((p) => [p.kind, p.part, p.parts])).toEqual([
-      ["roundA-steps", 1, 2],
-      ["roundA-steps", 2, 2],
+      ["roundA-steps", 1, 3],
+      ["roundA-steps", 2, 3],
+      ["roundA-steps", 3, 3],
     ]);
     expect(stepLogs.flatMap((p) => p.steps)).toHaveLength(h.plan.length);
     expect(stepLogs[0].steps[0].slice(0, 3)).toEqual([0, "webaudio", "first"]);
     expect(stepLogs[0].stepKeys).toContain("sleep[state,ms]");
+    expect(stepLogs[0].stepKeys).toContain("cut[afterStartMs,detail]");
+    const keys: string[] = stepLogs[0].stepKeys.split(
+      /,(?![^[]*\])/, // 대괄호 안의 쉼표로는 나누지 않는다
+    );
+    const cutStep = stepLogs
+      .flatMap((p) => p.steps)
+      .find((s: unknown[]) => s[2] === "inside-cut");
+    expect(cutStep[keys.indexOf("cut[afterStartMs,detail]")]).toEqual([
+      A_CUT_AFTER_START_MS,
+      "stop played=800ms",
+    ]);
+    expect(
+      JSON.parse(recordLogOf(stepOf(h, "element", "inside-cut"), ENV)).row
+        .roundA,
+    ).toMatchObject({
+      shape: "inside-cut",
+      cut: { afterStartMs: A_CUT_AFTER_START_MS, detail: "pause played=800ms" },
+    });
     expect(log.samples).toHaveLength(18);
     expect(log.taps).toBe(0);
     expect(log.volume).toBe("quieter");
@@ -1447,7 +1854,10 @@ describe("자동 A 라운드 — 판정 · audiostart 분포 · 요약 줄 · �
     const again = parseStored(JSON.stringify(h.records));
     expect(again).toHaveLength(h.records.length);
     expect(again[3]?.round?.a).toEqual(h.records[3]?.round?.a);
-    expect(aRowOf(again[3] as ProbeRecord)?.sleep?.state).toBe("suspended");
+    expect(aRowOf(again[3] as ProbeRecord)?.cut?.afterStartMs).toBe(
+      A_CUT_AFTER_START_MS,
+    );
+    expect(aRowOf(again[4] as ProbeRecord)?.sleep?.state).toBe("suspended");
     const text = copyTextOf(h.records, ENV);
     expect(text).toContain("- A 라운드 run-a: ");
     expect(text).toContain("버림 안 1/1");
