@@ -361,7 +361,11 @@ function viewOf(): TalkLessonView {
   } as unknown as TalkLessonView;
 }
 
-/** 정리 자료(WrapView 꼴 — 되짚을 말은 자리 재현 도구가 낸 정리 줄). */
+/**
+ * 정리 자료(WrapView 꼴 — 되짚을 말은 자리 재현 도구가 낸 정리 줄). 자리 재현은 이야기 방식 수업만 다루고 서버는 그 수업의 되짚을 말을 빈 목록으로
+ * 두고 표지 farewellOnly 를 싣는다(회화 수업 다듬기 묶음 B3 — index.ts lessonWrapContentOf). 그래서 빈 목록이면 같은 표지를 실어 화면이 서버와 같은
+ * 갈래(끝맺음 상태를 묻지 않고 카드 끝인사)로 가게 한다. 줄이 있는 옛 결과 묶음(B3 앞 실호출)은 옛 꼴 그대로 둔다.
+ */
 function wrapOf(lines: { en: string; ko?: string }[]) {
   return {
     lines: lines.map((l) => ({ ...l, source: "recast" })),
@@ -373,6 +377,7 @@ function wrapOf(lines: { en: string; ko?: string }[]) {
     metWords: [],
     friendship: null,
     nextLesson: null,
+    ...(lines.length === 0 ? { farewellOnly: true } : {}),
   };
 }
 

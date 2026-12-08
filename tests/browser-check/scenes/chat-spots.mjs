@@ -4,7 +4,8 @@
 // 힌트 자리는 힌트 응답 글이 보임, 설명 자리는 설명 글이 보임, 정리 자리는 정리가 열림, 들리지 않음 자리는 말소리 없음 듣기 뒤 턴 요청 한 번과
 // 회색 '못 들었어요' 말풍선을 더 본다. 채점이 아니라 사람이 사진을 보는 자리다.
 // 정리 자리의 되짚을 말이 빈 목록이면(이야기 방식 — 회화 수업 다듬기 묶음 B3 · C, 13절 C258) 그 자리의 선생님 글은 '그만하기'를 누르기 전에 보고,
-// 누른 뒤에는 '되짚을 말 · 따라 말하기 없음 · 끝인사가 보임 · 그 뒤 마무리 첫 장'을 본다(끝인사 장의 사진 -farewell 을 더 남긴다).
+// 누른 뒤에는 '되짚을 말 · 따라 말하기 없음 · 끝인사가 보임 · 그 뒤 마무리 첫 장 · 끝맺음 상태를 묻지 않음'을 본다(끝인사 장의 사진 -farewell 을
+// 더 남긴다). 쪽 대역은 서버와 같이 빈 되짚을 말에 표지 farewellOnly 를 싣는다(pages/talk-chat-spots/entry.tsx wrapOf).
 // 닿지 못한 자리(화면 자료 reached 거짓 — 실호출 응답이 그 자리의 조건을 세우지 않음)는 통과 · 실패로 세지 않고 '닿지 못함' 줄로 따로 센다
 // (검토 rev-g-spots I-1). 차례가 있으면 화면을 띄워 사진(-unreached)을 남기고, 차례가 없으면(trigger missing) 화면 없이 까닭만 적는다. 끝에
 // '자리 N · 통과 · 실패 · 닿지 못함' 한 줄을 찍는다.
@@ -252,6 +253,13 @@ export async function run({ browserType, browserName, url, check, log }) {
       extra.push(["되짚을 말 · 따라 말하기 없음", !bye.all && !bye.follow]);
       extra.push(["끝인사가 보임", bye.farewell]);
       extra.push(["그 뒤 첫 장", bye.first && bye.firstAfter]);
+      // 표지 길(서버 꼴 farewellOnly — 쪽 대역이 싣는다): 끝인사를 고르려고 끝맺음 상태를 묻지 않는다(talk-frame wrapFarewellOf)
+      const asked = await p.evaluate(
+        () =>
+          window.__chat.actions.filter((a) => a.name === "talkClosingStatus")
+            .length,
+      );
+      extra.push(["끝맺음 상태를 묻지 않음", asked === 0]);
     } else if (spot.wrap)
       extra.push([
         "정리 열림",
