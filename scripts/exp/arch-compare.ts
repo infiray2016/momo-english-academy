@@ -1,6 +1,6 @@
 // 회화 구조 비교 실험(13절 C234 · task-exp-harness · task-exp-arm-p): 선생님 쪽 다섯 방식(A · B · C · C2 · P)과 아이 역(K1 · K2 · K3)이 번갈아 말하는 연속 수업.
 // 사용: node --env-file-if-exists=.env.local --import tsx scripts/exp/arch-compare.ts --out <폴더> [--pilot] [--turns 16]
-//        [--children K1,K2,K3 | SA,SB,SC,SD,SD2,SE,SF,SG,SH] [--seeds 1,2] [--arms A,B,C,C2,P,N,Q,QP,R,R2,R3,R3M,R3O,CHAT]
+//        [--children K1,K2,K3 | SA,SB,SC,SD,SD2,SE,SF,SG,SH,SM] [--seeds 1,2] [--arms A,B,C,C2,P,N,Q,QP,R,R2,R3,R3M,R3O,CHAT]
 //        [--card replay|lesson1 [--level 3] [--unit 1] [--lesson 1]] [--long [--long-seeds 1] [--long-turns 40] [--long-safety-max 40]]
 //        [--shuffle <씨앗>] [--silent-input alternate|quiet] [--call --max-calls <수>]
 // 같은 (아이 · 씨앗)의 네 방식은 동시에, 조합 사이는 차례로 돈다. 실패한 수업은 그 수업만 다시 돈다(두 번까지, 기록에 남김).
@@ -25,6 +25,9 @@
 // 계획 단계에서 방식마다 선생님 대화 · 아이 역 호출의 모델 · effort · thinking · max_tokens 를 표로 찍어 다르면 부르기 전에 끝 코드 4 로 멈춘다.
 // 회화 수업 다듬기(13절 C258 plan 묶음 D1): 아이 역 SH(한 번 말이 없다가 다시 말하는 아이, 3단계 글만)와 --silent-input(기본 alternate 는 CHAT 의
 // 말없음 덩이를 누르지 않음 · 들리지 않음으로 번갈아 — 지금 그대로, quiet 는 힌트 없는 말없음 덩이를 늘 누르지 않음으로)을 더했다.
+// 회화 선생님 말 수준과 잘못 들린 말(13절 C261 묶음 B): 아이 역 SM(한두 낱말 · 잘못 들림을 'No, <낱말>' 로 바로잡음, 3단계 글만)과 그 아이 역에만 넣는
+// 되받음 잡음(arch-echo-noise — 바로 앞 선생님 말의 짝 표 낱말이 소리 가까운 낱말로 들림, 처음 두 기회 · 확신 정도 0.7 · 후보 1)을 더했고, CHAT 선생님
+// 차례 기록에 앱이 낸 수준 값(chat.level)을 싣는다.
 import { createHash } from "node:crypto";
 import {
   appendFileSync,
@@ -39,6 +42,10 @@ import { fileURLToPath } from "node:url";
 import type Anthropic from "@anthropic-ai/sdk";
 import { APIError } from "@anthropic-ai/sdk";
 import type { z } from "zod";
+import {
+  CHAT_QUESTION_MAX,
+  CHAT_SENTENCE_MAX,
+} from "../../src/core/ai/calls/talk-chat";
 import { TALK_CHAT_EVAL_SYSTEM } from "../../src/core/ai/calls/talk-chat-eval";
 import {
   type TalkChatHintInput,
@@ -73,6 +80,7 @@ import {
   type ChatDayPartHours,
   chatClockOf,
 } from "../../src/core/conversation/chat-message";
+import type { ChatReplyCheck } from "../../src/core/conversation/chat-reply";
 import { heardHintsOf } from "../../src/core/conversation/heard-hint";
 import {
   type LeadCandidateTable,
@@ -172,6 +180,7 @@ import {
   chatHintTurnOf,
   chatRecognizerOf,
   chatSilentInputFor,
+  childHasEchoNoise,
   childHasNoise,
   childHistoryTextOf,
   childSystemOf,
@@ -187,6 +196,7 @@ import {
   type WrapPick,
   wrapChoiceMessageOf,
 } from "./arch-arms";
+import { ECHO_CONFIDENCE, echoNoiseOf } from "./arch-echo-noise";
 import {
   chatBranchesOf,
   createFirstSentenceClock,
@@ -428,6 +438,16 @@ export type ChatTeacherLog = {
   hints: { tier: number; retry: number; called: boolean; ok: boolean }[];
   explain: { called: boolean; ok: boolean } | null;
   evals: { status: string; called: boolean }[];
+  /**
+   * 앱이 이 차례에 낸 수준 기록(move.chat.level — 문장 수 자 2 · 물음 수 자 1, 13절 C261 FR-1). 결과 글의 CHAT 수준 칸은 이 값을 그대로 읽는다. 이 칸이
+   * 생기기 전 기록에는 없다(chat-level-recount 가 같은 함수로 다시 센다).
+   */
+  level?: Record<string, number>;
+  /**
+   * 앱이 이 차례에 낸 알림 갈래(move.chat.note — 인식기 알림을 붙인 까닭, 13절 C261: unsure 지금 문턱 · near 소리 가까운 되받음). 알림이 없으면 null.
+   * 이 칸이 생기기 전 기록에는 없다(chat.md 알림 갈래 표의 '기록 없음').
+   */
+  note?: "unsure" | "near" | null;
 };
 
 /** CHAT 아이 차례의 앱 행동(턴 요청에 실은 입력 · 누른 힌트 단 · 아이 역이 본 힌트 글 · 인식기 정보 · 선생님이 기다리기만 한 차례). */
@@ -486,6 +506,8 @@ export type ChildTurnLog = {
   noiseSkipped: boolean;
   /** 음성 인식기의 알림(실험에서 만든 값 — 방식 R2 의 선생님 호출에만 실었고, 그때만 남긴다). */
   stt?: SttNote;
+  /** 되받음 잡음 차례(noise 는 바꾼 짝 — 아이 역 SM, arch-echo-noise). 그 밖 차례 · 옛 기록에는 없다. */
+  echo?: true;
   /** CHAT: 앱 행동(턴 요청에 실은 입력 · 힌트 · 인식기 정보). */
   chat?: ChatChildLog;
 };
@@ -1116,6 +1138,44 @@ function lineOptionsOf(
     lemmaOf: m.lemmaOf,
     homophones: m.homophones,
   });
+}
+
+/**
+ * 이야기 방식 수준 기록의 재료(앱 ChatReplyCheck — 대본 도구 talk-observe 의 check 와 같은 꼴, 13절 C261 FR-1): 범위는 이 수업에서 아이가 말한 낱말 ·
+ * 다시 묻는 낱말까지, 자는 안내문과 묶인 CHAT_SENTENCE_MAX · CHAT_QUESTION_MAX 다. 기록이 없는 옛 실행을 앱과 같은 함수로 다시 셀 때 쓴다.
+ */
+export function chatCheckOf(
+  setup: Setup,
+  {
+    childWords,
+    reaskWords,
+  }: { childWords: readonly string[]; reaskWords: readonly string[] },
+): ChatReplyCheck {
+  const m = setup.materials;
+  return {
+    range: talkLineOptionsOf({
+      sentenceMaxWords: m.ctx.sentenceMaxWords,
+      unitWords: m.ctx.unitWords,
+      teacher: m.teacher,
+      lineRange: {
+        allowedWords: m.allowedWords,
+        forms: m.forms,
+        allowedForms: m.allowedForms,
+        childWords: [...childWords],
+        reaskWords: [...reaskWords],
+      },
+      lemmaOf: m.lemmaOf,
+      // 동음이의어 묶음은 서버 · 대본 도구처럼 1~3단계만(4단계부터는 빈 묶음)
+      homophones: isLowBandLevel(m.level) ? m.homophones : [],
+    }),
+    extra: {
+      allowed: new Set(m.talkLists.allowed.allowed),
+      allowedLemmaOf: m.allowedLemmaOf,
+    },
+    sentenceMax: CHAT_SENTENCE_MAX,
+    questionMax: CHAT_QUESTION_MAX,
+    madeUpPhrases: m.talkLists.madeUp,
+  };
 }
 
 function levelFitFor(
@@ -2516,6 +2576,12 @@ async function chatLessonRun(
     consumed = run.turns.length;
   };
   const noiseOn = childHasNoise(child);
+  const echoOn = childHasEchoNoise(child);
+  if (echoOn && !(ECHO_CONFIDENCE >= settings.unsureConfidence))
+    throw new Error(
+      `${lesson}: 되받음 잡음의 확신 정도(${ECHO_CONFIDENCE})가 문턱 talk.chat_unsure_confidence(${settings.unsureConfidence}) 아래라 지금 문턱으로 알림이 붙는다(12-06 턴 16 꼴이 아님)`,
+    );
+  let echoed = 0;
   // 말없음 덩이(fix 1 I-1): 앞 아이 차례가 힌트 없는 말없음이면 같은 덩이의 갈래를 잇고, 아니면 새 덩이를 연다
   let silentBlocks = 0;
   let blockInput: ChatChildLog["input"] | null = null;
@@ -2611,6 +2677,13 @@ async function chatLessonRun(
     const heardTeacher = pending
       .flatMap((s) => (s.kind === "teacher" ? [heardByChild(s.text)] : []))
       .join("\n");
+    const prevTeacherSay =
+      [...pending]
+        .reverse()
+        .find(
+          (s): s is Extract<ChatHeardSegment, { kind: "teacher" }> =>
+            s.kind === "teacher",
+        )?.text ?? "";
     const { out } = await childCall.ask(t, chatChildMessageOf(pending, hint));
     pending = [];
     const says = out.says.trim();
@@ -2624,8 +2697,22 @@ async function chatLessonRun(
     let input: ChatChildLog["input"];
     let recognizer: ChatChildLog["recognizer"] = null;
     const tier = hintTier > 0 ? { hintTier } : {};
+    // 되받음 잡음(SM 만): 바로 앞 선생님 말의 짝 표 낱말을 아이가 말한 처음 두 기회(지금 잡음 차례와 겹치지 않음)
+    const echo =
+      action === "speak" && echoOn && !noiseTurn
+        ? echoNoiseOf({ says, prevTeacherSay, injectedBefore: echoed })
+        : null;
     if (action === "speak") {
-      if (noiseTurn) {
+      if (echo !== null) {
+        echoed += 1;
+        heard = echo.heard;
+        noise = {
+          heard: echo.heard,
+          how: "swap",
+          from: echo.from,
+          to: echo.to,
+        };
+      } else if (noiseTurn) {
         noise = noiseOf(says, injected);
         stt = sttNoteOf({
           noise,
@@ -2646,11 +2733,14 @@ async function chatLessonRun(
           childTurn: t,
         });
       }
+      // 되받음 잡음 차례의 인식기 값은 확신 정도 0.7 · 후보 1(다른 후보 없음 — 12-06 턴 16 꼴)
       recognizer =
-        chatRecognizerOf(stt, {
-          lowConfidence: CHAT_LOW_CONFIDENCE,
-          alternatives: signal?.alternatives ?? 0,
-        }) ?? null;
+        echo !== null
+          ? { confidence: ECHO_CONFIDENCE }
+          : (chatRecognizerOf(stt, {
+              lowConfidence: CHAT_LOW_CONFIDENCE,
+              alternatives: signal?.alternatives ?? 0,
+            }) ?? null);
       input = "say";
       step = {
         say: heard,
@@ -2686,6 +2776,7 @@ async function chatLessonRun(
       noise,
       noiseSkipped: noiseTurn && action !== "speak",
       ...(stt ? { stt } : {}),
+      ...(echo !== null ? { echo: true as const } : {}),
       chat: { input, hintTier, hint, recognizer, waited: false },
     });
     p.childTurns = t;
@@ -2748,6 +2839,8 @@ export function chatTeacherLogOf(t: ChatScenarioTurn): ChatTeacherLog {
       ? { called: t.explain.called, ok: t.explain.reply.ok }
       : null,
     evals: t.evals.map((e) => ({ status: e.status, called: e.called })),
+    ...(chat?.level ? { level: { ...chat.level } } : {}),
+    note: chat?.note ?? null,
   };
 }
 

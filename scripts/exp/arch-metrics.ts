@@ -43,6 +43,7 @@ import type {
   TeacherTurnLog,
   WrapChoice,
 } from "./arch-compare";
+import { turnLevelFitOf } from "./chat-level";
 
 /** 글의 영어 낱말 수(앱 tokenize 의 낱말 토큰). */
 export function wordCount(text: string): number {
@@ -2758,22 +2759,44 @@ export function nineViewsOf(
     ls.flatMap((l) =>
       l.teachers.filter((t) => t.childTurn > 0).map((t) => ({ l, t })),
     );
+  // CHAT 차례의 수준 값은 앱 기록만(13절 C261 FR-1 · 검토 I-1 — 기록 없는 옛 CHAT 차례는 걸린 것 없음으로 두고 level:unrecorded 로 센다), 다른 방식은
+  // 지난 값. 앱 기록에는 문장 · 낱말 목록이 없어 CHAT 줄은 수만 적는다
   const flagsOf = (t: TeacherTurnLog): string[] => {
+    const l = turnLevelFitOf(t);
+    if (l === null) return [];
     const f = t.levelFit;
+    const app = l.source === "app";
     const out: string[] = [];
-    if (f.overSentenceMax) out.push(`문장 수 상한 넘음(${f.sentences}문장)`);
-    if (f.longSentences.length > 0)
-      out.push(`긴 문장: ${f.longSentences.join(" / ")}`);
-    if (f.offbandWords.length > 0)
-      out.push(`범위 밖 낱말: ${f.offbandWords.join(" · ")}`);
-    if ((f.offbandForms ?? []).length > 0)
-      out.push(`범위 밖 형태: ${f.offbandForms.join(" · ")}`);
+    if (l.overSentenceMax) out.push(`문장 수 상한 넘음(${l.sentences}문장)`);
+    if (l.longSentences > 0)
+      out.push(
+        app
+          ? `긴 문장 ${l.longSentences}개(앱 기록)`
+          : `긴 문장: ${f.longSentences.join(" / ")}`,
+      );
+    if (l.offbandWords > 0)
+      out.push(
+        app
+          ? `범위 밖 낱말 ${l.offbandWords}개(앱 기록)`
+          : `범위 밖 낱말: ${f.offbandWords.join(" · ")}`,
+      );
+    if (l.offbandForms > 0)
+      out.push(
+        app
+          ? `범위 밖 형태 ${l.offbandForms}개(앱 기록)`
+          : `범위 밖 형태: ${f.offbandForms.join(" · ")}`,
+      );
     return out;
   };
+  const levelsOf = (ls: ViewLesson[]) =>
+    responsesOf(ls).flatMap((x) => {
+      const l = turnLevelFitOf(x.t);
+      return l === null ? [] : [l];
+    });
   const view7: NineView = {
     no: 7,
     title: NINE_VIEW_TITLES[6],
-    rule: "아이 차례 뒤 선생님 차례마다 앱의 기존 검사(문장 수 상한 · 단계 문장 길이 · 범위 밖 낱말 · 범위 밖 형태)를 기록 전용으로 건 값(levelFit — 실행 때 적음).",
+    rule: "아이 차례 뒤 선생님 차례마다 앱의 기존 검사(문장 수 상한 · 단계 문장 길이 · 범위 밖 낱말 · 범위 밖 형태)를 기록 전용으로 건 값(levelFit — 실행 때 적음). CHAT 은 앱이 차례마다 낸 기록(move.chat.level)만 읽고, 기록 없는 옛 차례는 셈에서 빼 '수준 기록 없는 CHAT 차례'로 센다.",
     existing: ["metrics.md '(사) 단계에 맞는 말'(같은 값의 방식별 합)"],
     stats: [
       stat("level:flagged", "검사에 하나라도 걸린 선생님 차례", (ls) => {
@@ -2784,21 +2807,21 @@ export function nineViewsOf(
         );
       }),
       stat("level:over_sentences", "문장 수 상한을 넘은 차례", (ls) =>
-        num(responsesOf(ls).filter((x) => x.t.levelFit.overSentenceMax).length),
+        num(levelsOf(ls).filter((l) => l.overSentenceMax).length),
       ),
       stat("level:long_sentences", "단계 길이를 넘은 문장", (ls) =>
-        num(
-          responsesOf(ls).reduce(
-            (a, x) => a + x.t.levelFit.longSentences.length,
-            0,
-          ),
-        ),
+        num(levelsOf(ls).reduce((a, l) => a + l.longSentences, 0)),
       ),
       stat("level:offband_turns", "범위 밖 낱말이 든 차례", (ls) =>
-        num(
-          responsesOf(ls).filter((x) => x.t.levelFit.offbandWords.length > 0)
-            .length,
-        ),
+        num(levelsOf(ls).filter((l) => l.offbandWords > 0).length),
+      ),
+      stat(
+        "level:unrecorded",
+        "수준 기록 없는 CHAT 차례(옛 기록 — 위 셈에서 뺌)",
+        (ls) =>
+          num(
+            responsesOf(ls).filter((x) => turnLevelFitOf(x.t) === null).length,
+          ),
       ),
       stat("level:teacher_words", "선생님 차례당 낱말 수(평균)", (ls) => {
         const xs = responsesOf(ls);

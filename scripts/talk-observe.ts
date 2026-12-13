@@ -195,6 +195,7 @@ import {
   chatFirstQuestionBlocksOf,
   chatHistoryOf,
   chatKoRaisedHintOf,
+  chatNearSourceOf,
   chatOpenAcceptsOf,
   chatOpenInputOf,
   chatPrepPlanOf,
@@ -5835,10 +5836,24 @@ export function createTalkSim(
           rows: koRows,
           standing: chatTurnKoStandingOf(koRows, lastTeacher.turnNo, chatSpec),
         };
-        input = chatTurnInputOf(child, entry.recognizer, {
-          unsureConfidence: chatSettings.unsureConfidence,
-          unsureOnPartial: chatSettings.unsureOnPartial,
-        });
+        // 소리 가까운 되받음 판단의 자료(서버 chat-turn 과 같은 core chatNearSourceOf — 이번 아이 행 앞의 대화 행 · 낱말 상한 · 시드 동음이의어
+        // 묶음 전부, 13절 C261)
+        const thisChild = child;
+        input = chatTurnInputOf(
+          child,
+          entry.recognizer,
+          {
+            unsureConfidence: chatSettings.unsureConfidence,
+            unsureOnPartial: chatSettings.unsureOnPartial,
+          },
+          chatNearSourceOf(
+            leadConversationOrder(live).filter((r) => r.id !== thisChild.id),
+            {
+              maxWords: chatSettings.nearHeardMaxWords,
+              homophones: materials.homophones,
+            },
+          ),
+        );
       }
       const plan = chatTurnPlanOf({
         input,

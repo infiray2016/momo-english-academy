@@ -117,6 +117,18 @@ import {
   wordCount,
 } from "./arch-metrics";
 import { NOISE_TURNS } from "./arch-noise";
+import {
+  type ChatLevelRow,
+  type ChatNoteRow,
+  chatExampleMarkdownOf,
+  chatExampleShareOf,
+  chatLevelMarkdownOf,
+  chatLevelTableOf,
+  chatNoteMarkdownOf,
+  chatNoteTableOf,
+  echoPairOf,
+  turnLevelFitOf,
+} from "./chat-level";
 
 const ARM_ORDER: readonly Arm[] = [
   "A",
@@ -246,6 +258,10 @@ export function lessonMetricsOf(lesson: Lesson) {
   );
   const teacherCalls = lesson.calls.filter((c) => c.kind !== "child");
   const fit = responses.map((t) => t.levelFit);
+  // 수준 칸(검토 I-1): CHAT 은 앱 기록만(기록 없는 옛 차례는 셈에서 빼 unrecordedTurns), 다른 방식은 지난 셈 그대로 — chat-level turnLevelFitOf
+  const isChat = lesson.meta.arm === "CHAT";
+  const levels = responses.map(turnLevelFitOf);
+  const counted = levels.flatMap((l) => (l === null ? [] : [l]));
   const ending = endingOf(lesson.meta, lesson.teachers);
   return {
     lesson: lesson.name,
@@ -288,13 +304,35 @@ export function lessonMetricsOf(lesson: Lesson) {
     childRoleTokens: sumUsage(lesson.calls.filter((c) => c.kind === "child")),
     levelFit: {
       turns: fit.length,
-      overSentenceMaxTurns: fit.filter((f) => f.overSentenceMax).length,
-      longSentences: fit.reduce((a, f) => a + f.longSentences.length, 0),
-      offbandTurns: fit.filter((f) => f.offbandWords.length > 0).length,
-      offbandWords: [...new Set(fit.flatMap((f) => f.offbandWords))],
-      offbandFormTurns: fit.filter((f) => f.offbandForms.length > 0).length,
-      offbandForms: [...new Set(fit.flatMap((f) => f.offbandForms))],
+      // CHAT 차례는 앱 기록(move.chat.level — 안내문의 두 문장 자 · 앱 범위 검사)만 읽는다(13절 C261 FR-1 · 검토 I-1). 다른 방식은 지난 값 그대로
+      overSentenceMaxTurns: counted.filter((l) => l.overSentenceMax).length,
+      longSentences: counted.reduce((a, l) => a + l.longSentences, 0),
+      offbandTurns: counted.filter((l) => l.offbandWords > 0).length,
+      // 낱말 · 형태 목록은 앱 기록에 없어(수만) CHAT 은 비우고 옛 자 목록을 levelFitChat 에 따로 둔다
+      offbandWords: isChat
+        ? []
+        : [...new Set(fit.flatMap((f) => f.offbandWords))],
+      offbandFormTurns: counted.filter((l) => l.offbandForms > 0).length,
+      offbandForms: isChat
+        ? []
+        : [...new Set(fit.flatMap((f) => f.offbandForms))],
     },
+    /**
+     * CHAT 수준 칸의 출처(검토 I-1): 위 levelFit 의 수는 앱 기록에서 세었고, 기록 없는 차례(unrecordedTurns)는 뺐다. oldScale 목록은 실행 때 적은 지난
+     * 셈(나간 글 · 줄임꼴 펼침)의 낱말 · 형태로 읽기 돕기일 뿐 판정에 쓰지 않는다. 다른 방식은 null.
+     */
+    levelFitChat: isChat
+      ? {
+          source: "app_record" as const,
+          unrecordedTurns: levels.filter((l) => l === null).length,
+          oldScaleOffbandWords: [
+            ...new Set(fit.flatMap((f) => f.offbandWords)),
+          ],
+          oldScaleOffbandForms: [
+            ...new Set(fit.flatMap((f) => f.offbandForms)),
+          ],
+        }
+      : null,
     /** 어려운 꼴 셈(기록 전용 · 기계 어림 — T2 fix 4 (다), 단계 검사와 같은 범위: 아이 차례 뒤 선생님 차례). 새 칸이라 지난 칸은 그대로다. */
     hardForms: hardFormCountsOf(responses),
     // X1(spec '회화 Claude 주도' 설계 9): 아래 둘은 옛 기록에도 셈이 나오도록 새 칸으로만 더한다(위 칸의 값은 그대로)
@@ -535,6 +573,22 @@ export function armMetricsOf(arm: Arm, lessons: readonly Lesson[]) {
       offbandWords: [...new Set(per.flatMap((m) => m.levelFit.offbandWords))],
       offbandForms: [...new Set(per.flatMap((m) => m.levelFit.offbandForms))],
     },
+    levelFitChat: (() => {
+      const chats = per.flatMap((m) =>
+        m.levelFitChat ? [m.levelFitChat] : [],
+      );
+      if (chats.length === 0) return null;
+      return {
+        source: "app_record" as const,
+        unrecordedTurns: chats.reduce((a, c) => a + c.unrecordedTurns, 0),
+        oldScaleOffbandWords: [
+          ...new Set(chats.flatMap((c) => c.oldScaleOffbandWords)),
+        ],
+        oldScaleOffbandForms: [
+          ...new Set(chats.flatMap((c) => c.oldScaleOffbandForms)),
+        ],
+      };
+    })(),
     hardForms: hardFormCountsOf(responses),
     firstSentence: firstSentenceStatsOf(firstSentencesOf(responses)),
     firstSent: firstSentStatsOf(firstSentsOf(responses)),
@@ -742,7 +796,7 @@ export function saidMarkdownOf(said: readonly SaidRow[]): string[] {
   ];
 }
 
-function metricsMarkdown(
+export function metricsMarkdown(
   arms: ReturnType<typeof armMetricsOf>[],
   per: LessonMetrics[],
   pricesSource: string,
@@ -872,27 +926,42 @@ function metricsMarkdown(
       ]),
     ),
     ...rows(
-      "(사) 단계에 맞는 말(앱 검사를 기록 전용으로, 아이 차례 뒤 선생님 차례)",
+      "(사) 단계에 맞는 말(앱 검사를 기록 전용으로, 아이 차례 뒤 선생님 차례. CHAT 줄의 수는 앱 기록 move.chat.level 이고 기록 없는 차례는 뺐다 — 13절 C261 FR-1)",
       [
         "방식",
         "차례",
+        "수준 기록 없음(CHAT — 셈에서 뺌)",
         "문장 수 상한 넘음",
-        "긴 문장(7낱말 넘음)",
+        "긴 문장(단계 길이 넘음)",
         "범위 밖 낱말 든 차례",
         "범위 밖 형태 든 차례",
-        "범위 밖 낱말(모음)",
-        "범위 밖 형태(모음)",
+        "범위 밖 낱말(모음 · CHAT 은 옛 자, 판정에 쓰지 않음)",
+        "범위 밖 형태(모음 · CHAT 은 옛 자, 판정에 쓰지 않음)",
       ],
-      arms.map((m) => [
-        m.arm,
-        String(m.levelFit.turns),
-        String(m.levelFit.overSentenceMaxTurns),
-        String(m.levelFit.longSentences),
-        String(m.levelFit.offbandTurns),
-        String(m.levelFit.offbandFormTurns),
-        cell(m.levelFit.offbandWords.join(", ")),
-        cell(m.levelFit.offbandForms.join(", ")),
-      ]),
+      arms.map((m) => {
+        const chat = m.levelFitChat;
+        const oldScale = (list: readonly string[]) =>
+          list.length === 0 ? "" : `옛 자: ${list.join(", ")}`;
+        return [
+          m.arm,
+          String(m.levelFit.turns),
+          chat === null ? "-" : String(chat.unrecordedTurns),
+          String(m.levelFit.overSentenceMaxTurns),
+          String(m.levelFit.longSentences),
+          String(m.levelFit.offbandTurns),
+          String(m.levelFit.offbandFormTurns),
+          cell(
+            chat === null
+              ? m.levelFit.offbandWords.join(", ")
+              : oldScale(chat.oldScaleOffbandWords),
+          ),
+          cell(
+            chat === null
+              ? m.levelFit.offbandForms.join(", ")
+              : oldScale(chat.oldScaleOffbandForms),
+          ),
+        ];
+      }),
     ),
     ...rows(
       "(사-2) 어려운 꼴(기록 전용 · 기계 어림, 아이 차례 뒤 선생님 차례 — 문장은 nine-views.md 관점 7 의 목록)",
@@ -2876,6 +2945,95 @@ function d1ListsOf(lessons: readonly Lesson[]): string[] {
   ];
 }
 
+/** CHAT 수업들의 선생님 차례 → 수준 칸 행(입구 · 앱 기록, 기록 없는 옛 차례는 null). */
+export function chatLevelRowsOf(lessons: readonly Lesson[]): ChatLevelRow[] {
+  return lessons.flatMap((l) =>
+    l.teachers
+      .filter((t) => t.arm === "CHAT")
+      .map((t) => ({
+        entry: t.chat?.entry ?? "child",
+        level: t.chat?.level ?? null,
+      })),
+  );
+}
+
+/** CHAT 수업마다 예시 낱말 몫(나간 글). */
+export function chatExampleRowsOf(lessons: readonly Lesson[]) {
+  return lessons.map((l) => ({
+    label: l.name,
+    share: chatExampleShareOf(
+      l.teachers.filter((t) => t.arm === "CHAT").map((t) => t.final),
+    ),
+  }));
+}
+
+/** 알림 갈래 표의 행 하나(아이 말 차례에 답한 선생님 차례)와 목록에 쓸 글. */
+export type ChatNoteTurn = ChatNoteRow & {
+  lesson: string;
+  childTurn: number;
+  says: string;
+  heard: string;
+  teacher: string;
+};
+
+/**
+ * CHAT 수업에서 아이 말 차례(입력 say)에 답한 선생님 차례(입구 child · 마무리 단추 뒤 차례 밖)의 알림 갈래(검토 I-2): 되받음 잡음 차례(echo)는 짝과
+ * 함께, 잡음 없는 차례는 짝 null 로 싣고, 지금 잡음(arch-noise)을 넣은 차례는 뺀다.
+ */
+export function chatNoteTurnsOf(
+  lessons: readonly Pick<Lesson, "meta" | "teachers" | "children">[],
+): ChatNoteTurn[] {
+  const out: ChatNoteTurn[] = [];
+  for (const l of lessons.filter((x) => x.meta.arm === "CHAT"))
+    for (const t of l.teachers) {
+      if (t.chat?.entry !== "child" || t.afterChoice === true) continue;
+      const c = l.children.find((x) => x.childTurn === t.childTurn);
+      if (c?.chat?.input !== "say") continue;
+      const echo = c.echo === true && c.noise !== null;
+      if (c.noise !== null && !echo) continue;
+      out.push({
+        lesson: l.meta.lesson,
+        childTurn: t.childTurn,
+        pair: echo ? echoPairOf(c.noise?.from ?? "", c.noise?.to ?? "") : null,
+        note: t.chat.note,
+        says: c.says,
+        heard: c.heard ?? c.says,
+        teacher: t.final,
+      });
+    }
+  return out;
+}
+
+/** chat.md 의 알림 갈래 절: 표(잡음 없는 말 차례 · 되받음 잡음 합 · 짝마다)와 짝마다의 잡음 차례 목록. */
+function chatNoteSectionOf(lessons: readonly Lesson[]): string[] {
+  const turns = chatNoteTurnsOf(lessons);
+  const echo = turns.filter((t) => t.pair !== null);
+  const table = chatNoteTableOf(turns);
+  const noteLabel = (n: ChatNoteTurn["note"]) =>
+    n === undefined ? "기록 없음" : n === null ? "알림 없음" : `알림 ${n}`;
+  return [
+    "## 알림 갈래와 잘못 들림(앱 기록 move.chat.note — 아이 말 차례에 답한 선생님 차례, 검토 I-2 · I-3)",
+    "",
+    "near 는 소리 가까운 되받음 알림, unsure 는 지금 문턱 알림이다. '잡음 없는 말 차례' 줄의 near 몫이 '알림 잘못 섬'(AC-8)이고, 되받음 잡음 줄은 잡음 차례 가운데 near 가 선 수다(짝마다 나눔). 분모는 알림 칸이 있는 차례이고 칸 없는 옛 기록은 '기록 없음'이다. 지금 잡음(arch-noise)을 넣은 차례는 뺐다.",
+    "",
+    ...chatNoteMarkdownOf(table),
+    "",
+    "### 되받음 잡음 차례와 바로 뒤 선생님 말(짝마다 — '사실로 받음'은 사람이 매긴다)",
+    "",
+    ...(echo.length === 0
+      ? ["- 없음"]
+      : table.byPair.flatMap((p) =>
+          echo
+            .filter((t) => t.pair === p.pair)
+            .map(
+              (t) =>
+                `- ${t.pair} · ${t.lesson} 아이 차례 ${t.childTurn} · ${noteLabel(t.note)} · 아이 "${t.says}" → 들린 글 "${t.heard}": ${t.teacher.replaceAll("\n", " / ")}`,
+            ),
+        )),
+    "",
+  ];
+}
+
 export function chatMarkdownOf(lessons: readonly Lesson[]): string {
   const main = lessons.filter((l) => l.meta.variant !== "long");
   const longs = lessons.filter(
@@ -2894,6 +3052,17 @@ export function chatMarkdownOf(lessons: readonly Lesson[]): string {
     "",
     ...chatCountRows(c, chatClosingAskOf(lessons)),
     "",
+    "## 선생님 차례 수준(앱 기록 move.chat.level)",
+    "",
+    "앱이 차례마다 낸 기록을 그대로 센다(문장 수 자 2 · 물음 수 자 1 — 안내문의 'one or two sentences' · 'At most one question', 13절 C261 FR-1). 기록이 없는 옛 실행은 '기록 없음'에 들고, scripts/exp/chat-level-recount.ts 로 같은 함수로 다시 센다.",
+    "",
+    ...chatLevelMarkdownOf(chatLevelTableOf(chatLevelRowsOf(chats))),
+    "",
+    "## 안내문 예시 낱말이 든 선생님 차례(실행마다 — 바탕과 견줄 값, plan 위험 절)",
+    "",
+    ...chatExampleMarkdownOf(chatExampleRowsOf(chats)),
+    "",
+    ...chatNoteSectionOf(chats),
     "## 말 없음 뒤 아이가 말한 비율(방식 · 아이 역별 — 말없음에 답한 선생님 차례 뒤의 다음 아이 차례, 방식마다 같은 무리. CHAT 은 누르지 않음 · 들리지 않음을 합친 줄과 나눈 줄)",
     "",
     "'말없음 덩이 단위' 줄은 방식마다 같은 정의다: 분모는 다음 아이 차례가 있는 말없음 덩이(누르지 않음 · 들리지 않음 · 힌트를 누른 말없음을 가리지 않은 잇단 말없음 — 선생님이 기다리기만 한 차례도 듦), 분자는 덩이 바로 뒤 아이 차례에 말한 덩이다. 'CHAT 들리지 않음만' 줄에는 힌트를 누른 말없음도 든다. SC · SD2 에서는 힌트 차례가 덩이를 끊어 잇달아 말한 수 상한 뒤 기다림이 구조상 나지 않으므로, 상한 뒤 기다림 장면은 SG 수업에서 읽는다.",
@@ -3216,6 +3385,17 @@ async function main(): Promise<number> {
         {
           counts: chatCountsOf(all),
           closingAsk: chatClosingAskOf(all),
+          level: chatLevelTableOf(
+            chatLevelRowsOf(all.filter((l) => l.meta.variant !== "long")),
+          ),
+          examples: chatExampleRowsOf(
+            all.filter(
+              (l) => l.meta.arm === "CHAT" && l.meta.variant !== "long",
+            ),
+          ),
+          notes: chatNoteTableOf(
+            chatNoteTurnsOf(all.filter((l) => l.meta.variant !== "long")),
+          ),
           turns: chatTurnRowsOf(all),
         },
         null,

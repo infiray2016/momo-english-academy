@@ -53,6 +53,7 @@ import {
   type ChatOpen,
   chatChildFieldsOf,
   chatHistoryOf,
+  chatNearSourceOf,
   chatOpenInputOf,
   chatPrepPlanOf,
   chatPrevStageOf,
@@ -3759,10 +3760,23 @@ async function serverChatTurn(
     recognizer = entry.recognizer;
     opened = entry.hintOpened ?? 0;
     teacherTurnNo = lastTeacher.turnNo + 1;
-    input = chatTurnInputOf(child, recognizer, {
-      unsureConfidence: settings.chat.unsureConfidence,
-      unsureOnPartial: settings.chat.unsureOnPartial,
-    });
+    // 소리 가까운 되받음 판단의 자료(서버 chat-turn 그대로 — 이번 아이 행을 뺀 대화 행 · 낱말 상한 · 시드 동음이의어 묶음, 13절 C261)
+    const thisChild = child;
+    input = chatTurnInputOf(
+      child,
+      recognizer,
+      {
+        unsureConfidence: settings.chat.unsureConfidence,
+        unsureOnPartial: settings.chat.unsureOnPartial,
+      },
+      chatNearSourceOf(
+        leadConversationOrder(live).filter((r) => r.id !== thisChild.id),
+        {
+          maxWords: settings.chat.nearHeardMaxWords,
+          homophones: seedHomophones(),
+        },
+      ),
+    );
   } else if (entry.open === "quiet") {
     teacherTurnNo = maxTurn + 1;
     child = {
@@ -4314,6 +4328,28 @@ describe("AC-27r 서버 턴 길과 createTalkSim 이 같은 함수를 부름(이
       chatAnswerOf({ say: "The sea? Do you like the sea?" }),
     );
     expect(unsure.child?.sentUserMessage).toContain("recognizer");
+    // 소리 가까운 되받음(13절 C261): 선생님 'Funny or scary?' 뒤 'Bunny.' 로 들린 말에 둘째 꼴 알림 · 표지 near 가 서버와 같게 선다(인식기 확신
+    // 정도 0.7 · 후보 1 — 지금 문턱으로는 알림 없음, 12-06 턴 16 꼴)
+    await bothChat(
+      m,
+      CHAT_VALUES,
+      sim,
+      chatChild({ say: "I like it." }),
+      chatAnswerOf({ say: "Me too! Funny or scary?" }),
+    );
+    const near = await bothChat(
+      m,
+      CHAT_VALUES,
+      sim,
+      chatChild({ say: "Bunny." }, { recognizer: { confidence: 0.7 } }),
+      chatAnswerOf({ say: "Oh, funny! What was funny?" }),
+    );
+    expect(near.child?.sentUserMessage).toContain(
+      'It may also have been: "Funny."',
+    );
+    expect(
+      (near.teacher?.move as { chat?: { note?: string } } | null)?.chat?.note,
+    ).toBe("near");
     // 모름 단추(앱이 아는 막힘 — 설명 기다림)
     const dk = await bothChat(
       m,

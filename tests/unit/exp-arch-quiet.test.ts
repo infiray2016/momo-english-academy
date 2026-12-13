@@ -271,7 +271,8 @@ describe("AC-29i (2) 아이 역 SH(한 번 말이 없다가 다시 말하는 아
   it("이름표는 '한 번 말이 없다가 다시 말하는 아이'이고, 잡음 · 힌트 일정에 들지 않으며 시나리오 여덟(4단계 글 · 그 시험)은 그대로다", () => {
     expect(scenarioTitleOf("SH")).toBe("한 번 말이 없다가 다시 말하는 아이");
     expect(scenarioTitleOf("SG")).toBe("거의 말이 없는 아이");
-    expect([...EXTRA_SCENARIO_CHILDREN]).toEqual(["SH"]);
+    // 더한 아이 역의 첫째가 SH 다(뒤에 SM — 13절 C261 묶음 B 가 끝에 붙임)
+    expect(EXTRA_SCENARIO_CHILDREN[0]).toBe("SH");
     expect(SCENARIO_CHILDREN).not.toContain("SH");
     expect(isScenarioChild("SH")).toBe(false);
     expect(childHasNoise("SH")).toBe(false);
@@ -279,8 +280,11 @@ describe("AC-29i (2) 아이 역 SH(한 번 말이 없다가 다시 말하는 아
   });
 
   it("--children 로 고를 수 있고 아이 역 목록의 끝에 붙어 앞 아이 역들의 수업 시작 맥락 자리가 바뀌지 않는다", () => {
-    expect(ALL_CHILDREN.at(-1)).toBe("SH");
-    expect(ALL_CHILDREN.indexOf("SG")).toBe(ALL_CHILDREN.length - 2);
+    // SH 는 시나리오 여덟 바로 뒤 자리 그대로이고, 뒤에 더한 아이 역(SM — 13절 C261 묶음 B)은 그 뒤에 붙는다
+    expect(ALL_CHILDREN.indexOf("SH")).toBe(ALL_CHILDREN.indexOf("SG") + 1);
+    expect(ALL_CHILDREN.slice(ALL_CHILDREN.indexOf("SH"))).toEqual([
+      ...EXTRA_SCENARIO_CHILDREN,
+    ]);
     expect(
       parseRunArgs(["--out", "x", "--children", "SG,SH,SA,SF"]).children,
     ).toEqual(["SG", "SH", "SA", "SF"]);

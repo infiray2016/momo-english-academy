@@ -193,6 +193,11 @@ Facts about you: on weekends you play at home and read comic books; you like cat
   // 시나리오 SH(한 번 말이 없다가 다시 말하는 아이) — 회화 수업 다듬기(13절 C258) plan 묶음 D1 · 실호출 대본 AC-29i (2): 침묵 뒤 다시 말한 아이의
   // 말을 선생님이 이어 받는지 보려고 더한 아이 역. 3단계 글만 있다(4단계 시나리오 여덟 밖). 잡음 · 힌트는 넣지 않는다.
   SH: `You are shy at the start of the lesson. For your first two turns or so you say nothing and press no button: choose "silent". When the teacher then gives you an easy choice between two things or a yes-or-no question, you answer with one or two words ("Yes.", "Dogs."). After that you keep talking for the rest of the lesson in short answers of one to four words.`,
+  // 시나리오 SM(한두 낱말로 답하고 잘못 들림을 바로잡는 아이) — 회화 선생님 말 수준과 잘못 들린 말(13절 C261) spec 설계 '대본 묶음과 셈 도구' (ㄴ):
+  // 12-06 실제 수업의 아이(한두 낱말 · 선생님이 준 고르기 낱말로 답함 · 잘못 들린 말을 받은 선생님에게 'No funny')를 흉내 낸다. 3단계 글만 있다.
+  // 되받음 잡음(arch-echo-noise)만 받고 지금 잡음 · 힌트는 넣지 않는다. 글의 예시 낱말은 짝 표(양쪽) · 선생님 안내문 예시(funny · bunny · 'A cat or a
+  // dog?' · cartoon)와 겹치지 않게 둔다(검토 I-3 — 잡음 기회가 안내문 예시 장면으로 몰리지 않게, 시험 exp-arch-echo-noise).
+  SM: `You answer with one or two words only, like "Pizza.", "Blue.", "A ball.", "Yes.". When the teacher gives you a choice between two things ("Pizza or rice?"), you usually answer with one of those words. You almost never ask a question or start a new topic. Sometimes the app hears your word wrong. If the teacher then talks as if you said something you did not say (you said "Blue." and the teacher talks about glue), you correct it briefly with "No, " and your word ("No, blue."). After that you keep answering in one or two words.`,
 } as const;
 export type ChildKey = keyof typeof CHILD_PERSONAS;
 
@@ -229,11 +234,12 @@ export function isScenarioChild(child: string): child is ScenarioKey {
  * 시나리오 여덟 뒤에 더한 아이 역(회화 수업 다듬기 13절 C258 · plan 묶음 D1): 3단계 글만 있고 4단계 시나리오 여덟(CHILD_PERSONAS_L4)에는 들지
  * 않는다. 결과 글(scenarios/<아이 역>.md)은 시나리오 여덟과 같은 꼴로 쓴다.
  */
-export const EXTRA_SCENARIO_CHILDREN = ["SH"] as const;
+export const EXTRA_SCENARIO_CHILDREN = ["SH", "SM"] as const;
 export type ExtraScenarioKey = (typeof EXTRA_SCENARIO_CHILDREN)[number];
 
 const EXTRA_SCENARIO_TITLES: Readonly<Record<ExtraScenarioKey, string>> = {
   SH: "한 번 말이 없다가 다시 말하는 아이",
+  SM: "한두 낱말로 답하고 잘못 들림을 바로잡는 아이",
 };
 
 /** 결과 글 머리에 쓰는 시나리오 이름(시나리오 여덟 · 더한 아이 역). */
@@ -254,6 +260,16 @@ export const NOISE_CHILDREN: readonly ChildKey[] = [
 
 export function childHasNoise(child: ChildKey): boolean {
   return NOISE_CHILDREN.includes(child);
+}
+
+/**
+ * 되받음 잡음(arch-echo-noise — 바로 앞 선생님 말의 낱말이 소리 가까운 다른 낱말로 들림)을 넣는 아이 역: SM 만(13절 C261 spec 설계 '대본 묶음과 셈
+ * 도구'). 지금 잡음 일정(NOISE_CHILDREN)과 겹치지 않는다.
+ */
+export const ECHO_NOISE_CHILDREN: readonly ChildKey[] = ["SM"];
+
+export function childHasEchoNoise(child: ChildKey): boolean {
+  return ECHO_NOISE_CHILDREN.includes(child);
 }
 
 /**
