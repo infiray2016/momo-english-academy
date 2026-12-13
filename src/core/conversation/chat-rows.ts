@@ -27,7 +27,11 @@ import {
   readChatJudge,
 } from "@/core/conversation/chat-judge";
 import { chatInputLineOf } from "@/core/conversation/chat-message";
-import { chatEvalDueOf } from "@/core/conversation/chat-turn-core";
+import {
+  chatEvalDueOf,
+  chatSaidSayOf,
+  chatSayFromRowOf,
+} from "@/core/conversation/chat-turn-core";
 import {
   type KoHelpDeviceEntry,
   type KoHelpStanding,
@@ -39,6 +43,13 @@ import { readTalkMove } from "@/core/conversation/move";
 import { TALK_LOW_BAND } from "@/core/seed/structure";
 
 // ── 수업 행 읽기(힌트 · 평가 호출 입력이 함께 쓴다) ───────────────────────────
+
+// 선생님 행의 나간 say 를 다시 세우는 두 함수는 판정에 닿지 않는 core chat-turn-core.ts 에 있다(대화 차례 길 chat-turn-plan 이 판정 모듈을 가져오지
+// 않고 같은 함수를 쓰게 — 코드 검토 rev-a M-1, 13절 C261 고침 1). 이 모듈 이름 그대로 다시 내보낸다
+export {
+  chatSaidSayOf,
+  chatSayFromRowOf,
+} from "@/core/conversation/chat-turn-core";
 
 /** 이야기 방식 대화 호출이 도는 토막(인사 · 대화 · 더 이야기하기). 짧은 준비 · 정리 토막의 행은 대화 차례가 아니다. */
 export const CHAT_DIALOG_SEGMENTS = ["greeting", "talk", "more_talk"] as const;
@@ -71,23 +82,6 @@ export function chatDialogRowsOf<R extends ChatTurnRowLike>(
 }
 
 /**
- * 수업이 닫힌 뒤에도 남는 칸만으로 다시 세운 선생님 말(검토 rev-chat-t3 I-1 · 5절): 행 글의 첫 줄(말풍선 글 — 앱이 붙인 줄 앞)에 1~3단계에서 소리 줄로
- * 뺀 문장(이야기 방식 move.chat.removed · 지금 새 방식 move.lead.removed)을 더한 글이다. 닫는 거래는 대화 기록 글(tori_rewrite)을 지우지만 행 글과
- * move 는 남기므로, 열린 수업과 닫힌 수업에서 같은 값이다. 뺀 문장은 원래 자리가 아니라 끝에 붙는다(문장 차례는 어림 — 같은 문장들을 담는다).
- */
-export function chatSayFromRowOf(
-  row: Pick<ChatTurnRowLike, "text"> & { move?: unknown },
-): string {
-  const shown = ((row.text ?? "").split("\n")[0] ?? "").trim();
-  const move = readTalkMove(row.move ?? null);
-  const removed = move?.chat?.removed ?? move?.lead?.removed ?? [];
-  return [shown, ...removed]
-    .map((part) => part.trim())
-    .filter((part) => part !== "")
-    .join(" ");
-}
-
-/**
  * 원문이 지워져 나간 말을 다시 세울 수 없는 선생님 행인가: 대화 기록 글이 없고, 원문 지우기(move.ts eraseTalkMoveText)가 남긴 꼴 — 뺀 문장 칸이 빈
  * 목록이거나 따라 할 문장 글이 빈 글(이야기 방식 move.chat.listen · 지금 새 방식 move.lead.model). 이 칸들은 쓰는 쪽이 값이 있을 때만 두므로(빈 목록 ·
  * 빈 문장으로 쓰지 않음) 빈 값은 지운 표지다. 비교 도구는 이런 행이 있는 수업을 '다시 세울 수 없는 수업'으로 따로 세고, 평가 저장은 그 수업의
@@ -105,26 +99,6 @@ export function chatSaidSayLostOf(
     lead?.removed?.length === 0 ||
     lead?.model?.sentence === ""
   );
-}
-
-/**
- * 선생님 행의 나간 say 전체: 대화 기록 글(tori_rewrite — 응답 JSON 에서 문장 문이 바꾼 문장만 나간 글로 바꾼 것)의 say 칸이다. 1~3단계에서 소리 줄로 뺀
- * 따라 할 문장 · 고르기 물음도 든다(아이가 들은 말 전체 — 컨트롤러 결정 (나)). 그 글이 없거나(닫힌 수업) JSON 이 아니면 닫힌 뒤에도 남는 칸으로
- * 다시 세운 글(chatSayFromRowOf — 뺀 문장 포함)이다. move 를 넘기지 않으면 행 글의 첫 줄뿐이다.
- */
-export function chatSaidSayOf(
-  row: Pick<ChatTurnRowLike, "toriRewrite" | "text"> & { move?: unknown },
-): string {
-  if (row.toriRewrite !== null) {
-    try {
-      const parsed: unknown = JSON.parse(row.toriRewrite);
-      const say = (parsed as { say?: unknown } | null)?.say;
-      if (typeof say === "string") return say;
-    } catch {
-      // 아래 다시 세운 글로
-    }
-  }
-  return chatSayFromRowOf(row);
 }
 
 /**

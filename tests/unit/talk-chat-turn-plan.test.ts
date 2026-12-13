@@ -293,10 +293,10 @@ function lessonSim(settings: TalkLessonSettings = LOW) {
 // ── 수준 검사의 자 ───────────────────────────────────────────────────
 
 describe("수준 검사의 자(spec 설계 2 · 4 · 보완 4 (12))", () => {
-  it("AC-27d 수준 검사의 자(문장 2 · 물음 1)는 안내문 글의 'one or two short sentences' · 'At most one question' 과 같은 수다", () => {
+  it("AC-27d 수준 검사의 자(문장 2 · 물음 1)는 안내문 글의 'one or two sentences' · 'At most one question' 과 같은 수다(13절 C261 이 'short' 를 빼고 예시를 더함)", () => {
     const words = ["zero", "one", "two", "three"];
     expect(CHAT_LANGUAGE_TEMPLATE).toContain(
-      `one or ${words[CHAT_SENTENCE_MAX]} short sentences`,
+      `one or ${words[CHAT_SENTENCE_MAX]} sentences`,
     );
     expect(CHAT_LANGUAGE_TEMPLATE).toContain(
       `At most ${words[CHAT_QUESTION_MAX]} question`,

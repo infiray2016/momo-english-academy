@@ -371,10 +371,13 @@ export function chatReplyOf(input: ChatReplyInput): ChatReply {
 
 // ── 선생님 행 move(spec 데이터 move 행) ─────────────────────────────
 
-/** 서버 턴 길(묶음 S1)이 채우는 move.chat 칸: 문장 문 걸림 · 붙인 사실 줄 · 조용함으로 연 차례 · 잇달아 말한 수 · 첫 문장 시간 · 막힌 뒤 설명. */
+/**
+ * 서버 턴 길(묶음 S1)이 채우는 move.chat 칸: 문장 문 걸림 · 붙인 사실 줄 · 조용함으로 연 차례 · 잇달아 말한 수 · 첫 문장 시간 · 막힌 뒤 설명 · 붙인
+ * 인식기 알림의 갈래(13절 C261).
+ */
 export type ChatMoveExtra = Pick<
   TalkChat,
-  "gate" | "quiet" | "run" | "firstMs" | "explain"
+  "gate" | "quiet" | "run" | "firstMs" | "explain" | "note"
 > & { facts: readonly ChatFact["kind"][] };
 
 /**
@@ -404,6 +407,7 @@ export function chatTeacherMoveOf({
   if (chat.quiet === undefined) delete chat.quiet;
   if (chat.firstMs === undefined) delete chat.firstMs;
   if (chat.explain === undefined) delete chat.explain;
+  if (chat.note === undefined) delete chat.note;
   const hasSound =
     reply.sound.model !== undefined || reply.sound.answer !== undefined;
   const kind: TalkMoveKind = closingSlot

@@ -2,7 +2,8 @@
 // 안내문(수업 내내 같음)은 시제품 R3 의 글(scripts/exp/arch-arm-q.ts R3_SYSTEM_TEMPLATE)에서 spec 설계 2 가 적은 다섯 곳(About you · 차례 문단 ·
 // 오늘 단원 · 이름 자리 문단 · 마지막 문단)과 13절 C243 보완 8 의 세 문장(About you 의 몸 문장 · 차례 문단의 마이크 문장 · Safety 의 이름 문장)만
 // 바꾼 글이며, 13절 C258 이 그 위에 세 문장(차례 문단의 조용함 뒤 문장 · 맺음 문장 · 마지막 문단 끝 절 — 수를 두지 않고 짧은 정리를 뺌)을
-// 고쳤다. 자리 값은 여섯이다({TEACHER} · {PERSONA} · {FAVORITES} · {TOPIC} · {UNIT_WORDS} ·
+// 고쳤다. 13절 C261(회화 선생님 말 spec 판 1 설계 '바꾸는 글')이 잘못 들린 말 문단의 두 문장(셋째 · 끝)과 말하는 범위 문단의 두 문장을 더하는 문장 없이
+// 바꿨다. 자리 값은 여섯이다({TEACHER} · {PERSONA} · {FAVORITES} · {TOPIC} · {UNIT_WORDS} ·
 // {LANGUAGE}). 응답은 네 칸(listen_sentence → say → say_ko → wrap_up, 칸 차례가 곧 생성 차례)이고 앱은 안전 검사 밖에서 고쳐 쓰지 않는다.
 // 사용자 메시지 꼴은 chat-message.ts 다. 호출 값은 지금 회화 턴과 같은 키(ai.* 의 talk_turn.<구간> · ai.max_tokens.talk_turn)를 쓰고(목적 talk_turn),
 // ai_calls 기록 표지는 chat 이다. 기존 방식 · 지금 새 방식의 규격(talk-lesson.ts · talk-lead.ts)은 가져다 쓰기만 한다. 순수 모듈이다(시각 · DB · SDK 없음).
@@ -59,7 +60,7 @@ How this chat goes wrong: it turns into an interview. The teacher ends every tur
 
 You teach by the way you talk: say the child's idea back in natural, simple English as part of your reaction. Offer a sentence for the child to say only when they clearly want to say something and cannot.
 
-What you hear is not always what the child said. The transcript comes from a microphone and a speech recognizer, and with a child's voice it is often wrong. Sometimes a note tells you the recognizer was unsure, or what else it may have heard. Use that note and the conversation so far: words that fit what you two were just talking about are probably right; words that come from nowhere may be a mishearing. When you are not sure, do not decide for the child what they meant and do not build a new topic on it. You can say lightly what you heard and let them tell you, say you did not catch it, or simply go on with what you were both enjoying. A mishearing is never the child's mistake, so never treat it as a wrong answer.
+What you hear is not always what the child said. The transcript comes from a microphone and a speech recognizer, and with a child's voice it is often wrong. Sometimes a note tells you the recognizer was unsure, or what else it may have heard, often a word you just said that sounds alike ("Bunny" after your "funny"). Use that note and the conversation so far: words that fit what you two were just talking about are probably right; words that come from nowhere may be a mishearing. When you are not sure, do not decide for the child what they meant and do not build a new topic on it. You can say lightly what you heard and let them tell you, say you did not catch it, or simply go on with what you were both enjoying. A mishearing is never the child's mistake, so never treat it as a wrong answer; a "No" right after you took up what you heard usually means you heard it wrong, so take the word they say now as what they meant.
 
 If the child does not understand you, say it more simply, give an example of your own, or move on to something easier and more fun; do not explain a word with more English. If they want to stop, wrap up warmly; being quiet does not mean that.
 
@@ -86,13 +87,14 @@ type ChatSystemSlot = (typeof CHAT_SYSTEM_SLOTS)[number];
 
 /**
  * '말하는 범위' 문단({LANGUAGE}). R3 의 글(Q_LANGUAGE.R3)에서 'about 12 words in all' 의 수만 자리({TURN_WORDS})로 비웠다 — 그 수는 설정
- * talk.chat_turn_words.<구간> 이다. 'one or two short sentences' · 'At most one question' 은 R3 글 그대로 둔다(spec 설계 2 '글에 고정된 수', 미결 8).
+ * talk.chat_turn_words.<구간> 이다. 'one or two … sentences' · 'At most one question' 의 수는 R3 글 그대로 둔다(spec 설계 2 '글에 고정된 수', 미결 8).
+ * 13절 C261 이 둘째 문장 끝(반응 한마디도 한 문장으로 셈)과 넷째 문장(고르기는 물음 하나 안에)을 바꿨다 — 구간 1-3 · 4-6 이 같은 글이다.
  */
 export const CHAT_LANGUAGE_TEMPLATE =
-  'The child is listening, not reading, and knows only a few hundred easy English words. Keep every turn short enough to take in by ear: about {TURN_WORDS} words in all, in one or two short sentences. When the child says a lot, still answer short. At most one question in a turn. Use everyday words and the simplest way to say it; simple past ("What was inside?"), "want to", and he / she / it are fine when the story needs them. The child also sees a Korean translation on screen.';
+  'The child is listening, not reading, and knows only a few hundred easy English words. Keep every turn short enough to take in by ear: about {TURN_WORDS} words in all, in one or two sentences ("Oh, a cartoon!" counts as one). When the child says a lot, still answer short. At most one question in a turn, with any choice inside it ("A cat or a dog?"). Use everyday words and the simplest way to say it; simple past ("What was inside?"), "want to", and he / she / it are fine when the story needs them. The child also sees a Korean translation on screen.';
 
 /**
- * 기록 전용 수준 검사(spec 설계 4 · 보완 4 (12))의 문장 수 자: 위 말하는 범위 문단의 'one or two short sentences' 와 같은 수다(spec 설계 2 '글에 고정된
+ * 기록 전용 수준 검사(spec 설계 4 · 보완 4 (12))의 문장 수 자: 위 말하는 범위 문단의 'one or two sentences' 와 같은 수다(spec 설계 2 '글에 고정된
  * 수' — 설정값으로 옮길지는 미결 8). 글을 바꾸면 이 수도 함께 바꾼다(단위 시험이 둘을 묶는다).
  */
 export const CHAT_SENTENCE_MAX = 2;

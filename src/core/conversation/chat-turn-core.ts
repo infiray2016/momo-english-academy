@@ -19,6 +19,7 @@ import type {
   TalkLessonSettings,
 } from "@/core/conversation/lesson-turns";
 import {
+  readTalkMove,
   TALK_SUPPORT_STAGE_EASY,
   TALK_SUPPORT_STAGE_MAX,
 } from "@/core/conversation/move";
@@ -406,4 +407,44 @@ export function chatEvalOnCloseOf<R extends ChatEvalRowLike>(
   waiting: (row: R) => boolean,
 ): R[] {
   return rows.filter((row) => evalRowDue(row) && waiting(row));
+}
+
+// ── 선생님 행의 나간 say(chat-rows 가 다시 내보냄 — 대화 차례 길 · 판정 · 대본 도구가 같은 함수를 쓴다) ─────────
+
+/** 나간 say 를 다시 세울 때 읽는 선생님 행의 칸(talk_turns 행과 구조가 맞는 최소 꼴). */
+export type ChatSayRowLike = { text: string | null; move?: unknown };
+
+/**
+ * 수업이 닫힌 뒤에도 남는 칸만으로 다시 세운 선생님 말(검토 rev-chat-t3 I-1 · 5절): 행 글의 첫 줄(말풍선 글 — 앱이 붙인 줄 앞)에 1~3단계에서 소리 줄로
+ * 뺀 문장(이야기 방식 move.chat.removed · 지금 새 방식 move.lead.removed)을 더한 글이다. 닫는 거래는 대화 기록 글(tori_rewrite)을 지우지만 행 글과
+ * move 는 남기므로, 열린 수업과 닫힌 수업에서 같은 값이다. 뺀 문장은 원래 자리가 아니라 끝에 붙는다(문장 차례는 어림 — 같은 문장들을 담는다).
+ */
+export function chatSayFromRowOf(row: ChatSayRowLike): string {
+  const shown = ((row.text ?? "").split("\n")[0] ?? "").trim();
+  const move = readTalkMove(row.move ?? null);
+  const removed = move?.chat?.removed ?? move?.lead?.removed ?? [];
+  return [shown, ...removed]
+    .map((part) => part.trim())
+    .filter((part) => part !== "")
+    .join(" ");
+}
+
+/**
+ * 선생님 행의 나간 say 전체: 대화 기록 글(tori_rewrite — 응답 JSON 에서 문장 문이 바꾼 문장만 나간 글로 바꾼 것)의 say 칸이다. 1~3단계에서 소리 줄로 뺀
+ * 따라 할 문장 · 고르기 물음도 든다(아이가 들은 말 전체 — 컨트롤러 결정 (나)). 그 글이 없거나(닫힌 수업) JSON 이 아니면 닫힌 뒤에도 남는 칸으로
+ * 다시 세운 글(chatSayFromRowOf — 뺀 문장 포함)이다. move 를 넘기지 않으면 행 글의 첫 줄뿐이다.
+ */
+export function chatSaidSayOf(
+  row: ChatSayRowLike & { toriRewrite: string | null },
+): string {
+  if (row.toriRewrite !== null) {
+    try {
+      const parsed: unknown = JSON.parse(row.toriRewrite);
+      const say = (parsed as { say?: unknown } | null)?.say;
+      if (typeof say === "string") return say;
+    } catch {
+      // 아래 다시 세운 글로
+    }
+  }
+  return chatSayFromRowOf(row);
 }

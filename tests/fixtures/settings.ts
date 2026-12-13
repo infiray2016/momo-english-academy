@@ -197,7 +197,7 @@ export const TEST_SETTINGS = {
   // 회화 방식(회화 Claude 주도 묶음 M · 13절 C233 · C238) — 기본은 지금 방식 app, claude 는 Claude 가 대화를 이끄는 방식
   "talk.lead_mode": { scope: "household", value: "app" },
   // 이야기 방식(talk.lead_mode chat — 이야기 방식 묶음 C · 13절 C243, 값은 잠정)
-  "talk.chat_turn_words.1-3": { scope: "household", value: 12 },
+  "talk.chat_turn_words.1-3": { scope: "household", value: 8 },
   "talk.chat_turn_words.4-6": { scope: "household", value: 12 },
   // 조용함 두 값은 13절 C258(회화 수업 다듬기 묶음 F)로 15 · 1
   "talk.chat_quiet_seconds": { scope: "household", value: 15 },
@@ -210,6 +210,8 @@ export const TEST_SETTINGS = {
   "talk.chat_unsure_on_partial": { scope: "household", value: false },
   "talk.chat_explain_wait_seconds": { scope: "household", value: 6 },
   "talk.chat_day_part_hours": { scope: "household", value: [5, 12, 18] },
+  // 13절 C261 — 소리 가까운 되받음 판단을 볼 들린 글의 영어 낱말 상한(0 이면 끔)
+  "talk.chat_near_heard_max_words": { scope: "household", value: 3 },
   "talk.max_answer_seconds": { scope: "household", value: 30 },
   "speech.end_silence_seconds.talk.1-3": { scope: "household", value: 3 },
   "speech.end_silence_seconds.talk.4-6": { scope: "household", value: 2.5 },

@@ -175,8 +175,11 @@ export function chatRecognizerSchemaOf(textMax: number) {
 }
 export type ChatRecognizer = z.infer<ReturnType<typeof chatRecognizerSchemaOf>>;
 
-/** 알림 줄 하나(다른 후보가 있으면 둘째 꼴). 빈 객체면 첫 꼴이다. */
-export type ChatRecognizerNote = { alternative?: string };
+/**
+ * 알림 줄 하나(다른 후보가 있으면 둘째 꼴). 빈 객체면 첫 꼴이다. near 는 다른 후보를 소리 가까운 되받음 판단(near-heard nearHeardOf, 13절 C261)이
+ * 채웠다는 표지이고 줄의 글에는 나오지 않는다(선생님 행 move.chat.note 의 갈래 — chat-turn-plan chatTeacherRowMoveOf).
+ */
+export type ChatRecognizerNote = { alternative?: string; near?: true };
 
 /** 들린 글과 다른 후보를 견줄 때의 꼴(앞뒤 빈칸 · 대소문자만 무시). */
 function sameText(a: string, b: string): boolean {

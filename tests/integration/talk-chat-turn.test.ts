@@ -488,6 +488,62 @@ describe("이야기 방식 턴 길(묶음 S1)", () => {
     expect(child?.sentUserMessage).toBe(lastUserMessage());
   });
 
+  it("C261 AC-5 소리 가까운 되받음: 바로 앞 선생님 말의 낱말과 소리가 가까운 새 낱말(확신 정도 0.71 · 후보 1)이면 입력 줄 + 둘째 꼴 알림 줄을 보내고, 다른 후보 글은 가림을 지나며 호출 수는 차례마다 하나다", async () => {
+    const { sessionId } = await startedChat();
+    await toTalk(sessionId);
+    h.fake.push(
+      chatTurnRule({ say: "Ooh, a zombie cartoon! Funny, not scary?" }),
+    );
+    await turn(say(sessionId, "It was zombie"));
+    expect(requestsOf(h, CHAT_SYSTEM_MARK)).toBe(2);
+    expect(lastUserMessage()).toBe('Child (speech-to-text): "It was zombie"');
+    h.fake.push(chatTurnRule({ say: "Oh, funny! I like that." }));
+    await turn(say(sessionId, "Bunny", { recognizer: { confidence: 0.71 } }));
+    expect(requestsOf(h, CHAT_SYSTEM_MARK)).toBe(3);
+    expect(lastUserMessage()).toBe(
+      'Child (speech-to-text): "Bunny"\n(The recognizer was unsure about this. It may also have been: "Funny")',
+    );
+    const rows = await turnsOf(db, sessionId);
+    const child = rows.findLast((r) => r.speaker === "child");
+    expect(child?.sentUserMessage).toBe(lastUserMessage());
+    const teachers = rows.filter((r) => r.speaker === "tori");
+    expect(teachers.map((r) => readTalkMove(r.move)?.chat?.note)).toEqual([
+      undefined,
+      undefined,
+      "near",
+    ]);
+  });
+
+  it("C261 AC-5 되받음으로 만든 다른 후보 글도 아이 말과 같은 이름 가림을 지난다", async () => {
+    const { sessionId } = await startedChat();
+    await toTalk(sessionId);
+    h.fake.push(chatTurnRule({ say: "Funny, not scary?" }));
+    await turn(say(sessionId, "It was zombie"));
+    h.fake.push(chatTurnRule({ say: "Oh!" }));
+    await turn(
+      say(sessionId, `${ENGLISH_NAME} bunny`, {
+        recognizer: { confidence: 0.71 },
+      }),
+    );
+    expect(lastUserMessage()).toBe(
+      'Child (speech-to-text): "{NAME} bunny"\n(The recognizer was unsure about this. It may also have been: "{NAME} funny")',
+    );
+    expect(lastUserMessage()).not.toContain(ENGLISH_NAME);
+  });
+
+  it("C261 AC-5 설정 talk.chat_near_heard_max_words 가 0 이면 되받음 알림을 붙이지 않는다", async () => {
+    const { sessionId } = await startedChat();
+    await toTalk(sessionId);
+    await setHouseholdSetting(db, "talk.chat_near_heard_max_words", 0);
+    h.fake.push(chatTurnRule({ say: "Funny, not scary?" }));
+    await turn(say(sessionId, "It was zombie"));
+    h.fake.push(chatTurnRule({ say: "Oh!" }));
+    await turn(say(sessionId, "Bunny", { recognizer: { confidence: 0.71 } }));
+    expect(lastUserMessage()).toBe('Child (speech-to-text): "Bunny"');
+    const teacher = (await turnsOf(db, sessionId)).at(-1);
+    expect(readTalkMove(teacher?.move)?.chat?.note).toBeUndefined();
+  });
+
   it("AC-27k 안전 상한 차례: 사실 줄을 붙여 부르고 그 말을 닫는 줄의 끝인사로 낸 뒤 수업을 닫는다(셈은 quiet 포함)", async () => {
     const { sessionId } = await startedChat();
     await toTalk(sessionId);

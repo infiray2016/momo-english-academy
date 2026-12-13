@@ -154,12 +154,17 @@ describe("회화 4단계 단원 1 의 이야기 방식 호출 조립(시드 값 
     expect(system4).toContain("friends and what people do");
     expect(system4).toContain("singer");
     expect(system4).toContain(`about ${rules4.turnWords} words in all`);
-    // 같은 자리 값으로 3단계 규칙(1-3 키, 같은 값 12)을 쓰면 글자까지 같다 — 단계마다 다른 글이 들지 않는다
-    const system3 = talkChatSystem(
-      input(3, topic ?? ""),
-      talkChatRulesOf(values, { level: 3 }),
-    );
-    expect(system4).toBe(system3);
+    // 같은 자리 값으로 3단계 규칙(1-3 키)을 쓰면 낱말 수 자리(1-3 은 8 · 4-6 은 12, 13절 C261 보완 1 (2))만 빼고 글자까지 같다 — 단계마다 다른
+    // 글이 들지 않는다
+    const rules3 = talkChatRulesOf(values, { level: 3 });
+    const system3 = talkChatSystem(input(3, topic ?? ""), rules3);
+    expect(rules3.turnWords).not.toBe(rules4.turnWords);
+    expect(
+      system4.replace(
+        `about ${rules4.turnWords} words in all`,
+        `about ${rules3.turnWords} words in all`,
+      ),
+    ).toBe(system3);
   });
 
   it("AC-27g 4단계 힌트 호출의 규칙을 읽고, 힌트 단은 단계 규격 4단계(뜻 → 영어 틀 → 영어 문장)이며 뜻 단의 영어 문장을 거르지 않고 영어 문장 단에 듣기 단추가 없다", () => {

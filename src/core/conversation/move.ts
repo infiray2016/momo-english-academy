@@ -170,6 +170,10 @@ export const TALK_CHAT_WRAP_HELD = [
 ] as const;
 export type TalkChatWrapHeld = (typeof TALK_CHAT_WRAP_HELD)[number];
 
+/** 이야기 방식 선생님 행 move.chat.note 의 갈래(인식기 알림을 붙인 까닭 — 13절 C261). */
+export const TALK_CHAT_NOTES = ["unsure", "near"] as const;
+export type TalkChatNote = (typeof TALK_CHAT_NOTES)[number];
+
 /**
  * 이야기 방식 선생님 행의 기록 묶음 move.chat(spec '회화 대화 구조 R' 데이터 절 move 행 · 설계 4). 지금 판정의 입력이 아니라 기록이다 — 판정 입력은
  * 같은 행의 기존 칸(kind · next · ai · sound)에 채운다(chat-reply.ts). 글 칸(따라 할 문장 · 뺀 문장)은 원문을 지울 때 비운다(eraseTalkMoveText).
@@ -212,6 +216,11 @@ export const TalkChatSchema = z.strictObject({
   explain: z.boolean().optional(),
   /** 응답의 wrap_up 참을 거짓으로 다룬 자리. */
   wrapUpHeld: z.enum(TALK_CHAT_WRAP_HELD).optional(),
+  /**
+   * 이 차례 입력 줄에 붙인 인식기 알림의 갈래(13절 C261 — spec '회화 선생님 말 수준과 잘못 들린 말' 데이터 절): unsure 지금 확신 정도 문턱 · near 소리
+   * 가까운 되받음(되받음으로 붙였거나 첫 꼴에 다른 후보를 채움). 알림을 붙인 차례에만 싣는다(옛 행은 칸이 없다). 글이 아니라 원문 지우기의 대상이 아니다.
+   */
+  note: z.enum(TALK_CHAT_NOTES).optional(),
 });
 export type TalkChat = z.infer<typeof TalkChatSchema>;
 
@@ -327,6 +336,7 @@ function copyChat(chat: TalkChat): TalkChat {
   if (chat.firstMs !== undefined) out.firstMs = chat.firstMs;
   if (chat.explain !== undefined) out.explain = chat.explain;
   if (chat.wrapUpHeld !== undefined) out.wrapUpHeld = chat.wrapUpHeld;
+  if (chat.note !== undefined) out.note = chat.note;
   return out;
 }
 

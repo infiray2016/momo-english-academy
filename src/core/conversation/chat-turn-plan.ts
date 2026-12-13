@@ -32,6 +32,7 @@ import {
   chatKoHelpOf,
   chatLastTurnOf,
   chatQuietAcceptsOf,
+  chatSaidSayOf,
   chatSupportStageOf,
   chatTeacherRunOf,
   chatTurnEndOf,
@@ -57,7 +58,15 @@ import type {
   TalkLessonChildTurn,
   TalkLessonSettings,
 } from "@/core/conversation/lesson-turns";
-import { readTalkMove, type TalkMove } from "@/core/conversation/move";
+import {
+  readTalkMove,
+  type TalkChatNote,
+  type TalkMove,
+} from "@/core/conversation/move";
+import {
+  type NearHeardInput,
+  nearHeardOf,
+} from "@/core/conversation/near-heard";
 import { MORE_PROMPT } from "@/core/conversation/spoken";
 import { isQuestionSentence } from "@/core/conversation/stream";
 import type { TALK_SEGMENTS } from "@/core/seed/structure";
@@ -219,15 +228,22 @@ export type ChatChildRowLike = {
 const nospeechOf = (clientListen: unknown): boolean =>
   (clientListen as { src?: unknown } | null | undefined)?.src === "nospeech";
 
+/** 소리 가까운 되받음 판단의 자료(near-heard nearHeardInput 에서 들린 글을 뺀 것 — chatNearSourceOf 가 만든다). */
+export type ChatNearSource = Omit<NearHeardInput, "heard">;
+
 /**
  * 저장된 아이 행 → 대화 호출의 입력: quiet 행은 조용함, '잘 모르겠어요' 행 가운데 말소리 없음(client_listen 출처 nospeech)은 눌렀으나 듣지 못함, 그 밖은
  * '잘 모르겠어요', 말 행은 들린 글(줄바꿈을 접은 글 — 가림은 호출 규격이 한다)이다. 들린 글이 비면 눌렀으나 듣지 못함이다(빈 말 줄을 보내지 않음, P1).
  * 인식기 정보는 다른 후보를 같은 다듬기로 접은 뒤 알림 판단(chatRecognizerNoteOf)에 넘긴다(다른 후보의 이름 가림도 호출 규격이 한다).
+ * 되받음 자료(near)가 있으면 지금 판단이 먼저 돌고, 그 결과가 없거나 다른 후보 없는 첫 꼴일 때만 소리 가까운 되받음 판단(nearHeardOf, 13절 C261 —
+ * spec '회화 선생님 말 수준과 잘못 들린 말' 설계 '알림 조건')을 본다. 서면 둘째 꼴 알림(다른 후보 = 선생님 낱말로 바꾼 글)과 표지 near 를 싣는다.
+ * 지금 문턱으로 둘째 후보가 있는 알림은 그대로다. 자료가 없으면(null · 넘기지 않음) 고치기 전 그대로다.
  */
 export function chatTurnInputOf(
   child: ChatChildRowLike,
   recognizer: ChatRecognizer | undefined,
   rules: ChatRecognizerRules,
+  near: ChatNearSource | null = null,
 ): ChatInput {
   if (child.inputMode === "quiet") return { kind: "quiet" };
   if (child.inputMode === "dont_know")
@@ -246,9 +262,66 @@ export function chatTurnInputOf(
             : { alternative: foldChatLine(recognizer.alternative) }),
         };
   const note = chatRecognizerNoteOf(folded, heard, rules);
+  const hit =
+    near === null || note?.alternative !== undefined
+      ? null
+      : nearHeardOf({ ...near, heard });
+  if (hit !== null)
+    return {
+      kind: "speech",
+      heard,
+      note: { alternative: foldChatLine(hit.alt), near: true },
+    };
   return note === null
     ? { kind: "speech", heard }
     : { kind: "speech", heard, note };
+}
+
+/** 대화 차례의 행 하나(되받음 자료가 읽는 칸 — 서버 행 · 대본 도구의 행이 같은 꼴). */
+type ChatNearRowLike = {
+  speaker: string;
+  text: string | null;
+  toriRewrite?: string | null;
+  move?: unknown;
+};
+
+/**
+ * 선생님 행이 실제로 낸 말: 나간 say 전체(chat-turn-core chatSaidSayOf — 기록 글의 say, 1~3단계 소리 줄 문장 포함. 기록 글이 없으면 행 글 첫 줄과 뺀 문장으로
+ * 다시 세운 글)에 앱이 붙인 마무리 물음을 잇는다. 대본 도구의 '바로 앞 선생님 말'과 같은 함수를 쓴다(코드 검토 rev-a M-1 · 고침 1 F7).
+ */
+function teacherSaidOf(row: ChatNearRowLike): string {
+  const say = chatSaidSayOf({
+    toriRewrite: row.toriRewrite ?? null,
+    text: row.text,
+    move: row.move,
+  });
+  return chatRowTextOf(row.text).asked ? `${say} ${MORE_PROMPT.en}` : say;
+}
+
+/**
+ * 소리 가까운 되받음 판단의 자료(spec '회화 선생님 말 수준과 잘못 들린 말' 설계 '되받음 판단'의 입력): rows 는 이 수업의 행을 대화 차례로 둔 것이고
+ * 마지막 선생님 행이 바로 앞 선생님 차례다(그 뒤의 아이 행 — 이번 아이 행 포함 — 은 보지 않는다). 그 행이 낸 말과 그 앞 행들의 글(아이 · 선생님)을
+ * 담는다. 선생님 행이 없으면 null(되받음을 보지 않음). 낱말 상한(talk.chat_near_heard_max_words)과 동음이의어 묶음은 부르는 쪽이 넘긴다.
+ */
+export function chatNearSourceOf(
+  rows: readonly ChatNearRowLike[],
+  { maxWords, homophones }: Pick<ChatNearSource, "maxWords" | "homophones">,
+): ChatNearSource | null {
+  const at = rows.findLastIndex((row) => row.speaker === "tori");
+  const prev = rows[at];
+  if (prev === undefined) return null;
+  const earlierTexts = rows
+    .slice(0, at)
+    .map((row) =>
+      row.speaker === "tori" ? teacherSaidOf(row) : (row.text ?? "").trim(),
+    )
+    .filter((text) => text !== "");
+  return {
+    prevTeacherSay: teacherSaidOf(prev),
+    earlierTexts,
+    maxWords,
+    homophones: homophones ?? [],
+  };
 }
 
 /**
@@ -551,10 +624,18 @@ export function chatFallbackReplyOf(line: {
   };
 }
 
+/** 이 차례 입력 줄에 붙인 인식기 알림의 갈래(13절 C261): 되받음 표지가 있으면 near, 그 밖의 알림은 unsure, 알림이 없으면 칸 없음. */
+function noteOf(input: ChatInput): { note?: TalkChatNote } {
+  if (input.kind !== "speech") return {};
+  const note = input.note ?? null;
+  if (note === null) return {};
+  return { note: note.near === true ? "near" : "unsure" };
+}
+
 /**
  * 이야기 방식 선생님 행의 move: 응답 처리의 move(chatTeacherMoveOf)에 받침 단계와 chat 묶음(문장 문 걸림 · 붙인 사실 줄 · 조용함으로 연 차례 ·
- * 잇달아 말한 수 · 첫 문장 시간)을 함께 적는다 — 한쪽만 있으면 위치 되짚기가 막힌 횟수를 잇지 못한다(P3 fix 2). 응답이 없던 차례도 같은 꼴이다.
- * text 는 화면에 나간 글(chatReleaseOf 의 shown 을 이은 글)이다.
+ * 잇달아 말한 수 · 첫 문장 시간 · 붙인 인식기 알림의 갈래(13절 C261))을 함께 적는다 — 한쪽만 있으면 위치 되짚기가 막힌 횟수를 잇지 못한다(P3 fix 2).
+ * 응답이 없던 차례도 같은 꼴이다. text 는 화면에 나간 글(chatReleaseOf 의 shown 을 이은 글)이다.
  */
 export function chatTeacherRowMoveOf({
   plan,
@@ -583,6 +664,7 @@ export function chatTeacherRowMoveOf({
       run,
       ...(gate.length > 0 ? { gate: [...new Set(gate)] } : {}),
       ...(plan.input.kind === "quiet" ? { quiet: true as const } : {}),
+      ...noteOf(plan.input),
       ...(firstMs === null
         ? {}
         : { firstMs: Math.max(0, Math.round(firstMs)) }),

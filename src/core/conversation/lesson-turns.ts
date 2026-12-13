@@ -178,6 +178,11 @@ export type TalkChatSettings = {
   explainWaitSeconds: number;
   /** talk.chat_day_part_hours — 수업 시작 사실의 morning · afternoon · evening 경계 시각(0~23 정수, 오름차순 셋). */
   dayPartHours: readonly [number, number, number];
+  /**
+   * talk.chat_near_heard_max_words — 소리 가까운 되받음 판단(near-heard nearHeardOf, 13절 C261)을 볼 들린 글의 영어 낱말 상한. 0 이면 그 판단을 끈다
+   * (잠정 3).
+   */
+  nearHeardMaxWords: number;
 };
 
 /** 이야기 방식 설정 키(12절). 칸 이름 → 키. */
@@ -194,6 +199,7 @@ export const TALK_CHAT_KEYS = {
   unsureOnPartial: "talk.chat_unsure_on_partial",
   explainWaitSeconds: "talk.chat_explain_wait_seconds",
   dayPartHours: "talk.chat_day_part_hours",
+  nearHeardMaxWords: "talk.chat_near_heard_max_words",
 } as const satisfies Record<keyof TalkChatSettings, string>;
 
 /** 하루 시각(0~23 정수). */
@@ -311,6 +317,12 @@ function talkChatSettingsFrom(
         .tuple([HOUR_SCHEMA, HOUR_SCHEMA, HOUR_SCHEMA])
         .refine(([a, b, c]) => a < b && b < c),
       "오름차순 시각 셋",
+    ),
+    nearHeardMaxWords: readValue(
+      read,
+      k.nearHeardMaxWords,
+      count,
+      "0 이상 정수",
     ),
   };
 }

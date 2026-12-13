@@ -57,6 +57,7 @@ import {
   chatStartLineOf,
   chatUserMessageOf,
 } from "@/core/conversation/chat-message";
+import { splitSentences } from "@/core/seed/text";
 import {
   Q_LANGUAGE,
   qChildMessageOf,
@@ -80,7 +81,7 @@ const GOLDEN = readFileSync(
  * 값을 쓰고, 시험 설정에 키가 생기면 그 값이 이긴다.
  */
 const SPEC_DEFAULTS: Readonly<Record<string, unknown>> = {
-  "talk.chat_turn_words.1-3": 12,
+  "talk.chat_turn_words.1-3": 8,
   "talk.chat_day_part_hours": [5, 12, 18],
   "talk.chat_unsure_confidence": 0.5,
   "talk.chat_unsure_on_partial": false,
@@ -289,6 +290,57 @@ const C258 = {
   },
 } as const;
 
+/**
+ * 13절 C261 의 글 넷(옛 글 → 새 글, spec '회화 선생님 말 수준과 잘못 들린 말' 판 1 설계 '바꾸는 글' 표 그대로). 말하는 범위 문단의 둘째 문장 끝 ·
+ * 넷째 문장, 잘못 들린 말 문단의 셋째 문장 · 끝 문장이다. 더한 문장은 없다.
+ */
+const C261 = {
+  /** 말하는 범위 둘째 문장 끝: 반응 한마디도 한 문장으로 센다. */
+  sentences: {
+    old: "in one or two short sentences.",
+    new: 'in one or two sentences ("Oh, a cartoon!" counts as one).',
+  },
+  /** 말하는 범위 넷째 문장: 고르기는 물음 하나 안에 넣는다. */
+  question: {
+    old: "At most one question in a turn.",
+    new: 'At most one question in a turn, with any choice inside it ("A cat or a dog?").',
+  },
+  /** 잘못 들린 말 셋째 문장: 알림의 다른 후보는 흔히 방금 선생님이 한 소리 가까운 낱말이다. */
+  note: {
+    old: "Sometimes a note tells you the recognizer was unsure, or what else it may have heard.",
+    new: 'Sometimes a note tells you the recognizer was unsure, or what else it may have heard, often a word you just said that sounds alike ("Bunny" after your "funny").',
+  },
+  /** 잘못 들린 말 끝 문장: 들은 말을 받은 바로 뒤의 'No' 는 대개 잘못 들었다는 뜻이다. */
+  no: {
+    old: "A mishearing is never the child's mistake, so never treat it as a wrong answer.",
+    new: 'A mishearing is never the child\'s mistake, so never treat it as a wrong answer; a "No" right after you took up what you heard usually means you heard it wrong, so take the word they say now as what they meant.',
+  },
+} as const;
+const C261_ALL = [C261.sentences, C261.question, C261.note, C261.no] as const;
+
+/** 안내문의 C261 네 문장을 옛 글로 되돌린 글(C261 앞의 안내문). */
+/**
+ * R3 의 글(Q_LANGUAGE.R3)에 적힌 한 차례 낱말 수. 시드 값(talk.chat_turn_words.1-3)은 13절 C261 보완 1 (2) 로 8 이 되어 R3 의 12 와 다르다 —
+ * 채운 R3 글과 견줄 때는 골든의 낱말 수 자리만 이 수로 되돌린다.
+ */
+const R3_TURN_WORDS = Number(
+  /about (\d+) words in all/.exec(Q_LANGUAGE.R3)?.[1] ?? Number.NaN,
+);
+
+/** 안내문의 낱말 수 자리(시험 설정 1-3 값)를 R3 의 수로 되돌린 글. */
+function withR3TurnWords(text: string): string {
+  return text.replace(
+    `about ${values["talk.chat_turn_words.1-3"]} words in all`,
+    `about ${R3_TURN_WORDS} words in all`,
+  );
+}
+
+function beforeC261(text: string): string {
+  let out = text;
+  for (const { old, new: next } of C261_ALL) out = out.replace(next, old);
+  return out;
+}
+
 /** 안내문의 C243 보완 8 세 문장을 옛 글로 되돌린 글(판 4 의 안내문). */
 function beforeC243_8(text: string): string {
   return text
@@ -310,10 +362,10 @@ describe("AC-27b 이야기 방식 안내문(spec 설계 2)", () => {
     expect(talkChatSystem(chatInput(), rules)).toBe(GOLDEN);
   });
 
-  it("AC-27b 틀은 R3 틀과 줄 단위로 다섯 곳 + C243 보완 8 의 넷 가운데 안내문의 셋 + C258 의 맺음 문장 줄만 다르다(About you 의 자리 둘 · 몸 문장, 차례 문단 · 마이크 문장 · 조용함 뒤 문장, 맺음 문장 줄, 오늘 단원, Safety 의 이름 문장, 이름 자리 문단, 마지막 문단)", () => {
+  it("AC-27b 틀은 R3 틀과 줄 단위로 다섯 곳 + C243 보완 8 의 넷 가운데 안내문의 셋 + C258 의 맺음 문장 줄만 다르다(About you 의 자리 둘 · 몸 문장, 차례 문단 · 마이크 문장 · 조용함 뒤 문장, 맺음 문장 줄, 오늘 단원, Safety 의 이름 문장, 이름 자리 문단, 마지막 문단 — C261 의 네 문장은 되돌려 견준다)", () => {
     const { removed, added } = changedLines(
       R3_SYSTEM_TEMPLATE,
-      CHAT_SYSTEM_TEMPLATE,
+      beforeC261(CHAT_SYSTEM_TEMPLATE),
     );
     // 바뀐 줄 여섯(R3 의 줄 → 이야기 방식의 줄) + 새로 더한 문단 하나(앞의 빈 줄 하나와 함께)
     expect(removed.filter((line) => line !== "")).toHaveLength(6);
@@ -389,14 +441,17 @@ describe("AC-27b 이야기 방식 안내문(spec 설계 2)", () => {
     ]);
   });
 
-  it("AC-27b 골든은 채운 R3 글(미나 · 단원 단어)과 여섯 곳만 다르다(판 4 의 세 곳 + C243 보완 8 의 About you · Safety + C258 의 맺음 문장 줄, 미나 · 3단계 단원 1 의 성격 · 좋아하는 것 · 주제는 R3 의 글 그대로)", () => {
+  it("AC-27b 골든은 채운 R3 글(미나 · 단원 단어)과 여섯 곳만 다르다(판 4 의 세 곳 + C243 보완 8 의 About you · Safety + C258 의 맺음 문장 줄, 미나 · 3단계 단원 1 의 성격 · 좋아하는 것 · 주제는 R3 의 글 그대로 — C261 의 네 문장은 되돌려 견준다)", () => {
     if (!UNIT) throw new Error("시드에 회화 3단계 단원 1 이 없다");
     const r3 = qSystemOf({
       teacherName: "Mina",
       unitWords: UNIT.words,
       arm: "R3",
     });
-    const { removed, added } = changedLines(r3, GOLDEN);
+    const { removed, added } = changedLines(
+      r3,
+      withR3TurnWords(beforeC261(GOLDEN)),
+    );
     expect(removed.filter((line) => line !== "")).toHaveLength(5);
     const changed = added.filter((line) => line !== "");
     expect(changed).toHaveLength(6);
@@ -491,7 +546,10 @@ describe("AC-27b 이야기 방식 안내문(spec 설계 2)", () => {
       arm: "R3",
     });
     // (C258 의 세 문장도 되돌린 판 4 의 글 — C258 의 맺음 문장 줄은 그 뒤에 바뀌었다)
-    const old = changedLines(r3, beforeC258(before));
+    const old = changedLines(
+      r3,
+      withR3TurnWords(beforeC261(beforeC258(before))),
+    );
     expect(old.removed.filter((line) => line !== "")).toHaveLength(2);
     const oldChanged = old.added.filter((line) => line !== "");
     expect(oldChanged).toHaveLength(3);
@@ -510,6 +568,82 @@ describe("AC-27b 이야기 방식 안내문(spec 설계 2)", () => {
         C258.closing.old,
       ),
     ).toBe(C243_9.closing.new);
+  });
+
+  it("C261 AC-2 틀 · 말하는 범위 · 골든에 바꾼 글 넷이 글자 그대로 한 번씩 들고, 바뀌기 전 글 넷은 없다", () => {
+    for (const { old, new: next } of [C261.note, C261.no]) {
+      expect(CHAT_SYSTEM_TEMPLATE.split(next)).toHaveLength(2);
+      expect(CHAT_SYSTEM_TEMPLATE).not.toContain(old);
+    }
+    for (const { old, new: next } of [C261.sentences, C261.question]) {
+      expect(CHAT_LANGUAGE_TEMPLATE.split(next)).toHaveLength(2);
+      expect(CHAT_LANGUAGE_TEMPLATE).not.toContain(old);
+    }
+    for (const { old, new: next } of C261_ALL) {
+      expect(GOLDEN.split(next)).toHaveLength(2);
+      expect(GOLDEN).not.toContain(old);
+    }
+    // 바꾼 문장은 제자리다: 말하는 범위의 둘째 · 넷째 문장, 잘못 들린 말 문단의 셋째 문장과 끝 문장
+    expect(CHAT_LANGUAGE_TEMPLATE).toContain(
+      `about {TURN_WORDS} words in all, ${C261.sentences.new} When the child says a lot, still answer short. ${C261.question.new} Use everyday words`,
+    );
+    const mishearing = CHAT_SYSTEM_TEMPLATE.split("\n").find((line) =>
+      line.startsWith("What you hear is not always what the child said."),
+    );
+    expect(mishearing).toContain(
+      `and with a child's voice it is often wrong. ${C261.note.new} Use that note and the conversation so far:`,
+    );
+    expect(mishearing?.endsWith(C261.no.new)).toBe(true);
+  });
+
+  it("C261 AC-2 더한 문장이 없고 틀 글자 증가가 300 이하다(틀 + 말하는 범위 문단)", () => {
+    // 따옴표 안의 예시('"Oh, a cartoon!"' · '"A cat or a dog?"')는 문장 끝으로 세지 않는다
+    const sentences = (text: string) =>
+      splitSentences(text.replace(/"[^"]*"/g, '""')).length;
+    const before = beforeC261(CHAT_SYSTEM_TEMPLATE);
+    const beforeLanguage = beforeC261(CHAT_LANGUAGE_TEMPLATE);
+    expect(before).not.toBe(CHAT_SYSTEM_TEMPLATE);
+    expect(beforeLanguage).not.toBe(CHAT_LANGUAGE_TEMPLATE);
+    expect(sentences(CHAT_SYSTEM_TEMPLATE)).toBe(sentences(before));
+    expect(sentences(CHAT_LANGUAGE_TEMPLATE)).toBe(sentences(beforeLanguage));
+    const grown =
+      CHAT_SYSTEM_TEMPLATE.length +
+      CHAT_LANGUAGE_TEMPLATE.length -
+      (before.length + beforeLanguage.length);
+    expect(grown).toBe(
+      C261_ALL.reduce(
+        (sum, { old, new: next }) => sum + next.length - old.length,
+        0,
+      ),
+    );
+    expect(grown).toBeGreaterThan(0);
+    expect(grown).toBeLessThanOrEqual(300);
+  });
+
+  it("C261 AC-9 골든(안내문 기준 파일)은 바꾼 글만큼만 달라졌다: 네 문장을 되돌리면 말하는 범위 줄 · 잘못 들린 말 줄 두 줄만 바뀐다", () => {
+    const { removed, added } = changedLines(beforeC261(GOLDEN), GOLDEN);
+    expect(removed).toHaveLength(2);
+    expect(added).toHaveLength(2);
+    const [mishearing, language] = added;
+    expect(mishearing).toMatch(/^What you hear is not always what the child/);
+    expect(language).toMatch(/^How you speak: /);
+  });
+
+  it("C261 AC-2 4-6 구간(4단계)의 안내문도 같은 글이다(낱말 수 설정만 구간 값)", () => {
+    const system4 = talkChatSystem(
+      chatInput({ level: 4 }),
+      talkChatRulesOf(values, { level: 4 }),
+    );
+    for (const { old, new: next } of C261_ALL) {
+      expect(system4.split(next)).toHaveLength(2);
+      expect(system4).not.toContain(old);
+    }
+    expect(
+      system4.replace(
+        `about ${values["talk.chat_turn_words.4-6"]} words in all`,
+        `about ${values["talk.chat_turn_words.1-3"]} words in all`,
+      ),
+    ).toBe(GOLDEN);
   });
 
   it("AC-27b 자리 값 여섯(선생님 · 성격 · 좋아하는 것 · 주제 · 단원 단어 · 말하는 범위)을 채우고 이름 자리 {NAME} 만 남긴다", () => {
@@ -547,7 +681,7 @@ describe("AC-27b 이야기 방식 안내문(spec 설계 2)", () => {
       "this unit is about my school day (words such as swim, run).",
     );
     expect(system).toContain(
-      "How you speak: The child is listening, not reading, and knows only a few hundred easy English words. Keep every turn short enough to take in by ear: about 9 words in all, in one or two short sentences.",
+      'How you speak: The child is listening, not reading, and knows only a few hundred easy English words. Keep every turn short enough to take in by ear: about 9 words in all, in one or two sentences ("Oh, a cartoon!" counts as one).',
     );
     expect(system).toContain(
       'I had fun talking with Ari in English" and wants to say more.',
@@ -560,9 +694,10 @@ describe("AC-27b 이야기 방식 안내문(spec 설계 2)", () => {
     ).toContain("this unit is about money ($&) (words such as");
   });
 
-  it("AC-27b 말하는 범위는 R3 의 글에서 한 차례 낱말 수만 설정값(talk.chat_turn_words.<구간>)으로 채운다", () => {
+  it("AC-27b 말하는 범위는 R3 의 글에서 한 차례 낱말 수만 설정값(talk.chat_turn_words.<구간>)으로 채운다(C261 의 두 문장은 되돌려 견준다)", () => {
     expect(CHAT_LANGUAGE_TEMPLATE.split("{TURN_WORDS}")).toHaveLength(2);
-    expect(talkChatLanguageOf(12)).toBe(Q_LANGUAGE.R3);
+    expect(R3_TURN_WORDS).toBe(12);
+    expect(beforeC261(talkChatLanguageOf(R3_TURN_WORDS))).toBe(Q_LANGUAGE.R3);
     expect(talkChatLanguageOf(rules.turnWords)).toContain(
       `about ${values["talk.chat_turn_words.1-3"]} words in all`,
     );

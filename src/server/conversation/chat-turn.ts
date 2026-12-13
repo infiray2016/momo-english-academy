@@ -48,6 +48,7 @@ import {
   chatHistoryOf,
   chatKoRaisedHintOf,
   chatMetCountOf,
+  chatNearSourceOf,
   chatOpenAcceptsOf,
   chatOpenInputOf,
   chatOpenReplayOf,
@@ -581,12 +582,23 @@ async function chatTeacherTurn(
   const child = entry.kind === "open" ? null : entry.child;
   const request = entry.kind === "child" ? entry.request : null;
   const rows = leadConversationOrder(state.liveRows);
+  const lists = (deps.talkLists ?? seedLessonTalkLists)();
+  const homophones = (deps.homophones ?? seedHomophones)();
+  // 소리 가까운 되받음 판단의 자료(13절 C261): 이번 아이 행 앞의 대화 행에서 바로 앞 선생님 말 · 앞 차례 글(이미 읽은 행 — DB · 호출 없음)
   const input: ChatInput =
     entry.kind === "child"
-      ? chatTurnInputOf(entry.child, entry.request.recognizer, {
-          unsureConfidence: chat.unsureConfidence,
-          unsureOnPartial: chat.unsureOnPartial,
-        })
+      ? chatTurnInputOf(
+          entry.child,
+          entry.request.recognizer,
+          {
+            unsureConfidence: chat.unsureConfidence,
+            unsureOnPartial: chat.unsureOnPartial,
+          },
+          chatNearSourceOf(
+            rows.filter((row) => row.id !== entry.child.id),
+            { maxWords: chat.nearHeardMaxWords, homophones },
+          ),
+        )
       : entry.kind === "quiet"
         ? { kind: "quiet" }
         : chatOpenInputOf(
@@ -606,8 +618,6 @@ async function chatTeacherTurn(
   const segment = child?.segment ?? state.segment;
   const teacherTurnNo =
     entry.kind === "child" ? entry.child.turnNo + 1 : entry.turnNo;
-  const lists = (deps.talkLists ?? seedLessonTalkLists)();
-  const homophones = (deps.homophones ?? seedHomophones)();
   const heard = input.kind === "speech" ? input.heard : "";
 
   // (1) 재료(나란히): 단계 맥락 · 범위 · 모든 단계 어휘(기록 전용 수준 검사 — 지금 새 방식과 같은 재료) · 이 아이 차례 앞의 한국어 도움(묶음 K)
