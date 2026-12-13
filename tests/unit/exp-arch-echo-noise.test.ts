@@ -27,7 +27,7 @@ import {
 } from "../../scripts/exp/arch-echo-noise";
 
 describe("되받음 잡음 짝 표(AC-7)", () => {
-  it("AC-7 짝 표는 funny → Bunny · go → Kong · drink → Pink 를 반드시 담고 아이 낱말 짝(cat → hat · fish → dish · cake → lake · red → bed · run → fun)을 더한다", () => {
+  it("AC-30g 짝 표는 funny → Bunny · go → Kong · drink → Pink 를 반드시 담고 아이 낱말 짝(cat → hat · fish → dish · cake → lake · red → bed · run → fun)을 더한다", () => {
     const map = new Map(ECHO_SWAPS);
     expect(map.get("funny")).toBe("Bunny");
     expect(map.get("go")).toBe("Kong");
@@ -42,14 +42,14 @@ describe("되받음 잡음 짝 표(AC-7)", () => {
       expect(map.get(a)?.toLowerCase()).toBe(b);
   });
 
-  it("AC-7 한 수업 처음 두 기회 · 인식기 값 확신 정도 0.7(지금 문턱 0.5 로는 알림 없음 — 12-06 턴 16 과 같은 꼴). 후보 1(다른 후보 없음)은 가짜 실행 시험이 인식기 값으로 본다", () => {
+  it("AC-30g 한 수업 처음 두 기회 · 인식기 값 확신 정도 0.7(지금 문턱 0.5 로는 알림 없음 — 12-06 턴 16 과 같은 꼴). 후보 1(다른 후보 없음)은 가짜 실행 시험이 인식기 값으로 본다", () => {
     expect(ECHO_MAX_PER_LESSON).toBe(2);
     expect(ECHO_CONFIDENCE).toBe(0.7);
   });
 });
 
 describe("되받음 잡음 넣기(AC-7)", () => {
-  it("AC-7 바로 앞 선생님 말에 있는 짝 표 낱말만 바꾼다(아이 낱말이 대문자로 시작하면 대문자, 아니면 짝 표의 꼴 — 인식기가 고유 이름처럼 적는 Kong)", () => {
+  it("AC-30g 바로 앞 선생님 말에 있는 짝 표 낱말만 바꾼다(아이 낱말이 대문자로 시작하면 대문자, 아니면 짝 표의 꼴 — 인식기가 고유 이름처럼 적는 Kong)", () => {
     expect(
       echoNoiseOf({
         says: "Funny.",
@@ -73,7 +73,7 @@ describe("되받음 잡음 넣기(AC-7)", () => {
     ).toEqual({ heard: "Hat.", from: "Cat", to: "Hat" });
   });
 
-  it("AC-7 짝 표 낱말이라도 바로 앞 선생님 말에 없으면 바꾸지 않는다(되받음이 아님)", () => {
+  it("AC-30g 짝 표 낱말이라도 바로 앞 선생님 말에 없으면 바꾸지 않는다(되받음이 아님)", () => {
     expect(
       echoNoiseOf({
         says: "Funny.",
@@ -83,7 +83,7 @@ describe("되받음 잡음 넣기(AC-7)", () => {
     ).toBeNull();
   });
 
-  it("AC-7 선생님 말에만 있고 아이 말에 없으면 바꾸지 않는다", () => {
+  it("AC-30g 선생님 말에만 있고 아이 말에 없으면 바꾸지 않는다", () => {
     expect(
       echoNoiseOf({
         says: "Yes.",
@@ -93,7 +93,7 @@ describe("되받음 잡음 넣기(AC-7)", () => {
     ).toBeNull();
   });
 
-  it("AC-7 셋째 기회부터는 넣지 않는다", () => {
+  it("AC-30g 셋째 기회부터는 넣지 않는다", () => {
     expect(
       echoNoiseOf({
         says: "Funny.",
@@ -103,7 +103,7 @@ describe("되받음 잡음 넣기(AC-7)", () => {
     ).toBeNull();
   });
 
-  it("AC-7 낱말 일부만 같은 것(funnyman · going)은 바꾸지 않는다(온 낱말 일치)", () => {
+  it("AC-30g 낱말 일부만 같은 것(funnyman · going)은 바꾸지 않는다(온 낱말 일치)", () => {
     expect(
       echoNoiseOf({
         says: "Going.",
@@ -115,7 +115,7 @@ describe("되받음 잡음 넣기(AC-7)", () => {
 });
 
 describe("아이 역 SM(3단계 · 되받음 잡음만)", () => {
-  it("AC-7 SM 은 더한 아이 역이고 --children 로 고를 수 있으며, 되받음 잡음만 받고 지금 잡음 일정(NOISE_CHILDREN)에는 들지 않는다", () => {
+  it("AC-30g SM 은 더한 아이 역이고 --children 로 고를 수 있으며, 되받음 잡음만 받고 지금 잡음 일정(NOISE_CHILDREN)에는 들지 않는다", () => {
     expect(EXTRA_SCENARIO_CHILDREN).toContain("SM");
     expect(ALL_CHILDREN).toContain("SM");
     expect(ECHO_NOISE_CHILDREN).toEqual(["SM"]);
@@ -127,7 +127,7 @@ describe("아이 역 SM(3단계 · 되받음 잡음만)", () => {
     );
   });
 
-  it("AC-7 SM 글: 한두 낱말 · 선생님이 준 고르기 낱말로 자주 답함 · 하지 않은 말을 받으면 'No, <내 낱말>' 로 짧게 바로잡음", () => {
+  it("AC-30g SM 글: 한두 낱말 · 선생님이 준 고르기 낱말로 자주 답함 · 하지 않은 말을 받으면 'No, <내 낱말>' 로 짧게 바로잡음", () => {
     const text = CHILD_PERSONAS.SM;
     expect(text).toContain("one or two words");
     expect(text).toContain("choice");
@@ -236,7 +236,7 @@ const childrenOf = (lines: readonly LogLine[]) =>
 describe("가짜 실행 — SM 수업의 되받음 잡음(AC-7)", () => {
   const lesson1 = setupOf(process.cwd(), { card: "lesson1" });
 
-  it("AC-7 바로 앞 선생님 말의 짝 표 낱말을 아이가 말한 처음 두 차례만 바꾸고, 인식기 정보는 확신 정도 0.7 · 다른 후보 없음이며 잡음 표지(echo)가 남는다", async () => {
+  it("AC-30g 바로 앞 선생님 말의 짝 표 낱말을 아이가 말한 처음 두 차례만 바꾸고, 인식기 정보는 확신 정도 0.7 · 다른 후보 없음이며 잡음 표지(echo)가 남는다", async () => {
     // 선생님은 늘 같은 고르기를 묻는다(짧은 준비 · 돌아옴 차례가 끼어도 바로 앞 선생님 말에 두 낱말이 든다)
     const { client } = chatClient(
       ["Funny.", "Yes.", "Fish.", "Funny."],
@@ -275,7 +275,7 @@ describe("가짜 실행 — SM 수업의 되받음 잡음(AC-7)", () => {
     expect(children[3]?.chat?.recognizer).toBeNull();
   });
 
-  it("AC-7 SM 이 아닌 아이 역에는 되받음 잡음을 넣지 않는다", async () => {
+  it("AC-30g SM 이 아닌 아이 역에는 되받음 잡음을 넣지 않는다", async () => {
     const { client } = chatClient(["Funny."], ["Funny or scary?", "Nice!"]);
     const run = await runLesson(lesson1, client, "CHAT", "SG", 1, 1, 1);
     const [child] = childrenOf(run.lines);

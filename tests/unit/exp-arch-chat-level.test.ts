@@ -165,7 +165,7 @@ const ONE_LINE = "Oh, a cat!";
 const lesson1 = setupOf(process.cwd(), { card: "lesson1" });
 
 describe("대본 셈 하나 — 앱 기록 그대로(FR-1 · AC-1)", () => {
-  it("AC-1 가짜 실행의 CHAT 선생님 차례 기록에 앱이 낸 수준 값(move.chat.level)이 실리고, 세 문장 차례는 앱 자(문장 2 · 물음 1)로 overSentenceMax 1 이다", async () => {
+  it("AC-30a 가짜 실행의 CHAT 선생님 차례 기록에 앱이 낸 수준 값(move.chat.level)이 실리고, 세 문장 차례는 앱 자(문장 2 · 물음 1)로 overSentenceMax 1 이다", async () => {
     const client = chatClient(
       ["Hi.", "Cats.", "Yes."],
       [ONE_LINE, THREE_SENTENCES, TWO_QUESTIONS, ONE_LINE],
@@ -190,7 +190,7 @@ describe("대본 셈 하나 — 앱 기록 그대로(FR-1 · AC-1)", () => {
     });
   });
 
-  it("AC-1 다시 세기 함수는 앱 기록과 같은 값을 낸다(같은 가짜 실행의 차례마다 chatReplyOf 수준 기록 = move.chat.level)", async () => {
+  it("AC-30a 다시 세기 함수는 앱 기록과 같은 값을 낸다(같은 가짜 실행의 차례마다 chatReplyOf 수준 기록 = move.chat.level)", async () => {
     const client = chatClient(
       ["Hi.", "Cats.", "Yes."],
       [ONE_LINE, THREE_SENTENCES, TWO_QUESTIONS, "I like ramen. Do you?"],
@@ -218,7 +218,7 @@ describe("대본 셈 하나 — 앱 기록 그대로(FR-1 · AC-1)", () => {
     }
   });
 
-  it("AC-1 기록이 없는 옛 차례는 다시 센다(source recount) — 자는 CHAT_SENTENCE_MAX · CHAT_QUESTION_MAX 다", () => {
+  it("AC-30a 기록이 없는 옛 차례는 다시 센다(source recount) — 자는 CHAT_SENTENCE_MAX · CHAT_QUESTION_MAX 다", () => {
     const check = chatCheckOf(lesson1, { childWords: [], reaskWords: [] });
     expect(check.sentenceMax).toBe(CHAT_SENTENCE_MAX);
     expect(check.questionMax).toBe(CHAT_QUESTION_MAX);
@@ -246,7 +246,7 @@ describe("대본 셈 하나 — 앱 기록 그대로(FR-1 · AC-1)", () => {
     ]);
   });
 
-  it("AC-1 이름 자리({NAME})는 다시 셀 때 빼고 센다(지난 셈 levelFitFor 와 같은 처리)", () => {
+  it("AC-30a 이름 자리({NAME})는 다시 셀 때 빼고 센다(지난 셈 levelFitFor 와 같은 처리)", () => {
     const check = chatCheckOf(lesson1, { childWords: [], reaskWords: [] });
     expect(chatLevelRecountOf("Hi, {NAME}! Cats or dogs?", check)).toEqual(
       chatLevelRecountOf("Hi, ! Cats or dogs?", check),

@@ -535,7 +535,7 @@ const LESSON_1206: TurnRecord[] = [
 ];
 
 describe("확인 셋 — 선생님 차례 수준(FR-7 (나) · AC-7)", () => {
-  it("AC-7 12-06 꼴 행에서 문장 수 기준 넘음 17/20 · 물음 수 기준 넘음 6/20 · 범위 밖 낱말 든 차례 19/20 · near 0 이 나온다", () => {
+  it("AC-30g 12-06 꼴 행에서 문장 수 기준 넘음 17/20 · 물음 수 기준 넘음 6/20 · 범위 밖 낱말 든 차례 19/20 · near 0 이 나온다", () => {
     const checks = chatTeacherChecksOf(chatTeacherRowsOfRecords(LESSON_1206));
     expect(checks.table.all).toMatchObject({
       turns: 20,
@@ -549,7 +549,7 @@ describe("확인 셋 — 선생님 차례 수준(FR-7 (나) · AC-7)", () => {
     expect(checks.echoSuspect).toBe(0);
   });
 
-  it("AC-7 입구를 기록에서 가린다: 수업 첫 말 start · 조용함 표지 quiet · 바로 앞이 아이 말이면 child · 짧은 준비 뒤 첫 물음 back · 아이 행 없이 이은 그 밖 차례 other", () => {
+  it("AC-30g 입구를 기록에서 가린다: 수업 첫 말 start · 조용함 표지 quiet · 바로 앞이 아이 말이면 child · 짧은 준비 뒤 첫 물음 back · 아이 행 없이 이은 그 밖 차례 other", () => {
     const rows = chatTeacherRowsOfRecords(LESSON_1206);
     const count = (e: string) => rows.filter((r) => r.entry === e).length;
     expect(rows[0]?.entry).toBe("start");
@@ -565,7 +565,7 @@ describe("확인 셋 — 선생님 차례 수준(FR-7 (나) · AC-7)", () => {
     });
   });
 
-  it("AC-7 더 이야기하기 토막(more_talk)에서 아이 행 없이 연 차례는 more 다", () => {
+  it("AC-30g 더 이야기하기 토막(more_talk)에서 아이 행 없이 연 차례는 more 다", () => {
     const rows = chatTeacherRowsOfRecords([
       tori(1, "greeting", lvOf(1, 1, 0)),
       kid(1, "greeting", "speech"),
@@ -575,7 +575,7 @@ describe("확인 셋 — 선생님 차례 수준(FR-7 (나) · AC-7)", () => {
     expect(rows.map((r) => r.entry)).toEqual(["start", "child", "more"]);
   });
 
-  it("AC-7 알림 갈래(move.chat.note)의 unsure · near 를 센다(칸 없는 옛 행은 세지 않는다)", () => {
+  it("AC-30g 알림 갈래(move.chat.note)의 unsure · near 를 센다(칸 없는 옛 행은 세지 않는다)", () => {
     const checks = chatTeacherChecksOf(
       chatTeacherRowsOfRecords([
         tori(1, "talk", lvOf(1, 1, 0)),
@@ -590,7 +590,7 @@ describe("확인 셋 — 선생님 차례 수준(FR-7 (나) · AC-7)", () => {
     expect(checks.notes).toEqual({ unsure: 1, near: 1 });
   });
 
-  it("AC-7 되받음 의심: near 차례 바로 뒤 선생님 말에 잘못 들린 낱말(h)이 들고 선생님이 앞서 한 낱말(t)은 들지 않으면 센다", () => {
+  it("AC-30g 되받음 의심: near 차례 바로 뒤 선생님 말에 잘못 들린 낱말(h)이 들고 선생님이 앞서 한 낱말(t)은 들지 않으면 센다", () => {
     const lesson = (reply: string, removed?: string[]) => [
       tori(1, "talk", lvOf(2, 1, 0), { text: "Funny, not scary?" }),
       kid(1, "talk", "speech", "Bunny"),
@@ -657,7 +657,7 @@ describe("확인 셋 — 선생님 차례 수준(FR-7 (나) · AC-7)", () => {
     expect(rows.map((r) => r.entry)).toEqual(["start", "back"]);
   });
 
-  it("AC-7 near 가 아닌 차례는 되받음 의심을 보지 않는다", () => {
+  it("AC-30g near 가 아닌 차례는 되받음 의심을 보지 않는다", () => {
     const checks = chatTeacherChecksOf(
       chatTeacherRowsOfRecords([
         tori(1, "talk", lvOf(2, 1, 0), { text: "Funny, not scary?" }),
@@ -668,7 +668,7 @@ describe("확인 셋 — 선생님 차례 수준(FR-7 (나) · AC-7)", () => {
     expect(checks.echoSuspect).toBe(0);
   });
 
-  it("AC-7 수준 기록이 없는 선생님 행(옛 행 · 이야기 방식 밖)은 차례로 세되 칸의 분모에서 뺀다", () => {
+  it("AC-30g 수준 기록이 없는 선생님 행(옛 행 · 이야기 방식 밖)은 차례로 세되 칸의 분모에서 뺀다", () => {
     const rows = chatTeacherRowsOfRecords([
       {
         turnNo: 1,
@@ -690,7 +690,7 @@ describe("확인 셋 — 선생님 차례 수준(FR-7 (나) · AC-7)", () => {
     ]);
   });
 
-  it("AC-7 출력 줄은 수만 담는다(선생님 · 아이 글이 없다)", () => {
+  it("AC-30g 출력 줄은 수만 담는다(선생님 · 아이 글이 없다)", () => {
     const checks = chatTeacherChecksOf(chatTeacherRowsOfRecords(LESSON_1206));
     const line = chatTeacherLineOf(checks);
     expect(line).toContain("선생님 차례 20");
@@ -704,7 +704,7 @@ describe("확인 셋 — 선생님 차례 수준(FR-7 (나) · AC-7)", () => {
     expect(line).not.toContain("아이 말");
   });
 
-  it("AC-7 셈 입력 꼴은 선생님 행을 선택 칸으로 받는다(옛 고정 표본은 그대로 읽힌다)", () => {
+  it("AC-30g 셈 입력 꼴은 선생님 행을 선택 칸으로 받는다(옛 고정 표본은 그대로 읽힌다)", () => {
     const [lesson] = lessonsOf("lesson-1206.json");
     expect(lesson?.input.teachers).toBeUndefined();
     const parsed = ChatChecksInputSchema.parse({
