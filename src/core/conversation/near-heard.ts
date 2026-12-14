@@ -296,7 +296,13 @@ export function soundsNear(heard: string, target: string): boolean {
   );
 }
 
-/** 되받음 판단의 입력(spec 설계 '되받음 판단': 들린 글 · 바로 앞 선생님 차례의 say · 이 수업의 앞 차례 글 · 낱말 상한 · 동음이의어 묶음). */
+/**
+ * 되받음 알림이 선 낱말 짝(13절 C261 보완 4 · 고침 3 K1): 들린 낱말 h · 선생님 낱말 t(둘 다 소문자 정규화 꼴). 한 수업에서 선 짝은 그 수업 동안
+ * 기억한다(따로 저장하지 않고 수업의 행에서 다시 셈 — chat-turn-plan chatNearSourceOf).
+ */
+export type NearPair = { heard: string; target: string };
+
+/** 되받음 판단의 입력(spec 설계 '되받음 판단': 들린 글 · 바로 앞 선생님 차례의 say · 이 수업의 앞 차례 글 · 낱말 상한 · 동음이의어 묶음 · 기억하는 짝). */
 export type NearHeardInput = {
   /** 들린 글(가림 전 — 다른 후보 글의 가림은 호출 규격의 mask 가 한다). */
   heard: string;
@@ -308,10 +314,23 @@ export type NearHeardInput = {
   maxWords: number;
   /** 동음이의어 묶음(seed homophones — 같은 낱말 견주기). */
   homophones?: readonly (readonly string[])[];
+  /** 이 수업에서 앞서 알림이 선 낱말 짝(고침 3 K1 · K2 — 기억 길). 없거나 비면 기억 길을 보지 않는다. */
+  suspects?: readonly NearPair[];
 };
 
-/** 되받음 판단의 결과: 들린 글의 낱말(글 그대로) · 짝 선생님 낱말(소문자) · 그 낱말을 선생님 낱말로 바꾼 들린 글. */
+/**
+ * 되받음 판단의 결과: 들린 글의 낱말(글 그대로 — 선 짝의 들린 낱말 h) · 짝 선생님 낱말(소문자 — 선 짝의 선생님 낱말 t) · 그 낱말을 선생님 낱말로
+ * 바꾼 들린 글. 짝은 nearPairOf 로 소문자 꼴로 꺼낸다(고침 3 K1).
+ */
 export type NearHeard = { word: string; target: string; alt: string };
+
+/** 낱말 글의 정규화 꼴(소문자 · 따옴표 뺌 — surfaceOf 가 견주는 꼴). */
+const plainOf = (text: string) => text.toLowerCase().replace(/['’]/g, "");
+
+/** 선 결과의 낱말 짝(고침 3 K1): 들린 낱말 h 의 정규화 꼴 · 선생님 낱말 t. */
+export function nearPairOf(hit: NearHeard): NearPair {
+  return { heard: plainOf(hit.word), target: hit.target };
+}
 
 /** 들린 글에서 정규화 꼴이 word 인 첫 낱말의 자리(글자 · 따옴표만으로 이룬 낱말). 없으면 null. */
 function surfaceOf(
@@ -320,10 +339,74 @@ function surfaceOf(
 ): { index: number; text: string } | null {
   for (const match of heard.matchAll(/[A-Za-z'’]+/g)) {
     const text = match[0];
-    if (text.toLowerCase().replace(/['’]/g, "") === word)
-      return { index: match.index, text };
+    if (plainOf(text) === word) return { index: match.index, text };
   }
   return null;
+}
+
+/**
+ * 선 결과(spec 설계 '알림 조건' 5 끝 문장): 들린 글에서 정규화 꼴이 word 인 첫 낱말을 짝 낱말로 바꾼 글. 첫 글자 대소문자는 후보 낱말을 따르되, 글
+ * 첫머리가 아닌 자리의 대문자(인식기가 이름처럼 적은 'I Kong')는 따르지 않는다. 그 낱말을 찾지 못하면 null.
+ */
+function hitOf(heard: string, word: string, target: string): NearHeard | null {
+  const at = surfaceOf(heard, word);
+  if (at === null) return null;
+  const leading = !/[A-Za-z]/.test(heard.slice(0, at.index));
+  const upper = /^[A-Z]/.test(at.text);
+  const shown =
+    leading && upper
+      ? target.charAt(0).toUpperCase() + target.slice(1)
+      : target;
+  return {
+    word: at.text,
+    target,
+    alt: `${heard.slice(0, at.index)}${shown}${heard.slice(at.index + at.text.length)}`,
+  };
+}
+
+/**
+ * 기억 길(13절 C261 보완 4 (3) · 고침 3 K2): 들린 글에 앞서 선 짝의 들린 낱말 h 가 같은 낱말로 있고 그 짝의 선생님 낱말 t 는 없으면 그 짝이
+ * 걸린다. 걸린 짝이 하나일 때만 선다(같은 낱말의 다른 꼴끼리인 짝은 하나로 봄). 새 낱말 조건 · 짝 낱말이 바로 앞 선생님 말에 있어야 한다는
+ * 조건 · 물음말 물음 조건은 보지 않는다. 다른 후보 글은 들린 글에서 h 와 같은 낱말인 첫 낱말을 t 로 바꾼 글이다(hitOf). 서지 않으면 null.
+ */
+function recallOf(
+  heard: string,
+  words: readonly string[],
+  suspects: readonly NearPair[],
+  headOf: (w: string) => string,
+): NearHeard | null {
+  if (suspects.length === 0) return null;
+  const heardForms = new Set(words.flatMap((w) => [...formsOf(w, headOf)]));
+  const caught: {
+    word: string;
+    heardForms: Set<string>;
+    target: string;
+    targetForms: Set<string>;
+  }[] = [];
+  for (const pair of suspects) {
+    const pairHeard = formsOf(pair.heard, headOf);
+    const pairTarget = formsOf(pair.target, headOf);
+    if (!overlaps(pairHeard, heardForms) || overlaps(pairTarget, heardForms))
+      continue;
+    if (
+      caught.some(
+        (c) =>
+          overlaps(c.heardForms, pairHeard) &&
+          overlaps(c.targetForms, pairTarget),
+      )
+    )
+      continue;
+    const word = words.find((w) => overlaps(formsOf(w, headOf), pairHeard));
+    if (word === undefined) continue;
+    caught.push({
+      word,
+      heardForms: pairHeard,
+      target: pair.target,
+      targetForms: pairTarget,
+    });
+  }
+  const only = caught.length === 1 ? caught[0] : undefined;
+  return only === undefined ? null : hitOf(heard, only.word, only.target);
 }
 
 /**
@@ -338,6 +421,8 @@ function surfaceOf(
  * 4. 소리 가까움(soundsNear).
  * 5. 짝이 하나뿐일 때만 선다(같은 낱말의 다른 꼴은 한 짝으로 본다). 다른 후보 글은 들린 글에서 후보 낱말의 첫 자리를 짝 낱말로 바꾼 글이다. 첫
  *    글자 대소문자는 후보 낱말을 따르되, 글 첫머리가 아닌 자리의 대문자(인식기가 이름처럼 적은 'I Kong')는 따르지 않는다.
+ * 기억 길(고침 3 K2 — recallOf): 1 의 낱말 수 조건을 지난 뒤, 1 의 물음말 물음 조건 · 2 · 3 보다 먼저 이 수업에서 앞서 선 짝(suspects)을 본다.
+ * 기억 길이 서지 않으면 위 1 ~ 5 를 그대로 본다(기억이 없으면 고침 2 와 같다).
  */
 export function nearHeardOf({
   heard,
@@ -345,11 +430,14 @@ export function nearHeardOf({
   earlierTexts,
   maxWords,
   homophones = [],
+  suspects = [],
 }: NearHeardInput): NearHeard | null {
   if (!Number.isInteger(maxWords) || maxWords < 1) return null;
   const words = wordsOf(heard);
   if (words.length === 0 || words.length > maxWords) return null;
   const headOf = homophoneHeadOf(homophones);
+  const recalled = recallOf(heard, words, suspects, headOf);
+  if (recalled !== null) return recalled;
   const teacherWords = [...new Set(wordsOf(prevTeacherSay))];
   if (teacherWords.length === 0) return null;
   const questions = questionsOf(prevTeacherSay);
@@ -394,17 +482,5 @@ export function nearHeardOf({
     )
   )
     return null;
-  const at = surfaceOf(heard, first.word);
-  if (at === null) return null;
-  const leading = !/[A-Za-z]/.test(heard.slice(0, at.index));
-  const upper = /^[A-Z]/.test(at.text);
-  const target =
-    leading && upper
-      ? first.target.charAt(0).toUpperCase() + first.target.slice(1)
-      : first.target;
-  return {
-    word: at.text,
-    target: first.target,
-    alt: `${heard.slice(0, at.index)}${target}${heard.slice(at.index + at.text.length)}`,
-  };
+  return hitOf(heard, first.word, first.target);
 }

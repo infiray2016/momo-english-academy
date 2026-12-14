@@ -19,7 +19,12 @@ import {
   talkLessonSettingsFrom,
 } from "@/core/conversation/lesson-turns";
 import { readTalkMove, TalkChatSchema } from "@/core/conversation/move";
-import { nearHeardOf, soundsNear } from "@/core/conversation/near-heard";
+import {
+  nearHeardOf,
+  nearPairOf,
+  soundsNear,
+} from "@/core/conversation/near-heard";
+import { chatTeacherRowsOfRecords } from "../../scripts/talk-chat-checks";
 import { testSettingValues } from "../fixtures/settings";
 
 const RULES = { unsureConfidence: 0.5, unsureOnPartial: false };
@@ -776,5 +781,280 @@ describe("C261 설정 talk.chat_near_heard_max_words", () => {
       expect(() => settingsWith(bad)).toThrow(
         /talk\.chat_near_heard_max_words/,
       );
+  });
+});
+
+// ── 고침 3(13절 C261 보완 4): 한 번 알림이 선 낱말 짝을 그 수업 동안 기억 ─────────────────────
+
+describe("C261 고침 3 한 번 선 낱말 짝을 그 수업 동안 기억(nearHeardOf 의 기억 길)", () => {
+  const BUNNY = { heard: "bunny", target: "funny" } as const;
+  const LAKE = { heard: "lake", target: "cake" } as const;
+  /** 기억하는 짝을 넘긴 되받음 판단(앞 차례 글은 넘긴 것). */
+  const recall = (
+    heard: string,
+    prevTeacherSay: string,
+    suspects: readonly { heard: string; target: string }[],
+    earlierTexts: readonly string[] = [],
+    maxWords = MAX,
+  ) => nearHeardOf({ heard, prevTeacherSay, earlierTexts, maxWords, suspects });
+
+  it("고침 3 선 결과는 어느 짝으로 섰는지(들린 낱말 h 의 글 · 선생님 낱말 t)를 담고, nearPairOf 가 그 짝을 소문자로 준다", () => {
+    const hit = near("Bunny.", "Funny or scary?");
+    expect(hit).toEqual({ word: "Bunny", target: "funny", alt: "Funny." });
+    expect(hit && nearPairOf(hit)).toEqual(BUNNY);
+  });
+
+  it("고침 3 실호출 씨앗 1 · 2: 선생님이 되묻느라 그 낱말을 말한 뒤의 바로잡음 'No, Bunny.' 에 다시 서고 다른 후보는 'No, funny.' 다", () => {
+    for (const teacher of [
+      "Funny, I think? Or was it a bunny? Tell me!",
+      "Funny ones? Haha, me too! Or a bunny cartoon?",
+    ]) {
+      // 기억이 없으면 bunny 가 바로 앞 선생님 말에 있어 새 낱말이 아니다(고침 2 까지의 판단)
+      expect(near("No, Bunny.", teacher)).toBeNull();
+      expect(recall("No, Bunny.", teacher, [BUNNY])).toEqual({
+        word: "Bunny",
+        target: "funny",
+        alt: "No, funny.",
+      });
+    }
+  });
+
+  it("고침 3 실호출 씨앗 3: 앞 차례 글에 'Lake.' 가 있어도 기억하는 짝(lake → cake)으로 'Big lake.' 에 서고 다른 후보는 'Big cake.' 다", () => {
+    const teacher = "Imagine a cake as big as a mountain! Yum!";
+    const earlier = ["Yay! Strawberry friends!", "Lake.", "Cake? Yes!"];
+    expect(
+      nearHeardOf({
+        heard: "Big lake.",
+        prevTeacherSay: teacher,
+        earlierTexts: earlier,
+        maxWords: MAX,
+      }),
+    ).toBeNull();
+    expect(recall("Big lake.", teacher, [LAKE], earlier)?.alt).toBe(
+      "Big cake.",
+    );
+  });
+
+  it("고침 3 선생님이 이미 그 낱말로 넘어간 뒤(짝 낱말이 바로 앞 선생님 말에 없음) · 물음말 물음 뒤의 바로잡음에도 선다", () => {
+    expect(
+      recall(
+        "No, Bunny.",
+        "Yay! I love bunnies. Was the bunny white or brown?",
+        [BUNNY],
+      )?.alt,
+    ).toBe("No, funny.");
+    expect(recall("No, Bunny.", "What color is the bunny?", [BUNNY])?.alt).toBe(
+      "No, funny.",
+    );
+    // 같은 낱말의 다른 꼴(끝 s · ies)도 h 로 본다 — 첫머리 대문자는 따른다
+    expect(recall("Bunnies!", "Do you like it?", [BUNNY])).toEqual({
+      word: "Bunnies",
+      target: "funny",
+      alt: "Funny!",
+    });
+  });
+
+  it("고침 3 서지 않는 쪽: 들린 글에 t 도 있음 · 낱말 수 상한 넘음 · 설정 0 · 기억하는 짝 둘이 걸림", () => {
+    const teacher = "Was the bunny white or brown?";
+    expect(recall("Funny bunny", teacher, [BUNNY])).toBeNull();
+    expect(recall("No no it was Bunny", teacher, [BUNNY])).toBeNull();
+    expect(recall("No, Bunny.", teacher, [BUNNY], [], 0)).toBeNull();
+    expect(recall("Bunny lake", "Was it fun?", [BUNNY, LAKE])).toBeNull();
+    // 같은 들린 낱말에 선생님 낱말이 둘이어도 두 짝이다
+    expect(
+      recall("No, Bunny.", teacher, [
+        BUNNY,
+        { heard: "bunny", target: "money" },
+      ]),
+    ).toBeNull();
+    // 같은 짝이 두 번(다른 꼴) 기억돼도 한 짝이다
+    expect(
+      recall("No, Bunny.", teacher, [
+        BUNNY,
+        { heard: "bunnies", target: "funny" },
+      ])?.alt,
+    ).toBe("No, funny.");
+  });
+
+  it("고침 3 기억 길이 서지 않으면 지금 길을 그대로 본다(h 가 없는 들린 글)", () => {
+    expect(recall("Hat", "Was it a cat?", [BUNNY])).toEqual(
+      near("Hat", "Was it a cat?"),
+    );
+    // 바로잡음이 바르게 들리면(t 가 있음) 기억 길은 서지 않고, 지금 길에서는 funny 가 앞 차례 글에 있어 새 낱말이 아니다(실호출 씨앗 1 의 차례 16)
+    expect(
+      recall(
+        "No, funny.",
+        "A bunny movie! So cute.",
+        [BUNNY],
+        ["Funny or scary?"],
+      ),
+    ).toBeNull();
+  });
+
+  it("고침 3 기억이 없으면(짝 목록이 비었거나 없음) 고침 2 의 판단과 한 줄도 다르지 않다", () => {
+    const cases = [
+      ...FIRES.map(({ teacher, heard }) => ({ teacher, heard })),
+      {
+        teacher: "I had rice for lunch. What did you eat?",
+        heard: "Ice cream",
+      },
+      { teacher: "So what did you make?", heard: "Cake" },
+      { teacher: "Funny, I think? Or was it a bunny?", heard: "No, Bunny." },
+      { teacher: "Do you want to go outside?", heard: "Cold" },
+    ];
+    for (const { teacher, heard } of cases)
+      expect(recall(heard, teacher, [])).toEqual(near(heard, teacher));
+  });
+});
+
+describe("C261 고침 3 수업의 행에서 기억을 다시 셈(chatNearSourceOf)", () => {
+  /** 선생님 행(앱이 쓰는 move — 이 차례 입력 줄의 알림 갈래를 싣는다). */
+  const teacherRow = (say: string, note?: "near" | "unsure" | "none") => {
+    const input =
+      note === "near"
+        ? {
+            kind: "speech" as const,
+            heard: "x",
+            note: { alternative: "y", near: true as const },
+          }
+        : note === "unsure"
+          ? { kind: "speech" as const, heard: "x", note: {} }
+          : { kind: "speech" as const, heard: "x" };
+    const move = chatTeacherRowMoveOf({
+      plan: { input, facts: [], closing: false, firstQuestion: false },
+      reply: chatFallbackReplyOf({ en: say }),
+      text: say,
+      stage: 0,
+      run: 0,
+      gate: [],
+      firstMs: null,
+    });
+    return {
+      speaker: "tori",
+      text: say,
+      toriRewrite: JSON.stringify({ say }),
+      move,
+    };
+  };
+  const childRow = (text: string) => ({
+    speaker: "child",
+    text,
+    toriRewrite: null,
+  });
+  const OPTS = { maxWords: MAX, homophones: [] };
+
+  it("고침 3 near 차례의 아이 말을 그때의 자료로 다시 돌려 짝을 모으고, 그 들린 글은 앞 차례 글에서 뺀다", () => {
+    const rows = [
+      teacherRow("Chicken and a movie! Funny or scary?"),
+      childRow("Bunny."),
+      teacherRow("Funny, I think? Or was it a bunny? Tell me!", "near"),
+    ];
+    const source = chatNearSourceOf(rows, OPTS);
+    expect(source).toEqual({
+      prevTeacherSay: "Funny, I think? Or was it a bunny? Tell me!",
+      earlierTexts: ["Chicken and a movie! Funny or scary?"],
+      maxWords: MAX,
+      homophones: [],
+      suspects: [{ heard: "bunny", target: "funny" }],
+    });
+    expect(source && nearHeardOf({ ...source, heard: "No, Bunny." })?.alt).toBe(
+      "No, funny.",
+    );
+  });
+
+  it("고침 3 note 가 unsure 이거나 칸이 없는 선생님 행은 기억을 만들지 않고 앞 차례 글도 그대로다(고침 2 와 같은 자료)", () => {
+    for (const note of ["unsure", "none"] as const) {
+      const rows = [
+        teacherRow("Funny or scary?"),
+        childRow("Bunny."),
+        teacherRow("Funny, I think? Or was it a bunny?", note),
+      ];
+      expect(chatNearSourceOf(rows, OPTS)).toEqual({
+        prevTeacherSay: "Funny, I think? Or was it a bunny?",
+        earlierTexts: ["Funny or scary?", "Bunny."],
+        maxWords: MAX,
+        homophones: [],
+      });
+    }
+  });
+
+  it("고침 3 다시 돌린 결과가 없으면 짝 없이 넘어가되 그 들린 글은 앞 차례 글에서 뺀다", () => {
+    const rows = [
+      teacherRow("Hello!"),
+      childRow("Zombie."),
+      teacherRow("A zombie! Was it scary?", "near"),
+    ];
+    expect(chatNearSourceOf(rows, OPTS)).toEqual({
+      prevTeacherSay: "A zombie! Was it scary?",
+      earlierTexts: ["Hello!"],
+      maxWords: MAX,
+      homophones: [],
+    });
+  });
+
+  it("고침 3 실호출 씨앗 3: 'Lake.' 의 짝을 기억한 채 두 차례 뒤 'Big lake.' 에 다시 선다", () => {
+    const rows = [
+      teacherRow("Yay! Strawberry friends! Strawberry cake is yummy, too."),
+      childRow("Lake."),
+      teacherRow("Cake? Yes! Cake is so good. Do you like cake?", "near"),
+      childRow("Yes."),
+      teacherRow("Haha, me too! A big strawberry cake, wow!"),
+      childRow("Wow."),
+      teacherRow("Imagine a cake as big as a mountain! Yum!"),
+    ];
+    const source = chatNearSourceOf(rows, OPTS);
+    expect(source?.suspects).toEqual([{ heard: "lake", target: "cake" }]);
+    expect(source?.earlierTexts).not.toContain("Lake.");
+    expect(source && nearHeardOf({ ...source, heard: "Big lake." })?.alt).toBe(
+      "Big cake.",
+    );
+  });
+
+  it("고침 3 기억으로 선 차례도 다시 셈하면 같은 짝이 하나로 남는다(두 번째 near 행)", () => {
+    const rows = [
+      teacherRow("Funny or scary?"),
+      childRow("Bunny."),
+      teacherRow("Funny, I think? Or was it a bunny?", "near"),
+      childRow("No, Bunny."),
+      teacherRow("Yay! I love bunnies. Was the bunny white or brown?", "near"),
+    ];
+    const source = chatNearSourceOf(rows, OPTS);
+    expect(source?.suspects).toEqual([{ heard: "bunny", target: "funny" }]);
+    expect(source?.earlierTexts).toEqual([
+      "Funny or scary?",
+      "Funny, I think? Or was it a bunny?",
+    ]);
+    expect(source && nearHeardOf({ ...source, heard: "No, Bunny." })?.alt).toBe(
+      "No, funny.",
+    );
+  });
+
+  it("고침 3 talk:checks 의 되받음 의심도 같은 재료 함수로 기억 길을 본다(두 번째 잘못 들림 뒤 선생님이 bunny 로 받으면 센다)", () => {
+    const tori = (text: string, note?: "near") => ({
+      turnNo: 0,
+      speaker: "tori" as const,
+      segment: "talk",
+      inputMode: null,
+      text,
+      move: { kind: "ai", chat: { level: {}, ...(note ? { note } : {}) } },
+    });
+    const kid = (text: string) => ({
+      turnNo: 0,
+      speaker: "child" as const,
+      segment: "talk",
+      inputMode: "speech" as const,
+      text,
+      move: null,
+    });
+    const rows = [
+      tori("Funny or scary?"),
+      kid("Bunny."),
+      tori("Funny, I think? Or was it a bunny? Tell me!", "near"),
+      kid("No, Bunny."),
+      tori("A bunny movie! So cute.", "near"),
+    ];
+    expect(
+      chatTeacherRowsOfRecords(rows).map((row) => row.echoSuspect),
+    ).toEqual([false, false, true]);
   });
 });

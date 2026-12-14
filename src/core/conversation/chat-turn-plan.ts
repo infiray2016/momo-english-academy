@@ -65,7 +65,9 @@ import {
 } from "@/core/conversation/move";
 import {
   type NearHeardInput,
+  type NearPair,
   nearHeardOf,
+  nearPairOf,
 } from "@/core/conversation/near-heard";
 import { MORE_PROMPT } from "@/core/conversation/spoken";
 import { isQuestionSentence } from "@/core/conversation/stream";
@@ -298,10 +300,25 @@ function teacherSaidOf(row: ChatNearRowLike): string {
   return chatRowTextOf(row.text).asked ? `${say} ${MORE_PROMPT.en}` : say;
 }
 
+/** 선생님 행 move.chat.note 가 near 인지(칸만 본다 — 서버 행 · 대본 도구 행 · talk:checks 기록 행이 같은 자리에 싣는다). */
+const nearNotedOf = (move: unknown): boolean =>
+  (move as { chat?: { note?: unknown } | null } | null | undefined)?.chat
+    ?.note === "near";
+
+/**
+ * 기억 길을 다시 셀 때의 낱말 상한(고침 3 K4): 다시 세는 차례는 앱이 이미 near 를 단 차례라 상한으로 다시 거르지 않는다(그때의 상한은 행에 없다 —
+ * talk:checks 의 되받음 의심과 같은 까닭). 설정값이 아니라 '상한 없음'의 표시다.
+ */
+const RECOUNT_NO_WORD_LIMIT = Number.MAX_SAFE_INTEGER;
+
 /**
  * 소리 가까운 되받음 판단의 자료(spec '회화 선생님 말 수준과 잘못 들린 말' 설계 '되받음 판단'의 입력): rows 는 이 수업의 행을 대화 차례로 둔 것이고
  * 마지막 선생님 행이 바로 앞 선생님 차례다(그 뒤의 아이 행 — 이번 아이 행 포함 — 은 보지 않는다). 그 행이 낸 말과 그 앞 행들의 글(아이 · 선생님)을
  * 담는다. 선생님 행이 없으면 null(되받음을 보지 않음). 낱말 상한(talk.chat_near_heard_max_words)과 동음이의어 묶음은 부르는 쪽이 넘긴다.
+ * 기억(13절 C261 보완 4 · 고침 3 K3 · K4): 행을 앞에서부터 훑어, 답한 선생님 행(아이 행 뒤의 첫 선생님 행)의 move.chat.note 가 near 인 아이
+ * 행마다 그때의 자료(그 앞의 마지막 선생님 행이 낸 말 · 그 앞 행들의 글 · 그때까지 모은 짝)로 nearHeardOf 를 다시 돌려 선 짝을 모은다(같은 짝은
+ * 하나). 그 아이 행의 글은 앞 차례 글에서 뺀다(다시 돌린 결과가 없어도). 모은 짝이 있을 때만 suspects 를 싣는다 — near 행이 없는 수업은 고침 2 와
+ * 같은 자료다. 따로 저장하는 칸은 없다.
  */
 export function chatNearSourceOf(
   rows: readonly ChatNearRowLike[],
@@ -310,17 +327,48 @@ export function chatNearSourceOf(
   const at = rows.findLastIndex((row) => row.speaker === "tori");
   const prev = rows[at];
   if (prev === undefined) return null;
-  const earlierTexts = rows
-    .slice(0, at)
-    .map((row) =>
-      row.speaker === "tori" ? teacherSaidOf(row) : (row.text ?? "").trim(),
+  const groups = homophones ?? [];
+  const textOf = (row: ChatNearRowLike) =>
+    row.speaker === "tori" ? teacherSaidOf(row) : (row.text ?? "").trim();
+  /** 되받음 알림이 선 아이 행(앞 차례 글에서 뺀다 — K3). */
+  const noted = new Set<number>();
+  const earlierOf = (end: number) =>
+    rows
+      .slice(0, end)
+      .flatMap((row, i) => (noted.has(i) ? [] : [textOf(row)]))
+      .filter((text) => text !== "");
+  const suspects: NearPair[] = [];
+  rows.slice(0, at).forEach((row, i) => {
+    if (row.speaker === "tori") return;
+    const answer = rows.findIndex((r, j) => j > i && r.speaker === "tori");
+    if (!nearNotedOf(rows[answer]?.move)) return;
+    const before = rows.findLastIndex((r, j) => j < i && r.speaker === "tori");
+    const teacher = rows[before];
+    const hit =
+      teacher === undefined
+        ? null
+        : nearHeardOf({
+            heard: foldChatLine(row.text ?? ""),
+            prevTeacherSay: teacherSaidOf(teacher),
+            earlierTexts: earlierOf(before),
+            maxWords: RECOUNT_NO_WORD_LIMIT,
+            homophones: groups,
+            suspects,
+          });
+    noted.add(i);
+    if (hit === null) return;
+    const pair = nearPairOf(hit);
+    if (
+      !suspects.some((p) => p.heard === pair.heard && p.target === pair.target)
     )
-    .filter((text) => text !== "");
+      suspects.push(pair);
+  });
   return {
     prevTeacherSay: teacherSaidOf(prev),
-    earlierTexts,
+    earlierTexts: earlierOf(at),
     maxWords,
-    homophones: homophones ?? [],
+    homophones: groups,
+    ...(suspects.length === 0 ? {} : { suspects }),
   };
 }
 

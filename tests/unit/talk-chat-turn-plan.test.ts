@@ -28,6 +28,7 @@ import {
   chatFirstQuestionBlocksOf,
   chatHistoryOf,
   chatMetCountOf,
+  chatNearSourceOf,
   chatOpenAcceptsOf,
   chatOpenInputOf,
   chatOpenReplayOf,
@@ -155,7 +156,10 @@ type Entry =
  * 거른 흐름으로 되짚은 위치 → 부르기 전 판단 → 응답 처리(가짜 say) → 받침 단계 · 잇달아 말한 수 · 끝 줄 신호 → 아이 행 칸 · 선생님 행 move.
  * 인사가 끝나 짧은 준비가 열리면 대화 토막으로 넘긴다(묶음 S2 의 몫을 흉내 냄).
  */
-function lessonSim(settings: TalkLessonSettings = LOW) {
+function lessonSim(
+  settings: TalkLessonSettings = LOW,
+  { near = false }: { near?: boolean } = {},
+) {
   const rows: TalkTurnRow[] = [];
   let segment: "greeting" | "talk" | "more_talk" = "greeting";
   let prepWords: string[] = [];
@@ -200,7 +204,18 @@ function lessonSim(settings: TalkLessonSettings = LOW) {
       child = rowOf({ speaker: "child", turnNo, segment, inputMode: "quiet" });
     const input: ChatInput =
       child !== null
-        ? chatTurnInputOf(child, undefined, RULES)
+        ? chatTurnInputOf(
+            child,
+            undefined,
+            RULES,
+            // 되받음 자료(서버 chat-turn 과 같은 꼴 — 이번 아이 행 앞의 행 · 낱말 상한). near 를 켠 수업만(고침 3 시험)
+            near
+              ? chatNearSourceOf(rows, {
+                  maxWords: settings.chat.nearHeardMaxWords,
+                  homophones: [],
+                })
+              : null,
+          )
         : chatOpenInputOf(
             entry.kind === "open" ? entry.open : "more",
             entry.kind === "open" && entry.open === "start"
@@ -1174,6 +1189,108 @@ describe("대화 기록과 인식기 알림(브리프 8 · 12)", () => {
     expect(
       parseTalkTurnRequest({ ...child, input: { mode: "quiet" } }),
     ).toBeNull();
+  });
+});
+
+// ── 고침 3(13절 C261 보완 4): 같은 낱말이 다시 잘못 들린 차례 ─────────────────
+
+describe("C261 고침 3 같은 낱말이 다시 잘못 들린 차례(저장된 행 → chatNearSourceOf → chatTurnInputOf → 선생님 행 move.chat.note)", () => {
+  /** 되받음 자료를 켠 수업에서 인사를 지나 대화 토막에 온 뒤 선생님 말 하나를 둔다. */
+  const simAt = (teacherSay: string) => {
+    const sim = lessonSim(LOW, { near: true });
+    sim.toTalk();
+    sim.step({ kind: "say", text: "Yes." }, teacherSay);
+    return sim;
+  };
+  const say = (text: string) => ({ kind: "say" as const, text });
+
+  it("고침 3 실호출 씨앗 1: 'Bunny.' 에 알림이 선 뒤 선생님이 되물으며 bunny 를 말해도 바로잡음 'No, Bunny.' 에 다시 서고, 바르게 들린 'No, funny.' 에는 서지 않는다", () => {
+    const sim = simAt(
+      "Chicken and a movie! That's a super weekend. Funny or scary?",
+    );
+    const first = sim.step(
+      say("Bunny."),
+      "Funny, I think? Or was it a bunny? Tell me!",
+    );
+    expect(first.input).toEqual({
+      kind: "speech",
+      heard: "Bunny.",
+      note: { alternative: "Funny.", near: true },
+    });
+    expect(first.move.chat?.note).toBe("near");
+    const again = sim.step(say("No, Bunny."), "Oh, funny! Sorry.");
+    expect(again.input).toEqual({
+      kind: "speech",
+      heard: "No, Bunny.",
+      note: { alternative: "No, funny.", near: true },
+    });
+    expect(again.move.chat?.note).toBe("near");
+    expect(
+      sim.step(say("No, funny."), "Funny movies are the best!").input,
+    ).toEqual({ kind: "speech", heard: "No, funny." });
+  });
+
+  it("고침 3 실호출 씨앗 2: 'Or a bunny cartoon?' 뒤의 'No, Bunny.' 에 다시 선다", () => {
+    const sim = simAt("Oh, you like cartoons! Funny ones, or exciting ones?");
+    expect(
+      sim.step(say("Bunny."), "Funny ones? Haha, me too! Or a bunny cartoon?")
+        .move.chat?.note,
+    ).toBe("near");
+    expect(sim.step(say("No, Bunny."), "Oh, funny! Sorry.").input).toEqual({
+      kind: "speech",
+      heard: "No, Bunny.",
+      note: { alternative: "No, funny.", near: true },
+    });
+  });
+
+  it("고침 3 실호출 씨앗 3: 차례 5 의 'Lake.' 에 선 짝으로 차례 8 의 'Big lake.' 에 다시 선다(앞 차례 글의 'Lake.' 는 빠진다)", () => {
+    const sim = simAt(
+      "Yay! Strawberry friends! Strawberry cake is yummy, too.",
+    );
+    expect(
+      sim.step(say("Lake."), "Cake? Yes! Cake is so good. Do you like cake?")
+        .input,
+    ).toEqual({
+      kind: "speech",
+      heard: "Lake.",
+      note: { alternative: "Cake.", near: true },
+    });
+    sim.step(say("Yes."), "Haha, me too! A big strawberry cake, wow!");
+    sim.step(say("Wow."), "Imagine a cake as big as a mountain! Yum!");
+    expect(sim.step(say("Big lake."), "Oh, big cake!").input).toEqual({
+      kind: "speech",
+      heard: "Big lake.",
+      note: { alternative: "Big cake.", near: true },
+    });
+  });
+
+  it("고침 3 선생님이 그 낱말로 넘어간 뒤 · 물음말 물음 뒤의 바로잡음에도 선다", () => {
+    for (const reply of [
+      "Yay! I love bunnies. Was the bunny white or brown?",
+      "What color is the bunny?",
+    ]) {
+      const sim = simAt("Was it funny?");
+      expect(sim.step(say("Bunny."), reply).move.chat?.note).toBe("near");
+      const input = sim.step(say("No, Bunny."), "Oh, funny!").input;
+      expect(input.kind === "speech" ? input.note : null).toEqual({
+        alternative: "No, funny.",
+        near: true,
+      });
+    }
+  });
+
+  it("고침 3 앞서 알림이 선 적 없는 수업에서는 지금 조건 그대로다(되물은 bunny 뒤의 'No, Bunny.' 에 서지 않음)", () => {
+    const sim = simAt("Chicken and a movie! Funny or scary?");
+    const first = sim.step(
+      say("Funny."),
+      "Funny, I think? Or was it a bunny? Tell me!",
+    );
+    expect(first.input).toEqual({ kind: "speech", heard: "Funny." });
+    expect(first.move.chat && "note" in first.move.chat).toBe(false);
+    expect(sim.step(say("No, Bunny."), "A bunny!").input).toEqual({
+      kind: "speech",
+      heard: "No, Bunny.",
+    });
   });
 });
 
