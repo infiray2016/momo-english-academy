@@ -355,7 +355,7 @@ export function ClosingCards({
     restAgain,
     retryRest,
     waitingSince,
-  } = useLessonStart(waitHintSeconds);
+  } = useLessonStart(waitHintSeconds, "talk");
   const card = cards[at];
   const onNext = () => {
     if (at + 1 < cards.length) setAt(at + 1);

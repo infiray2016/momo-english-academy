@@ -8,8 +8,11 @@
 
 /** 가짜 소리 출력의 동작(기록의 config 를 바꾸면 다음 동작부터 따른다). */
 export type FakeAudioConfig = {
-  /** 새로 만든 소리 출력의 상태: running(누른 적 있는 문서의 크롬처럼 누름 없이 돎) · suspended. */
-  initial: "running" | "suspended";
+  /**
+   * 새로 만든 소리 출력의 상태: running(누른 적 있는 문서의 크롬처럼 누름 없이 돎) · suspended · interrupted(iOS 가 멈춘 상태 — 시계가 서
+   * 있고 resume ok 면 running 으로).
+   */
+  initial: "running" | "suspended" | "interrupted";
   /** resume 의 결과: ok(running 으로) · never(그대로 — 누름 없이 깨우지 못하는 브라우저). */
   resume: "ok" | "never";
   /** 풀기: ok · fail. */
@@ -39,8 +42,14 @@ export type FakeAudioRecord = {
   config: FakeAudioConfig;
   /** 만든 소리 출력 수. */
   contexts: number;
+  /** 소리 출력을 만든 시각(performance.now ms, 만든 차례대로). */
+  createdAt: number[];
   /** resume 을 부른 수. */
   resumes: number;
+  /** suspend(재우기)를 부른 수(iPad 범위 안 수업 동안 0 이어야 한다 — iPad Google 음성 spec 설계 2). */
+  suspends: number;
+  /** close(닫기)를 부른 수(같음). */
+  closes: number;
   /** 풀기를 부른 수와 그때 받은 바이트 길이. */
   decodes: number[];
   /** 재생을 시작한(start 를 부른) 시각(performance.now ms). */
@@ -63,7 +72,10 @@ export function installFakeAudio(given: FakeAudioConfig): void {
   const record: FakeAudioRecord = {
     config,
     contexts: 0,
+    createdAt: [],
     resumes: 0,
+    suspends: 0,
+    closes: 0,
     decodes: [],
     starts: [],
     sounded: 0,
@@ -74,6 +86,7 @@ export function installFakeAudio(given: FakeAudioConfig): void {
 
   function FakeAudioContext(this: unknown) {
     record.contexts += 1;
+    record.createdAt.push(w.performance.now());
     let state: string = record.config.initial;
     /** 시계가 쌓은 초(running 이고 시계가 돌 때만 나아간다). */
     let banked = 0;
@@ -102,7 +115,16 @@ export function installFakeAudio(given: FakeAudioConfig): void {
         for (const run of waiting.splice(0)) run();
         return Promise.resolve();
       },
+      suspend() {
+        record.suspends += 1;
+        if (state === "closed") return Promise.resolve();
+        banked = elapsed();
+        runningSince = undefined;
+        state = "suspended";
+        return Promise.resolve();
+      },
       close() {
+        record.closes += 1;
         banked = elapsed();
         runningSince = undefined;
         state = "closed";

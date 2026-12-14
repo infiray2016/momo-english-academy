@@ -292,7 +292,7 @@ export function LessonBoard({
     restAgain,
     waitingSince,
     stillReading,
-  } = useLessonStart(waitHintSeconds);
+  } = useLessonStart(waitHintSeconds, area);
   // 확인 쪽지를 연 포스트잇 — 쪽지가 닫히면 초점을 돌려놓는다(화면 검토)
   const opener = useRef<HTMLElement | null>(null);
   useEffect(() => {

@@ -8,10 +8,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("client-only", () => ({}));
 
 import { TTS_TEXT_MAX_CHARS } from "@/core/tts/path";
-import { TTS_MEMORY_MAX_BYTES, type TtsLine } from "@/lib/tts/document";
+import {
+  createTtsDocument,
+  TTS_MEMORY_MAX_BYTES,
+  type TtsLine,
+} from "@/lib/tts/document";
+import { FAKE_AUDIO_DEFAULTS } from "@/lib/tts/fake-audio";
 import { requestTtsAudio, TTS_SPEAK_PATH } from "@/lib/tts/request";
 import {
+  type AudioContextLike,
+  createTtsAudioOutput,
+} from "@/lib/tts/web-audio";
+import {
   cleanupDevice,
+  fakeAudio,
   fakeEndpoint,
   installDevice,
   lessonContext,
@@ -357,8 +367,11 @@ describe("기기 저장소 · 소리 통로(AC-28m · AC-28g)", () => {
         /^\s*(\/\/|\*).*$/gm,
         "",
       );
+      // 표지 파일(voice-mark.ts)만 '이 수업은 기기 음성' 표지 열쇠 하나로 localStorage 에 닿는다(iPad AI 음성 켜기 spec 설계 7-4, 컨트롤러 판정 — 묶음 마)
       expect(text, file).not.toMatch(
-        /localStorage|sessionStorage|indexedDB|caches\.|audioSession/,
+        file === "voice-mark.ts"
+          ? /sessionStorage|indexedDB|caches\.|audioSession/
+          : /localStorage|sessionStorage|indexedDB|caches\.|audioSession/,
       );
     }
   });
@@ -462,5 +475,229 @@ describe("누름이 깨우는 중(C255 보완 4)", () => {
     const cut = doc.whenAwake(ttsClient.startTimeoutMs, controller.signal);
     controller.abort();
     expect(await cut).toBe(false);
+  });
+});
+
+// iPad Google 음성(2026-12-14 plan 묶음 라 · 어긋남 2 · 6 · 접점 '소리 출력 보기' · '객체 만들기', spec 설계 1 · 2, AC-2).
+// 소리 출력은 그 쪽의 첫 누름 안에서만 만들고, 수업 동안 재우거나 닫지 않으며, 누름 밖 깨우기(resume)도 '깨우는 중'으로 센다.
+describe("iPad 범위 안 소리 출력(묶음 라, AC-2)", () => {
+  const WAKE_MS = Math.floor(ttsClient.startTimeoutMs / 4);
+  const IPAD_VERDICT = { name: "iPad Safari 27.0" };
+  const MAC_VERDICT = { name: "macOS Chrome 146" };
+
+  /** 깨어나기를 시험이 정하는 소리 출력(resume 은 wakeUp 을 부를 때까지 끝나지 않는다). interrupt 는 OS 가 멈춘 것이다(앱의 재우기가 아님). */
+  function heldContext(initial: string) {
+    let state = initial;
+    let made = 0;
+    let resumes = 0;
+    const pending: (() => void)[] = [];
+    const ctx: AudioContextLike = {
+      get state() {
+        return state;
+      },
+      get currentTime() {
+        return state === "running" ? 1 : 0;
+      },
+      destination: {},
+      resume: () => {
+        resumes += 1;
+        return new Promise<void>((resolve) => {
+          pending.push(() => {
+            state = "running";
+            resolve();
+          });
+        });
+      },
+      decodeAudioData: () => Promise.reject(new Error("unused")),
+      createBufferSource: () => {
+        throw new Error("unused");
+      },
+    };
+    return {
+      create: () => {
+        made += 1;
+        return ctx;
+      },
+      wakeUp: () => {
+        for (const run of pending.splice(0)) run();
+      },
+      interrupt: () => {
+        state = "interrupted";
+      },
+      get made() {
+        return made;
+      },
+      get resumes() {
+        return resumes;
+      },
+    };
+  }
+
+  async function freshDocumentModule() {
+    vi.resetModules();
+    return await import("@/lib/tts/document");
+  }
+
+  it("AC-31b 소리 출력 보기: 만들기 전에는 state · clock 이 없고, 누름 밖 깨우기(resume)는 소리 출력을 새로 만들지 않는다", async () => {
+    const held = heldContext("suspended");
+    const output = createTtsAudioOutput({ createContext: held.create });
+    expect(output.state()).toBeUndefined();
+    expect(output.clock()).toBeUndefined();
+    output.wake("resume");
+    expect(held.made).toBe(0);
+    expect(output.waking()).toBe(false);
+    // 첫 누름 전의 resume 은 깨우는 중이 아니므로 깨어남 기다림이 시계를 넘기지 않고 곧바로 거짓이다(묶음 마가 ctx 바꿈으로 받는다)
+    expect(await output.whenAwake(ttsClient.startTimeoutMs)).toBe(false);
+    output.wake("gesture");
+    expect(held.made).toBe(1);
+    expect(output.state()).toBe("suspended");
+    expect(output.clock()).toBe(0);
+    held.wakeUp();
+    expect(output.state()).toBe("running");
+    expect(output.clock()).toBe(1);
+  });
+
+  it('AC-31b 다시 보임의 wake("resume") 는 누름 밖이지만 깨우는 중으로 세어, 그사이 읽기의 깨어남 기다림이 곧바로 거짓이 되지 않고 깨어나면 참이다', async () => {
+    const held = heldContext("suspended");
+    const doc = createTtsDocument({
+      output: createTtsAudioOutput({ createContext: held.create }),
+      request: fakeEndpoint().request,
+      openWake: false,
+    });
+    doc.beginLesson(lessonContext());
+    doc.wake();
+    held.wakeUp();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(doc.isAwake()).toBe(true);
+    // OS 가 숨김 동안 소리 출력을 멈춤(앱은 재우지 않는다)
+    held.interrupt();
+    expect(doc.isWaking()).toBe(false);
+    doc.output.wake("resume");
+    expect(held.made).toBe(1);
+    expect(doc.isWaking()).toBe(true);
+    let settled: boolean | undefined;
+    void doc.whenAwake(ttsClient.startTimeoutMs).then((v) => {
+      settled = v;
+    });
+    await vi.advanceTimersByTimeAsync(WAKE_MS);
+    expect(settled).toBeUndefined();
+    held.wakeUp();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(settled).toBe(true);
+    expect(doc.isWaking()).toBe(false);
+  });
+
+  it("AC-31b 끝나지 않는 resume(누를 수 없는 때의 크로뮴처럼)은 tts.start_timeout_ms 뒤 거짓이다(지금의 상한이 받는다)", async () => {
+    const held = heldContext("running");
+    const output = createTtsAudioOutput({ createContext: held.create });
+    output.wake("gesture");
+    expect(held.resumes).toBe(0);
+    held.interrupt();
+    output.wake("resume");
+    expect(held.resumes).toBe(1);
+    expect(output.waking()).toBe(true);
+    let settled: boolean | undefined;
+    void output.whenAwake(ttsClient.startTimeoutMs).then((v) => {
+      settled = v;
+    });
+    await vi.advanceTimersByTimeAsync(ttsClient.startTimeoutMs - 1);
+    expect(settled).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(settled).toBe(false);
+  });
+
+  it("AC-31b iOS 범위 안 객체: 수업을 열 때 소리 출력 0, 첫 누름 처리 안에서 하나, 수업 동안 재우기 0 · 닫기 0", async () => {
+    installDevice({ audio: { initial: "suspended" } });
+    const { ttsDocumentFor } = await freshDocumentModule();
+    const doc = ttsDocumentFor("all", IPAD_VERDICT, { iosScope: true });
+    if (doc === undefined) throw new Error("객체 없음");
+    doc.beginLesson(lessonContext());
+    expect(fakeAudio().contexts).toBe(0);
+    expect(doc.output.state()).toBeUndefined();
+    expect(doc.isWaking()).toBe(false);
+    // 첫 누름('시작!' 등의 unlockFromGesture → tts.wake)
+    const pressedAt = performance.now();
+    doc.wake();
+    expect(fakeAudio().contexts).toBe(1);
+    expect(fakeAudio().createdAt).toEqual([pressedAt]);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(doc.output.state()).toBe("running");
+    // 선생님 줄 하나를 내고, 다시 보임의 깨우기와 다음 수업 열기를 지나도 소리 출력은 하나 그대로다
+    const playback = doc.output.play(new ArrayBuffer(64), {
+      startTimeoutMs: ttsClient.startTimeoutMs,
+      endExtraMs: 1000,
+      onStart: () => {},
+    });
+    await vi.advanceTimersByTimeAsync(FAKE_AUDIO_DEFAULTS.durationMs + 100);
+    expect(await playback.result).toBe("ended");
+    doc.output.wake("resume");
+    doc.endLesson();
+    doc.beginLesson(lessonContext());
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fakeAudio().contexts).toBe(1);
+    expect(fakeAudio().suspends).toBe(0);
+    expect(fakeAudio().closes).toBe(0);
+  });
+
+  it("AC-31b iOS 판정이면 iosScope 가 참일 때만 객체를 만들고, iOS 밖 기기는 셋째 값과 무관하게 지금처럼 만들어 수업을 열 때 깨워 본다", async () => {
+    installDevice({ audio: { initial: "suspended" } });
+    let mod = await freshDocumentModule();
+    expect(mod.ttsDocumentFor("all", IPAD_VERDICT)).toBeUndefined();
+    expect(
+      mod.ttsDocumentFor("all", IPAD_VERDICT, { iosScope: false }),
+    ).toBeUndefined();
+    expect(
+      mod.ttsDocumentFor("non_ios", IPAD_VERDICT, { iosScope: true }),
+    ).toBeUndefined();
+    expect(
+      mod.ttsDocumentFor("off", IPAD_VERDICT, { iosScope: true }),
+    ).toBeUndefined();
+    expect(mod.peekTtsDocument()).toBeUndefined();
+    expect(fakeAudio().contexts).toBe(0);
+
+    for (const third of [undefined, { iosScope: true }, { iosScope: false }]) {
+      installDevice({ audio: { initial: "suspended" } });
+      mod = await freshDocumentModule();
+      const doc = mod.ttsDocumentFor("all", MAC_VERDICT, third);
+      if (doc === undefined) throw new Error("객체 없음");
+      expect(mod.ttsDocumentFor("non_ios", MAC_VERDICT, third)).toBe(doc);
+      doc.beginLesson(lessonContext());
+      // 지금 동작: 수업을 열 때 만들어 깨워 본다(누름 밖이라 '깨우는 중'으로 세지 않는다)
+      expect(fakeAudio().contexts).toBe(1);
+      expect(fakeAudio().resumes).toBe(1);
+      expect(doc.isWaking()).toBe(false);
+    }
+  });
+});
+
+describe("가짜 소리 출력의 재우기 · 닫기 셈(묶음 라)", () => {
+  it("suspend · close 는 셈에 남고, 만든 시각을 남기며, initial interrupted 는 시계가 서 있다가 resume 으로 돈다", async () => {
+    installDevice({ audio: { initial: "interrupted" } });
+    const Ctor = (
+      globalThis as unknown as {
+        AudioContext: new () => AudioContextLike & {
+          suspend(): Promise<void>;
+          close(): Promise<void>;
+        };
+      }
+    ).AudioContext;
+    const madeAt = performance.now();
+    const ctx = new Ctor();
+    expect(fakeAudio().createdAt).toEqual([madeAt]);
+    expect(ctx.state).toBe("interrupted");
+    await vi.advanceTimersByTimeAsync(500);
+    expect(ctx.currentTime).toBe(0);
+    await ctx.resume();
+    expect(ctx.state).toBe("running");
+    await vi.advanceTimersByTimeAsync(500);
+    expect(ctx.currentTime).toBeCloseTo(0.5);
+    await ctx.suspend();
+    expect(ctx.state).toBe("suspended");
+    await vi.advanceTimersByTimeAsync(500);
+    expect(ctx.currentTime).toBeCloseTo(0.5);
+    await ctx.close();
+    expect(ctx.state).toBe("closed");
+    expect(fakeAudio().suspends).toBe(1);
+    expect(fakeAudio().closes).toBe(1);
   });
 });

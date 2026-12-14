@@ -14,8 +14,11 @@
 // (결과 '다음 수업' · 마무리 '다음 이야기'의 작은 '다시 해 볼래요' — 풀리면 그 수업 시작).
 // 첫 화면 읽어 주기(가르치고 배우는 수업 plan 정한 것 11 · 묶음 마-2): 고르기마다 누름 처리 안(첫 await 앞)에서 문서 단위 읽어 주기 잠금 풀기를
 // 부른다 — 클라이언트 이동으로 연 세션의 오늘 배울 것 첫 줄이 iPad 사파리에서도 읽히게. 새로 고침 · 이어 하기로 연 세션은 감시 길(설계 10)이 받는다.
+// iPad Google 음성(spec 설계 6 (4) · plan 묶음 바 · 어긋남 7): 쓰는 쪽이 수업 영역을 넘기면 회화일 때 잠금 풀기에 알린다(범위 설정이면
+// 소리 없는 발화를 하지 않음). 영역을 넘기지 않은 쪽(홈 · 결과)은 지금 그대로다.
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
+import type { Area } from "@/core/seed/structure";
 import { createAttemptQueue } from "@/lib/attempt-queue";
 import { unlockSpeechInDocument } from "@/lib/speech/unlock";
 import { saveAttempts, startLesson } from "@/server/actions/session";
@@ -67,8 +70,11 @@ export function restAfterStartOf(
   };
 }
 
-/** waitHintSeconds: ui.wait_hint_seconds(쓰는 쪽이 서버에서 읽어 넘김). */
-export function useLessonStart(waitHintSeconds: readonly [number, number]) {
+/** waitHintSeconds: ui.wait_hint_seconds(쓰는 쪽이 서버에서 읽어 넘김). area: 고르는 수업의 영역(모르면 없음 — 지금 그대로). */
+export function useLessonStart(
+  waitHintSeconds: readonly [number, number],
+  area?: Area,
+) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
@@ -98,7 +104,7 @@ export function useLessonStart(waitHintSeconds: readonly [number, number]) {
     if (inFlight.current) return;
     inFlight.current = true;
     // 누름 처리 안(첫 await 앞)이어야 iOS 가 읽어 주기 제약을 푼다(정한 것 11)
-    unlockSpeechInDocument();
+    unlockSpeechInDocument(undefined, undefined, { talk: area === "talk" });
     lastStart.current = { lessonId, confirmAbort, feedback };
     setBusy(true);
     setStatus("");

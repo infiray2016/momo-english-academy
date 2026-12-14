@@ -233,6 +233,7 @@ describe("문서 단위 잠금 풀기는 가벼운 모듈만 가져온다(AI 음
       "src/lib/speech/unlock.ts",
       "src/lib/speech/device-facts.ts",
       "src/lib/tts/peek.ts",
+      "src/lib/tts/doc-marks.ts",
     ];
     for (const file of files) {
       expect(
@@ -240,10 +241,13 @@ describe("문서 단위 잠금 풀기는 가벼운 모듈만 가져온다(AI 음
         file,
       ).toEqual([]);
     }
-    // 잠금 풀기는 가벼운 보기 하나만 가져온다(음성 접점 · 문서 단위 객체 · 듣기 규칙 모듈 core/speech/listen 모두 없음)
+    // 잠금 풀기는 가벼운 보기와 문서 표지만 가져온다(음성 접점 · 문서 단위 객체 · 듣기 규칙 모듈 core/speech/listen 모두 없음).
+    // 문서 표지(doc-marks)는 가져오는 모듈이 없다(iPad Google 음성 묶음 바)
     expect(valueImportsOf("src/lib/speech/unlock.ts")).toEqual([
+      "@/lib/tts/doc-marks",
       "@/lib/tts/peek",
     ]);
+    expect(valueImportsOf("src/lib/tts/doc-marks.ts")).toEqual([]);
   });
 
   it("AC-28h 음성 접점 · 마이크 상태가 쓰는 deviceFacts 는 가벼운 모듈로 옮긴 같은 함수다(iOS 판정의 재료가 같다)", async () => {
@@ -275,8 +279,15 @@ describe("문서 단위 잠금 풀기는 가벼운 모듈만 가져온다(AI 음
     expect(peek.peekTtsWakeable()).toBe(made);
     expect(peek.peekTtsIos()).toBe(false);
     expect(doc.peekTtsDocument()).toBe(made);
-    // 켜는 판 2(all)의 iPad 처럼 iOS 판정으로 만든 객체는 그 판정을 함께 등록해, 잠금 풀기가 깨우지 않는다(같은 함수 isIosWebkit)
-    expect(doc.ttsDocumentFor("all", { name: "iPad Safari 27.0" })).toBe(made);
+    // 켜는 판 2(all)의 iPad 처럼 iOS 판정으로 만든 객체는 그 판정을 함께 등록해, 잠금 풀기가 깨우지 않는다(같은 함수 isIosWebkit).
+    // iOS 판정은 범위 안(iosScope)일 때만 객체를 돌려준다(iPad Google 음성 묶음 라)
+    expect(
+      doc.ttsDocumentFor(
+        "all",
+        { name: "iPad Safari 27.0" },
+        { iosScope: true },
+      ),
+    ).toBe(made);
     expect(peek.peekTtsIos()).toBe(true);
     const unlock = await vi.importActual<typeof UnlockModule>(
       "@/lib/speech/unlock",
@@ -284,5 +295,134 @@ describe("문서 단위 잠금 풀기는 가벼운 모듈만 가져온다(AI 음
     const wake = vi.spyOn(made, "wake");
     unlock.wakeTtsOutsideIos();
     expect(wake).not.toHaveBeenCalled();
+  });
+});
+
+// ── iPad Google 음성: 회화 고르기 누름의 잠금 풀기(spec 설계 6 (4) · plan 묶음 바 · 어긋남 7, 정본 15절 AC-31g, 13절 C262) ──────────
+
+describe("고르기 훅이 영역을 잠금 풀기에 알린다(설계 6 (4) · AC-31g)", () => {
+  beforeEach(() => {
+    vi.stubGlobal("window", {
+      setTimeout: globalThis.setTimeout,
+      clearTimeout: globalThis.clearTimeout,
+      localStorage: undefined,
+    });
+    for (const fn of Object.values(calls)) fn.mockClear();
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  /** 영역을 넘긴 고르기 훅의 start. */
+  function startIn(area?: "reading" | "writing" | "speaking" | "talk") {
+    let start: ReturnType<typeof useLessonStart>["start"] | undefined;
+    function Probe() {
+      start = useLessonStart([1, 2], area).start;
+      return null;
+    }
+    renderToStaticMarkup(createElement(Probe));
+    if (!start) throw new Error("훅을 그리지 못했다");
+    return start;
+  }
+
+  it("AC-31g 회화 수업 고르기는 누름 처리 안에서 잠금 풀기에 talk 참을 알리고, 다른 영역 · 영역을 넘기지 않은 쪽(홈 · 결과)은 talk 거짓이다", async () => {
+    await startIn("talk")("lesson-t");
+    await startIn("reading")("lesson-r");
+    await startIn()("lesson-x");
+    expect(calls.unlock.mock.calls).toEqual([
+      [undefined, undefined, { talk: true }],
+      [undefined, undefined, { talk: false }],
+      [undefined, undefined, { talk: false }],
+    ]);
+    expect(calls.push).toHaveBeenCalledTimes(3);
+  });
+
+  it("AC-31g 부르는 쪽 셋(수업 목록 · 지난 수업 · 마무리 카드)이 영역을 넘긴다(마무리 카드는 talk)", () => {
+    const read = (file: string) =>
+      readFileSync(join(process.cwd(), file), "utf8");
+    expect(read("src/app/(child)/[area]/lessons/lesson-board.tsx")).toMatch(
+      /useLessonStart\(waitHintSeconds, area\)/,
+    );
+    expect(
+      read("src/app/(child)/[area]/lessons/past/past-lessons.tsx"),
+    ).toMatch(/useLessonStart\(waitHintSeconds, area\)/);
+    expect(read("src/components/conversation/closing-cards.tsx")).toMatch(
+      /useLessonStart\(waitHintSeconds, "talk"\)/,
+    );
+  });
+});
+
+describe("문서 단위 잠금 풀기의 회화 규칙과 기기 음성 표지(설계 6 (나) · AC-31g · 위험 7)", () => {
+  /** 문서 메모리가 빈 새 문서의 잠금 풀기 · 문서 표지(같은 모듈 그래프). */
+  async function freshDocument() {
+    vi.resetModules();
+    const marks = await vi.importActual<typeof import("@/lib/tts/doc-marks")>(
+      "@/lib/tts/doc-marks",
+    );
+    const unlock = await vi.importActual<typeof UnlockModule>(
+      "@/lib/speech/unlock",
+    );
+    return { marks, unlock };
+  }
+  const target = () => {
+    const spoken: string[] = [];
+    class FakeUtterance {
+      volume = 1;
+      constructor(readonly text: string) {}
+    }
+    return {
+      spoken,
+      target: {
+        speechSynthesis: { speak: () => spoken.push(" ") },
+        SpeechSynthesisUtterance:
+          FakeUtterance as unknown as typeof SpeechSynthesisUtterance,
+      },
+    };
+  };
+  const noWake = () => {};
+
+  it("AC-31g 범위 설정에서 회화 고르기 누름은 소리 없는 발화를 하지 않고(0) 기기 음성 표지도 서지 않는다", async () => {
+    const { marks, unlock } = await freshDocument();
+    marks.registerScopeSettings(true);
+    const { spoken, target: t } = target();
+    expect(unlock.unlockSpeechInDocument(t, noWake, { talk: true })).toBe(
+      false,
+    );
+    expect(spoken).toEqual([]);
+    expect(marks.deviceVoiceCalled()).toBe(false);
+  });
+
+  it("AC-31g 범위 설정이어도 다른 영역 고르기는 지금처럼 소리 없는 발화를 하고 기기 음성 표지가 선다", async () => {
+    const { marks, unlock } = await freshDocument();
+    marks.registerScopeSettings(true);
+    const { spoken, target: t } = target();
+    expect(unlock.unlockSpeechInDocument(t, noWake, { talk: false })).toBe(
+      true,
+    );
+    expect(spoken).toEqual([" "]);
+    expect(marks.deviceVoiceCalled()).toBe(true);
+  });
+
+  it("AC-31g 범위 밖 설정(거짓 · 아직 등록 안 됨)에서는 회화 고르기도 지금처럼 발화하고 기기 음성 표지가 선다", async () => {
+    for (const registered of [false, undefined]) {
+      const { marks, unlock } = await freshDocument();
+      if (registered !== undefined) marks.registerScopeSettings(registered);
+      const { spoken, target: t } = target();
+      expect(
+        unlock.unlockSpeechInDocument(t, noWake, { talk: true }),
+        String(registered),
+      ).toBe(true);
+      expect(spoken).toEqual([" "]);
+      expect(marks.deviceVoiceCalled()).toBe(true);
+    }
+  });
+
+  it("AC-31g 셋째 값을 넘기지 않은 지금 부름(홈 · 결과 · 옛 시험)은 범위 설정에서도 지금처럼 발화하고, 읽어 주기 API 가 없으면 표지가 서지 않는다", async () => {
+    const { marks, unlock } = await freshDocument();
+    marks.registerScopeSettings(true);
+    expect(unlock.unlockSpeechInDocument(undefined, noWake)).toBe(false);
+    expect(marks.deviceVoiceCalled()).toBe(false);
+    const { spoken, target: t } = target();
+    expect(unlock.unlockSpeechInDocument(t, noWake)).toBe(true);
+    expect(spoken).toEqual([" "]);
+    expect(marks.deviceVoiceCalled()).toBe(true);
   });
 });

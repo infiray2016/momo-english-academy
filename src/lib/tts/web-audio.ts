@@ -49,16 +49,26 @@ export type TtsPlayback = {
 
 /**
  * 깨우기를 부른 자리: gesture(누름 처리 안 — 끝날 때까지 '깨우는 중'으로 센다) · open(수업을 열 때의 깨워 보기 — 누름 밖일 수 있어 크로뮴은
- * 약속이 끝내 끝나지 않으므로 '깨우는 중'으로 세지 않는다, C255 보완 4 '깨우기를 부른 적이 없는 문서').
+ * 약속이 끝내 끝나지 않으므로 '깨우는 중'으로 세지 않는다, C255 보완 4 '깨우기를 부른 적이 없는 문서') · resume(iPad 범위 안의 쪽 다시 보임 ·
+ * 인식 세션을 열기 전 확인 — 누름 밖이지만 '깨우는 중'으로 센다. 끝나지 않는 약속은 깨어남 기다림의 상한이 받는다. 이미 있는 소리 출력만
+ * 깨우고 새로 만들지 않는다: 만들기는 그 쪽의 첫 누름 안에서만이다 — iPad Google 음성 spec 설계 2, plan 어긋남 6 · 묶음 라).
  */
-export type TtsWakeFrom = "gesture" | "open";
+export type TtsWakeFrom = "gesture" | "open" | "resume";
 
 export interface TtsAudioOutput {
-  /** 누름 처리 안에서 동기로 부른다: 소리 출력이 없으면 만들고, 깨어 있지 않으면 resume 한다. 실패는 삼킨다. */
+  /**
+   * 소리 출력을 깨운다(실패는 삼킨다, 자리는 TtsWakeFrom). gesture 는 누름 처리 안에서 동기로 부른다: 소리 출력이 없거나 닫혔으면 만들고,
+   * 깨어 있지 않으면 resume 하며 끝날 때까지 '깨우는 중'으로 센다. open 은 같은 일을 하되 세지 않는다. resume 은 누름 밖에서 부르고,
+   * 이미 있는 소리 출력만 깨우며 끝날 때까지 센다. 소리 출력이 없거나 닫혔으면 만들지 않고 아무 일도 하지 않는다.
+   */
   wake(from?: TtsWakeFrom): void;
+  /** 소리 출력의 상태(running · suspended · interrupted · closed 등 — 소리 출력이 없으면 없음). 기록 · 확인용 보기다. */
+  state(): string | undefined;
+  /** 소리 출력의 시계(currentTime 초 — 소리 출력이 없으면 없음). 시계가 나아갔는지 기록할 때 쓴다(spec 설계 9 ck). */
+  clock(): number | undefined;
   /** 소리 출력이 깨어 있는가(있고 state 가 running). */
   isAwake(): boolean;
-  /** 누름에서 부른 깨우기(resume)가 아직 끝나지 않았는가(C255 보완 4). */
+  /** 누름 · resume 에서 부른 깨우기가 아직 끝나지 않았는가(C255 보완 4). */
   waking(): boolean;
   /**
    * 깨어나기를 기다린다(C255 보완 4): 깨어 있으면 곧바로 참, 깨우는 중이 아니면 곧바로 거짓. 깨우는 중이면 깨어나면 참, 깨우기가 깨우지
@@ -110,9 +120,9 @@ export function createTtsAudioOutput(
   let context: AudioContextLike | undefined;
   let playingCount = 0;
   let preparingCount = 0;
-  /** 누름에서 부른 resume 중 아직 끝나지 않은 수. */
+  /** 누름 · resume 에서 부른 resume 중 아직 끝나지 않은 수. */
   let pendingWakes = 0;
-  /** 누름의 깨우기가 하나 끝날 때마다 부른다(깨어남 기다림). */
+  /** 센 깨우기가 하나 끝날 때마다 부른다(깨어남 기다림). */
   const wakeListeners = new Set<() => void>();
 
   function ensure(): AudioContextLike | undefined {
@@ -126,7 +136,7 @@ export function createTtsAudioOutput(
     return context;
   }
 
-  /** tracked 면 끝날 때까지 '깨우는 중'으로 센다(누름의 깨우기만). */
+  /** tracked 면 끝날 때까지 '깨우는 중'으로 센다(누름의 깨우기와 resume 깨우기). */
   function resume(ctx: AudioContextLike, tracked = false) {
     if (ctx.state === RUNNING) return;
     try {
@@ -147,6 +157,12 @@ export function createTtsAudioOutput(
   }
 
   function wake(from: TtsWakeFrom = "gesture") {
+    if (from === "resume") {
+      // 누름 밖: 이미 있는 소리 출력만 깨운다(닫힌 것을 누름 밖에서 다시 만들지 않는다)
+      if (context !== undefined && context.state !== CLOSED)
+        resume(context, true);
+      return;
+    }
     const ctx = ensure();
     if (ctx !== undefined) resume(ctx, from === "gesture");
   }
@@ -313,6 +329,8 @@ export function createTtsAudioOutput(
 
   return {
     wake,
+    state: () => context?.state,
+    clock: () => context?.currentTime,
     isAwake,
     waking: () => pendingWakes > 0,
     whenAwake,

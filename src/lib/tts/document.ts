@@ -108,7 +108,10 @@ export type TtsReady =
   | { ok: false; cancelled: true };
 
 export interface TtsDocument {
-  /** 수업을 연다: 수업 상태 · 이름 확인 재료를 비우고 준비되지 않은 줄을 지운다. 소리 출력을 만들어 깨워 본다(누름 밖이면 실패할 수 있다). */
+  /**
+   * 수업을 연다: 수업 상태 · 이름 확인 재료를 비우고 준비되지 않은 줄을 지운다. 소리 출력을 만들어 깨워 본다(누름 밖이면 실패할 수 있다).
+   * iPad 범위 안 객체(openWake 거짓)는 깨워 보지 않는다: 소리 출력은 그 쪽의 첫 누름 안에서만 만든다(iPad Google 음성 spec 설계 2).
+   */
   beginLesson(ctx: TtsLessonContext): void;
   /**
    * 수업을 닫는다(감싸개의 dispose — 검토 rev-ra M-5): 미리 받기 차례열을 비우고 미리 받기 중인 요청을 끊는다. 다음 beginLesson 까지
@@ -185,6 +188,8 @@ export function createTtsDocument(
       options: { signal: AbortSignal },
     ) => Promise<TtsFetched>;
     now?: () => number;
+    /** 수업을 열 때 소리 출력을 만들어 깨워 보는가(기본 참 — 거짓은 iOS 범위 안 객체, ttsDocumentFor). */
+    openWake?: boolean;
   } = {},
 ): TtsDocument {
   const output = deps.output ?? createTtsAudioOutput();
@@ -193,6 +198,7 @@ export function createTtsDocument(
     ((body: TtsRequestBody, options: { signal: AbortSignal }) =>
       requestTtsAudio(body, options));
   const now = deps.now ?? (() => performance.now());
+  const openWake = deps.openWake ?? true;
 
   const lines = new Map<string, LineState>();
   const armed = new Map<string, TtsArm>();
@@ -354,8 +360,8 @@ export function createTtsDocument(
     for (const [key, state] of [...lines]) {
       if (state.status !== "ready") dropLine(key, state);
     }
-    // 누름 밖일 수 있는 깨워 보기라 '깨우는 중'으로 세지 않는다(C255 보완 4: 누름의 깨우기만 기다린다)
-    output.wake("open");
+    // 누름 밖일 수 있는 깨워 보기라 '깨우는 중'으로 세지 않는다(C255 보완 4: 누름의 깨우기만 기다린다). iOS 범위 안 객체는 깨워 보지 않는다
+    if (openWake) output.wake("open");
   }
 
   function prefetch(line: TtsLine) {
@@ -534,10 +540,10 @@ let current: TtsDocument | undefined;
 
 /**
  * 이 문서의 문서 단위 객체(처음 부를 때 만든다). 화면 코드는 직접 부르지 않는다: 기기 판정과 브라우저 여부를 보는 `ttsDocumentFor` 를 효과
- * (useEffect) 안에서 부른다(서버 렌더 · iOS 에 객체가 생기지 않게 — 검토 rev-ra M-2).
+ * (useEffect) 안에서 부른다(서버 렌더 · iOS 에 객체가 생기지 않게 — 검토 rev-ra M-2). openWake 는 처음 만들 때만 쓴다.
  */
-export function ttsDocument(): TtsDocument {
-  current ??= createTtsDocument();
+export function ttsDocument(options: { openWake?: boolean } = {}): TtsDocument {
+  current ??= createTtsDocument(options);
   return current;
 }
 
@@ -549,16 +555,21 @@ export function peekTtsDocument(): TtsDocument | undefined {
 /**
  * 회화 틀이 음성 접점 · 감싸개에 넘길 문서 단위 객체: 이 기기에서 AI 음성을 쓸 때만(core/tts/mode ttsOnDevice — tts.mode off 와 non_ios 의
  * iOS · iPadOS WebKit 판정이면 없음). 없으면 만들지도 않으므로 끔 · iOS 의 음성 접점과 문서 단위 잠금 풀기는 고치기 전과 같다(AC-28h (가)).
+ * iOS · iPadOS WebKit 판정이면 셋째 값 iosScope 가 참일 때만 만든다(iPad Google 음성 spec 설계 1 의 다섯 조건 — 회화 틀이 가른다, plan
+ * 어긋남 2). 그 객체는 수업을 열 때 깨워 보지 않는다(설계 2: 소리 출력은 첫 누름 안에서만 만든다). iOS 밖 기기는 iosScope 를 보지 않는다.
  */
 export function ttsDocumentFor(
   mode: TtsMode,
   verdict: Pick<DeviceVerdict, "name">,
+  options: { iosScope?: boolean } = {},
 ): TtsDocument | undefined {
   // 브라우저가 아니면(서버 렌더) 만들지 않는다: 모듈 하나라 서버 인스턴스에서는 가정끼리 공유되기 때문이다(이름 확인 재료 · 호칭 · 받은 소리)
   if (typeof window === "undefined") return undefined;
   if (!ttsOnDevice(mode, verdict)) return undefined;
-  const document = ttsDocument();
+  const ios = isIosWebkit(verdict);
+  if (ios && options.iosScope !== true) return undefined;
+  const document = ttsDocument(ios ? { openWake: false } : {});
   // 수업 목록의 잠금 풀기가 무거운 모듈 없이 깨울 수 있게 가벼운 보기에 iOS 판정과 함께 둔다(묶음 라 고침 2)
-  registerTtsDocument(document, isIosWebkit(verdict));
+  registerTtsDocument(document, ios);
   return document;
 }

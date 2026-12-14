@@ -53,7 +53,7 @@ export function PastLessons({
     resting,
     restAgain,
     waitingSince,
-  } = useLessonStart(waitHintSeconds);
+  } = useLessonStart(waitHintSeconds, area);
   // 하이드레이션 끝 표시(e2e 가 누르기 전에 기다린다)
   const [hydrated, setHydrated] = useState(false);
   useEffect(() => setHydrated(true), []);
