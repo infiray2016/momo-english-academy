@@ -12,6 +12,7 @@ import {
   DISCARD_COUNT_MAX,
   type DiscardNote,
   DiscardNoteSchema,
+  IosVoiceNoteSchema,
   TALK_SPEAK_WHATS,
 } from "@/core/conversation/client-listen";
 import {
@@ -22,6 +23,11 @@ import {
   type DiscardFlowNote,
 } from "@/core/speech/discard";
 import type { EndRule, ListenOutcome } from "@/core/speech/listen";
+import {
+  IOS_AUDIO_STATES,
+  IOS_SWITCH_WHYS,
+  type IosVoiceNote,
+} from "@/core/tts/ios-voice";
 import { createListenLog } from "@/lib/speech/listen-log";
 import type { SpeechTraceEntry } from "@/lib/speech/types";
 import * as speechTypes from "@/lib/speech/types";
@@ -441,5 +447,108 @@ describe("듣기 사건 요약의 버림(listen-log keptOf · 설계 5)", () => 
     expect(JSON.stringify(summariesOf(withCalls))).toBe(
       JSON.stringify(summariesOf(plain)),
     );
+  });
+});
+
+describe("iPad Google 음성 기록 칸 tv 꼴(iPad AI 음성 켜기 spec 설계 9 · 접점 표 'tv 칸', AC-9 · AC-N3)", () => {
+  const TV: IosVoiceNote = { p: "ai", ac: "running", ck: true, sw: "mic" };
+  const entry: ClientListenEntry = { o: "result", d: 4000, snd: true };
+
+  it("진짜 요약 한 줄이 tv(p · ac · ck · sw)를 받고 값 목록은 ios-voice 의 것이다", () => {
+    for (const tv of [
+      TV,
+      { p: "ai" },
+      { p: "device" },
+      { p: "device", sw: "name" },
+      { p: "ai", ac: "interrupted" },
+    ] as IosVoiceNote[])
+      expect(ClientListenEntrySchema.parse({ ...entry, tv })).toEqual({
+        ...entry,
+        tv,
+      });
+    const shape = IosVoiceNoteSchema.shape;
+    expect(Object.keys(shape).sort()).toEqual(["ac", "ck", "p", "sw"]);
+    expect(shape.p.options).toEqual(["ai", "device"]);
+    expect(shape.ac.unwrap().options).toEqual([...IOS_AUDIO_STATES]);
+    expect(shape.sw.unwrap().options).toEqual([...IOS_SWITCH_WHYS]);
+  });
+
+  it("tv 의 값은 p 없음 · 목록 밖 이름 · 참거짓 아닌 ck · 글 칸을 거른다(요청 꼴 · 따라 말하기 시도 꼴 모두)", () => {
+    for (const bad of [
+      {},
+      { p: "web" },
+      { p: "ai", ac: "paused" },
+      { p: "ai", ck: "yes" },
+      { p: "device", sw: "streak" },
+      { ...TV, text: MARK },
+      { ...TV, heard: [MARK] },
+    ]) {
+      expect(
+        ClientListenEntrySchema.safeParse({ ...entry, tv: bad }).success,
+        JSON.stringify(bad),
+      ).toBe(false);
+      const body = {
+        br: "iPad Safari 27.0",
+        r3d: false,
+        listens: [{ ...entry, tv: bad }],
+        mf: 0,
+      };
+      expect(ClientListenSchema.safeParse(body).success).toBe(false);
+      expect(
+        parseTalkAttemptInput({
+          v: 1,
+          kind: "talk-wrapup",
+          step: "final",
+          target: "fan",
+          heard: [],
+          failures: 0,
+          index: 0,
+          clientListen: body,
+        }),
+      ).toBeUndefined();
+    }
+  });
+
+  it("tv 가 없는 옛 기록 · 범위 밖 기록과 dc · tv 가 함께 있는 기록을 모두 받고, 아이 행 칸이 tv 를 그대로 둔다(AC-N3)", () => {
+    const old: ClientListen = {
+      br: "iPad Safari 27.0",
+      r3d: false,
+      listens: [{ o: "result", by: "silence", d: 4000, snd: true, dc: FULL }],
+      mf: 0,
+    };
+    expect(ClientListenSchema.parse(old)).toEqual(old);
+    const both: ClientListen = {
+      ...old,
+      listens: [{ ...entry, dc: FULL, tv: TV }],
+    };
+    expect(ClientListenSchema.parse(both)).toEqual(both);
+    expect(clientListenRowOf({ mode: "speech" }, both)).toEqual(both);
+    expect(
+      parseTalkAttemptInput({
+        v: 1,
+        kind: "talk-wrapup",
+        step: "final",
+        target: "fan",
+        heard: [],
+        failures: 0,
+        index: 0,
+        clientListen: both,
+      }),
+    ).toMatchObject({ clientListen: both });
+  });
+
+  it("버림 note 와 voice-note 가 함께 앞에 있으면 다음 진짜 요약이 dc 와 tv 를 함께 받는다", () => {
+    const [only, next] = summariesOf([
+      ...discardTrace(1, 0, 3000),
+      { at: 3200, kind: "discard-note", dc: FULL },
+      { at: 3200, kind: "voice-note", tv: TV },
+      ...realTrace(1, 3200, 7000),
+      ...realTrace(2, 8000, 11_000),
+    ]);
+    expect(only?.dc).toEqual(FULL);
+    expect(only?.tv).toEqual(TV);
+    expect(next?.dc).toBeUndefined();
+    expect(next?.tv).toBeUndefined();
+    expect(ClientListenEntrySchema.safeParse(only).success).toBe(true);
   });
 });

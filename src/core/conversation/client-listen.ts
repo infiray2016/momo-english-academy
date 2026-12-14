@@ -8,6 +8,7 @@ import {
   DISCARD_REOPEN_WHYS,
   DISCARD_SOUND_KINDS,
 } from "@/core/speech/discard";
+import { IOS_AUDIO_STATES, IOS_SWITCH_WHYS } from "@/core/tts/ios-voice";
 
 /** 한 기록에 남기는 듣기 요약 수 상한(기술 값 — 최근 것부터 남김). */
 export const CLIENT_LISTENS_MAX = 20;
@@ -86,6 +87,21 @@ export const DiscardNoteSchema = z.strictObject({
 });
 export type DiscardNote = z.infer<typeof DiscardNoteSchema>;
 
+/**
+ * 진짜 듣기 요약에 붙는 iPad Google 음성 칸(tv — iPad AI 음성 켜기 spec 설계 9 · plan 접점 표 'tv 칸'). 범위 안 수업(p ai)과 바뀐 수업(p
+ * device)의 진짜 항목에만 있다. 값 목록은 core/tts/ios-voice 의 것을 쓰고 글 · 소리 칸이 없다(C149). validity · 근거에 넣지 않는다.
+ */
+export const IosVoiceNoteSchema = z.strictObject({
+  /** 수업 길: ai(범위 안) · device(바뀐 수업). */
+  p: z.enum(["ai", "device"]),
+  /** 진짜 start 때 소리 출력 상태. 소리 출력이 없는 바뀐 수업은 없다. */
+  ac: z.enum(IOS_AUDIO_STATES).optional(),
+  /** ac 가 running 일 때만: 소리 출력의 시계가 그 수업의 앞 진짜 start(첫 진짜는 깨운 때) 뒤로 나아갔는가. */
+  ck: z.boolean().optional(),
+  /** 새로 불러온 쪽(주소에 표지가 있는 쪽)의 첫 진짜에만: 바꾼 까닭. */
+  sw: z.enum(IOS_SWITCH_WHYS).optional(),
+});
+
 export const ClientListenEntrySchema = z.strictObject({
   /** 결과 종류. */
   o: z.string().regex(LISTEN_RESULT_PATTERN),
@@ -140,6 +156,9 @@ export const ClientListenEntrySchema = z.strictObject({
   // ── 아래 칸은 2026-11-17 에 더함(수업 안 한국어로 묻기 plan 접점 나 — 규칙에 lang 이 있는 듣기(한국어 질문)에만, 영어 듣기와 옛 기록에는 없다) ──
   /** 듣기 언어(EndRule.lang). 글은 없다. */
   lg: z.string().max(LANG_TAG_MAX).regex(LISTEN_LANG_PATTERN).optional(),
+  // ── 아래 칸은 2026-12-14 에 더함(iPad AI 음성 켜기 plan 접점 표 'tv 칸' — 범위 안 · 바뀐 수업의 진짜에만, 범위 밖과 옛 기록에는 없다) ──
+  /** iPad Google 음성 칸(수업 길 · 소리 출력 상태 · 시계 흐름 · 바꾼 까닭). 글은 없다. */
+  tv: IosVoiceNoteSchema.optional(),
 });
 export type ClientListenEntry = z.infer<typeof ClientListenEntrySchema>;
 

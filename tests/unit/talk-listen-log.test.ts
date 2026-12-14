@@ -12,6 +12,7 @@ import {
   clientListenRowOf,
 } from "@/core/conversation/client-listen";
 import type { EndRule, ListenOutcome } from "@/core/speech/listen";
+import type { IosVoiceNote } from "@/core/tts/ios-voice";
 import { createListenLog } from "@/lib/speech/listen-log";
 import type { SpeechTraceEntry } from "@/lib/speech/types";
 
@@ -596,5 +597,165 @@ describe("읽어 주기 시작 · 끝 기록(AC-26p, C238 (6) · 회화 Claude �
         clientListen: wrap([{ ...withTiming, kn: -1 }]),
       }),
     ).toBeUndefined();
+  });
+});
+
+describe("iPad Google 음성 기록 칸 tv(iPad AI 음성 켜기 spec 설계 9 · 접점 표 '기록 사건 voice-note', AC-9 · AC-N3)", () => {
+  const heardOutcome: ListenOutcome = {
+    kind: "result",
+    text: SAID,
+    pieces: [SAID],
+    endedBy: "silence",
+    restarts: 0,
+    watchdogRestarts: 0,
+  };
+  const real = (
+    listen: number,
+    begin: number,
+    outcome: ListenOutcome = heardOutcome,
+  ) =>
+    listenTrace(
+      listen,
+      begin,
+      [
+        { at: begin + 12, type: "audiostart" },
+        ...(outcome.kind === "result"
+          ? [
+              { at: begin + 2300, type: "speechstart" },
+              { at: begin + 2600, type: "result" as const, text: SAID },
+            ]
+          : []),
+      ],
+      { at: begin + 5000, outcome },
+    );
+
+  it("AC-31i 감싸개가 진짜 listen 바로 앞에 남긴 voice-note 는 다음 진짜 요약의 tv 가 되고 그 뒤 진짜에는 붙지 않는다", () => {
+    const log = logOf([
+      {
+        at: 990,
+        kind: "voice-note",
+        tv: { p: "ai", ac: "running", ck: true },
+      },
+      ...real(1, 1000),
+      ...real(2, 7000, noSpeech),
+      {
+        at: 13_000,
+        kind: "voice-note",
+        tv: { p: "ai", ac: "running", ck: false },
+      },
+      ...real(3, 13_000),
+    ]);
+    const out = log.take();
+    expect(out.map((e) => e.tv)).toEqual([
+      { p: "ai", ac: "running", ck: true },
+      undefined,
+      { p: "ai", ac: "running", ck: false },
+    ]);
+    expect("tv" in (out[1] as object)).toBe(false);
+    expect(
+      ClientListenSchema.safeParse({
+        br: "iPad Safari 27.0",
+        r3d: false,
+        listens: out,
+        mf: 0,
+      }).success,
+    ).toBe(true);
+  });
+
+  it("AC-31i 바뀐 수업의 tv 는 p device(소리 출력 칸 없음)이고 sw 는 실린 항목에만 있다", () => {
+    const out = logOf([
+      { at: 0, kind: "voice-note", tv: { p: "device", sw: "mic" } },
+      ...real(1, 10),
+      { at: 6000, kind: "voice-note", tv: { p: "device" } },
+      ...real(2, 6000),
+    ]).take();
+    expect(out.map((e) => e.tv)).toEqual([
+      { p: "device", sw: "mic" },
+      { p: "device" },
+    ]);
+  });
+
+  it("AC-31i 붙인 tv 는 접점 표 칸(p · ac · ck · sw)만 옮기고 목록 밖 값은 버린다(글 칸이 섞여 와도 버림 — 요청이 통째로 거절되지 않게)", () => {
+    const leaky = {
+      p: "ai",
+      ac: "running",
+      ck: true,
+      sw: "ctx",
+      text: SAID,
+    } as unknown as IosVoiceNote;
+    const [one] = logOf([
+      { at: 0, kind: "voice-note", tv: leaky },
+      ...real(1, 0),
+    ]).take();
+    expect(one?.tv).toEqual({ p: "ai", ac: "running", ck: true, sw: "ctx" });
+    expect(JSON.stringify(one?.tv)).not.toContain(SAID);
+    const odd = {
+      p: "ai",
+      ac: "weird",
+      ck: "yes",
+      sw: "streak",
+    } as unknown as IosVoiceNote;
+    const [two] = logOf([
+      { at: 0, kind: "voice-note", tv: odd },
+      ...real(1, 0),
+    ]).take();
+    expect(two?.tv).toEqual({ p: "ai" });
+    const [three] = logOf([
+      {
+        at: 0,
+        kind: "voice-note",
+        tv: { p: "other" } as unknown as IosVoiceNote,
+      },
+      ...real(1, 0),
+    ]).take();
+    expect(three?.tv).toBeUndefined();
+  });
+
+  it("AC-31i ck 는 ac 가 running 일 때만 옮기고, ac 가 다른 상태이거나 없으면 버린다(spec 설계 9)", () => {
+    const tvs: IosVoiceNote[] = [
+      { p: "ai", ac: "running", ck: false },
+      { p: "ai", ac: "suspended", ck: true },
+      { p: "ai", ac: "interrupted", ck: false },
+      { p: "ai", ck: true },
+      { p: "device", ck: true, sw: "mic" },
+    ];
+    const out = logOf(
+      tvs.flatMap((tv, i): SpeechTraceEntry[] => [
+        { at: i * 6000, kind: "voice-note", tv },
+        ...real(i + 1, i * 6000),
+      ]),
+    ).take();
+    expect(out.map((e) => e.tv)).toEqual([
+      { p: "ai", ac: "running", ck: false },
+      { p: "ai", ac: "suspended" },
+      { p: "ai", ac: "interrupted" },
+      { p: "ai" },
+      { p: "device", sw: "mic" },
+    ]);
+  });
+
+  it("AC-31i 앞 진짜 도중에 늦게 남은 voice-note 는 다음 진짜 요약에 붙지 않는다(앞 듣기의 끝에서 멈춤)", () => {
+    const [begin1, start1, ...rest1] = real(1, 0);
+    if (!begin1 || !start1) throw new Error("기록 꼴");
+    const out = logOf([
+      begin1,
+      start1,
+      { at: 100, kind: "voice-note", tv: { p: "ai", ac: "running" } },
+      ...rest1,
+      ...real(2, 8000),
+    ]).take();
+    expect(out.map((e) => e.tv)).toEqual([undefined, undefined]);
+  });
+
+  it("AC-N41 voice-note 가 없는(범위 밖) 기록의 요약은 tv 칸이 없고, voice-note 만 다른 기록과는 tv 칸만 다르다", () => {
+    const plain = [...real(1, 0), ...real(2, 6000, noSpeech)];
+    const outside = logOf(plain).take();
+    for (const e of outside) expect("tv" in e).toBe(false);
+    const inside = logOf([
+      { at: 0, kind: "voice-note", tv: { p: "ai", ac: "suspended" } },
+      ...plain,
+    ]).take();
+    expect(inside[0]?.tv).toEqual({ p: "ai", ac: "suspended" });
+    expect(inside.map(({ tv: _tv, ...rest }) => rest)).toEqual(outside);
   });
 });

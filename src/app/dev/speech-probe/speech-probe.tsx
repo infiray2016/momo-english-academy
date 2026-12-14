@@ -1725,6 +1725,8 @@ function traceDetail(
     }
     case "discard-note":
       return `버림 칸 ${JSON.stringify(entry.dc)}`;
+    case "voice-note":
+      return `음성 칸 ${JSON.stringify(entry.tv)}`;
     case "env":
     case "devices":
     case "mic-level":

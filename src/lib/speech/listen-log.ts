@@ -2,7 +2,8 @@
 // 듣기마다 요약(o · by · d · as · snd · fr · tc, 11-06 에 pe · ss · rs · ts · te · hid — 분석 task-ipad-listen-analysis 6.2, 11-13 에 읽어 주기
 // 시각 k0 · ks · kd · kn — 회화 Claude 주도 plan 묶음 V, 이야기 방식의 인식기 칸 cf · na · int — 회화 대화 구조 R spec 설계 11)으로 줄인다. 받을 때 글 · 인식 글 · 오류 메시지를 버리고 시각 · 종류만 남긴다(녹음 금지 ·
 // 이름 가림). window 를 읽지 않는다(단위 시험이 돈다). 버리는 듣기(iPad 버리는 듣기 spec 설계 5)는 버림 객체의 end 만 pe 의 앞 객체로 보고,
-// 층이 남긴 discard-note 를 다음 진짜 요약의 dc 로 붙인다. 버림의 소리 · 결과 사건은 진짜 칸에 넣지 않는다.
+// 층이 남긴 discard-note 를 다음 진짜 요약의 dc 로 붙인다. 버림의 소리 · 결과 사건은 진짜 칸에 넣지 않는다. iPad Google 음성(iPad AI 음성
+// 켜기 spec 설계 9)은 감싸개가 남긴 voice-note 를 같은 꼴로 다음 진짜 요약의 tv 로 붙인다.
 import {
   CLIENT_ALTERNATIVES_MAX,
   CLIENT_LISTEN_MS_MAX,
@@ -15,6 +16,11 @@ import {
   LISTEN_RESULT_PATTERN,
 } from "@/core/conversation/client-listen";
 import type { EndedBy, ListenOutcome } from "@/core/speech/listen";
+import {
+  IOS_AUDIO_STATES,
+  IOS_SWITCH_WHYS,
+  type IosVoiceNote,
+} from "@/core/tts/ios-voice";
 import type { SpeechTraceEntry } from "./types";
 
 /** 남겨 두는 사건 수 상한(기술 값 — 오래된 것부터 버림. 한 기록 사이의 듣기 CLIENT_LISTENS_MAX 개를 넉넉히 덮는다). */
@@ -55,6 +61,24 @@ function noteOf(dc: DiscardNote): DiscardNote {
   if (dc.n !== undefined) out.n = clampCount(dc.n);
   if (dc.qa !== undefined) out.qa = clampListenMs(dc.qa);
   if (dc.ql !== undefined) out.ql = dc.ql;
+  return out;
+}
+
+const AUDIO_STATES: ReadonlySet<string> = new Set(IOS_AUDIO_STATES);
+const SWITCH_WHYS: ReadonlySet<string> = new Set(IOS_SWITCH_WHYS);
+
+/**
+ * 감싸개가 남긴 voice-note 에서 접점 표 칸(p · ac · ck · sw)만 옮긴다(순수). 섞여 온 다른 칸(글 등)과 목록 밖 값은 버린다 — 서버 꼴이 목록 밖
+ * 값을 받지 않아 턴 요청 · 따라 말하기 저장이 통째로 거절되지 않게(noteOf 와 같은 뜻). p 가 목록 밖이면 칸째 없다. ck 는 ac 가 running 일
+ * 때만 옮긴다.
+ */
+function voiceNoteOf(tv: IosVoiceNote): IosVoiceNote | undefined {
+  if (tv.p !== "ai" && tv.p !== "device") return undefined;
+  const out: IosVoiceNote = { p: tv.p };
+  if (tv.ac !== undefined && AUDIO_STATES.has(tv.ac)) out.ac = tv.ac;
+  // ck 는 ac 가 running 일 때만 뜻이 있다(spec 설계 9) — 그 밖이면 옮기지 않는다
+  if (typeof tv.ck === "boolean" && out.ac === "running") out.ck = tv.ck;
+  if (tv.sw !== undefined && SWITCH_WHYS.has(tv.sw)) out.sw = tv.sw;
   return out;
 }
 
@@ -107,6 +131,8 @@ type Kept =
   | { at: number; k: "rec-end"; listen?: number }
   /** 버리는 듣기 층이 진짜 앞에 남긴 '그 앞 버림' 칸(다음 진짜 요약의 dc). */
   | { at: number; k: "note"; dc: DiscardNote }
+  /** iPad Google 음성 감싸개가 진짜 앞에 남긴 칸(다음 진짜 요약의 tv). */
+  | { at: number; k: "voice"; tv: IosVoiceNote }
   | { at: number; k: "button"; listen: number }
   | {
       at: number;
@@ -214,6 +240,10 @@ function keptOf(entry: SpeechTraceEntry): Kept | undefined {
       return entry.event.type === "end" ? { at, k: "rec-end" } : undefined;
     case "discard-note":
       return { at, k: "note", dc: noteOf(entry.dc) };
+    case "voice-note": {
+      const tv = voiceNoteOf(entry.tv);
+      return tv === undefined ? undefined : { at, k: "voice", tv };
+    }
     default:
       return undefined;
   }
@@ -363,6 +393,23 @@ function noteBefore(
   return undefined;
 }
 
+/**
+ * 이 듣기 시작 바로 앞(앞 듣기 끝 뒤)에 남은 마지막 iPad Google 음성 칸(tv, 순수). 없으면 없음. noteBefore 와 같이 앞 듣기의 시작 · 끝에서
+ * 멈춘다(늦게 남은 칸이 다음 진짜에 조용히 붙지 않게).
+ */
+function voiceBefore(
+  kept: readonly Kept[],
+  begin: Extract<Kept, { k: "begin" }>,
+): IosVoiceNote | undefined {
+  const i = kept.indexOf(begin);
+  for (let j = i - 1; j >= 0; j--) {
+    const e = kept[j];
+    if (e?.k === "begin" || e?.k === "done") return undefined;
+    if (e?.k === "voice") return e.tv;
+  }
+  return undefined;
+}
+
 /** 끝난 듣기 하나의 요약(순수). */
 function summaryOf(
   kept: readonly Kept[],
@@ -394,6 +441,7 @@ function summaryOf(
     startAt === undefined ? undefined : recognizerEndBefore(kept, startAt);
   const synth = startCalls[0]?.synth;
   const dc = noteBefore(kept, begin);
+  const tv = voiceBefore(kept, begin);
   const info = done.rec;
   return {
     o: done.o,
@@ -418,6 +466,7 @@ function summaryOf(
     ...(te === undefined ? {} : { te }),
     hid: hiddenBefore(kept, begin),
     ...(dc ? { dc } : {}),
+    ...(tv ? { tv } : {}),
     ...(begin.lang !== undefined && LISTEN_LANG_PATTERN.test(begin.lang)
       ? { lg: begin.lang }
       : {}),

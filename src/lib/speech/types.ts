@@ -10,6 +10,7 @@ import type {
 } from "@/core/speech/listen";
 import type { SpeakHeard } from "@/core/speech/pace";
 import type { SpeakSkipReason } from "@/core/teacher/voice";
+import type { IosVoiceNote } from "@/core/tts/ios-voice";
 import type { TtsFallbackWhy } from "@/core/tts/path";
 
 /**
@@ -89,6 +90,11 @@ export type ListenCallbacks = {
   text?(text: string): void;
   sound?(): void;
   started?(): void;
+  /**
+   * 진짜 듣기의 audiostart(iPad AI 음성 켜기 plan 접점 표 — 듣기마다 한 번, 모든 기기에서 이 알림을 넘긴 듣기만). 범위 안 수업에서 버리는
+   * 듣기 층이 진짜의 started 를 이때까지 미룬다(spec 설계 4). 넘기지 않으면 지금 그대로다.
+   */
+  audio?(): void;
   /**
    * 인식 객체의 maxAlternatives(회화 대화 구조 R spec 설계 11 — 끝 줄이 후보 수를 실은 이야기 방식 차례에만 화면이 넘긴다). 알림이 아니라
    * 듣기 매개지만, 감싸개(teacher · paced · pieces · 버리는 듣기 층)가 on 을 그대로 넘기므로 여기에 둔다. 없으면 지금처럼 1 이고 인식기
@@ -334,6 +340,11 @@ export type SpeechTraceEntry =
     }
   /** 버리는 듣기 층이 진짜 listen-begin 바로 앞에 남기는 '그 앞 버림' 칸(듣기 사건 요약이 다음 진짜 요약의 dc 로 붙인다). */
   | { at: number; kind: "discard-note"; dc: DiscardNote }
+  /**
+   * iPad Google 음성 칸(iPad AI 음성 켜기 plan 접점 표 '기록 사건 voice-note'): 범위 안 · 바뀐 수업의 감싸개가 진짜 listen 바로 앞에 남기고,
+   * 듣기 사건 요약이 다음 진짜 요약의 tv 로 붙인다. 글 칸이 없다. 범위 밖에는 없다.
+   */
+  | { at: number; kind: "voice-note"; tv: IosVoiceNote }
   // ── 관찰 페이지 2판(task-speech-probe-2) — 관찰 페이지가 직접 남긴다. 음성 접점(browser.ts)은 내지 않는다 ──
   | { at: number; kind: "env"; reason: ProbeEnvReason; facts: ProbeEnvFacts }
   | {
