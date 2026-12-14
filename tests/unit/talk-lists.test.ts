@@ -34,6 +34,7 @@ import {
 import type { SeedIssue } from "@/core/seed/issue";
 import { buildReferenceIndex } from "@/core/seed/reference-index";
 import {
+  TalkAllowedWordsFileSchema,
   type TalkKoHelpLinesFile,
   TalkKoHelpLinesFileSchema,
 } from "@/core/seed/schema/reference";
@@ -543,5 +544,83 @@ describe("대신 줄의 꼴 이름 · 글자 셈은 한 정의(코드 검토 묶
     for (const value of [0, -1, 1.5, "80"])
       expect(settingIssues(value), String(value)).toHaveLength(1);
     expect(settingIssues(replyMax)).toEqual([]);
+  });
+});
+
+describe("아는 낱말 두 배열 sounds · names(iPad Google 음성 plan '아는 낱말 목록', 13절 C263)", () => {
+  /**
+   * plan '아는 낱말 목록' 표의 낱말(allowed 에 이미 있는 낱말은 sounds 에 겹쳐 넣지 않는다). 검토 고침 1(review-na)로 붙임표 우리 이름의 조각
+   * (ha · hee · dong)과 사람 이름으로도 쓰이거나 어휘 낱말인 이름(Kirby · Zelda · Barbie · Marvel)을 뺐다(13절 C237 · C263 (2)).
+   */
+  const PLAN_SOUNDS = [
+    ...["haha", "hahaha", "hehe", "hehehe", "aha", "ahh", "aww"],
+    ...["ooh", "oh", "uh", "um", "wow", "whoa", "yay", "yippee", "hooray"],
+    ...["whee", "oops", "uh-oh", "yuck", "ew", "eww", "brr", "shh", "zzz"],
+    ...["achoo", "splash", "splat", "whoosh", "zoom", "vroom", "boom", "bang"],
+    ...["pop", "crash", "thud", "beep", "honk", "ding", "buzz", "woof"],
+    ...["meow", "moo", "oink", "quack", "tweet", "roar", "hiss", "ribbit"],
+    ...["baa", "neigh", "choo"],
+  ];
+  const PLAN_NAMES = [
+    ...["Roblox", "Minecraft", "Pokemon", "Pikachu", "Lego", "YouTube"],
+    ...["Netflix", "Disney", "Nintendo", "Fortnite", "Sonic"],
+    ...["Pororo", "Pinkfong", "Doraemon", "Totoro", "Snoopy"],
+    ...["Minions", "Spiderman", "Batman", "Superman", "Avengers"],
+  ];
+  const valid = { allowed: ["oops"], feeling: ["happy"] };
+
+  it("저장소 목록의 두 배열은 plan 표의 낱말 그대로이고, allowed 와 겹치지 않는다", () => {
+    const file = loadSeedList("talkAllowedWords");
+    const allowed = new Set(file.allowed);
+    expect(file.sounds).toEqual(PLAN_SOUNDS.filter((w) => !allowed.has(w)));
+    expect(file.names).toEqual(PLAN_NAMES);
+    for (const word of file.sounds ?? [])
+      expect(allowed.has(word), word).toBe(false);
+  });
+
+  it("sounds 는 소문자 한 낱말, names 는 첫 글자 대문자 한 낱말이고 겹침이 없다(두 배열이 없는 옛 꼴도 받는다)", () => {
+    expect(TalkAllowedWordsFileSchema.safeParse(valid).success).toBe(true);
+    expect(
+      TalkAllowedWordsFileSchema.safeParse({
+        ...valid,
+        sounds: ["haha", "uh-oh"],
+        names: ["Roblox", "YouTube"],
+      }).success,
+    ).toBe(true);
+    for (const bad of [
+      { ...valid, sounds: ["Haha"] },
+      { ...valid, sounds: ["ha ha"] },
+      { ...valid, sounds: ["haha", "haha"] },
+      { ...valid, names: ["roblox"] },
+      { ...valid, names: ["Super Mario"] },
+      { ...valid, names: ["Pokémon"] },
+      { ...valid, names: ["Lego", "Lego"] },
+      { ...valid, names: ["Lego."] },
+    ]) {
+      expect(
+        TalkAllowedWordsFileSchema.safeParse(bad).success,
+        JSON.stringify(bad),
+      ).toBe(false);
+    }
+  });
+
+  it("허용 낱말 규칙과 어휘 범위 검사는 두 배열을 보지 않는다", () => {
+    const files = lists();
+    const base = checkTalkLists(files, ctx);
+    // 범위 밖 낱말을 sounds · names 에 넣어도 신호 말의 범위 검사는 그 낱말을 범위 안으로 보지 않는다
+    files.talkCueLines.introduce["2-3"].long = [line("Say the zebra!")];
+    const withZebra = at(checkTalkLists(files, ctx), "talk-cue-lines");
+    expect(withZebra).toContain(
+      `${SEED_FILES.talkCueLines}:introduce.2-3.long.0.en`,
+    );
+    files.talkAllowedWords.sounds = ["zebra"];
+    files.talkAllowedWords.names = ["Zebra"];
+    expect(at(checkTalkLists(files, ctx), "talk-cue-lines")).toEqual(withZebra);
+    // 첫 단계 어휘 안 낱말을 두 배열에 넣어도 허용 낱말 규칙(talk-allowed-words)이 걸지 않는다
+    const fresh = lists();
+    // (it · like 는 allowed 에 넣으면 talk-allowed-words 가 거는 첫 단계 낱말이다)
+    fresh.talkAllowedWords.sounds = ["it", "like"];
+    fresh.talkAllowedWords.names = ["Like"];
+    expect(checkTalkLists(fresh, ctx)).toEqual(base);
   });
 });

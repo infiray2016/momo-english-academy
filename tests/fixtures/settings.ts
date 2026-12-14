@@ -271,6 +271,10 @@ export const TEST_SETTINGS = {
     value: 30,
   },
   "tts.free_chars_per_month.chirp3_hd": { scope: "household", value: 1000000 },
+  // iPad Google 음성 plan '설정 키 셋'(13절 C263) — iPad 범위 안의 셈 둘 · 첫 듣기 기다림 상한
+  "tts.ios_deaf_after": { scope: "household", value: 2 },
+  "tts.ios_switch_after": { scope: "household", value: 3 },
+  "tts.ios_open_wait_ms": { scope: "household", value: 3000 },
   // 가르치고 배우는 수업 spec 설계 4 · 10 · 12 — 선생님 한국어 줄(읽기 켬 · 한국어 감시 글자 수 · 한국어 빠르기)
   "speech.read_ko": { scope: "household", value: true },
   "speech.speak_chars_per_second_ko": { scope: "household", value: 6 },

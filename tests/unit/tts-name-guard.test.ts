@@ -158,13 +158,14 @@ describe("면제와 첫머리", () => {
   });
 
   it("앞서 첫머리가 아닌 자리에 대문자로 쓰인 모르는 낱말은 첫머리에 와도 걸린다", () => {
+    // (Pororo 는 아는 낱말 names 에 들어 면제다 — iPad Google 음성 plan '아는 낱말 목록', 목록에 없는 이름으로 본다)
     const memo = noteTeacherText(
       NAME_GUARD_MEMO_START,
-      "Do you like Pororo?",
+      "Do you like Pengsoo?",
       LEXICON,
     );
-    expect(hit(memo, "Pororo is cute.")).toBe(true);
-    expect(hit(NAME_GUARD_MEMO_START, "Pororo is cute.")).toBe(false);
+    expect(hit(memo, "Pengsoo is cute.")).toBe(true);
+    expect(hit(NAME_GUARD_MEMO_START, "Pengsoo is cute.")).toBe(false);
   });
 
   it("소유꼴로 쓴 이름도 바탕 낱말로 본다", () => {

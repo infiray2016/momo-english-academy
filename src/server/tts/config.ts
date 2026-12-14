@@ -3,8 +3,9 @@ import "server-only";
 // 세션 쪽 서버 화면이 회화 틀에 넘기는 값 하나다: 켬 여부 · 화면용 설정 · 아는 낱말 글 · 'AI 음성 쉬는 중' · 이름 확인의 면제 이름.
 // tts.mode 가 off 이면 없음(null)이라 회화 틀은 고치기 전과 같다(문서 단위 객체 · 감싸개 · 소리 요청이 없다, AC-28n). 키가 하나라도 없으면
 // 던진다(조용한 기본값 없음 — plan '적재 순서' 2). 회화 화면 자료(server/conversation/index.ts)는 고치지 않는다(어긋남 10).
-// 아는 낱말 글은 vocab 의 낱말 · 활용형과 회화 허용 낱말을 빈칸으로 이은 것이다. 소문자로 싣되 vocab 에서 대문자인 낱말(요일 · 달 · English ·
-// Mr. · I …)은 시드의 대문자 그대로 싣는다(plan 정한 것 8 — 이름 확인의 vocab 대문자 면제가 이것으로 선다). 이 글은 인스턴스마다 한 번 만든다.
+// 아는 낱말 글은 vocab 의 낱말 · 활용형과 회화 허용 낱말 · 소리 흉내 말(sounds) · 놀이 · 캐릭터 이름(names)을 빈칸으로 이은 것이다. 소문자로
+// 싣되 vocab 에서 대문자인 낱말(요일 · 달 · English · Mr. · I …)과 names 는 시드의 대문자 그대로 싣는다(plan 정한 것 8 — 이름 확인의 대문자
+// 면제가 이것으로 선다, names 는 iPad Google 음성 plan '아는 낱말 목록' · 13절 C263). 이 글은 인스턴스마다 한 번 만든다.
 import {
   type TtsClientSettings,
   ttsClientSettingsOf,
@@ -62,15 +63,20 @@ function formsOf(forms: unknown): string[] {
 }
 
 /**
- * 아는 낱말 글(순수, plan 정한 것 8): vocab 의 낱말과 활용형, 회화 허용 낱말을 한 번씩 빈칸으로 잇는다. 대문자로 시작하는 vocab 낱말은 그대로,
- * 나머지는 소문자로. 같은 낱말이 소문자 꼴과 대문자 꼴로 모두 있으면(may · May) 둘 다 싣는다. 차례는 사전순(같은 시드면 같은 글).
+ * 아는 낱말 글(순수, plan 정한 것 8): vocab 의 낱말과 활용형, 회화 허용 낱말, 소리 흉내 말(sounds), 놀이 · 캐릭터 이름(names)을 한 번씩 빈칸으로
+ * 잇는다. 대문자로 시작하는 vocab 낱말과 names 는 그대로(이름 확인의 대문자 면제 몫), 나머지는 소문자로(첫머리가 아닌 자리의 대문자 꼴은 여전히
+ * 걸린다). 같은 낱말이 소문자 꼴과 대문자 꼴로 모두 있으면(may · May) 둘 다 싣는다. 차례는 사전순(같은 시드면 같은 글).
  */
 export function knownWordsTextOf({
   vocab: rows,
   allowed,
+  sounds = [],
+  names = [],
 }: {
   vocab: readonly VocabRow[];
   allowed: readonly string[];
+  sounds?: readonly string[] | undefined;
+  names?: readonly string[] | undefined;
 }): string {
   const words = new Set<string>();
   const add = (word: string, keepCase: boolean) => {
@@ -85,6 +91,8 @@ export function knownWordsTextOf({
     for (const form of formsOf(row.forms)) add(form, true);
   }
   for (const word of allowed) add(word, false);
+  for (const word of sounds) add(word, false);
+  for (const word of names) add(word, true);
   return [...words].sort().join(" ");
 }
 
@@ -134,9 +142,12 @@ async function knownWordsOf(db: Db): Promise<string> {
   const rows = await db
     .select({ word: vocab.word, forms: vocab.forms })
     .from(vocab);
+  const lists = loadSeedList("talkAllowedWords");
   const text = knownWordsTextOf({
     vocab: rows,
-    allowed: loadSeedList("talkAllowedWords").allowed,
+    allowed: lists.allowed,
+    sounds: lists.sounds,
+    names: lists.names,
   });
   knownWordsCache.set(db, text);
   return text;

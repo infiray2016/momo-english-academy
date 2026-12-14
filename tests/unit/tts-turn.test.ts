@@ -290,6 +290,139 @@ describe("세션 쪽 AI 음성 자료(server/tts/config 순수 몫, 접점 사)"
   });
 });
 
+describe("아는 낱말 두 배열 sounds · names(iPad Google 음성 plan '아는 낱말 목록', 13절 C263 · C237)", () => {
+  const people = { callName: "Sky", englishName: "Sky", names: ["Mina"] };
+  const lexiconOf = (text: string) => nameGuardLexiconOf(text.split(" "));
+  const base = {
+    vocab: [
+      { word: "that", forms: [] },
+      { word: "is", forms: [] },
+      { word: "funny", forms: [] },
+      { word: "like", forms: [] },
+      { word: "play", forms: ["plays"] },
+    ],
+    allowed: ["oops"],
+  };
+
+  it("knownWordsTextOf 는 sounds 를 소문자로, names 를 대소문자 그대로 싣는다", () => {
+    const words = knownWordsTextOf({
+      ...base,
+      sounds: ["haha", "uh-oh"],
+      names: ["Roblox", "YouTube"],
+    }).split(" ");
+    expect(words).toEqual(
+      expect.arrayContaining(["haha", "uh-oh", "Roblox", "YouTube", "oops"]),
+    );
+    expect(words).not.toContain("roblox");
+    expect(words).not.toContain("youtube");
+    expect(new Set(words).size).toBe(words.length);
+  });
+
+  it("두 배열이 없으면 지금과 같은 글이다", () => {
+    expect(knownWordsTextOf({ ...base, sounds: [], names: [] })).toBe(
+      knownWordsTextOf(base),
+    );
+  });
+
+  it("sounds 의 낱말은 아이가 말한 뒤 문장 첫머리에 'Haha' 로 와도 걸리지 않는다(없으면 걸림)", () => {
+    const check = (text: string) => {
+      const lexicon = lexiconOf(text);
+      const memo = noteChildText(NAME_GUARD_MEMO_START, "haha haha", lexicon);
+      const sentence = "Haha, that is funny!";
+      return nameGuardHit(sentence, {
+        memo: noteTeacherText(memo, sentence, lexicon),
+        lexicon,
+        people,
+      });
+    };
+    expect(check(knownWordsTextOf(base))).toBe(true);
+    expect(
+      check(knownWordsTextOf({ ...base, sounds: ["haha"], names: [] })),
+    ).toBe(false);
+  });
+
+  it("names 의 'Roblox' 는 문장 가운데 대문자로 와도 걸리지 않고, 목록에 없는 대문자 낱말은 지금처럼 걸린다", () => {
+    const lexicon = lexiconOf(
+      knownWordsTextOf({ ...base, sounds: [], names: ["Roblox"] }),
+    );
+    const hit = (sentence: string) =>
+      nameGuardHit(sentence, {
+        memo: noteTeacherText(NAME_GUARD_MEMO_START, sentence, lexicon),
+        lexicon,
+        people,
+      });
+    expect(hit("That is funny, I like Roblox.")).toBe(false);
+    expect(hit("That is funny, I like Jimin.")).toBe(true);
+    const without = lexiconOf(knownWordsTextOf(base));
+    expect(
+      nameGuardHit("That is funny, I like Roblox.", {
+        memo: NAME_GUARD_MEMO_START,
+        lexicon: without,
+        people,
+      }),
+    ).toBe(true);
+  });
+
+  describe("저장소 목록으로 만든 아는 낱말(검토 고침 1 — review-na, 13절 C237 · C263 (2))", () => {
+    const seedJson = (...path: string[]) =>
+      JSON.parse(readFileSync(join(process.cwd(), "seed", ...path), "utf8"));
+    const lists = seedJson("lists", "talk-allowed-words.json") as {
+      allowed: string[];
+      sounds: string[];
+      names: string[];
+    };
+    const lexicon = lexiconOf(
+      knownWordsTextOf({
+        vocab: (
+          seedJson("vocab.json") as {
+            vocab: { word: string; forms?: unknown }[];
+          }
+        ).vocab.map((v) => ({ word: v.word, forms: v.forms ?? [] })),
+        allowed: lists.allowed,
+        sounds: lists.sounds,
+        names: lists.names,
+      }),
+    );
+    /** 아이가 그 말을 한 뒤 선생님 문장이 걸리는가(앱 차례: 아이 글 → 선생님 문장 재료 → 확인). */
+    const hitAfter = (childText: string, sentence: string) => {
+      const memo = noteTeacherText(
+        noteChildText(NAME_GUARD_MEMO_START, childText, lexicon),
+        sentence,
+        lexicon,
+      );
+      return nameGuardHit(sentence, { memo, lexicon, people });
+    };
+
+    it.each([
+      ["i played with ha-eun", "Ha-eun is a good friend!"],
+      ["hee jin is my friend", "Hee-jin is a good friend!"],
+      ["i like dong min", "Dong-min is a good friend!"],
+    ])(
+      "붙임표 우리 이름은 아이가 말한 뒤 문장 첫머리에 처음 와도 걸린다(%s → %s)",
+      (childText, sentence) => {
+        expect(hitAfter(childText, sentence)).toBe(true);
+      },
+    );
+
+    it.each(["Kirby", "Zelda", "Barbie", "Marvel"])(
+      "사람 이름으로도 쓰이거나 어휘 낱말인 %s 는 문장 가운데 대문자로 오면 걸린다",
+      (name) => {
+        expect(
+          hitAfter(
+            `my friend ${name.toLowerCase()}`,
+            `Your friend ${name} is funny!`,
+          ),
+        ).toBe(true);
+      },
+    );
+
+    it("'Haha'(첫머리) · 'Roblox'(가운데)는 지금처럼 걸리지 않는다", () => {
+      expect(hitAfter("haha haha", "Haha, that is funny!")).toBe(false);
+      expect(hitAfter("i like roblox", "You like Roblox, too!")).toBe(false);
+    });
+  });
+});
+
 describe("그때 만든 한국어 글은 합성에 보내지 않는다(13절 C255 보완 2 — 켜는 판 1 의 회화 화면 쓰임은 선생님 영어 하나)", () => {
   const context = {
     teacherKey: "mina",

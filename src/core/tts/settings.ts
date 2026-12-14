@@ -41,6 +41,12 @@ const IOS_FALLBACK_SCOPE_KEY = "tts.ios_fallback_scope";
 const FALLBACK_STREAK_MAX_KEY = "tts.fallback_streak_max";
 const DOWN_FAILURE_GAP_KEY = "tts.down_failure_gap_seconds";
 const SAFETY_DAILY_CHARS_KEY = "tts.safety_daily_chars";
+/** iPad Google 음성(13절 C260 · C263, plan '설정 키 셋'): 아무것도 듣지 못한 진짜가 이어진 수 — 이만큼이면 deaf 로 돌려준다. */
+const IOS_DEAF_AFTER_KEY = "tts.ios_deaf_after";
+/** 같은 셈이 이만큼이면 그 수업을 기기 음성으로 바꾼다(deafAfter 보다 커야 한다). */
+const IOS_SWITCH_AFTER_KEY = "tts.ios_switch_after";
+/** 층이 진짜의 audiostart 를 기다려 '듣고 있어요'를 미루는 상한(ms). */
+const IOS_OPEN_WAIT_MS_KEY = "tts.ios_open_wait_ms";
 
 /** 계열마다 있는 키 셋(글 자료 목소리 · 100만 자 값 · 매달 무료 글자 수). 계열 키를 붙여 쓴다. */
 const materialVoiceKey = (family: string) => `tts.material_voice.${family}`;
@@ -59,7 +65,10 @@ export function ttsFamilySettingKeys(family: string): readonly string[] {
  */
 const FIRST_FAMILY_KEY = "chirp3_hd";
 
-/** ttsSettingsFrom 이 꼭 읽는 12절 키 열아홉(첫 판, spec 설계 10 · plan '새 설정 키' 표). 하나라도 없으면 던진다. */
+/**
+ * ttsSettingsFrom 이 꼭 읽는 12절 키 스물둘(첫 판 열아홉 — spec 설계 10 · plan '새 설정 키' 표, iPad 키 셋 — iPad Google 음성 plan
+ * '설정 키 셋'). 하나라도 없으면 던진다. 합성 끝점도 이 목록을 읽으므로 키가 없으면 함께 던진다(그 plan 어긋남 8).
+ */
 export const TTS_SETTING_KEYS: readonly string[] = [
   TTS_MODE_KEY,
   VOICE_FAMILY_KEY,
@@ -78,6 +87,9 @@ export const TTS_SETTING_KEYS: readonly string[] = [
   DOWN_FAILURE_GAP_KEY,
   SAFETY_DAILY_CHARS_KEY,
   ...ttsFamilySettingKeys(FIRST_FAMILY_KEY),
+  IOS_DEAF_AFTER_KEY,
+  IOS_SWITCH_AFTER_KEY,
+  IOS_OPEN_WAIT_MS_KEY,
 ];
 
 /** 서버가 쓰는 AI 음성 설정. 초 단위 키는 ms 로 바꿔 둔다. */
@@ -116,6 +128,12 @@ export type TtsSettings = {
   downFailureGapMs: number;
   /** tts.safety_daily_chars — 하루 합성 글자 수의 안전 상한. */
   safetyDailyChars: number;
+  /** tts.ios_deaf_after — iPad 범위 안에서 아무것도 듣지 못한 진짜가 이만큼 이어지면 deaf. */
+  iosDeafAfter: number;
+  /** tts.ios_switch_after — 같은 셈이 이만큼이면 기기 음성으로 바꿈(iosDeafAfter 보다 크다). */
+  iosSwitchAfter: number;
+  /** tts.ios_open_wait_ms — 층이 진짜의 audiostart 를 기다리는 상한. */
+  iosOpenWaitMs: number;
 };
 
 /** 화면(회화 틀)에 내려 주는 값(접점 가). 서버 전용 값(리전 · 서버 상한 · 안전 상한 · 계열)은 싣지 않는다. */
@@ -129,6 +147,9 @@ export type TtsClientSettings = {
   iosFallbackScope: TtsIosFallbackScope;
   rateFactor: number;
   rateFactorKo: number;
+  iosDeafAfter: number;
+  iosSwitchAfter: number;
+  iosOpenWaitMs: number;
 };
 
 /** 계열 하나의 비용 값(spec 설계 8). */
@@ -173,6 +194,28 @@ function readOptional<T>(
 /** tts.mode 하나만 읽는다(첫 실행 자료). 없거나 꼴이 틀리면 던진다. */
 export function ttsModeFrom(read: (key: string) => unknown): TtsMode {
   return readSetting(read, TTS_MODE_KEY, z.enum(TTS_MODES));
+}
+
+/** iPad 셈 두 키: 양의 정수이고 deafAfter < switchAfter(deaf 로 돌려준 뒤에 바꾼다). 어기면 deafAfter 키 이름으로 던진다. */
+function iosCountsFrom(read: (key: string) => unknown): {
+  iosDeafAfter: number;
+  iosSwitchAfter: number;
+} {
+  const iosDeafAfter = readSetting(
+    read,
+    IOS_DEAF_AFTER_KEY,
+    z.int().positive(),
+  );
+  const iosSwitchAfter = readSetting(
+    read,
+    IOS_SWITCH_AFTER_KEY,
+    z.int().positive(),
+  );
+  if (iosDeafAfter >= iosSwitchAfter)
+    throw new Error(
+      `음성 설정 '${IOS_DEAF_AFTER_KEY}' 가 없거나 꼴이 틀렸다: '${IOS_SWITCH_AFTER_KEY}' 보다 작아야 한다`,
+    );
+  return { iosDeafAfter, iosSwitchAfter };
 }
 
 /**
@@ -227,6 +270,8 @@ export function ttsSettingsFrom(read: (key: string) => unknown): TtsSettings {
       SAFETY_DAILY_CHARS_KEY,
       z.int().positive(),
     ),
+    ...iosCountsFrom(read),
+    iosOpenWaitMs: readSetting(read, IOS_OPEN_WAIT_MS_KEY, positiveMs),
   };
 }
 
@@ -242,6 +287,9 @@ export function ttsClientSettingsOf(settings: TtsSettings): TtsClientSettings {
     iosFallbackScope: settings.iosFallbackScope,
     rateFactor: settings.rateFactor,
     rateFactorKo: settings.rateFactorKo,
+    iosDeafAfter: settings.iosDeafAfter,
+    iosSwitchAfter: settings.iosSwitchAfter,
+    iosOpenWaitMs: settings.iosOpenWaitMs,
   };
 }
 
