@@ -5,6 +5,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("client-only", () => ({}));
+// 문서 메모리 표지는 모듈 메모리라 시험마다 새로 세려고 대역으로 둔다(부른 자리만 본다)
+const marks = vi.hoisted(() => ({ markDeviceVoice: vi.fn() }));
+vi.mock("@/lib/tts/doc-marks", () => marks);
 
 import type { TtsLineResult } from "@/core/tts/path";
 import { createBrowserSpeech } from "@/lib/speech/browser";
@@ -14,12 +17,14 @@ import type {
   SpeechTraceEntry,
 } from "@/lib/speech/types";
 import type { TtsDocument, TtsLine } from "@/lib/tts/document";
+import { createIosSwitch, type IosSwitch } from "@/lib/tts/ios-voice";
 import {
   cleanupDevice,
   fakeAudio,
   fakeEndpoint,
   fakeSpeech,
   hidePage,
+  IPAD,
   installDevice,
   lessonContext,
   makeDocument,
@@ -81,6 +86,7 @@ const withoutAt = (trace: SpeechTraceEntry[]) =>
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+  marks.markDeviceVoice.mockClear();
 });
 afterEach(() => cleanupDevice());
 
@@ -393,5 +399,274 @@ describe("고침 1: 시작 상한 때 시계를 직접 본다(검토 rev-ra I-1)
     expect(
       trace.some((e) => e.kind === "speak-event" && e.type === "error"),
     ).toBe(false);
+  });
+});
+
+// ── iPad 범위 안 음성 접점(iPad AI 음성 켜기 plan 묶음 마 '범위 안 접점' 표, spec 설계 2 · 6 · 7-7) ──
+
+const NOT_PLAYED: SpeakOutcome = { kind: "ended", heard: "not_played" };
+
+/** 범위 안 접점: 수업을 열 때 깨워 보지 않는 문서 단위 객체 · 바꿈 관리자(새로 불러오기는 적기만). */
+function openScopePort(
+  options: {
+    frames?: "run" | "never";
+    endpoint?: ReturnType<typeof fakeEndpoint>;
+  } = {},
+) {
+  const endpoint = options.endpoint ?? fakeEndpoint();
+  const doc = makeDocument(endpoint, {
+    openWake: false,
+    ...(options.frames === undefined ? {} : { frames: options.frames }),
+  });
+  doc.beginLesson(lessonContext());
+  const reloads: string[] = [];
+  const switcher: IosSwitch = createIosSwitch({
+    sessionId: "s-1",
+    store: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+    reload: (search) => reloads.push(search),
+  });
+  const trace: SpeechTraceEntry[] = [];
+  const port = createBrowserSpeech({
+    settings: speech,
+    onTrace: (entry) => trace.push(entry),
+    tts: doc,
+    iosAi: { switcher },
+  });
+  return { port, doc, switcher, reloads, trace, endpoint };
+}
+
+/** LINE 의 소리를 받아 둔다(범위 안 객체는 수업을 열 때 깨우지 않으므로 소리 출력은 첫 누름이 만든다). */
+async function prefetchLine(doc: TtsDocument) {
+  doc.prefetch(LINE);
+  await vi.advanceTimersByTimeAsync(200);
+  expect(doc.peekReady(LINE)).toBe(true);
+}
+
+describe("iPad 범위 안 음성 접점 — 기기 음성 0 · 계기에서 바꿈(spec 설계 6 · 7)", () => {
+  it("AC-31f 범위 안 첫 누름은 소리 출력만 만들어 깨우고 소리 없는 기기 발화를 하지 않는다(기기 음성 표지 없음)", async () => {
+    installDevice({ device: IPAD });
+    const { port, doc } = openScopePort();
+    expect(fakeAudio().contexts).toBe(0);
+    port.unlockFromGesture();
+    port.unlockFromGesture();
+    expect(fakeAudio().contexts).toBe(1);
+    expect(doc.isAwake()).toBe(true);
+    expect(fakeSpeech().spoken).toEqual([]);
+    expect(marks.markDeviceVoice).not.toHaveBeenCalled();
+    expect(doc.deviceCalls()).toBe(0);
+  });
+
+  it("AC-31a 범위 안에서 걸린 소리는 Web Audio 로 낸다(기기 음성 0)", async () => {
+    installDevice({ device: IPAD });
+    const { port, doc } = openScopePort();
+    await prefetchLine(doc);
+    port.unlockFromGesture();
+    const { done } = speakArmed(port, doc);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(await done).toEqual({ kind: "ended", heard: "played" });
+    expect(fakeAudio().sounded).toBe(1);
+    expect(fakeSpeech().spoken).toEqual([]);
+  });
+
+  it("AC-31f 감싸개가 기기 음성으로 정한 줄은 기기 음성을 부르지 않고 바꿈(그 까닭)을 건 뒤 '들려주지 못함'으로 답하고, 그 뒤 읽기는 곧바로 끊김이다", async () => {
+    installDevice({ device: IPAD });
+    const { port, doc, switcher, reloads } = openScopePort();
+    await prefetchLine(doc);
+    port.unlockFromGesture();
+    doc.arm("Hi Sky's friend Bobo.", {
+      path: "device",
+      why: "name",
+      calledAt: 0,
+    });
+    expect(await port.speak("Hi Sky's friend Bobo.", { rate: 1 })).toEqual(
+      NOT_PLAYED,
+    );
+    expect(switcher.state().why).toBe("name");
+    expect(reloads).toEqual(["?voice=name"]);
+    const after = speakArmed(port, doc);
+    expect(await after.done).toEqual({ kind: "cancelled" });
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(fakeAudio().starts).toEqual([]);
+    expect(fakeSpeech().spoken).toEqual([]);
+    expect(marks.markDeviceVoice).not.toHaveBeenCalled();
+  });
+
+  it("AC-31h 감싸개가 넘긴 대신 음성 까닭 streak · ios_lesson 은 바꿈의 까닭 error 로 건다", async () => {
+    installDevice({ device: IPAD });
+    const a = openScopePort();
+    a.port.unlockFromGesture();
+    a.doc.arm("One.", { path: "device", why: "ios_lesson", calledAt: 0 });
+    expect(await a.port.speak("One.", { rate: 1 })).toEqual(NOT_PLAYED);
+    expect(a.switcher.state().why).toBe("error");
+    expect(a.reloads).toEqual(["?voice=error"]);
+    const b = openScopePort();
+    b.port.unlockFromGesture();
+    b.doc.arm("Two.", { path: "device", why: "streak", calledAt: 0 });
+    await b.port.speak("Two.", { rate: 1 });
+    expect(b.switcher.state().why).toBe("error");
+  });
+
+  it("AC-31f 기계가 부른 줄(걸린 것 · 받아 둔 소리 없음)과 이 판에서 AI 음성으로 읽지 않는 줄(plain)은 바꿈(plain)이다", async () => {
+    installDevice({ device: IPAD });
+    const a = openScopePort();
+    a.port.unlockFromGesture();
+    expect(await a.port.speak("Say it again.", { rate: 1 })).toEqual(
+      NOT_PLAYED,
+    );
+    expect(a.switcher.state().why).toBe("plain");
+    const b = openScopePort();
+    b.port.unlockFromGesture();
+    b.doc.arm("Plain line.", { path: "plain" });
+    expect(await b.port.speak("Plain line.", { rate: 1 })).toEqual(NOT_PLAYED);
+    expect(b.switcher.state().why).toBe("plain");
+    expect(fakeSpeech().spoken).toEqual([]);
+  });
+
+  it("AC-31f Web Audio 시작 실패(시계 멈춤)는 기기 음성으로 다시 읽지 않고 바꿈(start)이며, 감싸개에는 길 device 로 알린다", async () => {
+    installDevice({ device: IPAD, audio: { clock: "stuck" } });
+    const { port, doc, switcher } = openScopePort();
+    await prefetchLine(doc);
+    port.unlockFromGesture();
+    const { done, paths } = speakArmed(port, doc);
+    await vi.advanceTimersByTimeAsync(ttsClient.startTimeoutMs + 100);
+    expect(await done).toEqual(NOT_PLAYED);
+    expect(paths).toEqual([{ path: "device", why: "start" }]);
+    expect(switcher.state().why).toBe("start");
+    expect(fakeSpeech().spoken).toEqual([]);
+  });
+
+  it("AC-31f Web Audio 풀기 실패는 바꿈(decode)이다", async () => {
+    installDevice({ device: IPAD, audio: { decode: "fail" } });
+    const { port, doc, switcher } = openScopePort();
+    await prefetchLine(doc);
+    port.unlockFromGesture();
+    const { done } = speakArmed(port, doc);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(await done).toEqual(NOT_PLAYED);
+    expect(switcher.state().why).toBe("decode");
+    expect(fakeSpeech().spoken).toEqual([]);
+  });
+
+  it("AC-31f 바꿈이 걸리면 재생 중인 받아 온 소리를 멈추고, 듣기 · 버림 · 마이크 확인은 마이크를 열지 않고 끊김으로 끝낸다", async () => {
+    installDevice({ device: IPAD });
+    const { port, doc, switcher } = openScopePort();
+    await prefetchLine(doc);
+    port.unlockFromGesture();
+    const { done } = speakArmed(port, doc);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(fakeAudio().playing).toBe(1);
+    switcher.trigger("mic");
+    expect(await done).toEqual({ kind: "cancelled" });
+    expect(fakeAudio().playing).toBe(0);
+    const handle = port.listen({ endSilenceMs: 1000, chunkMs: 60000 });
+    expect(await handle.outcome).toEqual({
+      kind: "interrupted",
+      reason: "leave",
+      partialText: "",
+    });
+    const ends: string[] = [];
+    port.openDiscard?.({ end: () => ends.push("end") });
+    await vi.advanceTimersByTimeAsync(10);
+    expect(ends).toEqual(["end"]);
+    expect(await port.checkMicrophone()).toMatchObject({
+      ok: false,
+      code: "interrupted-leave",
+    });
+    expect(fakeSpeech().created).toBe(0);
+    expect(fakeSpeech().spoken).toEqual([]);
+  });
+
+  it("AC-31f 마무리 카드 단계(closing)에서 기기 음성으로 갈 줄은 새로 불러오지 않고 곧바로 '들려주지 못함'이고, 다음 누름이 기기 음성을 푼 뒤에는 기기 음성으로 읽는다", async () => {
+    installDevice({ device: IPAD });
+    const { port, doc, switcher, reloads } = openScopePort();
+    port.unlockFromGesture();
+    switcher.closing();
+    doc.arm("Bye Bobo.", { path: "device", why: "name", calledAt: 0 });
+    expect(await port.speak("Bye Bobo.", { rate: 1 })).toEqual(NOT_PLAYED);
+    expect(reloads).toEqual([]);
+    expect(switcher.state().why).toBeNull();
+    expect(fakeSpeech().spoken).toEqual([]);
+    port.unlockFromGesture();
+    expect(fakeSpeech().spoken).toEqual([" "]);
+    doc.arm("Bye Bobo.", { path: "device", why: "name", calledAt: 0 });
+    const p = port.speak("Bye Bobo.", { rate: 1 });
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(await p).toEqual({ kind: "ended", heard: "played" });
+    expect(fakeSpeech().spoken).toEqual([" ", "Bye Bobo."]);
+    expect(marks.markDeviceVoice).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("음성 접점의 진짜 audiostart 알림 · 기기 음성 표지(plan 접점 표, 묶음 마)", () => {
+  it("AC-31d 진짜 듣기의 audiostart 를 알림을 넘긴 듣기마다 한 번 알린다(모든 기기)", async () => {
+    installDevice({
+      recognitions: [
+        {
+          events: [
+            { at: 5, type: "start" },
+            { at: 12, type: "audiostart" },
+            { at: 30, type: "audiostart" },
+          ],
+        },
+      ],
+    });
+    const { port } = openPort();
+    const audio = vi.fn();
+    const handle = port.listen(
+      { endSilenceMs: 1000, chunkMs: 60000 },
+      { audio },
+    );
+    await vi.advanceTimersByTimeAsync(11);
+    expect(audio).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(audio).toHaveBeenCalledTimes(1);
+    handle.cancel();
+  });
+
+  it("AC-31g 기기 음성을 부르는 두 자리(읽기 · 소리 없는 잠금 풀기)는 문서 표지 '기기 음성을 부름'을 세운다(범위 밖 기기)", async () => {
+    installDevice();
+    const { port } = openPort();
+    port.unlockFromGesture();
+    expect(marks.markDeviceVoice).toHaveBeenCalledTimes(1);
+    const p = port.speak("Hello there.", { rate: 1 });
+    await vi.advanceTimersByTimeAsync(5000);
+    await p;
+    expect(marks.markDeviceVoice).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("iPad 범위 안 음성 접점 — 마무리 카드 단계 · 바꿈 상태 검사가 계기보다 앞(묶음 다 검토 넘길 조건 2)", () => {
+  it("AC-31f 마무리 카드 단계에서 온 ios_lesson · streak 줄은 계기를 걸지 않고 7-7 처리만 한다(누름 전 '들려주지 못함', 누름 뒤 기기 음성)", async () => {
+    installDevice({ device: IPAD });
+    const { port, doc, switcher, reloads } = openScopePort();
+    port.unlockFromGesture();
+    switcher.closing();
+    const trigger = vi.spyOn(switcher, "trigger");
+    doc.arm("Bye now.", { path: "device", why: "ios_lesson", calledAt: 0 });
+    expect(await port.speak("Bye now.", { rate: 1 })).toEqual(NOT_PLAYED);
+    doc.arm("See you.", { path: "device", why: "streak", calledAt: 0 });
+    expect(await port.speak("See you.", { rate: 1 })).toEqual(NOT_PLAYED);
+    expect(trigger).not.toHaveBeenCalled();
+    port.unlockFromGesture();
+    doc.arm("See you.", { path: "device", why: "streak", calledAt: 0 });
+    const p = port.speak("See you.", { rate: 1 });
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(await p).toEqual({ kind: "ended", heard: "played" });
+    expect(trigger).not.toHaveBeenCalled();
+    expect(reloads).toEqual([]);
+  });
+
+  it("AC-31f 바꿈 상태에서 온 줄은 계기를 다시 걸지 않고 곧바로 끊김이다", async () => {
+    installDevice({ device: IPAD });
+    const { port, doc, switcher } = openScopePort();
+    port.unlockFromGesture();
+    switcher.trigger("name");
+    const trigger = vi.spyOn(switcher, "trigger");
+    doc.arm("Next.", { path: "device", why: "ios_lesson", calledAt: 0 });
+    expect(await port.speak("Next.", { rate: 1 })).toEqual({
+      kind: "cancelled",
+    });
+    expect(trigger).not.toHaveBeenCalled();
+    expect(switcher.state().why).toBe("name");
   });
 });

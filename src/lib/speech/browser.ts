@@ -21,8 +21,11 @@ import {
 } from "@/core/speech/listen";
 import { speakHeardOf, speakWatchOf } from "@/core/speech/pace";
 import { pickVoice, voiceFor, voiceUseOf } from "@/core/teacher/voice";
+import type { IosSwitchWhy } from "@/core/tts/ios-voice";
 import type { TtsFallbackWhy } from "@/core/tts/path";
+import { markDeviceVoice } from "@/lib/tts/doc-marks";
 import type { TtsClaim, TtsDocument } from "@/lib/tts/document";
+import { type IosSwitch, iosSwitchWhyOf } from "@/lib/tts/ios-voice";
 // 기기 사실 · 창 읽기는 가벼운 모듈로 옮겼다(묶음 라 고침 2). 마이크 상태 · 관찰 쪽이 여기서 가져오므로 deviceFacts 는 그대로 내보낸다.
 import { deviceFacts, speechWindow, synthesisAvailable } from "./device-facts";
 import {
@@ -85,6 +88,14 @@ type BrowserSpeechOptions = {
    * 있으면 읽기마다 감싸개가 걸어 둔 소리를 찾아(claim) Web Audio 로 내고, 없으면 지금 기기 음성 길로 읽는다.
    */
   tts?: TtsDocument;
+  /**
+   * iPad 범위 안 수업(iPad AI 음성 켜기 spec 설계 1 의 다섯 조건 — 회화 틀이 범위 안일 때만 tts 와 함께 넘긴다, plan '범위 안 접점' 표).
+   * 이 문서는 기기 음성을 부르지 않는다: 첫 누름은 소리 출력만 깨우고, 기기 음성이 필요한 줄(감싸개의 대신 음성 · 걸린 것 없는 줄 · Web Audio
+   * 의 풀기 · 시작 실패)은 바꿈 관리자에 계기를 건 뒤 '들려주지 못함'으로 답한다. 바꿈 상태면 읽기는 곧바로 끊김, 듣기 · 버림 · 마이크
+   * 확인은 마이크를 열지 않고 끊김으로 끝낸다. 마무리 카드 단계(closing)는 예외로, 누름이 기기 음성을 푼 뒤에는 기기 음성으로 읽는다(7-7).
+   * 없으면 지금 그대로다.
+   */
+  iosAi?: { switcher: IosSwitch };
 };
 
 /** 기기 음성 읽기의 기록 칸(AI 음성 길 — 감싸개가 대신 음성으로 보낸 읽기와 받아 온 소리가 시작하지 못한 읽기). */
@@ -220,7 +231,7 @@ function collectedText(state: ListenState): string {
 }
 
 export function createBrowserSpeech(options: BrowserSpeechOptions): SpeechPort {
-  const { settings, onTrace, recognitionCtor, tts } = options;
+  const { settings, onTrace, recognitionCtor, tts, iosAi } = options;
   const now = () => performance.now();
   const trace = (entry: SpeechTraceEntry) => onTrace?.(entry);
   const ctorOf = () => recognitionCtor ?? nativeRecognitionCtor();
@@ -282,7 +293,25 @@ export function createBrowserSpeech(options: BrowserSpeechOptions): SpeechPort {
     if (synthesisAvailable()) window.speechSynthesis.cancel();
   }
 
+  /** 범위 안 수업이 바꿈 상태인가(첫 계기를 받았고 마무리 카드 단계가 아님 — 그 문서는 소리 · 마이크를 더 쓰지 않는다). */
+  function iosSwitched(): boolean {
+    const state = iosAi?.switcher.state();
+    return state !== undefined && state.why !== null && !state.closing;
+  }
+
+  /** 범위 안 수업의 마무리 카드 단계인가(7-7). */
+  function iosClosing(): boolean {
+    return iosAi?.switcher.state().closing === true;
+  }
+
+  // 바꿈이 걸리면 그 문서에서 나는 받아 온 소리를 멈춘다(spec 설계 7-3 의 1 — 받아 둔 소리도 더 재생하지 않는다)
+  const unsubscribeSwitch = iosAi?.switcher.subscribe(() => {
+    if (iosSwitched() && speaking !== undefined) cancelSpeaking();
+  });
+
   function listen(asked: EndRule, on?: ListenCallbacks): ListenHandle {
+    // 범위 안 바꿈 상태: 마이크를 열지 않고 끊김(leave)으로 끝낸다(plan '범위 안 접점' 표)
+    if (iosSwitched()) return switchedListen();
     // 못 듣는 마이크 감지는 speech.deaf_detect 가 켠 기기에서만(기본 iOS · iPadOS WebKit — 잠정 11-06 fix 1)
     const rule = deafRuleForDevice(asked, settings.deafDetect, device());
     // 안전망(plan 정한 것 10): 열린 버림을 만나면 stop 으로 닫는다(버리는 듣기를 쓰지 않으면 닿지 않는다)
@@ -326,6 +355,8 @@ export function createBrowserSpeech(options: BrowserSpeechOptions): SpeechPort {
 
     /** 이 듣기에서 소리 들어옴을 알렸는가(듣기마다 한 번 — 말하기 단추 표시, U4-2). */
     let soundTold = false;
+    /** 이 듣기에서 audiostart 를 알렸는가(듣기마다 한 번 — iPad AI 음성 켜기 plan 접점 표 ListenCallbacks.audio). */
+    let audioTold = false;
     const attach = (id: number, recognition: RecognitionLike) => {
       const fromThis = (
         event: SpeechTraceEntry & { kind: "recognizer-event" },
@@ -340,8 +371,13 @@ export function createBrowserSpeech(options: BrowserSpeechOptions): SpeechPort {
             event: { type: name },
           });
           // 못 듣는 마이크 감지(DeafRule — 규칙에 deaf 가 없으면 상태 기계가 버린다)
-          if (name === "audiostart")
+          if (name === "audiostart") {
             push({ type: "audio", now: now(), recognizer: id });
+            if (!audioTold && !finished) {
+              audioTold = true;
+              on?.audio?.();
+            }
+          }
           if (name === "soundstart" || name === "speechstart")
             push({ type: "sound", now: now(), recognizer: id });
           if (
@@ -559,6 +595,7 @@ export function createBrowserSpeech(options: BrowserSpeechOptions): SpeechPort {
     // 닫은 뒤(화면이 사라진 뒤) 늦게 온 읽기는 하지 않는다(P13b 차례 5 검토 I-2)
     if (disposed || !synthesisAvailable())
       return Promise.resolve({ kind: "unsupported" });
+    if (iosAi !== undefined) return speakInScope(text, options);
     // AI 음성(문서 단위 객체가 있을 때만): 감싸개가 걸어 둔 길을 꺼낸다. 받아 온 소리면 Web Audio, 대신 음성 표지면 기록 칸을 달고 기기 음성
     const claim: TtsClaim | undefined = tts?.claim(text);
     if (claim?.path === "ai") return speakAi(text, options, claim);
@@ -569,6 +606,64 @@ export function createBrowserSpeech(options: BrowserSpeechOptions): SpeechPort {
         ? { why: claim.why, calledAt: claim.calledAt }
         : undefined,
     );
+  }
+
+  /**
+   * 범위 안 읽기(plan '범위 안 접점' 표의 browser.speak 줄). 걸린 소리면 Web Audio, 그 밖(감싸개의 대신 음성 · 걸린 것 없음 · plain)은
+   * deviceNeeded 로 간다. 바꿈 상태면 곧바로 끊김이다.
+   */
+  function speakInScope(
+    text: string,
+    options: SpeakOptions | undefined,
+  ): Promise<SpeakOutcome> {
+    if (iosSwitched()) return Promise.resolve({ kind: "cancelled" });
+    const claim: TtsClaim | undefined = tts?.claim(text);
+    if (claim?.path === "ai") return speakAi(text, options, claim);
+    if (claim?.path === "device")
+      return deviceNeeded(text, options, iosSwitchWhyOf(claim.why), {
+        why: claim.why,
+        calledAt: claim.calledAt,
+      });
+    return deviceNeeded(text, options, "plain", undefined);
+  }
+
+  /**
+   * 범위 안에서 기기 음성이 필요한 줄(spec 설계 6 (가) · 7-1). 기기 음성을 부르지 않고 바꿈 관리자에 계기(why)를 건 뒤 '들려주지 못함'으로
+   * 답한다(기계 · 화면의 지금 처리가 받는다). 마무리 카드 단계는 새로 불러오지 않으므로(관리자가 계기를 버림), 누름이 기기 음성을 풀었으면
+   * 지금처럼 기기 음성으로 읽고 아니면 '들려주지 못함'이다(7-7). 그 언어를 읽지 않는 줄(skip)은 계기가 아니다.
+   */
+  function deviceNeeded(
+    text: string,
+    options: SpeakOptions | undefined,
+    why: IosSwitchWhy,
+    ttsTrace: DeviceTtsTrace | undefined,
+  ): Promise<SpeakOutcome> {
+    const notPlayed: SpeakOutcome = {
+      kind: "ended",
+      heard: speakHeardOf({ started: false, endNotified: false }),
+    };
+    // 마무리 카드 단계 · 바꿈 상태는 계기를 걸지 않는다(검사를 trigger 앞에 — 묶음 다 검토 넘길 조건 2)
+    if (iosClosing())
+      return unlocked
+        ? speakDevice(text, options, ttsTrace)
+        : Promise.resolve(notPlayed);
+    if (iosSwitched()) return Promise.resolve({ kind: "cancelled" });
+    const choice = voiceChoiceOf(options);
+    if (choice.kind === "skip")
+      return Promise.resolve({ kind: "skipped", reason: choice.reason });
+    iosAi?.switcher.trigger(why);
+    return Promise.resolve(notPlayed);
+  }
+
+  /** 쓰임별 목소리 · lang · 높이 · 빠르기(가르치고 spec 설계 4, AC-3h). */
+  function voiceChoiceOf(options: SpeakOptions | undefined) {
+    return voiceFor({
+      use: voiceUseOf(options ?? {}),
+      voices: window.speechSynthesis.getVoices(),
+      teacher: { pitch: options?.pitch, prefer: options?.voicePrefer },
+      rate: options?.rate,
+      speech: settings,
+    });
   }
 
   /**
@@ -651,11 +746,12 @@ export function createBrowserSpeech(options: BrowserSpeechOptions): SpeechPort {
         }
         if (result === "decode" || result === "start") {
           claim.onPath?.({ path: "device", why: result });
+          const ttsTrace = { why: result, calledAt: claim.calledAt };
+          // 범위 안: 같은 호출 안에서 기기 음성으로 다시 읽지 않고 바꿈(decode · start)이다(spec 설계 6 (가))
           resolve(
-            speakDevice(text, options, {
-              why: result,
-              calledAt: claim.calledAt,
-            }),
+            iosAi === undefined
+              ? speakDevice(text, options, ttsTrace)
+              : deviceNeeded(text, options, result, ttsTrace),
           );
           return;
         }
@@ -673,13 +769,7 @@ export function createBrowserSpeech(options: BrowserSpeechOptions): SpeechPort {
     // 쓰임별 목소리 · lang · 높이 · 빠르기(가르치고 spec 설계 4, AC-3h). 선생님 한국어 줄을 읽지 않는 때(read_ko 끔 · ko-KR 없음)는
     // 아무것도 끊지 않고 바로 skipped — 글로만 보이고 단추가 바로 밝다(설계 10)
     const synth = window.speechSynthesis;
-    const choice = voiceFor({
-      use: voiceUseOf(options ?? {}),
-      voices: synth.getVoices(),
-      teacher: { pitch: options?.pitch, prefer: options?.voicePrefer },
-      rate: options?.rate,
-      speech: settings,
-    });
+    const choice = voiceChoiceOf(options);
     if (choice.kind === "skip")
       return Promise.resolve({ kind: "skipped", reason: choice.reason });
     // 듣는 중이면 끊고, 밀린 줄을 비운 뒤 읽는다(end 가 안 온 발화 뒤 speak 는 cancel 전까지 대기, 321436).
@@ -782,13 +872,19 @@ export function createBrowserSpeech(options: BrowserSpeechOptions): SpeechPort {
             : { kind: "error", code: event.error, started },
         );
       };
+      // 이 문서가 기기 음성을 불렀다(문서 표지 — iPad AI 음성 켜기 spec 설계 6 (나))
+      markDeviceVoice();
       synth.speak(utterance);
     });
   }
 
   function unlockFromGesture() {
+    // 범위 안 바꿈 상태: 그 문서에서는 소리를 더 내지 않으므로 깨우지도 풀지도 않는다
+    if (iosSwitched()) return;
     // AI 음성(문서 단위 객체가 있을 때만): 누름마다 소리 출력을 깨운다(값싼 재확인 — spec 설계 3 '자동 재생 잠금 풀기'). 기기 음성 풀기는 그대로 함께 한다
     tts?.wake();
+    // 범위 안: 소리 출력만 깨우고 소리 없는 기기 발화를 하지 않는다(spec 설계 6 (가) — 마무리 카드 단계는 지금처럼 푼다, 7-7)
+    if (iosAi !== undefined && !iosClosing()) return;
     if (unlocked || !synthesisAvailable()) return;
     // WebKit 은 누름 처리 중의 speak() 가 읽어 주기 제약을 푼다(plan-p02 위험 2).
     const utterance = new SpeechSynthesisUtterance(UNLOCK_TEXT);
@@ -808,11 +904,21 @@ export function createBrowserSpeech(options: BrowserSpeechOptions): SpeechPort {
         type: "error",
         code: event.error,
       });
+    markDeviceVoice();
     window.speechSynthesis.speak(utterance);
     unlocked = true;
   }
 
   function checkMicrophone(): Promise<MicrophoneCheck> {
+    // 범위 안 바꿈 상태: 마이크를 열지 않고 끊김(leave)으로 끝낸다
+    if (iosSwitched()) {
+      const code = `${MIC_CHECK_INTERRUPTED_PREFIX}leave`;
+      return Promise.resolve({
+        ok: false,
+        code,
+        group: classifyRecognitionError(code),
+      });
+    }
     activeDiscard?.close("abort", "check");
     activeListen?.cancelNow("leave");
     activeCheck?.cancelNow("leave");
@@ -879,6 +985,13 @@ export function createBrowserSpeech(options: BrowserSpeechOptions): SpeechPort {
    * 건드리지 않는다. start 가 던지거나 API 가 없으면 오류와 end 를 같은 차례 밖에서 알린다(층이 효과를 실행하는 중에 다시 불리지 않게).
    */
   function openDiscard(on: DiscardCallbacks): DiscardHandle {
+    // 범위 안 바꿈 상태: 마이크를 열지 않고 end 를 같은 차례 밖에서 알린다(열기 실패와 같은 꼴 — 기계는 소리 전에 저절로 끝난 버림으로 받는다)
+    if (iosSwitched()) {
+      window.setTimeout(() => {
+        if (!disposed) on.end?.();
+      }, 0);
+      return { stop() {}, abort() {} };
+    }
     activeDiscard?.close("stop", "open");
     discardCount += 1;
     const discardId = discardCount;
@@ -1012,6 +1125,20 @@ export function createBrowserSpeech(options: BrowserSpeechOptions): SpeechPort {
     return describeDevice(deviceFacts());
   }
 
+  /** 범위 안 바꿈 상태의 듣기: 인식 객체를 만들지 않고 끊김(leave)으로 끝낸다. */
+  function switchedListen(): ListenHandle {
+    return {
+      press() {},
+      cancel() {},
+      outcome: Promise.resolve({
+        kind: "interrupted",
+        reason: "leave",
+        partialText: "",
+      }),
+      capAt: undefined,
+    };
+  }
+
   /** stop 뒤 end 가 오지 않은 버림을 모두 abort 한다(C257 — 음성 접점 닫기에서만 부른다, 쪽 숨김에서는 부르지 않음 · 보완 1). */
   function abortStoppingDiscards() {
     for (const session of [...stoppingDiscards])
@@ -1053,6 +1180,7 @@ export function createBrowserSpeech(options: BrowserSpeechOptions): SpeechPort {
       activeCheck?.cancelNow("leave");
       if (speaking !== undefined) cancelSpeaking();
       document.removeEventListener("visibilitychange", onVisibility);
+      unsubscribeSwitch?.();
     },
   };
 }

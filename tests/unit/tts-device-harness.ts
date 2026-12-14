@@ -2,6 +2,7 @@
 // 가짜 화면 틀(setTimeout 으로 흉내 낸 requestAnimationFrame)을 window = globalThis 위에 둔다. 가짜 시계는 시험 파일이 켠다
 // (toFake: setTimeout · clearTimeout · performance). 설계 숫자는 시험용 설정(12절 기본값)에서 읽는다.
 import { vi } from "vitest";
+import { discardSettingsFrom } from "@/core/speech/discard-settings";
 import { speechSettingsFrom } from "@/core/speech/listen";
 import {
   parseSpeechScript,
@@ -14,10 +15,18 @@ import {
   ttsClientSettingsOf,
   ttsSettingsFrom,
 } from "@/core/tts/settings";
+import { createBrowserSpeech } from "@/lib/speech/browser";
+import {
+  type DiscardLayer,
+  type DiscardSoundLine,
+  type DiscardSoundNeed,
+  discardLayerFor,
+} from "@/lib/speech/discard-layer";
 import {
   type FakeSpeechRecord,
   installFakeWebSpeech,
 } from "@/lib/speech/fake-web-speech";
+import type { SpeechPort, SpeechTraceEntry } from "@/lib/speech/types";
 import {
   createTtsDocument,
   type TtsDocument,
@@ -29,6 +38,12 @@ import {
   type FakeAudioRecord,
   installFakeAudio,
 } from "@/lib/tts/fake-audio";
+import { ttsGate } from "@/lib/tts/gate";
+import {
+  createIosSwitch,
+  type IosSwitch,
+  iosVoicePort,
+} from "@/lib/tts/ios-voice";
 import type { TtsFetched, TtsRequestBody } from "@/lib/tts/request";
 import {
   type AudioContextLike,
@@ -41,6 +56,7 @@ export const speech = speechSettingsFrom((key) => values[key]);
 export const ttsClient: TtsClientSettings = ttsClientSettingsOf(
   ttsSettingsFrom((key) => values[key]),
 );
+export const discard = discardSettingsFrom((key) => values[key]);
 
 /** 데스크톱 크롬(iOS 밖). */
 export const DESKTOP = {
@@ -73,6 +89,12 @@ let visibilityHandlers: (() => void)[] = [];
 /** 쪽을 숨긴다(음성 접점 · 감싸개가 건 처리기를 모두 부른다). */
 export function hidePage() {
   doc.hidden = true;
+  for (const handler of [...visibilityHandlers]) handler();
+}
+
+/** 숨긴 쪽을 다시 보인다(같은 처리기를 부른다 — 범위 안 감싸개의 누름 밖 깨우기). */
+export function showPage() {
+  doc.hidden = false;
   for (const handler of [...visibilityHandlers]) handler();
 }
 
@@ -250,10 +272,16 @@ function slowWakeContext(wake: FakeWake): AudioContextLike {
 /** 가짜 끝점 · 가짜 화면 틀로 문서 단위 객체를 만든다(소리 출력은 가짜 소리 출력을 쓴다). */
 export function makeDocument(
   endpoint: ReturnType<typeof fakeEndpoint>,
-  options: { frames?: "run" | "never"; wake?: FakeWake } = {},
+  options: {
+    frames?: "run" | "never";
+    wake?: FakeWake;
+    /** 거짓이면 iPad 범위 안 객체(수업을 열 때 깨워 보지 않음 — ttsDocumentFor 의 iosScope, 묶음 라). */
+    openWake?: boolean;
+  } = {},
 ): TtsDocument {
   const wake = options.wake;
   return createTtsDocument({
+    ...(options.openWake === undefined ? {} : { openWake: options.openWake }),
     request: endpoint.request,
     output: createTtsAudioOutput({
       ...(wake === undefined
@@ -282,4 +310,148 @@ export function lessonContext(
     sessionId: "s-1",
     ...overrides,
   };
+}
+
+// ── iPad 범위 안 사슬(iPad AI 음성 켜기 plan 묶음 마 · '회화 틀 이음' 3 의 짓는 차례) ──
+
+/** 버림 층의 자리별 대비 줄(틀이 seed 짧은 말 목록의 첫 줄을 넣는 꼴 — 시험 글). */
+export const FALLBACK_LINES = {
+  again: { text: "Okay, it's your turn.", sound: "short" },
+  mic: { text: "Oops! Let me turn it on.", sound: "short" },
+} satisfies Record<DiscardSoundNeed, DiscardSoundLine>;
+
+/** 가짜 소리 출력의 재우기 · 닫기 셈(범위 안 수업 동안 0 이어야 한다 — spec 설계 2). */
+export function audioSleeps(): { suspends: number; closes: number } {
+  const record = fakeAudio();
+  return { suspends: record.suspends, closes: record.closes };
+}
+
+export type ScopeChain = {
+  doc: TtsDocument;
+  endpoint: ReturnType<typeof fakeEndpoint>;
+  switcher: IosSwitch;
+  /** 새로 불러온 주소 검색 글(?voice=<까닭>). */
+  reloads: string[];
+  /** 기기 저장소에 쓴 [열쇠, 글]. */
+  stored: [string, string][];
+  /** 음성 접점 · 감싸개 · 층이 같은 통로에 남긴 기록. */
+  trace: SpeechTraceEntry[];
+  browser: SpeechPort;
+  port: SpeechPort;
+  layer: DiscardLayer;
+  /** 회화 틀이 쓰는 맨 위(감싸개 gate). */
+  gate: ReturnType<typeof ttsGate>;
+};
+
+/**
+ * 범위 안 사슬을 짓는다(회화 틀 이음 3 의 차례): 문서 단위 객체(수업을 열 때 깨우지 않음) → 바꿈 관리자 → 음성 접점(iosAi) → 범위 안
+ * 감싸개(path ai) → 버림 층(startedOnAudio) → 준비 기다림 감싸개(gate). iPad 판정 · 가짜 Web Speech · 가짜 소리 출력 · 가짜 합성 끝점을 쓴다.
+ * 새로 불러오기와 기기 저장소는 적기만 한다.
+ */
+export function scopeChain(
+  options: {
+    recognitions?: RecognitionRun[];
+    utterances?: UtteranceRun[];
+    audio?: Partial<FakeAudioConfig>;
+    endpoint?: ReturnType<typeof fakeEndpoint>;
+    wake?: FakeWake;
+  } = {},
+): ScopeChain {
+  installDevice({
+    device: IPAD,
+    ...(options.recognitions ? { recognitions: options.recognitions } : {}),
+    ...(options.utterances ? { utterances: options.utterances } : {}),
+    ...(options.audio ? { audio: options.audio } : {}),
+  });
+  const endpoint = options.endpoint ?? fakeEndpoint();
+  const document = makeDocument(endpoint, {
+    openWake: false,
+    ...(options.wake === undefined ? {} : { wake: options.wake }),
+  });
+  const reloads: string[] = [];
+  const stored: [string, string][] = [];
+  const switcher = createIosSwitch({
+    sessionId: "s-1",
+    store: {
+      getItem: () => null,
+      setItem: (key, value) => {
+        stored.push([key, value]);
+      },
+      removeItem: () => {},
+    },
+    reload: (search) => reloads.push(search),
+  });
+  const trace: SpeechTraceEntry[] = [];
+  const onTrace = (entry: SpeechTraceEntry) => trace.push(entry);
+  const browser = createBrowserSpeech({
+    settings: speech,
+    onTrace,
+    tts: document,
+    iosAi: { switcher },
+  });
+  const port = iosVoicePort(browser, {
+    path: "ai",
+    doc: document,
+    switcher,
+    settings: ttsClient,
+    onTrace,
+  });
+  const verdict = browser.device();
+  const layer = discardLayerFor(port, {
+    discard,
+    speech,
+    verdict,
+    fallbackLines: FALLBACK_LINES,
+    onTrace,
+    startedOnAudio: { waitMs: ttsClient.iosOpenWaitMs },
+  });
+  if (layer === null) throw new Error("범위 안 사슬에 층이 없다");
+  const gate = ttsGate(layer.port, {
+    document,
+    settings: ttsClient,
+    teacherKey: "rio",
+    verdict,
+    knownWords: KNOWN_WORDS,
+    people: PEOPLE,
+    speech,
+    sessionId: "s-1",
+  });
+  return {
+    doc: document,
+    endpoint,
+    switcher,
+    reloads,
+    stored,
+    trace,
+    browser,
+    port,
+    layer,
+    gate,
+  };
+}
+
+/** 범위 밖 iPad 의 지금 사슬(문서 단위 객체 없음 · 음성 접점 → 버림 층, started 지금처럼) — 범위 안과 견줄 때 쓴다. */
+export function plainIpadChain(
+  options: {
+    recognitions?: RecognitionRun[];
+    utterances?: UtteranceRun[];
+  } = {},
+): { browser: SpeechPort; layer: DiscardLayer; trace: SpeechTraceEntry[] } {
+  installDevice({
+    device: IPAD,
+    ...(options.recognitions ? { recognitions: options.recognitions } : {}),
+    ...(options.utterances ? { utterances: options.utterances } : {}),
+  });
+  const trace: SpeechTraceEntry[] = [];
+  const onTrace = (entry: SpeechTraceEntry) => trace.push(entry);
+  const browser = createBrowserSpeech({ settings: speech, onTrace });
+  const layer = discardLayerFor(browser, {
+    discard,
+    speech,
+    verdict: browser.device(),
+    fallbackLines: FALLBACK_LINES,
+    onTrace,
+  });
+  if (layer === null) throw new Error("범위 밖 사슬에 층이 없다");
+  return { browser, layer, trace };
 }

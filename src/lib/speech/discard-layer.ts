@@ -102,6 +102,12 @@ export type DiscardLayerOptions = {
   now?: () => number;
   timers?: DiscardLayerTimers;
   visibility?: DiscardVisibility;
+  /**
+   * 진짜의 started 를 그 진짜의 audiostart 알림까지 미룬다(iPad AI 음성 켜기 spec 설계 4 · plan 접점 표 '층 옵션', 묶음 마). 진짜를 연 때
+   * 음성 접점에 audio 알림을 넘기고, started 는 audio 알림 · waitMs(tts.ios_open_wait_ms) · 진짜의 끝 가운데 먼저 온 때 한 번 부른다(끝이면
+   * 결과를 넘기기 전). 범위 안 수업만 넘긴다. 없으면 지금처럼 진짜를 연 그때 부르고 audio 알림을 더하지 않는다.
+   */
+  startedOnAudio?: { waitMs: number };
 };
 
 /** 화면 · 틀이 쓰는 층 접점(plan 접점 표 '층'). */
@@ -276,6 +282,8 @@ function createDiscardLayer(
   let source: DiscardSoundSource | undefined;
   const listeners = new Set<(view: DiscardView) => void>();
 
+  /** started 를 미루는 중인 진짜의 상한 타이머 걷기(startedOnAudio — 층 dispose 가 거둔다). */
+  const openWaits = new Set<() => void>();
   /** 걸린 누름의 손잡이(진짜를 열기 전). */
   let pending: Listening | undefined;
   /** 열린 진짜의 손잡이. */
@@ -710,11 +718,50 @@ function createDiscardLayer(
     }
     pending = undefined;
     const { started, ...passOn } = listening.on ?? {};
-    const handle = inner.listen(listening.rule, passOn);
+    const wait = options.startedOnAudio;
+    if (wait === undefined) {
+      const handle = inner.listen(listening.rule, passOn);
+      listening.inner = handle;
+      active = listening;
+      started?.();
+      void handle.outcome.then((outcome) => realEnded(listening, outcome));
+      return;
+    }
+    // 범위 안(spec 설계 4): started 를 audio 알림 · 상한 · 끝 가운데 먼저 온 때 한 번. 층을 닫은 뒤에는 부르지 않는다.
+    let told = false;
+    let capTimer: unknown;
+    const stopWait = () => {
+      if (capTimer !== undefined) timers.clear(capTimer);
+      capTimer = undefined;
+      openWaits.delete(stopWait);
+    };
+    const tell = () => {
+      if (told) return;
+      told = true;
+      stopWait();
+      if (!disposed) started?.();
+    };
+    const screenAudio = passOn.audio;
+    const handle = inner.listen(listening.rule, {
+      ...passOn,
+      audio: () => {
+        tell();
+        screenAudio?.();
+      },
+    });
     listening.inner = handle;
     active = listening;
-    started?.();
-    void handle.outcome.then((outcome) => realEnded(listening, outcome));
+    if (!told) {
+      openWaits.add(stopWait);
+      capTimer = timers.set(() => {
+        capTimer = undefined;
+        tell();
+      }, wait.waitMs);
+    }
+    void handle.outcome.then((outcome) => {
+      tell();
+      realEnded(listening, outcome);
+    });
   }
 
   function realEnded(listening: Listening, outcome: ListenOutcome) {
@@ -773,6 +820,7 @@ function createDiscardLayer(
     disposed = true;
     if (timer !== undefined) timers.clear(timer);
     timer = undefined;
+    for (const stopWait of [...openWaits]) stopWait();
     queue.length = 0;
     unsubscribeVisibility?.();
     listeners.clear();
