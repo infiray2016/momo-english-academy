@@ -288,9 +288,19 @@ export function createBrowserSpeech(options: BrowserSpeechOptions): SpeechPort {
     current?.settle(outcome);
   }
 
+  /**
+   * 기기 음성 줄(speechSynthesis)을 건드려도 되는가. 범위 안(iosAi)은 그 문서가 기기 음성을 부른 적이 없는 동안(unlocked 거짓) 거짓이다 —
+   * 12-14 점검에서 깨끗한 듣기가 선 조건은 그 문서가 speak 도 cancel 도 부르지 않은 것이었다(spec 설계 6 (가) 근거 A4, 검토 rev-ipad-ma
+   * I-1). 마무리 카드 단계의 누름이 기기 음성을 푼 뒤(unlocked 참)와 범위 밖은 지금처럼 참이다.
+   */
+  function synthTouchable(): boolean {
+    return iosAi === undefined || unlocked;
+  }
+
   function cancelSpeaking() {
     finishSpeaking({ kind: "cancelled" });
-    if (synthesisAvailable()) window.speechSynthesis.cancel();
+    if (synthTouchable() && synthesisAvailable())
+      window.speechSynthesis.cancel();
   }
 
   /** 범위 안 수업이 바꿈 상태인가(첫 계기를 받았고 마무리 카드 단계가 아님 — 그 문서는 소리 · 마이크를 더 쓰지 않는다). */
@@ -681,7 +691,8 @@ export function createBrowserSpeech(options: BrowserSpeechOptions): SpeechPort {
     activeListen?.cancelNow("speak");
     activeCheck?.cancelNow("speak");
     finishSpeaking({ kind: "cancelled" });
-    window.speechSynthesis.cancel();
+    // 범위 안은 기기 음성을 부른 적이 없으면 기기 음성 줄을 비우지 않는다(비울 것이 없고, 건드리지 않아야 듣기가 깨끗하다 — 검토 I-1)
+    if (synthTouchable()) window.speechSynthesis.cancel();
     trace({
       at: now(),
       kind: "speak",

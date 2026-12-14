@@ -253,6 +253,9 @@ describe("iPad 범위 안 사슬과 버리는 듣기 기계(AC-31e · AC-31d · 
     ]);
     expect(fakeAudio().sounded).toBe(1);
     expect(fakeSpeech().spoken).toEqual([]);
+    // 검토 I-1: 범위 안 문서는 speechSynthesis 의 speak 도 cancel 도 부르지 않는다
+    expect(scope.synth.speak).not.toHaveBeenCalled();
+    expect(scope.synth.cancel).not.toHaveBeenCalled();
     expect(audioSleeps()).toEqual({ suspends: 0, closes: 0 });
     expect(scope.switcher.state().why).toBeNull();
     // AC-31i 진짜마다 listen-begin 바로 앞에 voice-note(p ai · ac running · ck)
@@ -315,7 +318,52 @@ describe("iPad 범위 안 사슬과 버리는 듣기 기계(AC-31e · AC-31d · 
     expect(scope.reloads).toEqual(["?voice=name"]);
     expect(scope.stored.map(([key]) => key)).toEqual([IOS_VOICE_STORE_KEY]);
     expect(fakeSpeech().spoken).toEqual([]);
+    expect(scope.synth.speak).not.toHaveBeenCalled();
+    expect(scope.synth.cancel).not.toHaveBeenCalled();
     expect(fakeAudio().starts).toEqual([]);
+  });
+
+  it("AC-31f 범위 안 사슬은 첫 누름부터 받아 온 소리 · 읽기 끊기 · 듣기 · 숨김 · 계기(바꿈) · 닫기까지 기기 음성(speechSynthesis)의 speak · cancel 을 한 번도 부르지 않는다(검토 I-1 — 그 문서가 기기 음성을 부른 적 없음)", async () => {
+    const scope = scopeChain({ recognitions: [LIVE_REAL] });
+    await prefetched(scope);
+    scope.gate.unlockFromGesture();
+    await vi.advanceTimersByTimeAsync(500);
+    // 받아 온 소리를 읽는 중 읽기 끊기
+    const cut = scope.gate.speak(TEACHER, OPTIONS);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(fakeAudio().playing).toBe(1);
+    scope.gate.cancelSpeaking();
+    expect(await cut).toEqual({ kind: "cancelled" });
+    // 받아 온 소리를 읽는 중 듣기(읽기를 끊고 듣는다)
+    const beforeListen = scope.gate.speak(TEACHER, OPTIONS);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(fakeAudio().playing).toBe(1);
+    const real = scope.gate.listen(RULE);
+    expect(await beforeListen).toEqual({ kind: "cancelled" });
+    await vi.advanceTimersByTimeAsync(3000);
+    await real.outcome;
+    await vi.advanceTimersByTimeAsync(discard.openAfterMs + 100);
+    // 받아 온 소리를 읽는 중 쪽 숨김
+    const hidden = scope.gate.speak(TEACHER, OPTIONS);
+    await vi.advanceTimersByTimeAsync(100);
+    hidePage();
+    expect(await hidden).toEqual({ kind: "cancelled" });
+    showPage();
+    scope.gate.unlockFromGesture();
+    await vi.advanceTimersByTimeAsync(500);
+    // 받아 온 소리를 읽는 중 계기(바꿈이 걸리면 재생 중인 소리를 멈춘다)
+    const switched = scope.gate.speak(TEACHER, OPTIONS);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(fakeAudio().playing).toBe(1);
+    scope.switcher.trigger("mic");
+    expect(await switched).toEqual({ kind: "cancelled" });
+    scope.gate.cancelSpeaking();
+    scope.gate.dispose();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(scope.reloads).toEqual(["?voice=mic"]);
+    expect(fakeSpeech().spoken).toEqual([]);
+    expect(scope.synth.speak).not.toHaveBeenCalled();
+    expect(scope.synth.cancel).not.toHaveBeenCalled();
   });
 
   it("AC-31b 숨김 → 보임 뒤 범위 안 감싸개가 소리 출력을 누름 밖에서 깨우고(깨우는 중으로 셈), 재우기 · 닫기는 0 이다", async () => {

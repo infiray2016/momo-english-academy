@@ -29,6 +29,7 @@ import {
   lessonContext,
   makeDocument,
   speech,
+  synthCalls,
   ttsClient,
 } from "./tts-device-harness";
 
@@ -654,6 +655,46 @@ describe("iPad 범위 안 음성 접점 — 마무리 카드 단계 · 바꿈 �
     expect(await p).toEqual({ kind: "ended", heard: "played" });
     expect(trigger).not.toHaveBeenCalled();
     expect(reloads).toEqual([]);
+  });
+
+  it("AC-31f 범위 안 접점은 기기 음성을 부른 적이 없는 동안 읽기 끊기 · 받아 온 소리 · 듣기 · 숨김 · 닫기에서 speechSynthesis.cancel 을 부르지 않고, 마무리 카드 단계의 누름이 기기 음성을 푼 뒤에는 지금처럼 부른다(검토 I-1)", async () => {
+    installDevice({ device: IPAD });
+    const synth = synthCalls();
+    const { port, doc, switcher } = openScopePort();
+    await prefetchLine(doc);
+    port.cancelSpeaking();
+    port.unlockFromGesture();
+    const { done } = speakArmed(port, doc);
+    await vi.advanceTimersByTimeAsync(100);
+    expect(fakeAudio().playing).toBe(1);
+    const handle = port.listen({ endSilenceMs: 1000, chunkMs: 60000 });
+    expect(await done).toEqual({ kind: "cancelled" });
+    handle.cancel();
+    hidePage();
+    expect(synth.cancel).not.toHaveBeenCalled();
+    expect(synth.speak).not.toHaveBeenCalled();
+    // 마무리 카드 단계: 누름이 기기 음성을 풀면(소리 없는 발화) 그 뒤 끊기는 지금처럼 기기 음성 줄을 비운다
+    switcher.closing();
+    port.unlockFromGesture();
+    expect(synth.speak).toHaveBeenCalledTimes(1);
+    port.cancelSpeaking();
+    expect(synth.cancel).toHaveBeenCalledTimes(1);
+    port.dispose();
+  });
+
+  it("AC-31f 범위 밖(iosAi 없음) 접점은 지금처럼 기기 음성을 부르기 전에도 읽기 끊기 · 받아 온 소리에서 speechSynthesis.cancel 을 부른다", async () => {
+    installDevice({ device: IPAD });
+    const synth = synthCalls();
+    const { doc } = await readyDocument();
+    const { port } = openPort(doc);
+    port.cancelSpeaking();
+    expect(synth.cancel).toHaveBeenCalledTimes(1);
+    expect(synth.speak).not.toHaveBeenCalled();
+    const { done } = speakArmed(port, doc);
+    expect(synth.cancel).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(await done).toEqual({ kind: "ended", heard: "played" });
+    port.dispose();
   });
 
   it("AC-31f 바꿈 상태에서 온 줄은 계기를 다시 걸지 않고 곧바로 끊김이다", async () => {

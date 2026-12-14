@@ -314,6 +314,59 @@ describe("바꿈 관리자(spec 설계 7-3 · 7-4 · 7-7)", () => {
     expect(waiting.reloads).toEqual([]);
   });
 
+  it("AC-31f 차례 약속(닫는 줄): 바꿈을 기다리는 중 closing() 을 serverWait(false) 앞에 부르면 불러오지 않는다", () => {
+    const { switcher, reloads } = makeSwitch();
+    switcher.serverWait(true);
+    switcher.trigger("mic");
+    switcher.closing();
+    switcher.serverWait(false);
+    expect(reloads).toEqual([]);
+    expect(switcher.state()).toMatchObject({ why: "mic", closing: true });
+  });
+
+  it("AC-31f 차례 약속(닫는 줄): 차례가 거꾸로면(serverWait(false) 다음 closing()) 이미 새로 불러온다 — 부르는 쪽은 closing() 을 먼저 부른다", () => {
+    const { switcher, reloads } = makeSwitch();
+    switcher.serverWait(true);
+    switcher.trigger("mic");
+    switcher.serverWait(false);
+    switcher.closing();
+    expect(reloads).toEqual(["?voice=mic"]);
+  });
+
+  it("AC-31h 차례 약속(떠남): 바꿈을 기다리는 중 dispose() 를 serverWait(false) 앞에 부르면 불러오지 않고, 이미 쓴 기기 저장소 표지는 남는다", () => {
+    const store = memoryStore();
+    const { switcher, reloads } = makeSwitch(store);
+    switcher.serverWait(true);
+    switcher.trigger("timeout");
+    switcher.dispose();
+    switcher.serverWait(false);
+    expect(reloads).toEqual([]);
+    expect(
+      iosVoiceMarkOf(store.items.get(IOS_VOICE_STORE_KEY), SESSION),
+    ).toEqual({ s: SESSION, w: "timeout", at: "2026-12-14T09:00:00.000Z" });
+  });
+
+  it("AC-31h dispose() 뒤에는 trigger · serverWait · closing 이 아무 일도 하지 않는다(표지 · 새로 불러오기 · 알림 없음, 두 번 불러도 같음)", () => {
+    const store = memoryStore();
+    const { switcher, reloads } = makeSwitch(store);
+    const seen: unknown[] = [];
+    switcher.subscribe((s) => seen.push(s));
+    switcher.dispose();
+    switcher.dispose();
+    switcher.trigger("name");
+    switcher.serverWait(true);
+    switcher.serverWait(false);
+    switcher.closing();
+    expect(reloads).toEqual([]);
+    expect(store.items.size).toBe(0);
+    expect(seen).toEqual([]);
+    expect(switcher.state()).toEqual({
+      why: null,
+      closing: false,
+      reloading: false,
+    });
+  });
+
   it("AC-31h 기기 저장소를 못 쓰면 삼키고 주소 표지로 새로 불러온다", () => {
     const broken: IosVoiceStore = {
       getItem: () => {
@@ -520,6 +573,25 @@ describe("범위 안 감싸개 — 인식 세션을 열기 전 소리 출력 확
       reason: "leave",
       partialText: "",
     });
+    expect(s.inner.listens).toHaveLength(0);
+    expect(s.switcher.state().why).toBe("ctx");
+    expect(s.reloads).toEqual(["?voice=ctx"]);
+  });
+
+  it("AC-31b resume 약속은 끝났는데 상태가 running 이 되지 않는 소리 출력(WebKit interrupted 꼴)이면 세션을 열지 않고 바꿈(ctx)으로 간다", async () => {
+    fakeAudio().config.initial = "interrupted";
+    fakeAudio().config.resume = "never";
+    const s = scope();
+    s.port.unlockFromGesture();
+    await flush();
+    const resumes = fakeAudio().resumes;
+    const handle = s.port.listen(RULE);
+    expect(await handle.outcome).toEqual({
+      kind: "interrupted",
+      reason: "leave",
+      partialText: "",
+    });
+    expect(fakeAudio().resumes).toBe(resumes + 1);
     expect(s.inner.listens).toHaveLength(0);
     expect(s.switcher.state().why).toBe("ctx");
     expect(s.reloads).toEqual(["?voice=ctx"]);
@@ -772,7 +844,13 @@ describe("실제 음성 접점의 알림 차례로 본 못 들음 셈(묶음 다
       events: [
         { at: 5, type: "start" as const },
         { at: 12, type: "audiostart" as const },
-        { at: 5020, type: "error" as const, error: "no-speech" },
+        // WebKit 의 말소리 없음은 aborted 와 메시지 'No speech detected' 로 온다(listen.ts recognitionErrorCodeOf 가 no-speech 로 읽음)
+        {
+          at: 5020,
+          type: "error" as const,
+          error: "aborted",
+          message: "No speech detected",
+        },
         { at: 5030, type: "end" as const },
       ],
     };

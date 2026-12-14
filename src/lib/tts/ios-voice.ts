@@ -58,6 +58,13 @@ export type IosSwitchState = Readonly<{
   reloading: boolean;
 }>;
 
+/**
+ * 부르는 쪽(회화 틀)의 차례 약속(검토 rev-ipad-ma I-2): serverWait(false) 는 기다리던 새로 불러오기를 곧바로 한다. 그래서
+ * - 닫는 줄(마무리 카드로 넘어가는 서버 끝 줄 · 쉬는 안내 · 마무리 카드 보이기)이면 closing() 을 serverWait(false) 앞에 부른다
+ *   (거꾸로면 마지막 턴에서 걸린 바꿈이 쪽을 새로 불러와 마무리 카드를 잃는다 — spec 7-3 의 2 · 7-7).
+ * - 떠날 때(홈 · 그만하기 · 언마운트)는 dispose() 를 먼저 부르고 그 뒤에 진행 중 요청 거둠(serverWait(false))을 한다
+ *   (거꾸로면 떠나려는 아이가 세션 쪽으로 되돌려진다).
+ */
 export interface IosSwitch {
   /**
    * 계기(처음 한 번만 받고 첫 까닭을 남긴다). 마무리 카드 단계면 아무 일도 하지 않는다. 받으면 표지 둘을 쓰고(기기 저장소는 지금, 주소는
@@ -66,8 +73,17 @@ export interface IosSwitch {
   trigger(why: IosSwitchWhy): void;
   /** 서버 차례 기다림(턴을 보낸 뒤 끝 줄 전 — 회화 틀이 버림 층의 serverWait 와 같은 자리에서 알린다). */
   serverWait(on: boolean): void;
-  /** 마무리 카드 단계로 넘어감(그 뒤의 계기 · 기다리던 새로 불러오기는 불러오지 않는다). */
+  /**
+   * 마무리 카드 단계로 넘어감(그 뒤의 계기 · 기다리던 새로 불러오기는 불러오지 않는다). 닫는 줄이면 serverWait(false) 보다 먼저 부른다
+   * (위 차례 약속).
+   */
   closing(): void;
+  /**
+   * 관리자를 거둔다(떠날 때 — 홈 · 그만하기 · 언마운트에서 serverWait(false) 보다 먼저 부른다). 기다리던 새로 불러오기를 버리고, 그 뒤의
+   * trigger · serverWait · closing 은 아무 일도 하지 않는다. 이미 쓴 기기 저장소 표지는 지우지 않는다(그 세션을 다시 열면 기기 음성 길 —
+   * spec 7-4). 상태(state)와 알림은 바꾸지 않는다. 두 번 불러도 같다.
+   */
+  dispose(): void;
   state(): IosSwitchState;
   /** 상태가 바뀔 때마다 부른다(걸 때는 부르지 않는다). 돌려준 함수로 끊는다. */
   subscribe(fn: (state: IosSwitchState) => void): () => void;
@@ -89,6 +105,7 @@ export function createIosSwitch(options: {
       window.location.replace(`${window.location.pathname}${search}`));
   let state: IosSwitchState = { why: null, closing: false, reloading: false };
   let serverWaiting = false;
+  let disposed = false;
   const listeners = new Set<(state: IosSwitchState) => void>();
 
   function set(next: IosSwitchState) {
@@ -98,7 +115,7 @@ export function createIosSwitch(options: {
 
   /** 기다리던 새로 불러오기를 지금 할 수 있으면 한다(바꿈이고 마무리 카드 단계가 아니며 서버 차례를 기다리지 않음). */
   function reloadIfDue() {
-    if (state.why === null || state.reloading) return;
+    if (disposed || state.why === null || state.reloading) return;
     if (iosSwitchWhen({ closing: state.closing, serverWaiting }) !== "now")
       return;
     const why = state.why;
@@ -108,7 +125,7 @@ export function createIosSwitch(options: {
 
   return {
     trigger(why) {
-      if (state.closing || state.why !== null) return;
+      if (disposed || state.closing || state.why !== null) return;
       writeIosVoiceMark(options.sessionId, why, {
         store: options.store,
         ...(options.at === undefined ? {} : { at: options.at() }),
@@ -117,12 +134,17 @@ export function createIosSwitch(options: {
       reloadIfDue();
     },
     serverWait(on) {
+      if (disposed) return;
       serverWaiting = on;
       if (!on) reloadIfDue();
     },
     closing() {
-      if (state.closing) return;
+      if (disposed || state.closing) return;
       set({ ...state, closing: true });
+    },
+    dispose() {
+      disposed = true;
+      listeners.clear();
     },
     state: () => state,
     subscribe(fn) {
@@ -201,7 +223,6 @@ export function iosVoicePort(
   let reals = 0;
   /** 아무것도 듣지 못한 진짜가 이어진 수(spec 설계 3 규칙 4 — 수업 단위). */
   let silentRun = 0;
-  /** 앞 진짜 start(첫 진짜는 소리 출력을 깨운 때)의 소리 출력 시계(ck 의 기준). */
   /** 앞 진짜 start(첫 진짜는 소리 출력을 깨운 때)의 소리 출력 시계와 그 시각(ck 의 기준). */
   let clockMark: { clock: number; at: number } | undefined;
   let disposed = false;

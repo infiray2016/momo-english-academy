@@ -320,6 +320,18 @@ export const FALLBACK_LINES = {
   mic: { text: "Oops! Let me turn it on.", sound: "short" },
 } satisfies Record<DiscardSoundNeed, DiscardSoundLine>;
 
+/**
+ * 기기 음성(speechSynthesis)의 speak · cancel 호출을 센다(가짜 읽기는 cancel 을 세지 않는다 — 묶음 마 검토 I-1). installDevice 뒤에
+ * 부르고, 부른 뒤의 호출만 센다. 원래 동작은 그대로 지나간다.
+ */
+export function synthCalls() {
+  const synth = window.speechSynthesis;
+  return {
+    speak: vi.spyOn(synth, "speak"),
+    cancel: vi.spyOn(synth, "cancel"),
+  };
+}
+
 /** 가짜 소리 출력의 재우기 · 닫기 셈(범위 안 수업 동안 0 이어야 한다 — spec 설계 2). */
 export function audioSleeps(): { suspends: number; closes: number } {
   const record = fakeAudio();
@@ -336,6 +348,8 @@ export type ScopeChain = {
   stored: [string, string][];
   /** 음성 접점 · 감싸개 · 층이 같은 통로에 남긴 기록. */
   trace: SpeechTraceEntry[];
+  /** 사슬을 지은 뒤의 기기 음성 speak · cancel 호출(synthCalls). */
+  synth: ReturnType<typeof synthCalls>;
   browser: SpeechPort;
   port: SpeechPort;
   layer: DiscardLayer;
@@ -363,6 +377,7 @@ export function scopeChain(
     ...(options.utterances ? { utterances: options.utterances } : {}),
     ...(options.audio ? { audio: options.audio } : {}),
   });
+  const synth = synthCalls();
   const endpoint = options.endpoint ?? fakeEndpoint();
   const document = makeDocument(endpoint, {
     openWake: false,
@@ -423,6 +438,7 @@ export function scopeChain(
     reloads,
     stored,
     trace,
+    synth,
     browser,
     port,
     layer,
