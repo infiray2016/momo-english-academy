@@ -24,6 +24,8 @@
 // 아래(단추 쪽 정렬, M-3)이며, 짧은 말 말풍선이나 안내 줄이 나타나면 아이 차례를 움직임 없이 화면 안으로 옮긴다(I-2 — 방향이 바뀌어도).
 // AI 음성(읽어 주기 AI 음성 spec 설계 1 '누른 때 받는 줄', 묶음 마): 틀이 tts 를 넘긴 때만(켠 기기) 힌트 글이 보일 때 그 소리를 미리 받고, 힌트
 // 듣기는 그때 만든 글 표지(이름 자리가 있으면 '호칭 든 글')를 싣고 누른 단추가 소리 시작까지 눌린 표시를 보인다(새 문구 없음). 없으면 지금 그대로다.
+// iPad Google 음성(iPad AI 음성 켜기 plan '회화 틀 이음' 6 · spec 설계 3 · C259 (3)): 틀이 voiceSwitched 를 넘긴 바뀐 수업(p device)에서만
+// speech.deaf_skip_after 이어짐 안내 아래에 지금 있는 무음 모드 한 줄(SilentModeNote, C111 문구 그대로)을 둔다. 새 문구는 없다.
 import { Volume2 } from "lucide-react";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { CHILD_SIZE } from "@/components/activities/common";
@@ -88,6 +90,7 @@ import {
 import { cn } from "@/lib/utils";
 import type { HintView } from "@/server/conversation";
 import { chatHintLoadingMinHOf, HintLoadingDots } from "./hint-loading-dots";
+import { SilentModeNote } from "./silent-mode-note";
 import { TTS_PRESSED_CLASS } from "./tori";
 
 export const CHILD_TURN_TEXT = {
@@ -196,6 +199,22 @@ export function discardLineOf(
   if (view.recovering) return CHILD_TURN_TEXT.micRecover;
   if (view.sayNow && listening && !soundIn) return CHILD_TURN_TEXT.sayNow;
   return undefined;
+}
+
+/**
+ * 이어짐 안내 아래에 무음 모드 한 줄을 둘까(순수, iPad AI 음성 켜기 plan '회화 틀 이음' 6 · C259 (3)): 바뀐 수업(틀이 넘긴 voiceSwitched — 새로
+ * 불러와 지금 iPad 동작으로 잇는 수업)에서 speech.deaf_skip_after 이어짐 안내(대화 차례 micDeafStuck · 쪽지 · 정리 micDeafSkip)가 보일 때만
+ * 참이다. 범위 안 · 범위 밖 수업과 다른 안내는 지금 그대로다.
+ */
+export function voiceSwitchNoteOf(
+  message: string | undefined,
+  voiceSwitched: boolean,
+): boolean {
+  return (
+    voiceSwitched &&
+    (message === CHILD_TURN_TEXT.micDeafStuck ||
+      message === CHILD_TURN_TEXT.micDeafSkip)
+  );
 }
 
 /**
@@ -358,6 +377,8 @@ export type ChildTurnProps = {
   flashDontKnow?: boolean;
   /** 버리는 듣기 층(켠 기기에서만 틀이 넘긴다 — iPad 버리는 듣기 spec 설계 3). 없으면 지금 그대로다. */
   discard?: TurnDiscard | undefined;
+  /** 바뀐 수업(iPad Google 음성 — 그 세션 표지로 새로 불러온 지금 iPad 동작, 틀이 넘긴다). 참이면 이어짐 안내 아래 무음 모드 한 줄. */
+  voiceSwitched?: boolean | undefined;
   /** 이 아이 차례 위에 보이는 짧은 말 말풍선(틀의 값 — 새 줄마다 새 값, 화면 판정 I-2). 없으면 없음. */
   shortLine?: object | undefined;
   /**
@@ -1683,6 +1704,9 @@ export function ChildTurn(props: ChildTurnProps) {
           message
         )}
       </StatusLine>
+      {voiceSwitchNoteOf(message, props.voiceSwitched === true) ? (
+        <SilentModeNote />
+      ) : null}
     </div>
   );
 }

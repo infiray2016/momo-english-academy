@@ -3,7 +3,13 @@
 // src/lib/tts/fake-audio installFakeAudio 를 초기 스크립트로 넣어 window.__fakeAudio 를 읽는다(묶음 라 보고 '통합 · e2e'). 실제 Google 과
 // 서버 합성 끝점(묶음 다)은 부르지 않는다. 기기 판정은 데스크톱 사용자 에이전트로 iOS 밖이 되게 한다(e2e 기본 기기는 iPad 꼴이라 tts.mode
 // non_ios 에서 AI 음성이 켜지지 않는다 — core/tts/mode ttsOnDevice · core/speech/listen isIosWebkit).
+// iPad Google 음성(iPad AI 음성 켜기 plan 묶음 사 · 증명 표의 e2e): 쪽 불러오기 셈(load), 문서마다의 기록(떠날 때 세션 저장소에 남김 — 새로
+// 불러오면 window 기록이 비므로), '이 수업은 기기 음성' 표지(기기 저장소), 새로 불러온 쪽(주소에 voice=)에만 다른 음성 대본, 요청을 그때의
+// 쪽 불러오기 차례로 묶음. 앱 코드는 바꾸지 않는다.
 import type { Page, Route } from "@playwright/test";
+import type { SpeechScript } from "../../src/core/speech/script";
+import { IOS_VOICE_STORE_KEY } from "../../src/core/tts/ios-voice";
+import { installFakeWebSpeech } from "../../src/lib/speech/fake-web-speech";
 import {
   FAKE_AUDIO_DEFAULTS,
   type FakeAudioConfig,
@@ -96,4 +102,156 @@ export async function cacheStorageNames(page: Page): Promise<string[]> {
   return page.evaluate(async () =>
     typeof caches === "undefined" ? [] : await caches.keys(),
   );
+}
+
+// ── iPad Google 음성(묶음 사) ──
+
+/** 회화 턴 요청 길(lib/talk-stream TALK_TURN_PATH — 화면 묶음을 가져오지 않으려 다시 적는다). */
+const TALK_TURN_PATH = "/api/talk/turn";
+
+/** 쪽 불러오기(문서 load) 셈. 쪽을 열기 전에 건다. count 는 지금까지의 수(첫 goto 가 1). */
+export function trackLoads(page: Page): { count(): number; urls: string[] } {
+  const urls: string[] = [];
+  page.on("load", () => urls.push(page.url()));
+  return { count: () => urls.length, urls };
+}
+
+/** 그 요청이 나간 때의 쪽 불러오기 차례(1 부터) — 합성 요청 · 회화 턴 요청을 문서마다 센다. */
+export type DocRequest = { doc: number; text?: string };
+
+/**
+ * 합성 요청 · 회화 턴 요청을 그때의 쪽 불러오기 차례로 모은다(trackLoads 와 함께 쪽을 열기 전에 건다). 합성 요청은 글도 싣는다(가로챈 길도
+ * request 사건은 난다).
+ */
+export function requestsByDoc(
+  page: Page,
+  loads: { count(): number },
+): { tts: DocRequest[]; turns: DocRequest[] } {
+  const tts: DocRequest[] = [];
+  const turns: DocRequest[] = [];
+  page.on("request", (request) => {
+    if (request.method() !== "POST") return;
+    const path = new URL(request.url()).pathname;
+    if (path === TTS_SPEAK_PATH) {
+      let text: string | undefined;
+      try {
+        text = (JSON.parse(request.postData() ?? "{}") as { text?: string })
+          .text;
+      } catch {
+        text = undefined;
+      }
+      tts.push({ doc: loads.count(), ...(text === undefined ? {} : { text }) });
+    }
+    if (path === TALK_TURN_PATH) turns.push({ doc: loads.count() });
+  });
+  return { tts, turns };
+}
+
+/** 떠난 문서 하나의 기록(pagehide 때). */
+export type DocRecord = {
+  url: string;
+  /** 그 문서의 performance.timeOrigin(ms — 소리 출력 재생 시각을 벽시계로 바꾼다). */
+  origin: number;
+  spoken: string[];
+  /** 그 문서의 speechSynthesis.cancel 호출 수(가짜 음성은 세지 않아 이 스크립트가 감싸 센다). */
+  cancels: number;
+  audio: {
+    contexts: number;
+    starts: number[];
+    sounded: number;
+    suspends: number;
+    closes: number;
+  } | null;
+};
+
+/**
+ * 쪽 시작 스크립트: speechSynthesis.cancel 을 감싸 그 문서의 호출 수를 window.__synthCancels 에 세고(가짜 음성 스크립트 뒤에 넣는다 — 그
+ * 객체를 감싼다), 문서가 떠날 때(pagehide — 새로 불러오기 · 주소 바꿈) 그 문서의 가짜 음성 읽은 글 · cancel 수 · 가짜 소리 출력 기록을 세션
+ * 저장소에 쌓는다. 밖 이름을 쓰지 않는다(Playwright 가 함수 글을 옮긴다).
+ */
+export function installDocRecords(): void {
+  const counted = window as unknown as { __synthCancels: number };
+  counted.__synthCancels = 0;
+  const synth = window.speechSynthesis as SpeechSynthesis | undefined;
+  if (synth) {
+    const cancel = synth.cancel.bind(synth);
+    synth.cancel = () => {
+      counted.__synthCancels += 1;
+      cancel();
+    };
+  }
+  window.addEventListener("pagehide", () => {
+    const w = window as unknown as {
+      __synthCancels?: number;
+      __fakeSpeech?: { spoken: string[] };
+      __fakeAudio?: {
+        contexts: number;
+        starts: number[];
+        sounded: number;
+        suspends: number;
+        closes: number;
+      };
+    };
+    const key = "__momoDocRecords";
+    const list = JSON.parse(sessionStorage.getItem(key) ?? "[]") as unknown[];
+    const audio = w.__fakeAudio;
+    list.push({
+      url: location.href,
+      origin: performance.timeOrigin,
+      spoken: [...(w.__fakeSpeech?.spoken ?? [])],
+      cancels: w.__synthCancels ?? 0,
+      audio: audio
+        ? {
+            contexts: audio.contexts,
+            starts: [...audio.starts],
+            sounded: audio.sounded,
+            suspends: audio.suspends,
+            closes: audio.closes,
+          }
+        : null,
+    });
+    sessionStorage.setItem(key, JSON.stringify(list));
+  });
+}
+
+/** 지금 문서의 speechSynthesis.cancel 호출 수(installDocRecords 를 넣은 쪽). */
+export async function synthCancels(page: Page): Promise<number> {
+  return page.evaluate(
+    () =>
+      (window as unknown as { __synthCancels?: number }).__synthCancels ?? 0,
+  );
+}
+
+/** 떠난 문서들의 기록(떠난 차례대로). */
+export async function docRecords(page: Page): Promise<DocRecord[]> {
+  return page.evaluate(
+    () =>
+      JSON.parse(
+        sessionStorage.getItem("__momoDocRecords") ?? "[]",
+      ) as DocRecord[],
+  );
+}
+
+/** '이 수업은 기기 음성' 기기 저장소 표지(없으면 null — 값 꼴 { s, w, at }). */
+export async function iosVoiceMarkOf(
+  page: Page,
+): Promise<{ s: string; w: string; at: string } | null> {
+  const text = await page.evaluate(
+    (key) => localStorage.getItem(key),
+    IOS_VOICE_STORE_KEY,
+  );
+  return text === null ? null : (JSON.parse(text) as never);
+}
+
+/**
+ * 새로 불러온 쪽(주소 검색 칸에 voice= 가 있는 쪽)에만 다른 가짜 음성 대본을 건다(speechPage 의 대본 뒤에 넣어 덮는다). 대본은 문서마다 처음부터
+ * 다시 돌므로 바뀐 쪽의 듣기를 따로 적는다.
+ */
+export async function installSwitchedSpeech(
+  page: Page,
+  script: SpeechScript,
+): Promise<void> {
+  await page.addInitScript({
+    content: `if (new URLSearchParams(location.search).has("voice")) (${installFakeWebSpeech.toString()})(${JSON.stringify(script)});`,
+  });
 }

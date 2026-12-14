@@ -27,6 +27,14 @@
 // 소리까지 '생각'과 점 셋을 잇고, talk.wait_line_seconds 가 찼는데 줄 머리 소리가 아직이면 맞장구를 앞에 끼운다. 가져오는 중 누름은 그 차례에
 // 소리 줄이 있으면 들려주지 못함으로 적는다. tts 자료가 없거나(off) 켜지 않은 기기면 사슬 · 읽기 선택 칸 · 요청이 고치기 전과 같다(AC-28n).
 // 이 판의 회화 화면 쓰임은 선생님 영어 하나라 그때 만든 한국어 글(한국어 도움 답의 sayKo · 뜻 줄)은 합성에 보내지 않는다(C255 보완 2).
+// iPad Google 음성(iPad AI 음성 켜기 plan 묶음 사 '회화 틀 이음' 1 ~ 6 · spec 설계 1 · 6 · 7 · 9, 13절 C260 · C262 · C263): 처음 그릴 때(사슬
+// 효과 안 — 그리는 때에는 되돌릴 수 없는 일을 하지 않는다) 그 세션의 '이 수업은 기기 음성' 표지를 읽고, 범위 설정(tts.mode all · iOS ·
+// iPadOS WebKit · 버리는 듣기 켬)이면 '범위 설정에서 회화를 엶'을 세운다(떠날 때 지킴 조각이 새로 불러옴). 기기 음성을 부른 문서가 표지 없는
+// 회화를 처음 그리거나 같은 문서에서 범위 안이었다가 아니게 되면 사슬 없이 쪽을 새로 불러온다. 수업 길이 ai(범위 안)면 문서 단위 객체 → 바꿈
+// 관리자 → 음성 접점(iosAi) → 범위 안 감싸개 → 층(started 미루기) → 준비 기다림 감싸개, device(바뀐 수업)면 음성 접점 → 감싸개 → 층, 그 밖은
+// 지금 그대로 짓는다. 떠나는 문서(지킴 조각이 새로 불러오기를 건 문서)에서는 AI 음성 사슬 · 미리 받기를 만들지 않는다. 서버 차례 기다림은 층과
+// 바꿈 관리자에 함께 알리고, 끝 줄 close · 쉬는 안내 · 정리 · 마무리 카드로 넘어갈 때 마무리 단계를 알린다(그 뒤의 계기는 새로 불러오지 않음).
+// 바꿈이 걸리면 읽기 줄을 비운다. 새로 불러온 쪽은 '시작!' 뒤 지금 수업 다시 열기가 마지막 선생님 말을 기기 음성으로 읽는다(새 화면 · 문구 없음).
 import { useRouter } from "next/navigation";
 import {
   type ReactNode,
@@ -123,9 +131,17 @@ import {
   type DiscardMode,
   discardOnDevice,
 } from "@/core/speech/discard-settings";
+import type { SpeechSettings } from "@/core/speech/listen";
 import { speakHeardOutcomeOf, speakRateOf } from "@/core/speech/pace";
 import { TEACHER_TEXT } from "@/core/teacher/name";
 import { praiseUntilOf, teacherStateOf } from "@/core/teacher/state";
+import {
+  type IosSwitchWhy,
+  type IosVoicePath,
+  iosScopeSettingsOf,
+  iosVoicePathOf,
+} from "@/core/tts/ios-voice";
+import type { TtsClientSettings } from "@/core/tts/settings";
 import {
   markMicNoticeSeen,
   markMicUnavailable,
@@ -146,6 +162,7 @@ import type {
   SpeakOptions,
   SpeakOutcome,
   SpeechPort,
+  SpeechTraceEntry,
 } from "@/lib/speech/types";
 import {
   chatExplainOfRaw,
@@ -159,8 +176,19 @@ import {
   type TalkTurnBody,
   type TalkTurnResult,
 } from "@/lib/talk-stream";
+import {
+  deviceVoiceCalled,
+  docLeaving,
+  markScopeTalk,
+} from "@/lib/tts/doc-marks";
 import { type TtsDocument, ttsDocumentFor } from "@/lib/tts/document";
 import { type TtsGatedPort, ttsGate, ttsLineFor } from "@/lib/tts/gate";
+import {
+  createIosSwitch,
+  type IosSwitch,
+  iosVoicePort,
+} from "@/lib/tts/ios-voice";
+import { iosVoiceFlagOf } from "@/lib/tts/voice-mark";
 import { cn } from "@/lib/utils";
 import {
   advanceTalkLesson,
@@ -1231,6 +1259,236 @@ export function talkDiscardMissOf({
   return { again: lines.again.length, mic: lines.mic.length };
 }
 
+/**
+ * 수업을 열 때 미리 받을 짧은 말(순수, spec 설계 1 필수 목록의 '짧은 말'). 범위 안(ai)은 두 자리 목록 전부다: 층이 스스로 부르는 짧은 말은
+ * 감싸개를 거치지 않아 받아 둔 소리가 없으면 음성 접점이 걸린 것 없는 줄(plain)로 보고 그 수업을 바꾸기 때문이다(돌려 쓰기 · 아직 말하지 않은
+ * 자리 고르기가 첫 줄 밖을 고른다). 그 밖은 지금처럼 자리마다 첫 줄(대비 줄)이다.
+ */
+export function talkShortPrefetchOf(
+  lines: Readonly<Record<DiscardSoundNeed, readonly TalkShortLine[]>>,
+  path: IosVoicePath | null,
+): string[] {
+  const picked =
+    path === "ai"
+      ? [...lines.again, ...lines.mic]
+      : [lines.again[0], lines.mic[0]];
+  return picked
+    .filter((l): l is TalkShortLine => l !== undefined)
+    .map((l) => l.en);
+}
+
+// ── iPad Google 음성: 처음 그릴 때의 길과 사슬(iPad AI 음성 켜기 plan '회화 틀 이음' 1 ~ 3, spec 설계 1 · 6 (2) · 7) ──
+
+/**
+ * 이 문서(쪽을 불러온 뒤 새로 불러올 때까지)의 회화 틀 표지: 틀이 그린 세션 id(framed — 회화로 들어갈 때의 새로 불러오기는 그 세션 쪽을 처음
+ * 그릴 때만, 판이 바뀌어 틀을 새로 그리면 아님) · 범위 안 사슬(문서 단위 객체)을 지은 적이 있는가(ai — 같은 문서에서 범위 안이 아니게 되면 새로
+ * 불러오기로만). 모듈 메모리라 새로 불러오면 없어진다(lib/tts/doc-marks 와 같은 뜻 — 이 틀만 쓰는 표지라 여기 둔다).
+ */
+export type TalkFrameDoc = { framed: Set<string>; ai: boolean };
+const talkFrameDoc: TalkFrameDoc = { framed: new Set(), ai: false };
+
+/**
+ * 처음 그릴 때 정한 것: scopeTalk 범위 설정(markScopeTalk 를 세움), reload 이 문서를 새로 불러옴(사슬을 짓지 않음), path 수업 길(ai 범위 안 ·
+ * device 바뀐 수업 · null 지금 그대로), ttsDoc 문서 단위 객체를 판정에 맡겨도 되는가(떠나는 문서 · 바뀐 수업 · 새로 불러옴이면 거짓).
+ */
+export type TalkVoiceStart = Readonly<{
+  scopeTalk: boolean;
+  reload: boolean;
+  path: IosVoicePath | null;
+  ttsDoc: boolean;
+}>;
+
+/** 처음 그릴 때 읽는 세션 AI 음성 자료의 몫(쉬는 중 · 목소리 없음이어도 자료가 있으면 tts.mode 를 본다). */
+type TalkVoiceTts = Readonly<{
+  on: boolean;
+  resting: boolean;
+  settings: Pick<TtsClientSettings, "mode">;
+}>;
+
+/**
+ * 처음 그릴 때의 길(순수, plan '회화 틀 이음' 1 · 2 · 3). 범위 설정은 tts 자료가 있고(off 이면 없음) core/tts/ios-voice iosScopeSettingsOf 가
+ * 참일 때다. 떠나는 문서(지킴 조각이 새로 불러오기를 건 문서 — docLeaving)면 AI 음성 사슬 · 문서 단위 객체 · 새로 불러오기를 만들지 않는다(검토
+ * review-ba 조건 1). 범위 설정에서는 iosVoicePathOf 로 길을 정하되, 같은 문서에서 범위 안 사슬을 지은 뒤 범위 안이 아니게 되거나(검토 review-ra
+ * 넘길 조건 4 · spec 설계 7 — 객체를 버리고 다시 만들지 않음), 기기 음성을 부른 문서가 그 세션 표지 없이 회화를 처음 그리면(설계 6 (2)) 새로
+ * 불러온다. 범위 밖은 지금 그대로다.
+ */
+export function talkVoiceStartOf({
+  tts,
+  verdict,
+  discardMode,
+  layerPlaced,
+  flag,
+  marks,
+}: {
+  tts: TalkVoiceTts | null;
+  verdict: Pick<DeviceVerdict, "name">;
+  discardMode: DiscardMode;
+  /** 버리는 듣기 층이 실제로 놓이는가(이 기기에서 켬 · 대비 줄 있음 — plan 어긋남 2). */
+  layerPlaced: boolean;
+  /** 그 세션의 표지 까닭(lib/tts/voice-mark iosVoiceFlagOf 의 flag). */
+  flag: IosSwitchWhy | null;
+  marks: {
+    deviceVoiceCalled: boolean;
+    leaving: boolean;
+    aiMade: boolean;
+    firstFrame: boolean;
+  };
+}): TalkVoiceStart {
+  const scopeTalk =
+    tts !== null &&
+    iosScopeSettingsOf({ verdict, ttsMode: tts.settings.mode, discardMode });
+  if (marks.leaving)
+    return { scopeTalk, reload: false, path: null, ttsDoc: false };
+  if (!scopeTalk || tts === null)
+    return { scopeTalk, reload: false, path: null, ttsDoc: true };
+  const path = iosVoicePathOf({
+    scopeSettings: true,
+    ttsUsable: tts.on && !tts.resting,
+    layerPlaced,
+    deviceVoiceCalled: marks.deviceVoiceCalled,
+    flag,
+  });
+  const reload =
+    (marks.aiMade && path !== "ai") ||
+    (marks.firstFrame && marks.deviceVoiceCalled && flag === null);
+  if (reload) return { scopeTalk, reload: true, path: null, ttsDoc: false };
+  return { scopeTalk, reload: false, path, ttsDoc: path !== "device" };
+}
+
+/**
+ * 처음 그릴 때의 일(사슬 효과 안에서만 부른다 — 그리는 때에는 부르지 않는다, plan '회화 틀 이음' 1 · 2): 그 세션 id 로 표지를 읽고(flag 는 길에,
+ * sw 는 주소 표지에서 읽은 것만 — 검토 review-da '사' 줄), 문서 표지를 읽어 talkVoiceStartOf 로 정한 뒤, 범위 설정이면 markScopeTalk, 새로
+ * 불러올 때면 쪽을 한 번 새로 불러온다. deps 는 시험이 넘긴다(기본: 이 브라우저의 주소 · 기기 저장소 · 문서 표지 · window.location.reload).
+ */
+export function beginTalkVoice(
+  input: {
+    sessionId: string;
+    tts: TalkVoiceTts | null;
+    verdict: Pick<DeviceVerdict, "name">;
+    discardMode: DiscardMode;
+    layerPlaced: boolean;
+  },
+  deps: {
+    flagOf?: (sessionId: string) => {
+      flag: IosSwitchWhy | null;
+      sw: IosSwitchWhy | null;
+    };
+    deviceVoiceCalled?: () => boolean;
+    docLeaving?: () => boolean;
+    markScopeTalk?: () => void;
+    reload?: () => void;
+    frameDoc?: TalkFrameDoc;
+  } = {},
+): { start: TalkVoiceStart; sw: IosSwitchWhy | null } {
+  const frameDoc = deps.frameDoc ?? talkFrameDoc;
+  const { flag, sw } = (deps.flagOf ?? ((id: string) => iosVoiceFlagOf(id)))(
+    input.sessionId,
+  );
+  const start = talkVoiceStartOf({
+    ...input,
+    flag,
+    marks: {
+      deviceVoiceCalled: (deps.deviceVoiceCalled ?? deviceVoiceCalled)(),
+      leaving: (deps.docLeaving ?? docLeaving)(),
+      aiMade: frameDoc.ai,
+      firstFrame: !frameDoc.framed.has(input.sessionId),
+    },
+  });
+  frameDoc.framed.add(input.sessionId);
+  if (start.path === "ai") frameDoc.ai = true;
+  if (start.scopeTalk) (deps.markScopeTalk ?? markScopeTalk)();
+  if (start.reload) (deps.reload ?? (() => window.location.reload()))();
+  return { start, sw: start.path === "device" ? sw : null };
+}
+
+/**
+ * 길 셋의 음성 사슬(층 아래까지, plan '회화 틀 이음' 3 · 묶음 마 보고 '묶음 사가 알아야 할 꼴'). ai 는 바꿈 관리자 → 음성 접점(문서 단위 객체 ·
+ * iosAi) → 범위 안 감싸개(path ai)이고 층은 started 를 tts.ios_open_wait_ms 까지 미룬다. device 는 문서 단위 객체 없이 음성 접점 → 감싸개(path
+ * device, 주소 표지의 sw)이고 층은 지금처럼. null(또는 자료가 모자람)은 지금 그대로 음성 접점 하나(문서 단위 객체가 있으면 넘긴다). switcherOf 는
+ * 시험이 넘긴다(기본: 이 브라우저의 기기 저장소 · 같은 길 새로 불러오기).
+ */
+export function talkVoiceChainOf({
+  path,
+  doc,
+  sessionId,
+  speech,
+  ttsSettings,
+  sw,
+  onTrace,
+  switcherOf,
+}: {
+  path: IosVoicePath | null;
+  doc: TtsDocument | undefined;
+  sessionId: string;
+  speech: SpeechSettings;
+  ttsSettings: TtsClientSettings | undefined;
+  sw: IosSwitchWhy | null;
+  onTrace: (entry: SpeechTraceEntry) => void;
+  switcherOf?: (sessionId: string) => IosSwitch;
+}): {
+  /** 음성 접점(기기 판정 · 버림을 열 수 있는가를 읽는 자리). */
+  created: SpeechPort;
+  /** 층 바로 아래(감싸개 또는 음성 접점). */
+  port: SpeechPort;
+  switcher: IosSwitch | undefined;
+  /** 층의 started 미루기(범위 안만). */
+  startedOnAudio: { waitMs: number } | undefined;
+} {
+  if (
+    path === null ||
+    ttsSettings === undefined ||
+    (path === "ai" && doc === undefined)
+  ) {
+    const created = createBrowserSpeech({
+      settings: speech,
+      onTrace,
+      ...(doc ? { tts: doc } : {}),
+    });
+    return {
+      created,
+      port: created,
+      switcher: undefined,
+      startedOnAudio: undefined,
+    };
+  }
+  const switcher = (
+    switcherOf ?? ((id: string) => createIosSwitch({ sessionId: id }))
+  )(sessionId);
+  if (path === "ai" && doc !== undefined) {
+    const created = createBrowserSpeech({
+      settings: speech,
+      onTrace,
+      tts: doc,
+      iosAi: { switcher },
+    });
+    return {
+      created,
+      port: iosVoicePort(created, {
+        path: "ai",
+        doc,
+        switcher,
+        settings: ttsSettings,
+        onTrace,
+      }),
+      switcher,
+      startedOnAudio: { waitMs: ttsSettings.iosOpenWaitMs },
+    };
+  }
+  const created = createBrowserSpeech({ settings: speech, onTrace });
+  return {
+    created,
+    port: iosVoicePort(created, {
+      path: "device",
+      switcher,
+      settings: ttsSettings,
+      sw,
+      onTrace,
+    }),
+    switcher,
+    startedOnAudio: undefined,
+  };
+}
+
 /** 따라 말하기 자리의 들려줄 말 칸이 받는 일: 장이 들어옴 · 다시 말할 차례 · 장을 떠남(그 장의 말을 함께 넘긴다). */
 export type FollowWordEvent = {
   kind: "card" | "again" | "leave";
@@ -1597,7 +1855,7 @@ function TalkLessonFrameBody({
     koGen.current += 1;
     if (!koAsking.current) return;
     koAsking.current = false;
-    discardRef.current?.serverWait(false);
+    serverWait(false);
     setKoPending(null);
     setKoWaitingSince(null);
     setPhase((p) => (p === "ko_help" ? "child" : p));
@@ -1776,6 +2034,9 @@ function TalkLessonFrameBody({
       setSoundless((s) => soundlessStepOf(s, item, outcome, performance.now()));
     },
   });
+  /** 지금 읽기 줄(바꿈 관리자 알림이 읽기 줄을 비울 때 쓴다 — 사슬 효과는 처음 그림의 값을 쥔다). */
+  const queueRef = useRef(queue);
+  queueRef.current = queue;
   // 걸어 둔 표현 답의 소리가 시작하기 전에 읽기 줄이 비면(쉬는 중 줄을 비움 · 음성 접점이 없음) '들려주지 못함'으로 보고 아이 차례를 연다 — 한국어
   // 처리 중에 단추가 모두 꺼진 채 남지 않게(코드 검토 rev-b5a I-2 (나)). 곁 말풍선이 '소리가 안 나왔어요'와 큰 '알려 준 말 듣기'를 띄운다
   // biome-ignore lint/correctness/useExhaustiveDependencies: 차례 · 줄의 읽는 중 · 받은 답이 바뀔 때 다시 본다(소리 상태는 ref)
@@ -1893,6 +2154,34 @@ function TalkLessonFrameBody({
   const [discardLayer, setDiscardLayer] = useState<DiscardLayer | null>(null);
   const discardRef = useRef<DiscardLayer | null>(null);
   discardRef.current = discardLayer;
+  /** iPad Google 음성의 바꿈 관리자(수업 길 ai · device 에서만 — 없으면 아래 알림이 모두 넘어간다). */
+  const switcherRef = useRef<IosSwitch | undefined>(undefined);
+  /** 이 수업의 길(iPad Google 음성 — device 면 바뀐 수업: 이어짐 안내 아래 무음 모드 한 줄). */
+  const [voicePath, setVoicePath] = useState<IosVoicePath | null>(null);
+  /** 처음 그릴 때의 세션 AI 음성 자료 그대로(쉬는 중 · 목소리 없음이어도 범위 설정을 tts.mode 로 본다 — plan '회화 틀 이음' 1). */
+  const ttsViewRef = useRef(tts);
+  /** 서버 차례 기다림을 버리는 듣기 층과 바꿈 관리자에 함께 알린다(바꿈 관리자는 기다림이 풀린 때 새로 불러온다 — 7-3). */
+  function serverWait(on: boolean) {
+    discardRef.current?.serverWait(on);
+    switcherRef.current?.serverWait(on);
+  }
+  /**
+   * 마무리 단계(끝 줄 close · 쉬는 안내 · 정리 · 마무리 카드)를 바꿈 관리자에 알린다 — 그 뒤의 계기 · 기다리던 새로 불러오기는 하지 않는다(7-7).
+   * 서버 기다림을 내리기(waitDone · leave) 전에 부른다(관리자의 차례 약속 — 거꾸로면 마지막 턴에서 걸린 바꿈이 마무리 카드를 날린다).
+   */
+  function voiceClosing() {
+    switcherRef.current?.closing();
+  }
+  /** 떠남(홈 · 그만하기 — 언마운트는 사슬 효과의 정리)에서 바꿈 관리자를 거둔다. 진행 중 요청 거둠(serverWait(false))보다 먼저 부른다. */
+  function voiceLeave() {
+    voiceClosing();
+    switcherRef.current?.dispose();
+  }
+  /** 떠남(leaveDiscard)과 함께 바꿈 관리자의 서버 기다림을 내린다. 마무리 단계로 가는 떠남은 그 전에 voiceClosing. */
+  function leave(close: boolean) {
+    leaveDiscard(discardRef.current, { close });
+    switcherRef.current?.serverWait(false);
+  }
   const [discardView, setDiscardView] = useState<DiscardView | undefined>();
   /** 층이 버림 안에서 읽는 짧은 말 · 들려줄 말의 선생님 '말하기'(층이 teacherSpeech 아래라 따로 켠다, 층 fix 1 I-2). */
   const [shortSpeaking, setShortSpeaking] = useState(false);
@@ -1926,12 +2215,6 @@ function TalkLessonFrameBody({
                 prepNoteCardOf(w, { level: view.level, band: view.spec.band })
                   .say,
             ),
-            shortLines: [
-              view.talkShortLines.again[0],
-              view.talkShortLines.mic[0],
-            ]
-              .filter((l): l is TalkShortLine => l !== undefined)
-              .map((l) => l.en),
           },
         }
       : null,
@@ -1953,26 +2236,59 @@ function TalkLessonFrameBody({
     (need: DiscardSoundNeed) => DiscardSoundLine | undefined
   >(() => undefined);
   useEffect(() => {
-    // AI 음성: 이 기기에서 쓰면 문서 단위 객체를 음성 접점에 넘긴다(끔 · iOS 판정 · 켜지 않은 자료면 없음 — 넘기지 않아 고치기 전과 같다)
     const ttsOn = ttsData.current;
-    const doc = ttsOn
-      ? ttsDocumentFor(ttsOn.settings.mode, readDeviceVerdict())
-      : undefined;
-    const created = createBrowserSpeech({
-      settings: speechSettings.current,
+    const verdict = readDeviceVerdict();
+    const fallback = discardFallbackOf(shortLines.current);
+    // iPad Google 음성: 그 세션 표지 · 문서 표지를 읽어 길을 정하고, 범위 설정이면 '범위 설정에서 회화를 엶'을 세우며, 새로 불러올 때면 사슬을
+    // 짓지 않는다(그리는 때가 아니라 이 효과 안에서 — plan '회화 틀 이음' 1 · 2). 범위 밖은 길이 없어 아래가 지금 그대로다
+    const voiceStart = beginTalkVoice({
+      sessionId: sessionIdRef.current,
+      tts: ttsViewRef.current,
+      verdict,
+      discardMode: discardSettings.current.mode,
+      layerPlaced:
+        fallback !== undefined &&
+        discardOnDevice(discardSettings.current.mode, verdict),
+    });
+    if (voiceStart.start.reload) return;
+    const path = voiceStart.start.path;
+    // AI 음성: 이 기기에서 쓰면 문서 단위 객체를 음성 접점에 넘긴다(끔 · 범위 밖 iOS 판정 · 켜지 않은 자료 · 떠나는 문서 · 바뀐 수업이면 없음 —
+    // 넘기지 않아 고치기 전과 같다). 범위 안 iPad 는 iosScope 로 만든다
+    const doc =
+      ttsOn && voiceStart.start.ttsDoc
+        ? ttsDocumentFor(
+            ttsOn.settings.mode,
+            verdict,
+            path === "ai" ? { iosScope: true } : {},
+          )
+        : undefined;
+    const chain = talkVoiceChainOf({
+      path,
+      doc,
+      sessionId: sessionIdRef.current,
+      speech: speechSettings.current,
+      ttsSettings: ttsViewRef.current?.settings,
+      sw: voiceStart.sw,
       onTrace: listenLog.record,
-      ...(doc ? { tts: doc } : {}),
+    });
+    const created = chain.created;
+    const switcher = chain.switcher;
+    switcherRef.current = switcher;
+    setVoicePath(path);
+    // 바꿈이 걸리면 읽기 줄을 비운다(바꿈 상태의 음성 접점은 읽기를 곧바로 끊는다 — 걸린 읽기 처리 밖에서 비운다)
+    const unsubscribeSwitch = switcher?.subscribe((state) => {
+      if (state.why !== null && !state.closing)
+        window.setTimeout(() => queueRef.current.cancel(), 0);
     });
     const voice = teacherVoice.current;
     const options: SpeakOptions = {
       rate: rateRef.current,
       ...(voice ? { pitch: voice.pitch, voicePrefer: voice.prefer } : {}),
     };
-    const fallback = discardFallbackOf(shortLines.current);
     const miss = talkDiscardMissOf({
       mode: discardSettings.current.mode,
       verdict: created.device(),
-      canOpen: created.openDiscard !== undefined,
+      canOpen: chain.port.openDiscard !== undefined,
       lines: shortLines.current,
     });
     if (miss)
@@ -1987,7 +2303,7 @@ function TalkLessonFrameBody({
       onEnd: () => setShortSpeaking(false),
     });
     const layer = fallback
-      ? discardLayerFor(created, {
+      ? discardLayerFor(chain.port, {
           discard: discardSettings.current,
           speech: speechSettings.current,
           verdict: created.device(),
@@ -1996,6 +2312,9 @@ function TalkLessonFrameBody({
             mic: lineOf(fallback.mic),
           },
           onTrace: listenLog.record,
+          ...(chain.startedOnAudio
+            ? { startedOnAudio: chain.startedOnAudio }
+            : {}),
         })
       : null;
     soundSource.current = (need) => {
@@ -2017,7 +2336,7 @@ function TalkLessonFrameBody({
       return lineOf(line);
     };
     layer?.setSoundSource((need) => soundSource.current(need));
-    const inner = layer?.port ?? created;
+    const inner = layer?.port ?? chain.port;
     // 준비 기다림 감싸개(버리는 듣기 층 바깥 · 선생님 감싸개 안쪽 — plan 정한 것 1). 만들 때 그 수업 상태를 비운다
     const gate =
       doc && ttsOn
@@ -2043,7 +2362,8 @@ function TalkLessonFrameBody({
       // 이름 확인 재료: 다시 그린 틀(판이 바뀜)도 그 수업에서 이미 온 선생님 문장 · 아이 인식 글을 다시 넣는다(재료는 수업마다 비워지므로)
       for (const text of opening.notes.teacher) doc.noteTeacher(text);
       for (const text of opening.notes.child) doc.noteChild(text);
-      // 수업을 열 때의 필수 목록(spec 설계 1): 지금 말풍선 → 맞장구 → 짧은 준비 → 짧은 말(버리는 듣기 층이 있을 때만 읽히므로 그때만)
+      // 수업을 열 때의 필수 목록(spec 설계 1): 지금 말풍선 → 맞장구 → 짧은 준비 → 짧은 말(버리는 듣기 층이 있을 때만 읽히므로 그때만 —
+      // 범위 안은 두 자리 목록 전부, talkShortPrefetchOf)
       const context = ttsLineContext.current ?? {
         teacherKey: teacherKeyRef.current,
         settings: ttsOn.settings,
@@ -2051,7 +2371,7 @@ function TalkLessonFrameBody({
       };
       for (const { text, mark } of ttsRequiredListOf({
         ...opening.required,
-        shortLines: layer ? opening.required.shortLines : [],
+        shortLines: layer ? talkShortPrefetchOf(shortLines.current, path) : [],
       })) {
         const line = ttsLineFor(
           fillName(text, englishNameRef.current),
@@ -2073,10 +2393,14 @@ function TalkLessonFrameBody({
         : port,
     );
     return () => {
+      // 언마운트는 떠남 — 관리자를 먼저 거둔다(그 뒤 층 · 접점 정리가 서버 기다림을 내려도 새로 불러오지 않는다)
+      switcher?.dispose();
+      unsubscribeSwitch?.();
+      switcherRef.current = undefined;
       ttsGateRef.current = undefined;
       gate?.dispose();
       layer?.dispose();
-      created.dispose();
+      chain.port.dispose();
     };
   }, [listenLog]);
   useEffect(() => discardLayer?.subscribe(setDiscardView), [discardLayer]);
@@ -2099,7 +2423,7 @@ function TalkLessonFrameBody({
   // biome-ignore lint/correctness/useExhaustiveDependencies: 막힘 · 쉼이 바뀔 때만(quietEvent 는 ref 만 읽는다)
   useEffect(() => {
     if (blocked !== undefined || resting) {
-      leaveDiscard(discardRef.current, { close: false });
+      leave(false);
       // 이야기 방식: 막힘 판 · 쉬는 안내가 덮은 차례의 조용함 타이머는 거둔다(쪽 가림과 같이 다시 재지 않음 — 늦게 보내는 쪽)
       quietEvent({ type: "hidden", now: performance.now() });
     }
@@ -2480,7 +2804,8 @@ function TalkLessonFrameBody({
       router.push(LESSONS_PATH);
       return;
     }
-    leaveDiscard(discardRef.current, { close: true });
+    voiceClosing();
+    leave(true);
     showWrap(out.wrap);
     if (closedWrapStageOf(out.wrap) === "wrap") {
       setStage("wrap");
@@ -2538,8 +2863,9 @@ function TalkLessonFrameBody({
   }
 
   function showClosed(farewell: { en: string; ko?: string }) {
-    // 마무리(끝인사)는 떠남 — 끝인사 줄을 넣기 전에(기계 검토 6절 8)
-    leaveDiscard(discardRef.current, { close: true });
+    // 마무리(끝인사)는 떠남 — 끝인사 줄을 넣기 전에(기계 검토 6절 8). 마무리 단계라 그 뒤의 바꿈 계기는 새로 불러오지 않는다(7-7)
+    voiceClosing();
+    leave(true);
     setCloseLine(farewell);
     // 이름 확인 재료(AI 음성 — 켜지 않은 기기는 문서 단위 객체가 없다)
     ttsDoc?.noteTeacher(fillName(farewell.en, view.englishName));
@@ -2561,7 +2887,7 @@ function TalkLessonFrameBody({
     // 기다리는 한국어 질문도 거둔다(그만하기 · 홈 — 늦게 온 답이 정리 화면에서 읽히지 않게, 코드 검토 rev-b5a I-4)
     abortKo();
     // 거둔 턴은 끝 줄이 오지 않는다 — 서버 기다림을 내린다(새 턴이면 submit 이 다시 켠다)
-    discardRef.current?.serverWait(false);
+    serverWait(false);
   }
 
   /** 턴 끝 줄(TalkLessonNext)을 화면에 둔다. chat 은 이야기 방식 끝 줄 신호(없으면 기존 두 방식 — 아무것도 켜지 않음). */
@@ -2638,8 +2964,8 @@ function TalkLessonFrameBody({
     // 조용함 요청이면 첫 줄까지 기다림 표지(끊긴 앞 요청이 남긴 표지는 새 요청이 지운다)
     setQuietWaiting(quiet !== undefined);
     // 서버 차례 기다림(끝 줄 · 쉼 줄 · 닫는 줄 · 오류 전 — 그동안 버림의 안전 상한을 세지 않는다, N-1)
-    discardRef.current?.serverWait(true);
-    const waitDone = () => discardRef.current?.serverWait(false);
+    serverWait(true);
+    const waitDone = () => serverWait(false);
     let first = true;
     /** 보낸 때(첫 소리 기다림 · 맞장구의 기준 — 되풀이마다 새로). */
     let sentAt = performance.now();
@@ -2778,8 +3104,9 @@ function TalkLessonFrameBody({
       },
       onBreak: (line: { en: string; ko?: string }) => {
         lineIn();
-        // 쉬는 안내는 떠남 — 그 줄을 넣기 전에 층을 닫는다(기계 검토 6절 8)
-        leaveDiscard(discardRef.current, { close: true });
+        // 쉬는 안내는 떠남 — 그 줄을 넣기 전에 층을 닫는다(기계 검토 6절 8). 마무리 단계(7-7)
+        voiceClosing();
+        leave(true);
         pendingSend.current = null;
         retryAction.current = null;
         setWaitingSince(null);
@@ -2795,14 +3122,15 @@ function TalkLessonFrameBody({
       },
       onClose: (line: Extract<TalkLessonLine, { t: "close" }>) => {
         lineIn();
+        // 끝 줄 close 를 받은 뒤는 마무리 단계 — 기다림을 내리기 전에 알려 이 턴에 걸린 바꿈이 닫힌 세션을 새로 불러오지 않게 한다(7-7)
+        voiceClosing();
         waitDone();
         pendingSend.current = null;
         retryAction.current = null;
         setWaitingSince(null);
         if (lessonCloseActionOf(line) === "wrap") {
           // 표지가 있는 닫는 줄은 서버가 닫은 뒤라 받은 그 자리에서 층을 닫는다 — 마무리 자료를 읽으러 가기 전(13절 C258 보완 2 (4) · 고침 1)
-          if (restCloseClosesLayerOf(line))
-            leaveDiscard(discardRef.current, { close: true });
+          if (restCloseClosesLayerOf(line)) leave(true);
           // 참여 완료 뒤 1-가 하루 안전 상한: 정리 → 마무리(8절). 마무리 자료를 못 읽으면 끝인사와 '수업 목록'
           void readTalkLessonWrap({ sessionId: view.sessionId })
             .catch(() => undefined)
@@ -2846,14 +3174,19 @@ function TalkLessonFrameBody({
         },
       });
     }
-    if (inflight.current === controller) inflight.current = null;
+    const current = inflight.current === controller;
+    if (current) inflight.current = null;
     if (quietFailed(result)) return;
     if (result === "offline" || result === "stale") {
       waitDone();
       setQuietWaiting(false);
       setWaitingSince(null);
       setPhase("offline");
+      return;
     }
+    // 이 턴이 끝났는데(끝 줄 없이 흐름이 닫힘 포함) 다른 턴이 시작되지 않았으면 바꿈 관리자의 서버 기다림을 내린다 — 기다리던 바꿈이 남아
+    // 소리 · 마이크 없이 멈추지 않게(검토 rev-ipad-ma 넘길 조건 2). 층에는 보내지 않는다(범위 밖은 지금 그대로)
+    if (current) switcherRef.current?.serverWait(false);
   }
 
   /**
@@ -2920,7 +3253,7 @@ function TalkLessonFrameBody({
     setPhase("ko_help");
     setKoPending(question);
     setKoWaitingSince(performance.now());
-    discardRef.current?.serverWait(true);
+    serverWait(true);
     // 새 질문은 새 시도 id. 같은 id 로 다시 보내는 때는 응답 실패 · 끊김뿐이다(plan '접점 다 · 라 보충' — 서버가 저장된 답을 돌려준다)
     const body = {
       sessionId: view.sessionId,
@@ -2950,7 +3283,7 @@ function TalkLessonFrameBody({
       return;
     }
     koInflight.current = null;
-    discardRef.current?.serverWait(false);
+    serverWait(false);
     koAsking.current = false;
     setKoPending(null);
     setKoWaitingSince(null);
@@ -3136,8 +3469,10 @@ function TalkLessonFrameBody({
     // 떠나는 중에는 조용함 요청을 보내지 않는다(그 차례를 거둠)
     quietEvent({ type: "hidden", now: performance.now() });
     setBusy(true);
-    // 홈은 떠남(마무리 첫 장 · 홈으로 — 층을 닫는다)
-    leaveDiscard(discardRef.current, { close: true });
+    // 홈은 떠남(마무리 첫 장 · 홈으로 — 층을 닫는다). 바꿈 관리자를 먼저 거둔다(마무리 단계로 둔 뒤 — 마무리 첫 장은 7-7, 홈으로 가면 지킴
+    // 조각이 새로 불러온다)
+    voiceLeave();
+    leave(true);
     abortInflight();
     queue.cancel();
     if (stage !== "talk") {
@@ -3186,11 +3521,12 @@ function TalkLessonFrameBody({
       setPhase("failed");
       return;
     }
+    // 받아들여진 그만하기는 떠남 — 서버 기다림을 내리기 전에 바꿈 관리자를 마무리 단계로 두고 거둔다(7-7, 관리자의 차례 약속)
+    voiceLeave();
     abortInflight();
     queue.cancel();
     // 서버가 받아들였고 표지가 있으면 끝인사 앞에 층을 닫는다(13절 C258 보완 2 (4)) — 확인 쪽지 · 실패 갈래는 위에서 돌아가 층이 그대로다
-    if (wrapClosesLayerOf(out.wrap))
-      leaveDiscard(discardRef.current, { close: true });
+    if (wrapClosesLayerOf(out.wrap)) leave(true);
     retryAction.current = null;
     // 지금 말풍선(마지막 선생님 말)도 정리의 대화 기록 칸에 남긴다(묶음 11 재검토 N-4 (라))
     pushBubbleToLog();
@@ -3310,6 +3646,7 @@ function TalkLessonFrameBody({
     }),
     discard: followDiscard,
     ...(childTts ? { tts: childTts } : {}),
+    voiceSwitched: voicePath === "device",
   };
 
   const teacherState = teacherStateOf({
@@ -3590,7 +3927,8 @@ function TalkLessonFrameBody({
             }}
             onDone={() => {
               // 마무리는 떠남 — 층을 닫는다(정리 따라 말하기는 떠남이 아님)
-              leaveDiscard(discardRef.current, { close: true });
+              voiceClosing();
+              leave(true);
               setClosingMode("full");
               setStage("closing");
             }}
@@ -3764,6 +4102,7 @@ function TalkLessonFrameBody({
                   sessionId={view.sessionId}
                   speech={speech}
                   tts={childTts}
+                  voiceSwitched={voicePath === "device"}
                   level={view.level}
                   lowLevel={lowLevel}
                   englishName={view.englishName}

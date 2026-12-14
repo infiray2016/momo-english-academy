@@ -20,6 +20,8 @@
 // AI 음성(읽어 주기 AI 음성 spec 설계 1 '따라 말하기 화면의 줄' · plan '이야기 방식과 만나는 자리' 세 방식 공통, 묶음 마): 틀이 env.tts 를 넘긴
 // 때만(켠 기기) 읽기마다 갈래 · '호칭 든 글' 표지를 싣고(짧은 준비 쪽지의 들려줄 말은 고정 글, 정리의 되짚을 말 · 끝인사는 그때 만든 글), 그
 // 화면이 뜰 때 그 줄을 미리 받으며, 누른 다시 듣기 단추는 소리가 시작할 때까지 눌린 표시를 보인다(새 문구 없음). 없으면 지금 그대로다.
+// iPad Google 음성(iPad AI 음성 켜기 plan '회화 틀 이음' 6 · C259 (3)): 틀이 env.voiceSwitched 를 넘긴 바뀐 수업에서만 쪽지 · 정리의
+// speech.deaf_skip_after 이어짐 안내 아래에 지금 있는 무음 모드 한 줄을 둔다(child-turn voiceSwitchNoteOf — 새 문구 없음).
 import { Volume2 } from "lucide-react";
 import {
   type ReactNode,
@@ -78,6 +80,7 @@ import {
   deafStreakOf,
   discardLineOf,
   type TurnDiscard,
+  voiceSwitchNoteOf,
 } from "./child-turn";
 import { SilentModeNote } from "./silent-mode-note";
 import { type BubbleContent, ToriBubble, TTS_PRESSED_CLASS } from "./tori";
@@ -193,6 +196,8 @@ export type FollowEnv = {
   discard?: FollowDiscard | undefined;
   /** AI 음성 몫(켠 기기에서만 틀이 넘긴다 — 묶음 마). 없으면 지금 그대로다. */
   tts?: FollowTts | undefined;
+  /** 바뀐 수업(iPad Google 음성 — 그 세션 표지로 새로 불러온 지금 iPad 동작, 틀이 넘긴다). 참이면 이어짐 안내 아래 무음 모드 한 줄. */
+  voiceSwitched?: boolean | undefined;
 };
 
 /** 따라 말하기가 쓰는 AI 음성 몫: 그 읽기의 소리를 미리 받는다(읽기와 같은 글 · 선택 칸 — 줄 열쇠가 같다). */
@@ -791,6 +796,9 @@ function WrapCard({
               message
             )}
           </StatusLine>
+          {voiceSwitchNoteOf(message, env.voiceSwitched === true) ? (
+            <SilentModeNote />
+          ) : null}
           <SpeakButton
             label={FOLLOW_TEXT.speak}
             listening={listening}
@@ -1103,6 +1111,9 @@ function PrepCard({
           message
         )}
       </StatusLine>
+      {voiceSwitchNoteOf(message, env.voiceSwitched === true) ? (
+        <SilentModeNote />
+      ) : null}
       <SpeakButton
         label={FOLLOW_TEXT.speak}
         listening={listening}
