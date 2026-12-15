@@ -1206,13 +1206,21 @@ test.describe("iPad 범위 안 수업 — 마무리 카드 · 문서 경계", ()
       await expect(third).toBeVisible();
       const oldDoc = o.loads.count();
       const before = o.byDoc.tts.filter((r) => r.doc === oldDoc).length;
-      await third.getByRole("button", { name: T.nextStory }).click();
-      // 지금 주소도 세션 주소라 꼴만 보면 곧바로 맞는다 — 다른 세션 주소가 될 때까지 기다린다(CI 49221312800)
-      await o.page.waitForURL(
-        (url) =>
-          /^\/session\/[0-9a-f-]+$/.test(url.pathname) &&
-          url.pathname !== `/session/${o.sessionId}`,
-        { timeout: STREAM_END_MS },
+      // '다음 이야기'는 수업 목록과 같은 시작 재판정을 지난다. e2e DB 의 시드 범위 끝은 1 이라(talk.ts talkHousehold) 3단계 수업은 그대로면
+      // '시드 범위 밖'으로 거부돼 수업 목록으로 돌아간다(CI 49433035246 — 서버 응답 beyond_seed). 누름부터 새 세션 주소까지 범위 끝을 마지막
+      // 단계로 둔다. 지금 주소도 세션 주소라 꼴만 보면 곧바로 맞으므로 다른 세션 주소가 될 때까지 기다린다(CI 49221312800)
+      await withHouseholdSetting(
+        "seed.complete_through_level",
+        LEVEL_MAX,
+        async () => {
+          await third.getByRole("button", { name: T.nextStory }).click();
+          await o.page.waitForURL(
+            (url) =>
+              /^\/session\/[0-9a-f-]+$/.test(url.pathname) &&
+              url.pathname !== `/session/${o.sessionId}`,
+            { timeout: STREAM_END_MS },
+          );
+        },
       );
       await expectLoads(o, oldDoc + 1);
       expect(
