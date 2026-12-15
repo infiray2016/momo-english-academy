@@ -1550,6 +1550,70 @@ describe("버림 층 started 미루기 — 범위 안 진짜의 '듣고 있어�
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  /** 층 view 의 waiting 기록(구독 알림마다 — 처음 알림 포함). */
+  function waitings(layer: DiscardLayer): boolean[] {
+    const seen: boolean[] = [];
+    layer.subscribe((v) => seen.push(v.waiting));
+    return seen;
+  }
+
+  it("AC-31d startedOnAudio 가 있으면 진짜를 연 직후부터 started 까지 view.waiting 이 참('준비 중이에요')이고, audio 알림에 거짓과 started 한 번(CI 49221312800)", async () => {
+    const { port, layer } = makeScopeLayer();
+    const started = vi.fn();
+    const seen = waitings(layer);
+    layer.port.listen(RULE, { started });
+    expect(port.calls).toEqual(["unlock", "listen"]);
+    expect(layer.view().waiting).toBe(true);
+    await advance(LATE_AUDIOSTART - 1);
+    expect(layer.view().waiting).toBe(true);
+    port.lastListen().on?.audio?.();
+    expect(started).toHaveBeenCalledTimes(1);
+    expect(layer.view().waiting).toBe(false);
+    expect(seen.at(-1)).toBe(false);
+    expect(seen).toContain(true);
+  });
+
+  it("AC-31d audiostart 가 없으면 tts.ios_open_wait_ms 까지 view.waiting 참, 상한에 거짓과 started 한 번", async () => {
+    const { layer } = makeScopeLayer();
+    const started = vi.fn();
+    layer.port.listen(RULE, { started });
+    await advance(openWait - 1);
+    expect(layer.view().waiting).toBe(true);
+    await advance(1);
+    expect(started).toHaveBeenCalledTimes(1);
+    expect(layer.view().waiting).toBe(false);
+  });
+
+  it("AC-31d audiostart · 상한 전에 진짜가 끝나면 view.waiting 이 거짓으로 돌아온다", async () => {
+    const { port, layer } = makeScopeLayer();
+    const handle = layer.port.listen(RULE, { started: vi.fn() });
+    await advance(100);
+    expect(layer.view().waiting).toBe(true);
+    port.lastListen().finish({ kind: "no-result" });
+    await handle.outcome;
+    await flush();
+    expect(layer.view().waiting).toBe(false);
+  });
+
+  it("AC-31d 층을 닫은 뒤에는 started 를 기다리던 진짜가 있어도 view 알림을 보내지 않는다", async () => {
+    const { port, layer } = makeScopeLayer();
+    layer.port.listen(RULE, { started: vi.fn() });
+    const seen = waitings(layer);
+    const before = seen.length;
+    layer.dispose();
+    port.lastListen().on?.audio?.();
+    await advance(openWait * 2);
+    expect(seen).toHaveLength(before);
+  });
+
+  it("AC-31d startedOnAudio 가 없는 층은 진짜를 연 그때 view.waiting 이 거짓이고 view 알림 차례가 지금 그대로다", () => {
+    const { layer } = makeLayer();
+    const seen = waitings(layer);
+    layer.port.listen(RULE, { started: vi.fn() });
+    expect(layer.view().waiting).toBe(false);
+    expect(seen).not.toContain(true);
+  });
+
   it("AC-31d startedOnAudio 가 없는 층은 지금처럼 진짜를 연 그때 started 를 부르고 음성 접점에 audio 알림을 더하지 않는다", () => {
     const { port, layer } = makeLayer();
     const started = vi.fn();

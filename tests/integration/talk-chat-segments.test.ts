@@ -387,6 +387,24 @@ describe("AC-27a 수업을 열 때 조건 넷이 서야 이야기 방식(묶음 
     expect((await rowsOf(sessionId)).map((r) => r.turnNo)).toEqual([1]);
   });
 
+  it("AC-31a 화면 자료의 이야기 방식 표지(chat — iPad Google 음성의 범위, 13절 C264)는 이야기 방식 수업에만 있고, 설정 app · 재료 없는 단원(기존 방식으로 열림)에는 칸이 없다", async () => {
+    const chat = await newSession("chat");
+    const chatView = await loadTalkLessonView(
+      { sessionId: chat.sessionId },
+      h.deps(),
+    );
+    expect(chatView?.chat).toBe(true);
+    for (const open of [
+      () => newSession("app"),
+      () => newSession("chat", { material: false }),
+    ]) {
+      const { sessionId } = await open();
+      const view = await loadTalkLessonView({ sessionId }, h.deps());
+      if (!view) throw new Error("화면 자료가 없다");
+      expect("chat" in view).toBe(false);
+    }
+  });
+
   it("AC-27a 진행 중인 이야기 방식 수업은 설정이 바뀌어도 처음 값 그대로다", async () => {
     const { sessionId } = await newSession("chat");
     await setHouseholdSetting(db, LEAD_MODE_KEY, "app");

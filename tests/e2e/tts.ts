@@ -116,8 +116,11 @@ export function trackLoads(page: Page): { count(): number; urls: string[] } {
   return { count: () => urls.length, urls };
 }
 
-/** 그 요청이 나간 때의 쪽 불러오기 차례(1 부터) — 합성 요청 · 회화 턴 요청을 문서마다 센다. */
-export type DocRequest = { doc: number; text?: string };
+/**
+ * 그 요청이 나간 때의 쪽 불러오기 차례(1 부터) — 합성 요청 · 회화 턴 요청을 문서마다 센다. at 은 시험 쪽이 요청 사건을 받은 벽시계(ms —
+ * 표지 시각과 견줄 때 쓴다. 쪽이 보낸 때보다 조금 늦다).
+ */
+export type DocRequest = { doc: number; at: number; text?: string };
 
 /**
  * 합성 요청 · 회화 턴 요청을 그때의 쪽 불러오기 차례로 모은다(trackLoads 와 함께 쪽을 열기 전에 건다). 합성 요청은 글도 싣는다(가로챈 길도
@@ -140,9 +143,14 @@ export function requestsByDoc(
       } catch {
         text = undefined;
       }
-      tts.push({ doc: loads.count(), ...(text === undefined ? {} : { text }) });
+      tts.push({
+        doc: loads.count(),
+        at: Date.now(),
+        ...(text === undefined ? {} : { text }),
+      });
     }
-    if (path === TALK_TURN_PATH) turns.push({ doc: loads.count() });
+    if (path === TALK_TURN_PATH)
+      turns.push({ doc: loads.count(), at: Date.now() });
   });
   return { tts, turns };
 }
@@ -253,5 +261,37 @@ export async function installSwitchedSpeech(
 ): Promise<void> {
   await page.addInitScript({
     content: `if (new URLSearchParams(location.search).has("voice")) (${installFakeWebSpeech.toString()})(${JSON.stringify(script)});`,
+  });
+}
+
+/**
+ * 쪽 시작 스크립트: 가짜 소리 출력(installFakeAudio)이 만든 소리 출력을 window.__audioContexts 에 모은다(installTts 뒤에 넣는다 — 그 생성자를
+ * 감싼다). 시험이 OS 의 멈춤(iOS 가 숨긴 쪽의 소리 출력을 멈춤)을 흉내 낼 때 쓴다(interruptAudio). 밖 이름을 쓰지 않는다.
+ */
+export function installAudioHandles(): void {
+  const w = window as unknown as {
+    AudioContext?: new () => unknown;
+    __audioContexts: unknown[];
+  };
+  w.__audioContexts = [];
+  const Made = w.AudioContext;
+  if (Made === undefined) return;
+  w.AudioContext = function Handled() {
+    const made = new Made();
+    w.__audioContexts.push(made);
+    return made;
+  } as unknown as new () => unknown;
+}
+
+/**
+ * OS 가 숨긴 쪽의 소리 출력을 멈춘 것처럼 마지막 소리 출력을 재운다(가짜는 숨겨도 running 이라 다시 보일 때 깨울 것이 없다 — 앱의 깨우기는
+ * running 이 아닐 때만 resume 을 부른다). 가짜 기록의 suspends 에 하나가 더해진다(시험이 낸 재우기).
+ */
+export async function interruptAudio(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    const list = (
+      window as unknown as { __audioContexts?: { suspend(): Promise<void> }[] }
+    ).__audioContexts;
+    await list?.at(-1)?.suspend();
   });
 }

@@ -14,18 +14,34 @@ import {
   CHILD_TURN_TEXT,
   voiceSwitchNoteOf,
 } from "@/components/conversation/child-turn";
+import { lessonWrapFollowOf } from "@/components/conversation/follow-along";
 import {
   beginTalkVoice,
+  closedWrapStageOf,
+  lessonCloseActionOf,
+  switchHeldSpeech,
   type TalkFrameDoc,
+  talkLeadOf,
   talkShortPrefetchOf,
+  talkStopHoldOf,
+  talkSwitchHoldsOf,
   talkVoiceChainOf,
   talkVoiceStartOf,
 } from "@/components/conversation/talk-frame";
+import { greetOptionsOf } from "@/components/teacher/teacher-choice";
 import type { EndRule } from "@/core/speech/listen";
 import type { RecognitionRun } from "@/core/speech/script";
 import type { TtsMode } from "@/core/tts/settings";
-import type { SpeechTraceEntry } from "@/lib/speech/types";
+import type {
+  SpeakOutcome,
+  SpeechPort,
+  SpeechTraceEntry,
+} from "@/lib/speech/types";
 import { createIosSwitch } from "@/lib/tts/ios-voice";
+import {
+  lessonRestCloseLineOf,
+  lessonWrapLinesOf,
+} from "@/server/conversation/lesson-turn";
 import {
   cleanupDevice,
   fakeAudio,
@@ -34,6 +50,7 @@ import {
   IPAD,
   installDevice,
   makeDocument,
+  scopeChain,
   speech,
   ttsClient,
 } from "./tts-device-harness";
@@ -77,7 +94,7 @@ const CLEAN = {
   firstFrame: true,
 } as const;
 
-/** 범위 설정(all · iPad · 버림 켬)의 깨끗한 문서 입력. 덮어쓸 칸만 넘긴다. */
+/** 범위 설정(all · iPad · 버림 켬)의 깨끗한 문서 · 이야기 방식 수업 입력. 덮어쓸 칸만 넘긴다. */
 function scopeInput(
   over: Partial<Parameters<typeof talkVoiceStartOf>[0]> = {},
 ): Parameters<typeof talkVoiceStartOf>[0] {
@@ -86,6 +103,7 @@ function scopeInput(
     verdict: IPAD_VERDICT,
     discardMode: "ios",
     layerPlaced: true,
+    lead: "chat",
     flag: null,
     marks: CLEAN,
     ...over,
@@ -244,6 +262,7 @@ describe("처음 그릴 때의 일(beginTalkVoice — 효과 안에서 부른다
     verdict: IPAD_VERDICT,
     discardMode: "ios",
     layerPlaced: true,
+    lead: "chat",
     ...over,
   });
 
@@ -289,6 +308,55 @@ describe("처음 그릴 때의 일(beginTalkVoice — 효과 안에서 부른다
       beginTalkVoice(input({ sessionId: "s-2" }), d.deps).start.reload,
     ).toBe(true);
     expect(d.calls.filter((c) => c === "reload")).toHaveLength(2);
+  });
+});
+
+describe("선생님 고르기 그림 뒤의 길(13절 C264 — 방식이 정해지기 전 · 뒤)", () => {
+  function run(lead: "chat" | "other") {
+    const calls: string[] = [];
+    const doc: TalkFrameDoc = { framed: new Set(), ai: false };
+    const deps = {
+      flagOf: () => ({ flag: null, sw: null }),
+      deviceVoiceCalled: () => false,
+      docLeaving: () => false,
+      markScopeTalk: () => calls.push("mark"),
+      reload: () => calls.push("reload"),
+      frameDoc: doc,
+    };
+    const base = {
+      sessionId: "s-1",
+      tts: ttsOf("all"),
+      verdict: IPAD_VERDICT,
+      discardMode: "ios" as const,
+      layerPlaced: true,
+    };
+    // 선생님을 고르는 그림(시작 스냅숏 전 — 방식 모름) → 고른 뒤 판이 바뀌어 다시 그림(방식이 정해짐)
+    const choosing = beginTalkVoice({ ...base, lead: null }, deps);
+    const chosen = beginTalkVoice({ ...base, lead }, deps);
+    return { choosing, chosen, reloads: calls.filter((c) => c === "reload") };
+  }
+
+  it("AC-31a · AC-31g 선생님을 고르는 그림은 고치기 전처럼 범위 안(ai)이고, 고른 뒤 이야기 방식 수업이면 새로 불러오기 0 · 그대로 범위 안이다", () => {
+    const { choosing, chosen, reloads } = run("chat");
+    expect(choosing.start.path).toBe("ai");
+    expect(chosen.start).toEqual({
+      scopeTalk: true,
+      reload: false,
+      path: "ai",
+      ttsDoc: true,
+    });
+    expect(reloads).toEqual([]);
+  });
+
+  it("AC-31g 고른 뒤 이야기 방식이 아닌 수업이면 같은 문서에서 범위 안이 아니게 되어 한 번 새로 불러온다(받아들인 대가 — 처음 선생님을 고르는 수업만)", () => {
+    const { chosen, reloads } = run("other");
+    expect(chosen.start).toEqual({
+      scopeTalk: true,
+      reload: true,
+      path: null,
+      ttsDoc: false,
+    });
+    expect(reloads).toHaveLength(1);
   });
 });
 
@@ -363,6 +431,30 @@ describe("길 셋의 사슬 꼴(talkVoiceChainOf)", () => {
     expect(fakeAudio().contexts).toBe(0);
   });
 
+  it("AC-31a 선생님을 고르는 그림(방식 모름)의 길은 범위 안(ai)이라, 범위 안 사슬에서 '인사 듣기'는 받은 소리(Web Audio)로 읽히고 기기 음성(speak · cancel)은 0 이다", async () => {
+    expect(talkVoiceStartOf(scopeInput({ lead: null })).path).toBe("ai");
+    const scope = scopeChain();
+    const greeting = "Hi! I'm Mina. Nice to meet you!";
+    const options = greetOptionsOf(
+      {
+        key: "mina",
+        greetingEn: greeting,
+        voice: { pitch: 1, prefer: [] },
+      } as never,
+      1,
+      true,
+    );
+    scope.gate.unlockFromGesture();
+    const said = scope.gate.speak(greeting, options);
+    await vi.advanceTimersByTimeAsync(LISTEN_MS);
+    await said;
+    expect(scope.endpoint.bodies.map((b) => b.text)).toContain(greeting);
+    expect(fakeAudio().starts.length).toBeGreaterThan(0);
+    expect(fakeSpeech().spoken).toEqual([]);
+    expect(scope.synth.speak).not.toHaveBeenCalled();
+    expect(scope.synth.cancel).not.toHaveBeenCalled();
+  });
+
   it("AC-N41 길이 없으면(범위 밖) 감싸개 · 바꿈 관리자 없이 음성 접점 그대로이고 voice-note 가 없다", async () => {
     const { built, trace } = chain(null);
     expect(built.switcher).toBeUndefined();
@@ -416,5 +508,245 @@ describe("바뀐 수업의 이어짐 안내 아래 무음 모드 한 줄(voiceSw
       undefined,
     ])
       expect(voiceSwitchNoteOf(other, true)).toBe(false);
+  });
+});
+
+// ── 고침 1(13절 C264 · 검토 review-sa I-1 · I-2 · M-1) ──
+
+describe("수업의 방식으로 좁힌 범위(talkLeadOf · talkVoiceStartOf 의 lead — 13절 C264)", () => {
+  it("AC-31a 틀이 읽는 수업의 방식: 서버가 실은 이야기 방식 표지(chat)가 있으면 chat, 없으면 other, 선생님을 고르는 중(시작 스냅숏 전 — 표지 없음)이면 모름(null)이다", () => {
+    expect(talkLeadOf({ chat: true, step: { kind: "child" } })).toBe("chat");
+    expect(talkLeadOf({ chat: true, step: { kind: "advance" } })).toBe("chat");
+    expect(talkLeadOf({ step: { kind: "child" } })).toBe("other");
+    expect(talkLeadOf({ step: { kind: "advance" } })).toBe("other");
+    expect(talkLeadOf({ step: { kind: "closed" } })).toBe("other");
+    expect(talkLeadOf({ step: { kind: "choose_teacher" } })).toBeNull();
+  });
+
+  it("AC-31a 이야기 방식이 아닌 수업(other)은 범위 설정이어도 길이 없고(지금 iPad 동작) 기기 음성을 부른 문서에서 처음 그려도 새로 불러오지 않으며, 범위 설정 표지(떠날 때 새로 불러오기)는 그대로 선다", () => {
+    for (const marks of [
+      CLEAN,
+      { ...CLEAN, deviceVoiceCalled: true },
+      { ...CLEAN, deviceVoiceCalled: true, firstFrame: false },
+    ])
+      expect(talkVoiceStartOf(scopeInput({ lead: "other", marks }))).toEqual({
+        scopeTalk: true,
+        reload: false,
+        path: null,
+        ttsDoc: true,
+      });
+    // 표지가 있어도(이야기 방식이 아닌 수업은 바뀔 길이 없다) 길은 없다
+    expect(
+      talkVoiceStartOf(scopeInput({ lead: "other", flag: "name" })).path,
+    ).toBeNull();
+    // 범위 밖은 방식과 상관없이 지금 그대로
+    expect(
+      talkVoiceStartOf(scopeInput({ lead: "other", tts: ttsOf("non_ios") })),
+    ).toEqual({ scopeTalk: false, reload: false, path: null, ttsDoc: true });
+  });
+
+  it("AC-31g 같은 문서에서 범위 안 사슬을 지은 뒤(방식을 모르는 선생님 고르기 그림) 이야기 방식이 아닌 수업을 그리면 새로 불러오기로만 바꾸고(한 문서에서 섞지 않음), 새 문서에서는 되풀이하지 않는다", () => {
+    const made = { ...CLEAN, aiMade: true, firstFrame: false };
+    expect(
+      talkVoiceStartOf(scopeInput({ lead: "other", marks: made })),
+    ).toEqual({ scopeTalk: true, reload: true, path: null, ttsDoc: false });
+    // 새로 불러온 문서(모듈 표지가 비고 기기 음성도 부르지 않음)
+    expect(talkVoiceStartOf(scopeInput({ lead: "other" })).reload).toBe(false);
+  });
+
+  it("AC-31a 방식을 모르는 그림(선생님을 고르는 중 — 시작 스냅숏 전)은 고치기 전과 같다", () => {
+    for (const over of [
+      {},
+      { marks: { ...CLEAN, deviceVoiceCalled: true } },
+      { flag: "mic" as const },
+      { tts: ttsOf("all", { resting: true }) },
+    ])
+      expect(talkVoiceStartOf(scopeInput({ ...over, lead: null }))).toEqual(
+        talkVoiceStartOf(scopeInput({ ...over, lead: "chat" })),
+      );
+  });
+
+  it("AC-31g 이야기 방식이 아닌 수업을 그릴 때도 범위 설정이면 markScopeTalk 를 세우고, 기기 음성을 부른 문서여도 새로 불러오지 않는다(beginTalkVoice)", () => {
+    const calls: string[] = ["device-voice"];
+    const doc: TalkFrameDoc = { framed: new Set(), ai: false };
+    const out = beginTalkVoice(
+      {
+        sessionId: "s-1",
+        tts: ttsOf("all"),
+        verdict: IPAD_VERDICT,
+        discardMode: "ios",
+        layerPlaced: true,
+        lead: "other",
+      },
+      {
+        flagOf: () => ({ flag: null, sw: null }),
+        deviceVoiceCalled: () => calls.includes("device-voice"),
+        docLeaving: () => false,
+        markScopeTalk: () => calls.push("mark"),
+        reload: () => calls.push("reload"),
+        frameDoc: doc,
+      },
+    );
+    expect(out.start).toEqual({
+      scopeTalk: true,
+      reload: false,
+      path: null,
+      ttsDoc: true,
+    });
+    expect(calls).toEqual(["device-voice", "mark"]);
+    expect(doc.ai).toBe(false);
+  });
+});
+
+describe("이야기 방식 수업의 마무리 단계에는 진짜 듣기가 없다(13절 C258 FR-4 — C264 의 전제)", () => {
+  const card = {
+    todayWords: [{ word: "duck" }],
+    closingLines: [{ en: "Bye!", ko: "안녕!" }],
+    farewell: { en: "Bye, {name}! See you soon.", ko: "안녕!" },
+  };
+  const stateOf = (start: { leadMode?: "chat" } | null) =>
+    ({
+      rows: [],
+      card,
+      spec: { koMeaning: false },
+      lemmaOf: (w: string) => w.toLowerCase(),
+      level: 3,
+      start,
+    }) as unknown as Parameters<typeof lessonRestCloseLineOf>[0];
+
+  it("AC-31f 범위 안 길(ai)은 이야기 방식 수업에만 서고, 그 수업의 정리 줄(그만하기 · 마무리 자료 · 쉬는 중 닫기)은 되짚을 말이 없어 정리 따라 말하기(마무리 단계에서 진짜를 여는 자리)가 없다 — 끝인사부터다. 다른 방식(1 ~ 3단계)은 되짚을 말 따라 말하기가 있어 범위 밖이다", () => {
+    expect(talkVoiceStartOf(scopeInput({ lead: "chat" })).path).toBe("ai");
+    expect(talkVoiceStartOf(scopeInput({ lead: "other" })).path).toBeNull();
+    const chat = stateOf({ leadMode: "chat" });
+    // 마무리 자료 · 그만하기의 정리 줄
+    expect(lessonWrapLinesOf(chat)).toEqual([]);
+    expect(lessonWrapFollowOf(lessonWrapLinesOf(chat), true)).toBeNull();
+    // 쉬는 중 닫기 · 닫힌 채 열기: 표지 farewellOnly 로 끝인사부터(정리 줄 없음)
+    const rest = lessonRestCloseLineOf(chat);
+    expect(rest.lines).toEqual([]);
+    expect(rest.farewellOnly).toBe(true);
+    expect(lessonCloseActionOf(rest)).toBe("wrap");
+    expect(closedWrapStageOf({ farewellOnly: true } as never)).toBe("wrap");
+    // 다른 방식은 되짚을 말을 따라 말한다(1 ~ 3단계 — 진짜를 연다)
+    const other = stateOf(null);
+    expect(lessonWrapLinesOf(other).length).toBeGreaterThan(0);
+    expect(lessonWrapFollowOf(lessonWrapLinesOf(other), true)).not.toBeNull();
+  });
+});
+
+describe("그만하기 응답을 기다리는 동안의 서버 기다림 끝(talkStopHoldOf — 검토 review-sa I-2 · 13절 C264 (3))", () => {
+  function target() {
+    const calls: string[] = [];
+    return {
+      calls,
+      of: () => ({
+        serverWait: (on: boolean) => {
+          calls.push(`serverWait:${on}`);
+        },
+      }),
+    };
+  }
+
+  it("AC-31h 그만하기를 기다리지 않으면 서버 기다림 끝을 곧바로 관리자에 넘긴다(관리자가 없으면 아무 일도 없다)", () => {
+    const t = target();
+    const hold = talkStopHoldOf(t.of);
+    hold.done();
+    expect(t.calls).toEqual(["serverWait:false"]);
+    expect(() => talkStopHoldOf(() => undefined).done()).not.toThrow();
+  });
+
+  it("AC-31h 그만하기를 기다리는 동안 온 턴의 끝(끝 줄 · submit 끝)은 넘기지 않고, 그만하기가 받아들여지면(떠남 — closing · dispose 차례) 끝내 넘기지 않는다", () => {
+    const t = target();
+    const hold = talkStopHoldOf(t.of);
+    hold.begin();
+    hold.done();
+    hold.done();
+    expect(t.calls).toEqual([]);
+    hold.settle({ accepted: true, turnInFlight: false });
+    expect(t.calls).toEqual([]);
+    // 떠난 뒤가 아닌 다음 턴부터는 다시 곧바로
+    hold.done();
+    expect(t.calls).toEqual(["serverWait:false"]);
+  });
+
+  it("AC-31h 확인 쪽지 · 실패로 돌아오면 진행 중 턴이 없을 때 관리자에 한 번 넘기고, 진행 중 턴이 있으면 넘기지 않아 그 턴의 끝이 넘긴다", () => {
+    const back = target();
+    const hold = talkStopHoldOf(back.of);
+    hold.begin();
+    hold.done();
+    hold.settle({ accepted: false, turnInFlight: false });
+    expect(back.calls).toEqual(["serverWait:false"]);
+
+    const busy = target();
+    const held = talkStopHoldOf(busy.of);
+    held.begin();
+    held.settle({ accepted: false, turnInFlight: true });
+    expect(busy.calls).toEqual([]);
+    held.done();
+    expect(busy.calls).toEqual(["serverWait:false"]);
+  });
+
+  it("AC-31h 관리자와 함께: 서버 턴 동안 걸린 바꿈은 그만하기를 기다리는 사이 끝 줄이 와도 새로 불러오지 않고, 받아들여지면 거두어 끝내 불러오지 않으며, 확인 쪽지로 돌아오면 그때 한 번 새로 불러온다", () => {
+    const run = (accepted: boolean) => {
+      const reloads: string[] = [];
+      const switcher = createIosSwitch({
+        sessionId: "s-1",
+        store: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+        reload: (search) => reloads.push(search),
+      });
+      const hold = talkStopHoldOf(() => switcher);
+      switcher.serverWait(true);
+      switcher.trigger("name");
+      hold.begin();
+      // 그만하기 응답 전에 진행 중 턴의 끝 줄(waitDone)과 submit 끝
+      hold.done();
+      hold.done();
+      expect(reloads).toEqual([]);
+      if (accepted) {
+        // 받아들여진 그만하기는 떠남: closing · dispose 뒤 진행 중 요청 거둠
+        switcher.closing();
+        switcher.dispose();
+      }
+      hold.settle({ accepted, turnInFlight: false });
+      return reloads;
+    };
+    expect(run(true)).toEqual([]);
+    expect(run(false)).toHaveLength(1);
+  });
+});
+
+describe("바꿈 뒤 남은 문장(talkSwitchHoldsOf · switchHeldSpeech — 검토 review-sa M-1)", () => {
+  it("AC-31f 바꿈이 걸렸고 마무리 단계가 아니면 참이고, 바꿈 없음 · 마무리 단계(7-7) · 관리자 없음은 거짓이다", () => {
+    expect(talkSwitchHoldsOf({ why: "name", closing: false })).toBe(true);
+    expect(talkSwitchHoldsOf({ why: null, closing: false })).toBe(false);
+    expect(talkSwitchHoldsOf({ why: "name", closing: true })).toBe(false);
+    expect(talkSwitchHoldsOf(undefined)).toBe(false);
+  });
+
+  it("AC-31f 바꿈이 걸린 뒤의 읽기는 감싸개에 닿지 않아(합성 요청 0) 곧바로 끊김으로 끝나고, 바꿈 전 · 마무리 단계 · 관리자 없는 길은 그대로 넘긴다", async () => {
+    const spoken: string[] = [];
+    const done: SpeakOutcome = {
+      kind: "error",
+      code: "inner",
+      started: false,
+    };
+    const inner = {
+      speak: async (text: string) => {
+        spoken.push(text);
+        return done;
+      },
+      cancelSpeaking: () => {},
+    } as unknown as SpeechPort;
+    let state = { why: null as "name" | null, closing: false };
+    const held = switchHeldSpeech(inner, { state: () => state as never });
+    expect(await held.speak("Hello!")).toBe(done);
+    state = { why: "name", closing: false };
+    expect(await held.speak("Who do you like?")).toEqual({
+      kind: "cancelled",
+    });
+    state = { why: "name", closing: true };
+    expect(await held.speak("Bye!")).toBe(done);
+    expect(spoken).toEqual(["Hello!", "Bye!"]);
+    expect(switchHeldSpeech(inner, undefined)).toBe(inner);
   });
 });

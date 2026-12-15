@@ -264,7 +264,12 @@ function createDiscardLayer(
     discardTimesOf(options.discard, options.speech),
   );
   let state: DiscardFlowState = first.state;
-  let view: DiscardView = state.view;
+  /** 기계가 낸 마지막 view. */
+  let machineView: DiscardView = state.view;
+  /** 화면에 내는 view(startedOnAudio 로 started 를 미루는 동안만 waiting 을 참으로 덧씌운다 — 그 밖에는 machineView 그대로). */
+  let view: DiscardView = machineView;
+  /** startedOnAudio: 연 진짜의 started 가 아직이다(그동안 view.waiting 참 — '준비 중이에요', CI 49221312800 의 AC-31d). */
+  let awaitingStart = false;
   let wakeAt = first.wakeAt;
   let timer: unknown;
   /** 마지막으로 기계에 보낸 speechSynthesis.speaking. */
@@ -377,13 +382,29 @@ function createDiscardLayer(
         dropPress(effect.reason === "hidden" ? "hidden" : "leave");
         return;
       case "view":
-        view = effect.view;
-        for (const fn of listeners) fn(view);
+        machineView = effect.view;
+        publish();
         return;
       case "note":
         trace({ at: now(), kind: "discard-note", dc: effect.dc });
         return;
     }
+  }
+
+  /** 화면에 낼 view 를 정해 알린다(옵션이 없으면 awaitingStart 가 늘 거짓이라 기계 view 그대로 · 같은 차례). */
+  function publish() {
+    view =
+      awaitingStart && !machineView.waiting
+        ? { ...machineView, waiting: true }
+        : machineView;
+    for (const fn of listeners) fn(view);
+  }
+
+  /** started 를 미루는 동안의 표지를 바꾸고, 바뀌었으면 알린다(층을 닫은 뒤에는 알리지 않는다). */
+  function setAwaitingStart(on: boolean) {
+    if (awaitingStart === on) return;
+    awaitingStart = on;
+    if (!disposed) publish();
   }
 
   // ── 버림 ──
@@ -739,6 +760,7 @@ function createDiscardLayer(
       if (told) return;
       told = true;
       stopWait();
+      setAwaitingStart(false);
       if (!disposed) started?.();
     };
     const screenAudio = passOn.audio;
@@ -752,6 +774,8 @@ function createDiscardLayer(
     listening.inner = handle;
     active = listening;
     if (!told) {
+      // started 를 내보내기 전까지 '준비 중이에요'(층을 쓰는 모든 화면이 view.waiting 으로 읽는다)
+      setAwaitingStart(true);
       openWaits.add(stopWait);
       capTimer = timers.set(() => {
         capTimer = undefined;

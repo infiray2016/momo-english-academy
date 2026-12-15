@@ -1782,6 +1782,11 @@ export type TalkLessonView = {
   teacher: TeacherView | null;
   teacherChoices: TeacherView[];
   teacherSettings: TalkTeacherSettings;
+  /**
+   * 이야기 방식 수업이다(isChatSession — 처음 스냅숏 chat · 이야기 방식 구간). 참일 때만 칸이 있다(다른 두 방식과 선생님을 고르기 전 — 처음
+   * 스냅숏이 없어 방식이 아직 정해지지 않음 — 은 칸 없음, 이 묶음 전 꼴과 같다). 회화 틀이 iPad Google 음성의 범위를 정할 때만 읽는다(13절 C264).
+   */
+  chat?: true;
 };
 
 export type LessonRetryTurn = {
@@ -1929,6 +1934,7 @@ export async function loadTalkLessonView(
     teacher: state.teacher ? teacherViewOf(state.teacher) : null,
     teacherChoices: state.teacher ? [] : teacherChoicesOf(rosterOf(), profile),
     teacherSettings: settings.teacherSettings,
+    ...(core.chat ? { chat: true as const } : {}),
   };
 }
 
