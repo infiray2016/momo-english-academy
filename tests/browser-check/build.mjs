@@ -57,6 +57,11 @@ export const PAGES = {
       "@/server/actions/teacher": "chat-actions.ts",
     },
   },
+  // iPad 범위 안 음성 사슬(iPad Google 음성 묶음 아, 장면 ios-voice-wake): 실제 음성 접점 · 감싸개 · 층 · 문서 단위 객체와 진짜 Web Audio — 회화 틀은 없다
+  "ios-voice": {
+    dir: join(HERE, "pages", "ios-voice"),
+    stubs: { "client-only": "empty.ts" },
+  },
 };
 // 자리 재현 화면(회화 대화 구조 R G (나), 장면 chat-spots): talk-chat 쪽과 같은 대역 표를 함께 가리킨다(둘이 갈라지지 않게)
 PAGES["talk-chat-spots"] = {
