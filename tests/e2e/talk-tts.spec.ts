@@ -215,6 +215,7 @@ test.describe("회화 AI 음성 — 켬(iOS 밖 기기, 이야기 방식)", () =
 
       // 아이가 'I play with jimin' → 선생님 'You play with Jimin! That is fun.': 친구 이름이 든 문장도 다른 문장과 같이 요청이 나가고
       // 기기 음성은 두 문장 모두 읽지 않는다(13절 C265)
+      const soundedBefore = (await fakeAudioRecord(page)).sounded;
       await page.locator("[data-child-turn] [data-speak]").click();
       await expectLines(page, SHOWN.friend);
       await untilChildTurn(page);
@@ -223,6 +224,11 @@ test.describe("회화 AI 음성 — 켬(iOS 밖 기기, 이야기 방식)", () =
         expect(requestTexts(seen)).toContain(line);
         expect(spokenAfter).not.toContain(line);
       }
+      // 요청만 나가고 소리 없이 끝난 줄이 없다: 두 문장 몫의 소리가 소리 출력으로 났다(검토 M-1)
+      expect(
+        (await fakeAudioRecord(page)).sounded,
+        "친구 문장과 다음 문장의 AI 음성 재생",
+      ).toBeGreaterThanOrEqual(soundedBefore + SHOWN.friend.length);
 
       // 받은 소리를 기기 저장소에 두지 않는다
       expect(await cacheStorageNames(page)).toEqual([]);

@@ -517,37 +517,40 @@ test.describe("iPad 범위 안 수업 — 소리 요청 · 소리 출력 · 섞�
     context,
   }) => {
     test.setTimeout(LONG);
-    await withScope(async () => {
-      const s = discardScript(
-        realsThenDead([saidRun("I'm good."), saidRun("I like jimin")]),
-      );
-      const o = await openTalk(context, s.script);
-      await throughGreeting(o);
-      await pushFakeAi([chatSayReply(FRIEND_REPLY)]);
-      const sounded = (await fakeAudioRecord(o.page)).sounded;
-      await sayTurn(o);
-      await expect(bubble(o.page)).toContainText(FRIEND_AFTER, {
-        timeout: STREAM_END_MS,
-      });
-      await untilChildTurn(o.page);
-      await expectLoads(o, 1);
-      expect(voiceParamOf(o.page)).toBeNull();
-      expect(await iosVoiceMarkOf(o.page)).toBeNull();
-      for (const line of [FRIEND_LINE, FRIEND_AFTER])
+    await withScope(() =>
+      // 맞장구가 친구 문장 몫의 소리를 대신 채우지 않게(검토 M-2 — 아래 섞지 않기 시험과 같은 길)
+      withHouseholdSetting(WAIT_LINE_KEY, SLOW_WAIT_LINE_SECONDS, async () => {
+        const s = discardScript(
+          realsThenDead([saidRun("I'm good."), saidRun("I like jimin")]),
+        );
+        const o = await openTalk(context, s.script);
+        await throughGreeting(o);
+        await pushFakeAi([chatSayReply(FRIEND_REPLY)]);
+        const sounded = (await fakeAudioRecord(o.page)).sounded;
+        await sayTurn(o);
+        await expect(bubble(o.page)).toContainText(FRIEND_AFTER, {
+          timeout: STREAM_END_MS,
+        });
+        await untilChildTurn(o.page);
+        await expectLoads(o, 1);
+        expect(voiceParamOf(o.page)).toBeNull();
+        expect(await iosVoiceMarkOf(o.page)).toBeNull();
+        for (const line of [FRIEND_LINE, FRIEND_AFTER])
+          expect(
+            o.byDoc.tts.filter((r) => r.doc === 1 && r.text === line).length,
+            `'${line}' 의 합성 요청`,
+          ).toBeGreaterThanOrEqual(1);
         expect(
-          o.byDoc.tts.filter((r) => r.doc === 1 && r.text === line).length,
-          `'${line}' 의 합성 요청`,
-        ).toBeGreaterThanOrEqual(1);
-      expect(
-        (await fakeAudioRecord(o.page)).sounded,
-        "친구 문장과 남은 문장의 Web Audio 재생",
-      ).toBeGreaterThanOrEqual(sounded + 2);
-      expect(
-        (await speechRecord(o.page)).spoken,
-        "범위 안 문서의 기기 음성",
-      ).toEqual([]);
-      expect(await synthCancels(o.page)).toBe(0);
-    });
+          (await fakeAudioRecord(o.page)).sounded,
+          "친구 문장과 남은 문장의 Web Audio 재생",
+        ).toBeGreaterThanOrEqual(sounded + 2);
+        expect(
+          (await speechRecord(o.page)).spoken,
+          "범위 안 문서의 기기 음성",
+        ).toEqual([]);
+        expect(await synthCancels(o.page)).toBe(0);
+      }),
+    );
   });
 
   test("AC-31f · AC-31h 섞지 않기: 한 턴의 첫 문장 소리가 오류면 그 문서에서 기기 음성으로 읽지 않고 바꿈(error)으로 가서, 끝 줄 뒤 쪽을 한 번 새로 불러온다. 계기 뒤 그 문서의 Web Audio 재생 · 기기 음성 호출 · 합성 요청(그 턴의 남은 문장 포함)은 0 이고, 새 쪽은 '시작!' 뒤 그 차례를 기기 음성으로 다시 읽는다", async ({
