@@ -962,11 +962,18 @@ test.describe("iPad 범위 안 수업 — 마무리 카드 · 문서 경계", ()
           "누름 전 기기 음성",
         ).toEqual([]);
         await bubble(o.page).click();
+        // 빈 글(마무리 단계 누름의 소리 없는 풀기 발화)은 세지 않는다: 닫는 줄의 글(전체 또는 그 문장 하나)이 기기 음성으로 읽혀야 한다
+        // (재검토 review-sa-2 N-1 — 읽기 수만 세면 풀기 발화만으로도 통과한다)
         await expect
-          .poll(async () => (await speechRecord(o.page)).spoken.length, {
-            timeout: STREAM_END_MS,
-          })
-          .toBeGreaterThan(0);
+          .poll(
+            async () =>
+              (await speechRecord(o.page)).spoken
+                .map((text) => text.trim())
+                .filter((text) => text !== "")
+                .some((text) => SAY.talk.includes(text)),
+            { timeout: STREAM_END_MS },
+          )
+          .toBe(true);
         expect(o.loads.count()).toBe(1);
       }),
     );
