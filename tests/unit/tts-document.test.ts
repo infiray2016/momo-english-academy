@@ -165,7 +165,7 @@ describe("미리 받기(AC-28f)", () => {
     expect(endpoint.bodies.length).toBe(sent + 1);
   });
 
-  it("AC-28i 이름 확인에 걸린 그때 만든 글과 글 길이 상한을 넘는 글은 미리 받기 요청이 없다(고정 글 · 호칭은 나간다)", async () => {
+  it("AC-28i 아이가 말한 이름이 든 그때 만든 글도 다른 글과 같이 미리 받기 요청이 나가고(13절 C265), 글 길이 상한을 넘는 글은 요청이 없다", async () => {
     const { doc, endpoint } = openDocument();
     doc.noteChild("my friend is jimin");
     doc.prefetch(line("Do you like to play with Jimin?", { kind: "made" }));
@@ -173,9 +173,9 @@ describe("미리 받기(AC-28f)", () => {
     doc.prefetch(line("Nice to meet you, Sky!", { kind: "made" }));
     await vi.advanceTimersByTimeAsync(200);
     expect(endpoint.bodies.map((b) => b.text)).toEqual([
+      "Do you like to play with Jimin?",
       "Nice to meet you, Sky!",
     ]);
-    expect(JSON.stringify(endpoint.bodies)).not.toContain("Jimin");
   });
 
   it("AC-28g 기다림을 끊으면 가져오는 중인 요청도 끊고 늦게 온 소리를 쓰지 않으며, 다음 차례에는 그 줄을 새로 받는다", async () => {
@@ -378,15 +378,17 @@ describe("기기 저장소 · 소리 통로(AC-28m · AC-28g)", () => {
 });
 
 describe("고침 1: 보내는 길 한 곳 · 미리 받기 차례열(검토 rev-ra M-3 · M-5)", () => {
-  it("AC-28i whenReady 를 직접 불러도 이름 확인에 걸린 그때 만든 글 · 글 길이 상한을 넘는 글 · 멈춘 수업의 줄은 소리 요청 없이 그 까닭으로 끝난다", async () => {
+  it("AC-28i whenReady 를 직접 불러도 글 길이 상한을 넘는 글 · 멈춘 수업의 줄은 소리 요청 없이 그 까닭으로 끝나고, 아이가 말한 이름이 든 그때 만든 글은 다른 글과 같이 요청이 나간다(13절 C265)", async () => {
     const { doc, endpoint } = openDocument();
     doc.noteChild("my friend is jimin");
     const deadline = () => performance.now() + ttsClient.fetchTimeoutMs;
-    expect(
-      await doc.whenReady(line("Do you like Jimin?", { kind: "made" }), {
-        deadline: deadline(),
-      }),
-    ).toEqual({ ok: false, why: "name" });
+    const named = doc.whenReady(line("Do you like Jimin?", { kind: "made" }), {
+      deadline: deadline(),
+    });
+    await vi.advanceTimersByTimeAsync(500);
+    expect(await named).toEqual({ ok: true });
+    const sent = ["Do you like Jimin?"];
+    expect(endpoint.bodies.map((b) => b.text)).toEqual(sent);
     expect(
       await doc.whenReady(line("x".repeat(TTS_TEXT_MAX_CHARS + 1)), {
         deadline: deadline(),
@@ -401,7 +403,7 @@ describe("고침 1: 보내는 길 한 곳 · 미리 받기 차례열(검토 rev-
       why: "streak",
     });
     await vi.advanceTimersByTimeAsync(500);
-    expect(endpoint.bodies).toEqual([]);
+    expect(endpoint.bodies.map((b) => b.text)).toEqual(sent);
   });
 
   it("AC-28f 미리 받기 중인 줄 하나를 끊어도 차례열이 멈추지 않고 남은 줄이 곧바로 이어 나간다", async () => {

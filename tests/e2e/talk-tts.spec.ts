@@ -175,7 +175,7 @@ function comparableBody(value: unknown, key = ""): unknown {
 test.describe("회화 AI 음성 — 켬(iOS 밖 기기, 이야기 방식)", () => {
   test.use({ userAgent: DESKTOP_USER_AGENT });
 
-  test("AC-28a · AC-28e · AC-28k · AC-28m · AC-28s 선생님 문장마다 선생님 영어 소리 요청(고른 선생님 키 · 화면 글과 같은 글)이 나가 AI 음성으로 읽히고, 아이가 말한 친구 이름이 든 문장은 요청 없이 기기 음성 · 다음 문장은 다시 AI 음성", async ({
+  test("AC-28a · AC-28e · AC-28k · AC-28m · AC-28s 선생님 문장마다 선생님 영어 소리 요청(고른 선생님 키 · 화면 글과 같은 글)이 나가 AI 음성으로 읽히고, 아이가 말한 친구 이름이 든 문장도 다른 문장과 같이 요청이 나가 AI 음성으로 읽힌다(13절 C265)", async ({
     context,
   }) => {
     test.setTimeout(LONG);
@@ -213,13 +213,16 @@ test.describe("회화 AI 음성 — 켬(iOS 밖 기기, 이야기 방식)", () =
       for (const line of SHOWN.opening)
         expect(spokenBefore).not.toContain(line);
 
-      // 아이가 'I play with jimin' → 선생님 'You play with Jimin! That is fun.': 친구 이름 문장은 요청 0 · 기기 음성, 다음 문장은 요청이 나간다
+      // 아이가 'I play with jimin' → 선생님 'You play with Jimin! That is fun.': 친구 이름이 든 문장도 다른 문장과 같이 요청이 나가고
+      // 기기 음성은 두 문장 모두 읽지 않는다(13절 C265)
       await page.locator("[data-child-turn] [data-speak]").click();
       await expectLines(page, SHOWN.friend);
       await untilChildTurn(page);
-      expect(requestTexts(seen).some((t) => /jimin/i.test(t))).toBe(false);
-      expect((await speechRecord(page)).spoken).toContain(SHOWN.friend[0]);
-      expect(requestTexts(seen)).toContain(SHOWN.friend[1]);
+      const spokenAfter = (await speechRecord(page)).spoken;
+      for (const line of SHOWN.friend) {
+        expect(requestTexts(seen)).toContain(line);
+        expect(spokenAfter).not.toContain(line);
+      }
 
       // 받은 소리를 기기 저장소에 두지 않는다
       expect(await cacheStorageNames(page)).toEqual([]);

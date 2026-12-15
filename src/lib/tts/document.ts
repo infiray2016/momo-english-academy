@@ -14,7 +14,6 @@ import {
   type NameGuardLexicon,
   type NameGuardMemo,
   type NameGuardPeople,
-  nameGuardHit,
   nameGuardLexiconOf,
   noteChildText,
   noteTeacherText,
@@ -333,14 +332,13 @@ export function createTtsDocument(
     }
   }
 
-  function nameHit(text: string, koHelp = false): boolean {
-    if (ctx === undefined || lexicon === undefined) return true;
-    return nameGuardHit(text, {
-      memo,
-      lexicon: lexicon.lexicon,
-      people: ctx.people,
-      koHelp,
-    });
+  /**
+   * 13절 C265(요청자 결정 2026-12-15): 보내기 전 이름 확인을 하지 않는다. 아이가 말한 사람 · 학교 · 사는 곳의 이름이 든 글도 다른 글과 같이
+   * Google 음성으로 읽는다. 수업을 열지 않은 동안에는 지금처럼 보내지 않는다(이름과 상관없는 지킴 — 수업 밖 요청을 막는다).
+   * 이름 확인 모듈과 재료(아는 낱말 · 면제 이름 · 아이 말 메모)는 이어지는 커밋에서 걷는다.
+   */
+  function nameHit(_text: string, _koHelp = false): boolean {
+    return ctx === undefined || lexicon === undefined;
   }
 
   function beginLesson(next: TtsLessonContext) {

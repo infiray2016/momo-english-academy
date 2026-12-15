@@ -222,16 +222,19 @@ describe("준비 기다림과 대신 음성(AC-28g · AC-28i)", () => {
     expect(paths()[0]?.slice(1)).toEqual(["device", "length"]);
   });
 
-  it("AC-28i 이름 확인에 걸린 그때 만든 글은 소리 요청 없이 기기 음성이고 셈에 들지 않으며, 다음 문장 · 호칭 든 글은 AI 음성이다", async () => {
+  it("AC-28i 아이가 말한 이름이 든 그때 만든 글도 다른 글과 같이 소리 요청이 나가고 AI 음성으로 읽힌다(13절 C265)", async () => {
     const { read, endpoint, paths, doc } = chain();
     doc.noteChild("I play with jimin");
     expect(await read("Do you play with Jimin every day?")).toEqual(PLAYED);
     expect(await read("That sounds fun, Sky!")).toEqual(PLAYED);
     expect(paths().map(([, p, w]) => [p, w])).toEqual([
-      ["device", "name"],
+      ["ai", undefined],
       ["ai", undefined],
     ]);
-    expect(JSON.stringify(endpoint.bodies)).not.toContain("Jimin");
+    expect(endpoint.bodies.map((b) => b.text)).toEqual([
+      "Do you play with Jimin every day?",
+      "That sounds fun, Sky!",
+    ]);
     expect(doc.lesson()).toEqual({ streak: 0, stopped: null });
   });
 
@@ -462,18 +465,38 @@ describe("누름이 소리 출력을 깨우는 중(C255 보완 4)", () => {
     }
   });
 
-  it("AC-28g 깨우는 중에도 이름 확인에 걸린 글은 기다리지 않고 곧바로 기기 음성(이름)이고 요청이 없다", async () => {
+  it("AC-28g 깨우는 중에 온 아이가 말한 이름이 든 글도 다른 글처럼 깨어나기를 기다린 뒤 AI 음성으로 읽히고 기기 음성은 없다(13절 C265)", async () => {
+    const c = chain({
+      audio: { initial: "suspended" },
+      wake: { afterMs: WAKE_MS },
+    });
+    c.doc.noteChild("jimin is my friend");
+    c.gate.unlockFromGesture();
+    const p = c.gate.speak("Is Jimin your friend?", MADE);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(deviceSpoken()).toEqual([]);
+    await vi.advanceTimersByTimeAsync(ttsClient.fetchTimeoutMs + 6000);
+    expect(await p).toEqual(PLAYED);
+    expect(c.paths()).toEqual([["Is Jimin your friend?", "ai", undefined]]);
+    expect(c.endpoint.bodies.map((b) => b.text)).toEqual([
+      "Is Jimin your friend?",
+    ]);
+    expect(deviceSpoken()).toEqual([]);
+  });
+
+  it("AC-28g 깨우는 중에도 글 길이 상한을 넘는 글은 기다리지 않고 곧바로 기기 음성(length)이고 요청이 없다", async () => {
     const c = chain({
       audio: { initial: "suspended" },
       wake: { afterMs: WAKE_MS },
     });
     c.gate.unlockFromGesture();
-    const p = c.gate.speak("Is Jimin your friend?", MADE);
+    const long = `${"word ".repeat(TTS_TEXT_MAX_CHARS / 5)}end.`;
+    const p = c.gate.speak(long, MADE);
     await vi.advanceTimersByTimeAsync(0);
-    expect(deviceSpoken()).toEqual(["Is Jimin your friend?"]);
+    expect(deviceSpoken()).toEqual([long]);
     await vi.advanceTimersByTimeAsync(5000);
     expect(await p).toEqual(PLAYED);
-    expect(c.paths()).toEqual([["Is Jimin your friend?", "device", "name"]]);
+    expect(c.paths()).toEqual([[long, "device", "length"]]);
     expect(c.endpoint.bodies).toEqual([]);
   });
 });

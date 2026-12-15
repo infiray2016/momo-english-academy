@@ -115,16 +115,22 @@ const SAY = {
   question: "What do you see?",
   talk: "Nice! Do you like it?",
 } as const;
-/** 아이가 말한 친구 이름이 첫머리가 아닌 자리에 대문자로 온 선생님 문장(이름 확인 계기 — talk-discard REPLIES 꼴). */
-const NAME_LINE = "Wow, Jimin!";
-/** 이름 문장 뒤의 남은 문장(바꿈 뒤 읽기 줄에 넣지 않음 — 검토 review-sa M-1). */
-const NAME_AFTER = "Who do you like?";
-const NAME_REPLY = `${NAME_LINE} ${NAME_AFTER}`;
 /**
- * 이름 문장과 남은 문장 사이를 벌리는 흘려 받기(조각 수 · 조각 사이 늦춤 ms, 시험 값 — 응답 글 약 90자를 조각 서른으로 나눠 남은 문장이 이름
+ * 아이가 말한 친구 이름이 든 선생님 문장(talk-discard REPLIES 꼴). 13절 C265 뒤에는 이름이 들어 있어도 다른 문장과 같이 합성을 요청한다.
+ * 섞지 않기 시험에서는 이 문장의 소리를 오류로 답해 한 턴의 첫 문장에서 바꿈 계기를 만든다.
+ */
+const FRIEND_LINE = "Wow, Jimin!";
+/** 친구 문장 뒤의 남은 문장(바꿈 뒤 읽기 줄에 넣지 않음 — 검토 review-sa M-1). */
+const FRIEND_AFTER = "Who do you like?";
+const FRIEND_REPLY = `${FRIEND_LINE} ${FRIEND_AFTER}`;
+/**
+ * 친구 문장과 남은 문장 사이를 벌리는 흘려 받기(조각 수 · 조각 사이 늦춤 ms, 시험 값 — 응답 글 약 90자를 조각 서른으로 나눠 남은 문장이 친구
  * 문장보다 1초 넘게 늦게 오고, 흘려 받기 전체는 ai.timeout_seconds.realtime 안이다).
  */
-const NAME_STREAM = { chunks: 30, delayMs: 200 } as const;
+const FRIEND_STREAM = { chunks: 30, delayMs: 200 } as const;
+/** 친구 문장의 소리만 오류로 답하는 가짜 합성 끝점(한 턴의 첫 문장에서 합성 오류 계기를 만든다). */
+const friendLineFails = (r: TtsRequestSeen): TtsAnswer =>
+  r.text === FRIEND_LINE ? { kind: "error" } : { kind: "audio" };
 /** 첫 듣기 기다림의 진짜 audiostart(ms — spec AC-4 의 표본 값 2,054ms). */
 const LATE_AUDIOSTART_MS = 2054;
 /** audiostart 전 '준비 중이에요'를 확인하는 때(ms, 진짜 start 뒤 — 시험 값). */
@@ -507,22 +513,61 @@ test.describe("iPad 범위 안 수업 — 소리 요청 · 소리 출력 · 섞�
     });
   });
 
-  test("AC-31f · AC-31h 섞지 않기: 아이가 말한 친구 이름이 든 선생님 문장은 그 문서에서 기기 음성으로 읽지 않고 바꿈(name)으로 가서, 끝 줄 뒤 쪽을 한 번 새로 불러온다. 계기 뒤 그 문서의 Web Audio 재생 · 기기 음성 호출 · 합성 요청(그 턴의 남은 문장 포함)은 0 이고, 새 쪽은 '시작!' 뒤 그 차례를 기기 음성으로 다시 읽는다", async ({
+  test("AC-31a · AC-28s 아이가 말한 친구 이름이 든 선생님 문장도 범위 안 문서에서 다른 문장과 같이 소리 요청이 나가 Web Audio 로 읽히고, 그 문서의 기기 음성 · 표지 · 쪽 새로 불러오기가 없다(13절 C265)", async ({
+    context,
+  }) => {
+    test.setTimeout(LONG);
+    await withScope(async () => {
+      const s = discardScript(
+        realsThenDead([saidRun("I'm good."), saidRun("I like jimin")]),
+      );
+      const o = await openTalk(context, s.script);
+      await throughGreeting(o);
+      await pushFakeAi([chatSayReply(FRIEND_REPLY)]);
+      const sounded = (await fakeAudioRecord(o.page)).sounded;
+      await sayTurn(o);
+      await expect(bubble(o.page)).toContainText(FRIEND_AFTER, {
+        timeout: STREAM_END_MS,
+      });
+      await untilChildTurn(o.page);
+      await expectLoads(o, 1);
+      expect(voiceParamOf(o.page)).toBeNull();
+      expect(await iosVoiceMarkOf(o.page)).toBeNull();
+      for (const line of [FRIEND_LINE, FRIEND_AFTER])
+        expect(
+          o.byDoc.tts.filter((r) => r.doc === 1 && r.text === line).length,
+          `'${line}' 의 합성 요청`,
+        ).toBeGreaterThanOrEqual(1);
+      expect(
+        (await fakeAudioRecord(o.page)).sounded,
+        "친구 문장과 남은 문장의 Web Audio 재생",
+      ).toBeGreaterThanOrEqual(sounded + 2);
+      expect(
+        (await speechRecord(o.page)).spoken,
+        "범위 안 문서의 기기 음성",
+      ).toEqual([]);
+      expect(await synthCancels(o.page)).toBe(0);
+    });
+  });
+
+  test("AC-31f · AC-31h 섞지 않기: 한 턴의 첫 문장 소리가 오류면 그 문서에서 기기 음성으로 읽지 않고 바꿈(error)으로 가서, 끝 줄 뒤 쪽을 한 번 새로 불러온다. 계기 뒤 그 문서의 Web Audio 재생 · 기기 음성 호출 · 합성 요청(그 턴의 남은 문장 포함)은 0 이고, 새 쪽은 '시작!' 뒤 그 차례를 기기 음성으로 다시 읽는다", async ({
     context,
   }) => {
     test.setTimeout(LONG);
     await withScope(() =>
-      // 이름 문장이 늦게 흘러와도 맞장구가 앞에 끼지 않게(검토 review-sa M-2 와 같은 길)
+      // 첫 문장이 늦게 흘러와도 맞장구가 앞에 끼지 않게(검토 review-sa M-2 와 같은 길)
       withHouseholdSetting(WAIT_LINE_KEY, SLOW_WAIT_LINE_SECONDS, async () => {
         const s = discardScript(
           realsThenDead([saidRun("I'm good."), saidRun("I like jimin")]),
         );
-        const o = await openTalk(context, s.script);
+        const o = await openTalk(context, s.script, {
+          answer: friendLineFails,
+        });
         await throughGreeting(o);
-        // 이름 문장 뒤 남은 문장을 계기보다 넉넉히 늦게 흘린다(그 턴의 남은 문장이 바꿈 뒤에 온다 — 검토 review-sa M-1)
-        await pushFakeAi([chatSayReply(NAME_REPLY, NAME_STREAM)]);
+        // 첫 문장 뒤 남은 문장을 계기보다 넉넉히 늦게 흘린다(그 턴의 남은 문장이 바꿈 뒤에 온다 — 검토 review-sa M-1)
+        await pushFakeAi([chatSayReply(FRIEND_REPLY, FRIEND_STREAM)]);
         await sayTurn(o);
-        await expectSwitchedReopen(o, { why: "name", lastLine: NAME_LINE });
+        await expectSwitchedReopen(o, { why: "error", lastLine: FRIEND_LINE });
         const [old] = await docRecords(o.page);
         if (!old) throw new Error("떠난 문서의 기록이 없다");
         expect(old.spoken, "범위 안 문서의 기기 음성").toEqual([]);
@@ -532,10 +577,6 @@ test.describe("iPad 범위 안 수업 — 소리 요청 · 소리 출력 · 섞�
         expect(
           (old.audio?.starts ?? []).filter((t) => old.origin + t > markAt),
           "계기 뒤 Web Audio 재생",
-        ).toEqual([]);
-        expect(
-          o.byDoc.tts.filter((r) => /jimin/i.test(r.text ?? "")),
-          "이름이 든 합성 요청",
         ).toEqual([]);
         expect(
           o.byDoc.tts.filter((r) => r.doc === 1 && r.at > markAt),
@@ -788,7 +829,7 @@ test.describe("iPad 범위 안 수업 — 듣기 · 첫 듣기 기다림", () =>
   });
 });
 
-test.describe("iPad 범위 안 수업 — 계기 다섯의 새로 불러오기", () => {
+test.describe("iPad 범위 안 수업 — 계기 넷의 새로 불러오기", () => {
   test("AC-31h 합성 오류 계기: 대화 첫 물음의 소리가 오류면 그 문서는 기기 음성을 부르지 않고 바꿈(error)으로 끝 줄 뒤 한 번 새로 불러오며, 새 쪽은 기기 음성으로 다시 연다", async ({
     context,
   }) => {
@@ -897,9 +938,13 @@ test.describe("iPad 범위 안 수업 — 계기 다섯의 새로 불러오기",
       const s = discardScript(
         realsThenDead([saidRun("I'm good."), saidRun("I like jimin")]),
       );
-      const o = await openTalk(context, s.script, { nextLesson: true });
+      // 바꿈을 만드는 계기: 대화 한 차례의 첫 문장 소리가 오류(13절 C265 뒤에는 이름이 계기가 아니다)
+      const o = await openTalk(context, s.script, {
+        nextLesson: true,
+        answer: friendLineFails,
+      });
       await throughGreeting(o);
-      await pushFakeAi([chatSayReply(NAME_REPLY)]);
+      await pushFakeAi([chatSayReply(FRIEND_REPLY)]);
       await sayTurn(o);
       await expectLoads(o, 2);
       // 주소 표지 없이 같은 세션을 다시 연다: 기기 저장소 표지로 바뀐 수업(소리 요청 0)

@@ -9,6 +9,7 @@ vi.mock("client-only", () => ({}));
 
 import type { RecognitionRun } from "@/core/speech/script";
 import { IOS_VOICE_STORE_KEY } from "@/core/tts/ios-voice";
+import { TTS_TEXT_MAX_CHARS } from "@/core/tts/path";
 import { createBrowserSpeech } from "@/lib/speech/browser";
 import type {
   SpeakOptions,
@@ -304,18 +305,21 @@ describe("iPad 범위 안 사슬과 버리는 듣기 기계(AC-31e · AC-31d · 
     expect(plainStarted[0]).toBeLessThan(2054);
   });
 
-  it("AC-31f 범위 안 사슬에서 첫 누름 · 이름 확인 계기 줄 · 그 뒤 줄 모두 기기 음성 0 이고, 첫 까닭이 name 으로 남는다(streak · ios_lesson 이 첫 까닭으로 오지 않음)", async () => {
+  it("AC-31f 범위 안 사슬에서 첫 누름 · 글 길이 계기 줄 · 그 뒤 줄 모두 기기 음성 0 이고, 첫 까닭이 length 로 남는다(streak · ios_lesson 이 첫 까닭으로 오지 않음)", async () => {
     const scope = scopeChain();
     scope.gate.unlockFromGesture();
     const made: SpeakOptions = { rate: 1, tts: { kind: "made", named: false } };
-    const hit = scope.gate.speak("I like your friend Bobo a lot.", made);
+    const hit = scope.gate.speak(
+      `${"word ".repeat(TTS_TEXT_MAX_CHARS / 5)}end.`,
+      made,
+    );
     await vi.advanceTimersByTimeAsync(100);
     expect(await hit).toEqual({ kind: "ended", heard: "not_played" });
     const next = scope.gate.speak("Here we go.", OPTIONS);
     await vi.advanceTimersByTimeAsync(3000);
     expect(await next).toEqual({ kind: "cancelled" });
-    expect(scope.switcher.state().why).toBe("name");
-    expect(scope.reloads).toEqual(["?voice=name"]);
+    expect(scope.switcher.state().why).toBe("length");
+    expect(scope.reloads).toEqual(["?voice=length"]);
     expect(scope.stored.map(([key]) => key)).toEqual([IOS_VOICE_STORE_KEY]);
     expect(fakeSpeech().spoken).toEqual([]);
     expect(scope.synth.speak).not.toHaveBeenCalled();
