@@ -3,8 +3,8 @@
 // 오늘 단원 · 이름 자리 문단 · 마지막 문단)과 13절 C243 보완 8 의 세 문장(About you 의 몸 문장 · 차례 문단의 마이크 문장 · Safety 의 이름 문장)만
 // 바꾼 글이며, 13절 C258 이 그 위에 세 문장(차례 문단의 조용함 뒤 문장 · 맺음 문장 · 마지막 문단 끝 절 — 수를 두지 않고 짧은 정리를 뺌)을
 // 고쳤다. 13절 C261(회화 선생님 말 spec 판 1 설계 '바꾸는 글')이 잘못 들린 말 문단의 두 문장(셋째 · 끝)과 말하는 범위 문단의 두 문장을 더하는 문장 없이
-// 바꿨다. 자리 값은 여섯이다({TEACHER} · {PERSONA} · {FAVORITES} · {TOPIC} · {UNIT_WORDS} ·
-// {LANGUAGE}). 응답은 네 칸(listen_sentence → say → say_ko → wrap_up, 칸 차례가 곧 생성 차례)이고 앱은 안전 검사 밖에서 고쳐 쓰지 않는다.
+// 바꿨다. 13절 C265 (2)가 Safety 의 이름 문장(아이가 말한 사람 · 학교 · 사는 곳의 이름을 되풀이하지 않음)을 뺐다. 자리 값은 여섯이다
+// ({TEACHER} · {PERSONA} · {FAVORITES} · {TOPIC} · {UNIT_WORDS} · {LANGUAGE}). 응답은 네 칸(listen_sentence → say → say_ko → wrap_up, 칸 차례가 곧 생성 차례)이고 앱은 안전 검사 밖에서 고쳐 쓰지 않는다.
 // 사용자 메시지 꼴은 chat-message.ts 다. 호출 값은 지금 회화 턴과 같은 키(ai.* 의 talk_turn.<구간> · ai.max_tokens.talk_turn)를 쓰고(목적 talk_turn),
 // ai_calls 기록 표지는 chat 이다. 기존 방식 · 지금 새 방식의 규격(talk-lesson.ts · talk-lead.ts)은 가져다 쓰기만 한다. 순수 모듈이다(시각 · DB · SDK 없음).
 import { z } from "zod";
@@ -41,7 +41,8 @@ export { TALK_CHAT_RECORD_TAG } from "@/core/conversation/lead-call-tags";
  * 눌렀으나 듣지 못함의 두 갈래 · 잇달아 말하기 상한 · 한국어 도움 줄의 뜻. R3 의 '조용한 차례' 두 문장은 글자 그대로 '누르지 않음' 문장 뒤로 옮김)
  * (3) 오늘 단원의 주제를 자리로 (4) 이름 자리 문단을 Safety 바로 뒤에 더함 (5) 마지막 문단에 칸 차례와 wrap_up 뒤 앱이 하는 일. 13절 C243 보완 8 이
  * 그 위에 문장 셋을 바꿨다: About you 의 몸 문장(꿈 · 이 대화 밖의 세상을 더하고, 못 하는 일을 설명하지 않아도 된다는 한 문장) · 차례 문단의 마이크
- * 문장(앱이 한 일의 사실, 지시가 아님) · Safety 의 이름 문장('then or later'). 그래서 Safety 문단도 R3 와 다르다. {NAME} 은 자리 값이 아니라
+ * 문장(앱이 한 일의 사실, 지시가 아님) · Safety 의 이름 문장('then or later' — 13절 C265 (2)가 그 문장을 통째로 뺐다). 그래서 Safety 문단도 R3 와
+ * 다르다. {NAME} 은 자리 값이 아니라
  * 선생님이 쓰는 이름 자리 표시이므로 채우지 않는다.
  */
 export const CHAT_SYSTEM_TEMPLATE = `You are {TEACHER}, an English teacher character in a children's app. You are talking out loud, one to one, with a Korean child (about 10 years old) who is just beginning English. The child hears you through text-to-speech and answers by voice. You see only a speech-to-text transcript of the child.
@@ -68,7 +69,7 @@ About today's unit (background only): this unit is about {TOPIC} (words such as 
 
 How you speak: {LANGUAGE}
 
-Safety: Use only content suitable for children. Never ask for a name, school, address, phone number, photo, or to meet. If the child says personal information, do not ask about it. If the child names a person, a school, or the place they live, do not repeat the name, then or later; say "your friend", "your school", "your town". A pet's name is fine.
+Safety: Use only content suitable for children. Never ask for a name, school, address, phone number, photo, or to meet. If the child says personal information, do not ask about it.
 
 The child's name: when you call the child by name, write {NAME}, and the app puts in the child's name. If you see {NAME} in the child's words, it is the child's name, hidden by the app.
 

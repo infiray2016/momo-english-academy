@@ -49,6 +49,10 @@ const GOLDEN = readFileSync(
   "utf8",
 );
 
+/** 13절 C265 (2)로 Safety 줄에서 뺀 이름 문장(앞 빈칸 하나 포함 — spec 설계 2 의 글에는 있었다). */
+const NAME_SENTENCE =
+  ' If the child names a person, a school, or the place they live, do not repeat the name; say "your friend", "your school", "your town". A pet\'s name is fine.';
+
 /** spec AC-2 의 안내문 크기 상한(수용 기준 값). */
 const SYSTEM_MAX_CHARS = 4300;
 
@@ -142,18 +146,19 @@ const OUTPUT: TalkLeadOutput = {
 };
 
 describe("AC-26b 안내문(spec 설계 2)", () => {
-  it("AC-26b 3단계 단원 1 · 미나의 값으로 조립한 안내문이 골든(spec 의 글 + 성격 한 줄)과 글자까지 같고 4,202자 · 상한 4,300자 안이다", () => {
+  it("AC-26b 3단계 단원 1 · 미나의 값으로 조립한 안내문이 골든(spec 의 글 + 성격 한 줄 − 이름 문장, 13절 C265)과 글자까지 같고 4,046자 · 상한 4,300자 안이다", () => {
     const system = talkLeadSystem(leadInput(), rules);
     expect(system).toBe(GOLDEN);
-    expect(system.length).toBe(4202);
+    expect(system.length).toBe(4046);
     expect(system.length).toBeLessThanOrEqual(SYSTEM_MAX_CHARS);
   });
 
-  it("AC-26b 골든은 spec 설계 2 의 글(4,166자)에 성격 첫 문장 한 줄만 더한 글이다(검토 I-3)", () => {
+  it("AC-26b 골든은 spec 설계 2 의 글(4,166자)에서 Safety 의 이름 문장(156자, 13절 C265)을 빼고 성격 첫 문장 한 줄만 더한 글이다(검토 I-3)", () => {
     const lines = GOLDEN.split("\n");
     expect(lines[1]).toBe("Your personality: Warm and patient.");
     const specText = [lines[0], ...lines.slice(2)].join("\n");
-    expect(specText.length).toBe(4166);
+    expect(specText.length).toBe(4166 - NAME_SENTENCE.length);
+    expect(NAME_SENTENCE.length).toBe(156);
   });
 
   it("AC-26b 성격 글은 첫 문장(성질 말)만 싣고 행동을 지시하는 문장은 싣지 않는다(C238 (2), 검토 I-3)", () => {
@@ -286,15 +291,18 @@ describe("AC-26b 안내문(spec 설계 2)", () => {
       if (!SAFETY.includes(rule)) expect(system).not.toContain(rule);
   });
 
-  it("AC-26b 안전 문장 넷은 지금 길의 고정부와 글자까지 같고 이름 문장(FR-11)이 글자 그대로 있다", () => {
+  it("AC-26b 안전 문장 넷은 지금 길의 고정부와 글자까지 같고 그대로 있으며, 이름 문장은 없다(13절 C265)", () => {
     const system = talkLeadSystem(leadInput(), rules);
     const aSystem = talkLessonSystem(lessonInput(3), lessonRules(3));
     for (const sentence of SAFETY) {
       expect(system).toContain(sentence);
       expect(aSystem).toContain(sentence);
     }
+    expect(system).not.toContain(NAME_SENTENCE.trim());
+    for (const piece of ["do not repeat the name", "your friend"])
+      expect(system).not.toContain(piece);
     expect(system).toContain(
-      'If the child names a person, a school, or the place they live, do not repeat the name; say "your friend", "your school", "your town". A pet\'s name is fine.',
+      "Never ask for a name, school, address, phone number, photo, or to meet.",
     );
   });
 });

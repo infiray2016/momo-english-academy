@@ -1,4 +1,4 @@
-// 문장마다의 길 판정(spec 설계 5 '대신 음성' · 설계 2 '타임아웃' · 설계 6 '보내기 전 이름 확인', 13절 C229 (2) · (3) · C237 · C255 ㄴ3).
+// 문장마다의 길 판정(spec 설계 5 '대신 음성' · 설계 2 '타임아웃', 13절 C229 (2) · (3) · C255 ㄴ3 · C265 — 보내기 전 이름 확인은 걷었다).
 // 준비 기다림 감싸개(lib/tts/gate.ts)와 문서 단위 객체가 이 함수들로 '이 문장을 AI 음성으로 읽나 · 소리를 기다리나 · 다시 요청하나 ·
 // 대신 음성으로 가나'를 정한다. 시계 · 요청 · 소리를 읽지 않고 부르는 쪽이 넘긴 값만 본다. 순수 함수.
 //
@@ -6,8 +6,8 @@
 // - 바뀌는 자리는 문장과 문장 사이다. 바뀌기로 한 문장은 처음부터 끝까지 기기 음성이고, 이미 소리가 난 문장은 다시 읽지 않는다.
 // - 기다림은 읽을 차례가 온 때부터 tts.fetch_timeout_ms 다(요청을 보낸 때가 아니다). 다시 요청해도 상한은 늘지 않는다.
 // - 한 문장의 요청은 통틀어 두 번까지(미리 받기 한 번과 차례가 온 뒤 한 번). 차례가 온 뒤에 보낸 요청이 실패하면 다시 보내지 않는다.
-// - 이어진 대신 음성이 tts.fallback_streak_max 번이면 그 쪽(수업)이 끝날 때까지 요청하지 않는다. 이름 확인 · 글 길이 · 잠김으로 기기
-//   음성이 된 문장은 실패가 아니라 그 셈에 넣지도 빼지도 않는다(C237 · C255 ㄴ3).
+// - 이어진 대신 음성이 tts.fallback_streak_max 번이면 그 쪽(수업)이 끝날 때까지 요청하지 않는다. 글 길이 · 잠김으로 기기 음성이 된
+//   문장은 실패가 아니라 그 셈에 넣지도 빼지도 않는다(C255 ㄴ3).
 // - '쉬는 중' 응답을 받으면 그 쪽이 끝날 때까지 요청하지 않는다(상태가 도중에 풀려도 그 수업은 기기 음성으로 끝낸다).
 // - iOS 판정이고 단위가 lesson 이면 어떤 까닭이든 기기 음성으로 읽은 문장부터 그 수업 끝까지 기기 음성이다(C229 (3)).
 import type { TtsFallbackUnit } from "./mode";
@@ -28,7 +28,7 @@ export function ttsTextOutOfRange(text: string): boolean {
  * 대신 음성의 까닭(읽기 사건 기록의 칸 — 글은 남기지 않는다).
  * 바뀌는 조건 다섯: timeout(차례 뒤 준비 기다림 넘김) · error(차례 뒤 요청이 오류 · 한도로 끝남) · resting(끝점이 '쉬는 중') · decode(받은
  * 소리를 풀지 못함) · start(재생 시작 실패 — tts.start_timeout_ms).
- * 처음부터 합성하지 않는 글: length(글 길이 상한 · 빈 글) · name(이름 확인에 걸림) · locked(소리 출력이 깨어 있지 않음, C255 ㄴ3).
+ * 처음부터 합성하지 않는 글: length(글 길이 상한 · 빈 글) · locked(소리 출력이 깨어 있지 않음, C255 ㄴ3).
  * 그 쪽이 멈춘 뒤의 문장: streak(이어진 대신 음성) · ios_lesson(iOS 수업 단위). '쉬는 중'으로 멈춘 뒤도 resting 이다.
  */
 export type TtsFallbackWhy =
@@ -38,7 +38,6 @@ export type TtsFallbackWhy =
   | "decode"
   | "start"
   | "length"
-  | "name"
   | "locked"
   | "streak"
   | "ios_lesson";
@@ -57,7 +56,7 @@ export type TtsLessonState = Readonly<{
 /** 수업을 열 때의 상태. */
 export const TTS_LESSON_START: TtsLessonState = { streak: 0, stopped: null };
 
-/** 이어진 대신 음성의 셈에 드는 까닭인가(바뀌는 조건 다섯만). 이름 확인 · 글 길이 · 잠김은 실패가 아니다. */
+/** 이어진 대신 음성의 셈에 드는 까닭인가(바뀌는 조건 다섯만). 글 길이 · 잠김은 실패가 아니다. */
 export function countsInFallbackStreak(why: TtsFallbackWhy): boolean {
   return (
     why === "timeout" ||
@@ -74,39 +73,33 @@ export type TtsLinePlan =
   | { path: "device"; why: TtsFallbackWhy };
 
 /**
- * 읽을 차례가 온 문장의 길(요청 · 기다림 전). 차례: 그 쪽이 멈췄으면 멈춘 까닭 → 글 길이 상한 → 이름 확인에 걸림 → 소리 출력이 깨어 있지
- * 않음(C255 ㄴ3: 시작 상한을 기다리지 않고 곧바로) → AI 음성. nameHit 은 그때 만든 글에만 부른 이름 확인의 결과다(고정 글은 false).
- * text 는 정규화한 읽을 글이다(normalizeTtsText).
+ * 읽을 차례가 온 문장의 길(요청 · 기다림 전). 차례: 그 쪽이 멈췄으면 멈춘 까닭 → 글 길이 상한 → 소리 출력이 깨어 있지 않음(C255 ㄴ3:
+ * 시작 상한을 기다리지 않고 곧바로) → AI 음성. text 는 정규화한 읽을 글이다(normalizeTtsText).
  */
 export function ttsLinePlan({
   lesson,
   text,
-  nameHit,
   awake,
 }: {
   lesson: TtsLessonState;
   text: string;
-  nameHit: boolean;
   awake: boolean;
 }): TtsLinePlan {
   if (lesson.stopped !== null) return { path: "device", why: lesson.stopped };
   if (ttsTextOutOfRange(text)) return { path: "device", why: "length" };
-  if (nameHit) return { path: "device", why: "name" };
   if (!awake) return { path: "device", why: "locked" };
   return { path: "ai" };
 }
 
-/** 미리 받기에 그 줄을 보내도 되는가(그 쪽이 멈추지 않았고, 합성할 글이고, 이름 확인에 걸리지 않음). 잠김은 막지 않는다(다음 누름이 깨운다). */
+/** 미리 받기에 그 줄을 보내도 되는가(그 쪽이 멈추지 않았고, 합성할 글임). 잠김은 막지 않는다(다음 누름이 깨운다). */
 export function ttsMayPrefetch({
   lesson,
   text,
-  nameHit,
 }: {
   lesson: TtsLessonState;
   text: string;
-  nameHit: boolean;
 }): boolean {
-  return lesson.stopped === null && !ttsTextOutOfRange(text) && !nameHit;
+  return lesson.stopped === null && !ttsTextOutOfRange(text);
 }
 
 /** 한 줄의 소리 준비 상태(문서 단위 객체의 줄 상태와 그 줄에 보낸 요청). */
@@ -161,7 +154,7 @@ export type TtsLineResult =
 /**
  * 문장 하나를 읽은 뒤 수업 상태(spec 설계 5). AI 음성으로 시작하면 이어진 셈이 처음으로 돌아간다. 기기 음성이면:
  * 이미 멈췄으면 그대로 → '쉬는 중'이면 멈춤(resting) → 단위가 lesson(iOS)이면 멈춤(ios_lesson) → 셈에 드는 까닭이면 하나 늘리고
- * tts.fallback_streak_max 에 닿으면 멈춤(streak) → 셈에 들지 않는 까닭(이름 확인 · 글 길이 · 잠김)이면 셈을 그대로 둔다.
+ * tts.fallback_streak_max 에 닿으면 멈춤(streak) → 셈에 들지 않는 까닭(글 길이 · 잠김)이면 셈을 그대로 둔다.
  */
 export function ttsLessonAfterLine(
   lesson: TtsLessonState,

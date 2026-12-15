@@ -349,6 +349,18 @@ function beforeC243_8(text: string): string {
     .replace(C243_8.name.new, C243_8.name.old);
 }
 
+/** 13절 C265 (2) 앞의 Safety 줄 끝(이 뒤에 C243 보완 8 의 이름 문장이 빈칸 하나를 두고 이어졌다). */
+const C265_SAFETY_END =
+  "If the child says personal information, do not ask about it.\n";
+
+/** 안내문의 Safety 줄에 C265 (2)로 뺀 이름 문장(C243 보완 8 의 새 글)을 되돌린 글(C265 앞의 안내문). */
+function beforeC265(text: string): string {
+  return text.replace(
+    C265_SAFETY_END,
+    `${C265_SAFETY_END.trimEnd()} ${C243_8.name.new}\n`,
+  );
+}
+
 /** 안내문의 C258 세 문장을 옛 글로 되돌린 글(C258 앞의 안내문). */
 function beforeC258(text: string): string {
   return text
@@ -362,10 +374,27 @@ describe("AC-27b 이야기 방식 안내문(spec 설계 2)", () => {
     expect(talkChatSystem(chatInput(), rules)).toBe(GOLDEN);
   });
 
+  it("AC-27b 13절 C265 (2): 틀 · 골든에 Safety 의 이름 문장이 없고 남기는 안전 문장은 그대로이며, 그 문장을 되돌리면 C265 앞의 Safety 줄이다", () => {
+    for (const text of [CHAT_SYSTEM_TEMPLATE, GOLDEN]) {
+      for (const piece of ["do not repeat the name", "your friend"])
+        expect(text).not.toContain(piece);
+      expect(text.split(C265_SAFETY_END)).toHaveLength(2);
+      expect(text).toContain(
+        "Never ask for a name, school, address, phone number, photo, or to meet.",
+      );
+    }
+    const { removed, added } = changedLines(beforeC265(GOLDEN), GOLDEN);
+    expect(removed).toHaveLength(1);
+    expect(added).toHaveLength(1);
+    expect(removed[0]).toBe(`${added[0]} ${C243_8.name.new}`);
+    expect(GOLDEN.length).toBe(7545);
+  });
+
   it("AC-27b 틀은 R3 틀과 줄 단위로 다섯 곳 + C243 보완 8 의 넷 가운데 안내문의 셋 + C258 의 맺음 문장 줄만 다르다(About you 의 자리 둘 · 몸 문장, 차례 문단 · 마이크 문장 · 조용함 뒤 문장, 맺음 문장 줄, 오늘 단원, Safety 의 이름 문장, 이름 자리 문단, 마지막 문단 — C261 의 네 문장은 되돌려 견준다)", () => {
+    // C265 (2)로 뺀 Safety 의 이름 문장은 알려진 차이로 되돌려 견준다
     const { removed, added } = changedLines(
       R3_SYSTEM_TEMPLATE,
-      beforeC261(CHAT_SYSTEM_TEMPLATE),
+      beforeC261(beforeC265(CHAT_SYSTEM_TEMPLATE)),
     );
     // 바뀐 줄 여섯(R3 의 줄 → 이야기 방식의 줄) + 새로 더한 문단 하나(앞의 빈 줄 하나와 함께)
     expect(removed.filter((line) => line !== "")).toHaveLength(6);
@@ -450,7 +479,7 @@ describe("AC-27b 이야기 방식 안내문(spec 설계 2)", () => {
     });
     const { removed, added } = changedLines(
       r3,
-      withR3TurnWords(beforeC261(GOLDEN)),
+      withR3TurnWords(beforeC261(beforeC265(GOLDEN))),
     );
     expect(removed.filter((line) => line !== "")).toHaveLength(5);
     const changed = added.filter((line) => line !== "");
@@ -522,14 +551,15 @@ describe("AC-27b 이야기 방식 안내문(spec 설계 2)", () => {
   it("AC-27b C243 보완 8: 골든에서 바뀐 자리는 글 넷 가운데 안내문의 셋(몸 문장 · 마이크 문장 · 이름 문장)뿐이고, 셋을 옛 글로 되돌리면 채운 R3 글과 판 4 의 세 곳(차례 문단 · 이름 자리 문단 · 마지막 문단)만 다르다", () => {
     if (!UNIT) throw new Error("시드에 회화 3단계 단원 1 이 없다");
     // 새 글은 한 번씩, 옛 글은 없다(틀 · 골든 모두)
-    for (const text of [CHAT_SYSTEM_TEMPLATE, GOLDEN])
+    // (이름 문장은 13절 C265 (2)로 뺐으므로 C265 앞의 글로 되돌려 견준다)
+    for (const text of [CHAT_SYSTEM_TEMPLATE, GOLDEN].map(beforeC265))
       for (const { old, new: next } of [C243_8.body, C243_8.mic, C243_8.name]) {
         expect(text.split(next)).toHaveLength(2);
         expect(text).not.toContain(old);
       }
-    // 줄 단위 대조: 판 4 의 골든(셋을 되돌린 글) → 새 골든은 About you · 차례 문단 · Safety 세 줄만 바뀐다
-    const before = beforeC243_8(GOLDEN);
-    const { removed, added } = changedLines(before, GOLDEN);
+    // 줄 단위 대조: 판 4 의 골든(셋을 되돌린 글) → C265 앞의 골든은 About you · 차례 문단 · Safety 세 줄만 바뀐다
+    const before = beforeC243_8(beforeC265(GOLDEN));
+    const { removed, added } = changedLines(before, beforeC265(GOLDEN));
     expect(removed).toHaveLength(3);
     expect(added).toHaveLength(3);
     const [bodyLine, micLine, nameLine] = added;

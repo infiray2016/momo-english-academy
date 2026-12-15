@@ -476,14 +476,14 @@ describe("iPad 범위 안 음성 접점 — 기기 음성 0 · 계기에서 바�
     port.unlockFromGesture();
     doc.arm("Hi Sky's friend Bobo.", {
       path: "device",
-      why: "name",
+      why: "length",
       calledAt: 0,
     });
     expect(await port.speak("Hi Sky's friend Bobo.", { rate: 1 })).toEqual(
       NOT_PLAYED,
     );
-    expect(switcher.state().why).toBe("name");
-    expect(reloads).toEqual(["?voice=name"]);
+    expect(switcher.state().why).toBe("length");
+    expect(reloads).toEqual(["?voice=length"]);
     const after = speakArmed(port, doc);
     expect(await after.done).toEqual({ kind: "cancelled" });
     await vi.advanceTimersByTimeAsync(3000);
@@ -582,14 +582,14 @@ describe("iPad 범위 안 음성 접점 — 기기 음성 0 · 계기에서 바�
     const { port, doc, switcher, reloads } = openScopePort();
     port.unlockFromGesture();
     switcher.closing();
-    doc.arm("Bye Bobo.", { path: "device", why: "name", calledAt: 0 });
+    doc.arm("Bye Bobo.", { path: "device", why: "length", calledAt: 0 });
     expect(await port.speak("Bye Bobo.", { rate: 1 })).toEqual(NOT_PLAYED);
     expect(reloads).toEqual([]);
     expect(switcher.state().why).toBeNull();
     expect(fakeSpeech().spoken).toEqual([]);
     port.unlockFromGesture();
     expect(fakeSpeech().spoken).toEqual([" "]);
-    doc.arm("Bye Bobo.", { path: "device", why: "name", calledAt: 0 });
+    doc.arm("Bye Bobo.", { path: "device", why: "length", calledAt: 0 });
     const p = port.speak("Bye Bobo.", { rate: 1 });
     await vi.advanceTimersByTimeAsync(5000);
     expect(await p).toEqual({ kind: "ended", heard: "played" });
@@ -701,13 +701,13 @@ describe("iPad 범위 안 음성 접점 — 마무리 카드 단계 · 바꿈 �
     installDevice({ device: IPAD });
     const { port, doc, switcher } = openScopePort();
     port.unlockFromGesture();
-    switcher.trigger("name");
+    switcher.trigger("length");
     const trigger = vi.spyOn(switcher, "trigger");
     doc.arm("Next.", { path: "device", why: "ios_lesson", calledAt: 0 });
     expect(await port.speak("Next.", { rate: 1 })).toEqual({
       kind: "cancelled",
     });
     expect(trigger).not.toHaveBeenCalled();
-    expect(switcher.state().why).toBe("name");
+    expect(switcher.state().why).toBe("length");
   });
 });

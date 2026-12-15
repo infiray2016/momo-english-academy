@@ -1,6 +1,6 @@
 // 합성 끝점 요청기(AI 음성 plan 접점 바 · 정한 것 4, 묶음 라). 문장 하나의 소리를 같은 출처의 POST /api/tts/speak 로 받는다.
 // 답은 소리 바이트(200)이거나 JSON 한 줄이다. 받은 바이트는 그대로 돌려주고 기기 저장소에 쓰지 않는다(HTTP 캐시에도 두지 않는다).
-// 글은 요청 본문에만 싣고 기록 · 오류 어디에도 남기지 않는다. 이름 확인(core/tts/name-guard)에 걸린 글은 부르는 쪽이 여기까지 보내지 않는다.
+// 글은 요청 본문에만 싣고 기록 · 오류 어디에도 남기지 않는다.
 import type { VoiceUse } from "@/core/teacher/voice";
 import type { TtsTextKind } from "@/core/tts/key";
 

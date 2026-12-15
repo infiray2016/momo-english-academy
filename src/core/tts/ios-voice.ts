@@ -16,11 +16,11 @@ import {
 import type { TtsMode } from "./settings";
 
 /**
- * 합성 쪽 계기의 까닭 여덟(core/tts/path 의 TtsFallbackWhy 가운데 감싸개가 기기 음성으로 정하는 까닭, spec 설계 7-1). path 를 가져오지 않는다
- * (시드 검증 명령의 가져오기 그래프 검사가 path 의 ttsMayPrefetch 글을 fetch 호출로 읽는다) — 같은 값인지는 단위 시험이 형으로 맞댄다.
+ * 합성 쪽 계기의 까닭 일곱(core/tts/path 의 TtsFallbackWhy 가운데 감싸개가 기기 음성으로 정하는 까닭, spec 설계 7-1 — 이름 확인은 13절 C265 로
+ * 걷었다). path 를 가져오지 않는다(시드 검증 명령의 가져오기 그래프 검사가 path 의 ttsMayPrefetch 글을 fetch 호출로 읽는다) — 같은 값인지는
+ * 단위 시험이 형으로 맞댄다.
  */
 const TTS_SWITCH_WHYS = [
-  "name",
   "length",
   "timeout",
   "error",
@@ -31,7 +31,7 @@ const TTS_SWITCH_WHYS = [
 ] as const;
 
 /**
- * 수업을 바꾼 까닭(spec 설계 7-1 · 기록 sw): 합성 쪽 여덟 + plain(기계가 부른 줄의 소리가 준비되지 않음) · mic(아무것도 듣지 못한 진짜가
+ * 수업을 바꾼 까닭(spec 설계 7-1 · 기록 sw): 합성 쪽 일곱 + plain(기계가 부른 줄의 소리가 준비되지 않음) · mic(아무것도 듣지 못한 진짜가
  * tts.ios_switch_after 번 이어짐) · ctx(인식 세션을 열 때 소리 출력이 tts.start_timeout_ms 안에 깨지 않음).
  */
 export const IOS_SWITCH_WHYS = [

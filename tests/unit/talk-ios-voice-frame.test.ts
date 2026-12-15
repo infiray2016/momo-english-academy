@@ -129,7 +129,7 @@ describe("회화 틀이 처음 그릴 때 정하는 길(talkVoiceStartOf)", () =
       // 기기 음성을 부른 문서 · 표지가 있어도 범위 밖이면 그대로
       scopeInput({
         tts: ttsOf("non_ios"),
-        flag: "name",
+        flag: "length",
         marks: { ...CLEAN, deviceVoiceCalled: true, aiMade: true },
       }),
     ].map(talkVoiceStartOf);
@@ -291,7 +291,7 @@ describe("처음 그릴 때의 일(beginTalkVoice — 효과 안에서 부른다
     expect(out.start.path).toBe("device");
     expect(out.sw).toBe("mic");
     // 기기 저장소 표지(나갔다 다시 연 쪽)는 길만 바꾸고 sw 는 싣지 않는다
-    const fromStore = deps({ flag: "name" });
+    const fromStore = deps({ flag: "length" });
     const stored = beginTalkVoice(input(), fromStore.deps);
     expect(stored.start.path).toBe("device");
     expect(stored.sw).toBeNull();
@@ -537,7 +537,7 @@ describe("수업의 방식으로 좁힌 범위(talkLeadOf · talkVoiceStartOf �
       });
     // 표지가 있어도(이야기 방식이 아닌 수업은 바뀔 길이 없다) 길은 없다
     expect(
-      talkVoiceStartOf(scopeInput({ lead: "other", flag: "name" })).path,
+      talkVoiceStartOf(scopeInput({ lead: "other", flag: "length" })).path,
     ).toBeNull();
     // 범위 밖은 방식과 상관없이 지금 그대로
     expect(
@@ -696,7 +696,7 @@ describe("그만하기 응답을 기다리는 동안의 서버 기다림 끝(tal
       });
       const hold = talkStopHoldOf(() => switcher);
       switcher.serverWait(true);
-      switcher.trigger("name");
+      switcher.trigger("length");
       hold.begin();
       // 그만하기 응답 전에 진행 중 턴의 끝 줄(waitDone)과 submit 끝
       hold.done();
@@ -717,9 +717,9 @@ describe("그만하기 응답을 기다리는 동안의 서버 기다림 끝(tal
 
 describe("바꿈 뒤 남은 문장(talkSwitchHoldsOf · switchHeldSpeech — 검토 review-sa M-1)", () => {
   it("AC-31f 바꿈이 걸렸고 마무리 단계가 아니면 참이고, 바꿈 없음 · 마무리 단계(7-7) · 관리자 없음은 거짓이다", () => {
-    expect(talkSwitchHoldsOf({ why: "name", closing: false })).toBe(true);
+    expect(talkSwitchHoldsOf({ why: "length", closing: false })).toBe(true);
     expect(talkSwitchHoldsOf({ why: null, closing: false })).toBe(false);
-    expect(talkSwitchHoldsOf({ why: "name", closing: true })).toBe(false);
+    expect(talkSwitchHoldsOf({ why: "length", closing: true })).toBe(false);
     expect(talkSwitchHoldsOf(undefined)).toBe(false);
   });
 
@@ -737,14 +737,14 @@ describe("바꿈 뒤 남은 문장(talkSwitchHoldsOf · switchHeldSpeech — 검
       },
       cancelSpeaking: () => {},
     } as unknown as SpeechPort;
-    let state = { why: null as "name" | null, closing: false };
+    let state = { why: null as "length" | null, closing: false };
     const held = switchHeldSpeech(inner, { state: () => state as never });
     expect(await held.speak("Hello!")).toBe(done);
-    state = { why: "name", closing: false };
+    state = { why: "length", closing: false };
     expect(await held.speak("Who do you like?")).toEqual({
       kind: "cancelled",
     });
-    state = { why: "name", closing: true };
+    state = { why: "length", closing: true };
     expect(await held.speak("Bye!")).toBe(done);
     expect(spoken).toEqual(["Hello!", "Bye!"]);
     expect(switchHeldSpeech(inner, undefined)).toBe(inner);

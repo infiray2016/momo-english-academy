@@ -1,7 +1,7 @@
 // 준비 기다림 감싸개(AI 음성 plan 묶음 라 · 정한 것 1 · 2 · 11 · 접점 마, spec 설계 3 '준비 기다림 감싸개' · '발화 감시' (1) · 설계 5,
 // 정본 AC-28c · AC-28f · AC-28g · AC-28i). 감싸개 → 음성 접점(문서 단위 객체) → 가짜 소리 출력 · 가짜 Web Speech · 가짜 끝점 사슬로,
 // 바뀌는 조건 다섯마다 그 문장이 처음부터 기기 음성이고 다음 문장은 다시 요청하는지, 이어진 대신 음성 · '쉬는 중' 뒤 요청 0,
-// 이름 확인 · 잠김은 셈에 들지 않음, 기다리는 동안 끊기 · 듣기 · 숨김이 요청을 끊고 늦은 소리를 내지 않음을 본다.
+// 아이가 말한 이름이 든 글도 AI 음성(13절 C265) · 잠김은 셈에 들지 않음, 기다리는 동안 끊기 · 듣기 · 숨김이 요청을 끊고 늦은 소리를 내지 않음을 본다.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("client-only", () => ({}));
@@ -26,9 +26,7 @@ import {
   fakeSpeech,
   hidePage,
   installDevice,
-  KNOWN_WORDS,
   makeDocument,
-  PEOPLE,
   speech,
   ttsClient,
 } from "./tts-device-harness";
@@ -63,8 +61,6 @@ function chain(
     settings: ttsClient,
     teacherKey: "mina",
     verdict: { name: "macOS Chrome 146" },
-    knownWords: KNOWN_WORDS,
-    people: PEOPLE,
     speech,
     sessionId: "s-1",
   });
@@ -224,7 +220,6 @@ describe("준비 기다림과 대신 음성(AC-28g · AC-28i)", () => {
 
   it("AC-28i 아이가 말한 이름이 든 그때 만든 글도 다른 글과 같이 소리 요청이 나가고 AI 음성으로 읽힌다(13절 C265)", async () => {
     const { read, endpoint, paths, doc } = chain();
-    doc.noteChild("I play with jimin");
     expect(await read("Do you play with Jimin every day?")).toEqual(PLAYED);
     expect(await read("That sounds fun, Sky!")).toEqual(PLAYED);
     expect(paths().map(([, p, w]) => [p, w])).toEqual([
@@ -470,7 +465,6 @@ describe("누름이 소리 출력을 깨우는 중(C255 보완 4)", () => {
       audio: { initial: "suspended" },
       wake: { afterMs: WAKE_MS },
     });
-    c.doc.noteChild("jimin is my friend");
     c.gate.unlockFromGesture();
     const p = c.gate.speak("Is Jimin your friend?", MADE);
     await vi.advanceTimersByTimeAsync(0);

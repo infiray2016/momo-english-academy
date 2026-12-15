@@ -1,6 +1,6 @@
 // 회화 화면의 AI 음성 판정(읽어 주기 AI 음성 묶음 마 — core/conversation/tts-turn.ts)과 세션 쪽 AI 음성 자료(server/tts/config.ts 의 순수 몫).
-// 글의 갈래 · '호칭 든 글' 표지 · 미리 받기 차례 · 필수 목록 · 첫 소리 기다림 · 맞장구 끼우기 · 가져오는 중 누름 기록, 그리고 아는 낱말 글의
-// 대소문자(plan 정한 것 8) · tts.mode off 의 null · 면제 이름(명단의 선생님 영어 이름과 Tori).
+// 글의 갈래 · '호칭 든 글' 표지 · 미리 받기 차례 · 필수 목록 · 첫 소리 기다림 · 맞장구 끼우기 · 가져오는 중 누름 기록, 그리고 tts.mode off 의
+// null · 세션 쪽 자료에 이름 확인 재료가 없음(13절 C265).
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -13,27 +13,15 @@ import {
   ttsItemMarkOf,
   ttsKindOfWhat,
   ttsMarkOf,
-  ttsOpeningNotesOf,
   ttsPrefetchIndicesOf,
   ttsRequiredListOf,
   ttsSoundWaitOnFirstLine,
   ttsThinkingOf,
   ttsWaitCutInOf,
 } from "@/core/conversation/tts-turn";
-import {
-  NAME_GUARD_MEMO_START,
-  nameGuardHit,
-  nameGuardLexiconOf,
-  noteChildText,
-  noteTeacherText,
-} from "@/core/tts/name-guard";
 import { TTS_SETTING_KEYS } from "@/core/tts/settings";
 import { ttsLineFor } from "@/lib/tts/gate";
-import {
-  knownWordsTextOf,
-  STORY_CHARACTER_NAMES,
-  talkTtsViewOf,
-} from "@/server/tts/config";
+import { talkTtsViewOf } from "@/server/tts/config";
 import { testSettingValues } from "../fixtures/settings";
 
 describe("글의 갈래와 표지(plan 정한 것 14 · 어긋남 12)", () => {
@@ -55,10 +43,10 @@ describe("글의 갈래와 표지(plan 정한 것 14 · 어긋남 12)", () => {
     });
   });
 
-  it("AC-28s 알려 준 표현(ko 표지)은 그때 만든 글이고 koHelp 표지를 싣는다", () => {
+  it("AC-28s 알려 준 표현(ko 표지)은 그때 만든 글이고, 이름 확인에만 쓰던 koHelp 표지는 싣지 않는다(13절 C265)", () => {
     expect(
       ttsItemMarkOf({ text: "I like it.", w: "tori", ko: "taught" }),
-    ).toEqual({ kind: "made", named: false, koHelp: true });
+    ).toEqual({ kind: "made", named: false });
     expect(ttsItemMarkOf({ text: "Good job, {NAME}.", w: "card" })).toEqual({
       kind: "fixed",
       named: true,
@@ -195,10 +183,6 @@ describe("세션 쪽 AI 음성 자료(server/tts/config 순수 몫, 접점 사)"
         read: read({ "tts.mode": "off" }),
         roster,
         resting: false,
-        knownWords: () => {
-          throw new Error("off 에서는 아는 낱말을 만들지 않는다");
-        },
-        englishName: "Sky",
       }),
     ).toBeNull();
   });
@@ -210,216 +194,47 @@ describe("세션 쪽 AI 음성 자료(server/tts/config 순수 몫, 접점 사)"
         read: read({ "tts.mode": "non_ios", [missing]: undefined }),
         roster,
         resting: false,
-        knownWords: () => "",
-        englishName: "Sky",
       }),
     ).toThrow(/음성 설정/);
   });
 
-  it("AC-28b non_ios 이고 명단의 모든 선생님에 영어 목소리가 있으면 켬, 하나라도 없으면 끔(아는 낱말도 싣지 않음)", () => {
+  it("AC-28b non_ios 이고 명단의 모든 선생님에 영어 목소리가 있으면 켬, 하나라도 없으면 끔", () => {
     const on = talkTtsViewOf({
       read: read({ "tts.mode": "non_ios" }),
       roster,
       resting: false,
-      knownWords: () => "apple Monday",
-      englishName: "Sky",
     });
     expect(on?.on).toBe(true);
-    expect(on?.knownWords).toBe("apple Monday");
     expect(on?.settings.mode).toBe("non_ios");
     const off = talkTtsViewOf({
       read: read({ "tts.mode": "non_ios" }),
       roster: [
         roster[0] as (typeof roster)[number],
-        { key: "rio", nameEn: "Rio", voice: { ai: {} } },
+        { key: "rio", voice: { ai: {} } },
       ],
       resting: true,
-      knownWords: () => "apple",
-      englishName: "Sky",
     });
     expect(off?.on).toBe(false);
-    expect(off?.knownWords).toBe("");
     expect(off?.resting).toBe(true);
   });
 
-  it("AC-28s 면제 이름은 명단의 선생님 영어 이름과 글의 등장인물 Tori, 그리고 프로필의 영어 이름", () => {
-    const view = talkTtsViewOf({
-      read: read({ "tts.mode": "non_ios" }),
-      roster,
-      resting: false,
-      knownWords: () => "",
-      englishName: "Sky",
-    });
-    expect(STORY_CHARACTER_NAMES).toEqual(["Tori"]);
-    expect(view?.exempt).toEqual({
-      englishName: "Sky",
-      names: ["Mina", "Rio", "Tori"],
-    });
-  });
-
-  it("AC-28s 아는 낱말 글은 소문자로 싣되 vocab 에서 대문자인 낱말은 대문자 그대로(활용형 포함), 허용 낱말은 소문자", () => {
-    const text = knownWordsTextOf({
-      vocab: [
-        { word: "apple", forms: ["apples"] },
-        { word: "Monday", forms: ["Mondays"] },
-        { word: "Mr.", forms: [] },
-        { word: "I", forms: null },
-        { word: "may", forms: [] },
-        { word: "May", forms: [] },
-      ],
-      allowed: ["Oops", "great"],
-    });
-    const words = text.split(" ");
-    expect(words).toEqual(
-      expect.arrayContaining([
-        "apple",
-        "apples",
-        "Monday",
-        "Mondays",
-        "Mr.",
-        "I",
-        "may",
-        "May",
-        "oops",
-        "great",
-      ]),
-    );
-    expect(words).not.toContain("monday");
-    expect(words).not.toContain("Oops");
-    expect(new Set(words).size).toBe(words.length);
-  });
-});
-
-describe("아는 낱말 두 배열 sounds · names(iPad Google 음성 plan '아는 낱말 목록', 13절 C263 · C237)", () => {
-  const people = { callName: "Sky", englishName: "Sky", names: ["Mina"] };
-  const lexiconOf = (text: string) => nameGuardLexiconOf(text.split(" "));
-  const base = {
-    vocab: [
-      { word: "that", forms: [] },
-      { word: "is", forms: [] },
-      { word: "funny", forms: [] },
-      { word: "like", forms: [] },
-      { word: "play", forms: ["plays"] },
-    ],
-    allowed: ["oops"],
-  };
-
-  it("knownWordsTextOf 는 sounds 를 소문자로, names 를 대소문자 그대로 싣는다", () => {
-    const words = knownWordsTextOf({
-      ...base,
-      sounds: ["haha", "uh-oh"],
-      names: ["Roblox", "YouTube"],
-    }).split(" ");
-    expect(words).toEqual(
-      expect.arrayContaining(["haha", "uh-oh", "Roblox", "YouTube", "oops"]),
-    );
-    expect(words).not.toContain("roblox");
-    expect(words).not.toContain("youtube");
-    expect(new Set(words).size).toBe(words.length);
-  });
-
-  it("두 배열이 없으면 지금과 같은 글이다", () => {
-    expect(knownWordsTextOf({ ...base, sounds: [], names: [] })).toBe(
-      knownWordsTextOf(base),
-    );
-  });
-
-  it("sounds 의 낱말은 아이가 말한 뒤 문장 첫머리에 'Haha' 로 와도 걸리지 않는다(없으면 걸림)", () => {
-    const check = (text: string) => {
-      const lexicon = lexiconOf(text);
-      const memo = noteChildText(NAME_GUARD_MEMO_START, "haha haha", lexicon);
-      const sentence = "Haha, that is funny!";
-      return nameGuardHit(sentence, {
-        memo: noteTeacherText(memo, sentence, lexicon),
-        lexicon,
-        people,
+  it("AC-28s 세션 쪽 화면 자료에 이름 확인 재료(아는 낱말 글 · 면제 이름)가 실리지 않는다(13절 C265)", () => {
+    for (const mode of ["non_ios", "all"] as const) {
+      const view = talkTtsViewOf({
+        read: read({ "tts.mode": mode }),
+        roster,
+        resting: false,
       });
-    };
-    expect(check(knownWordsTextOf(base))).toBe(true);
-    expect(
-      check(knownWordsTextOf({ ...base, sounds: ["haha"], names: [] })),
-    ).toBe(false);
-  });
-
-  it("names 의 'Roblox' 는 문장 가운데 대문자로 와도 걸리지 않고, 목록에 없는 대문자 낱말은 지금처럼 걸린다", () => {
-    const lexicon = lexiconOf(
-      knownWordsTextOf({ ...base, sounds: [], names: ["Roblox"] }),
-    );
-    const hit = (sentence: string) =>
-      nameGuardHit(sentence, {
-        memo: noteTeacherText(NAME_GUARD_MEMO_START, sentence, lexicon),
-        lexicon,
-        people,
-      });
-    expect(hit("That is funny, I like Roblox.")).toBe(false);
-    expect(hit("That is funny, I like Jimin.")).toBe(true);
-    const without = lexiconOf(knownWordsTextOf(base));
-    expect(
-      nameGuardHit("That is funny, I like Roblox.", {
-        memo: NAME_GUARD_MEMO_START,
-        lexicon: without,
-        people,
-      }),
-    ).toBe(true);
-  });
-
-  describe("저장소 목록으로 만든 아는 낱말(검토 고침 1 — review-na, 13절 C237 · C263 (2))", () => {
-    const seedJson = (...path: string[]) =>
-      JSON.parse(readFileSync(join(process.cwd(), "seed", ...path), "utf8"));
-    const lists = seedJson("lists", "talk-allowed-words.json") as {
-      allowed: string[];
-      sounds: string[];
-      names: string[];
-    };
-    const lexicon = lexiconOf(
-      knownWordsTextOf({
-        vocab: (
-          seedJson("vocab.json") as {
-            vocab: { word: string; forms?: unknown }[];
-          }
-        ).vocab.map((v) => ({ word: v.word, forms: v.forms ?? [] })),
-        allowed: lists.allowed,
-        sounds: lists.sounds,
-        names: lists.names,
-      }),
-    );
-    /** 아이가 그 말을 한 뒤 선생님 문장이 걸리는가(앱 차례: 아이 글 → 선생님 문장 재료 → 확인). */
-    const hitAfter = (childText: string, sentence: string) => {
-      const memo = noteTeacherText(
-        noteChildText(NAME_GUARD_MEMO_START, childText, lexicon),
-        sentence,
-        lexicon,
-      );
-      return nameGuardHit(sentence, { memo, lexicon, people });
-    };
-
-    it.each([
-      ["i played with ha-eun", "Ha-eun is a good friend!"],
-      ["hee jin is my friend", "Hee-jin is a good friend!"],
-      ["i like dong min", "Dong-min is a good friend!"],
-    ])(
-      "붙임표 우리 이름은 아이가 말한 뒤 문장 첫머리에 처음 와도 걸린다(%s → %s)",
-      (childText, sentence) => {
-        expect(hitAfter(childText, sentence)).toBe(true);
-      },
-    );
-
-    it.each(["Kirby", "Zelda", "Barbie", "Marvel"])(
-      "사람 이름으로도 쓰이거나 어휘 낱말인 %s 는 문장 가운데 대문자로 오면 걸린다",
-      (name) => {
-        expect(
-          hitAfter(
-            `my friend ${name.toLowerCase()}`,
-            `Your friend ${name} is funny!`,
-          ),
-        ).toBe(true);
-      },
-    );
-
-    it("'Haha'(첫머리) · 'Roblox'(가운데)는 지금처럼 걸리지 않는다", () => {
-      expect(hitAfter("haha haha", "Haha, that is funny!")).toBe(false);
-      expect(hitAfter("i like roblox", "You like Roblox, too!")).toBe(false);
-    });
+      expect(Object.keys(view ?? {}).sort()).toEqual([
+        "on",
+        "resting",
+        "settings",
+      ]);
+      // 명단의 선생님 영어 이름 · 글의 등장인물 이름 · 낱말 목록이 자료 어디에도 없다
+      const text = JSON.stringify(view);
+      for (const word of ["Mina", "Rio", "Tori", "knownWords", "exempt"])
+        expect(text).not.toContain(word);
+    }
   });
 });
 
@@ -479,63 +294,6 @@ describe("그때 만든 한국어 글은 합성에 보내지 않는다(13절 C25
         expect(korean.test(args), `${file}: ${args.slice(0, 80)}`).toBe(false);
       }
     }
-  });
-});
-
-describe("다시 그린 틀의 이름 확인 재료(묶음 마 고침 1 — 검토 rev-ma I-1, 13절 C237)", () => {
-  const lexicon = nameGuardLexiconOf(
-    "my friend is a nice name hi i went to the lake today".split(" "),
-  );
-  const people = {
-    callName: "Momo",
-    englishName: "Momo",
-    names: ["Mina", "Rio", "Tori"],
-  };
-  const view = {
-    englishName: "Momo",
-    log: [
-      { speaker: "teacher" as const, lines: [{ en: "Hi {NAME}!" }] },
-      { speaker: "child" as const, text: "I went to the lake" },
-      { speaker: "child" as const, text: null },
-    ],
-    current: { lines: [{ en: "Who is your friend?" }] },
-    retryTurn: { mode: "speech" as const, text: "My friend is Jimin" },
-  };
-  /** 재료로 이름 확인을 한다(문서 단위 객체의 noteTeacher · noteChild · nameHit 와 같은 순수 함수 차례). */
-  const hitWith = (
-    notes: { teacher: string[]; child: string[] },
-    text: string,
-  ) => {
-    let memo = NAME_GUARD_MEMO_START;
-    for (const t of notes.teacher) memo = noteTeacherText(memo, t, lexicon);
-    for (const c of notes.child) memo = noteChildText(memo, c, lexicon);
-    return nameGuardHit(text, { memo, lexicon, people });
-  };
-
-  it("AC-28s 끊긴 아이 행(retryTurn 의 말 입력 글)이 아이 재료에 들고, 선생님 문장은 이름 자리를 채운 글로 든다", () => {
-    const notes = ttsOpeningNotesOf(view);
-    expect(notes.child).toEqual(["I went to the lake", "My friend is Jimin"]);
-    expect(notes.teacher).toEqual(["Hi Momo!", "Who is your friend?"]);
-  });
-
-  it("AC-28s 그 재료로 끊긴 행에서 아이가 말한 친구 이름이 첫머리에 온 선생님 문장이 걸린다(retryTurn 이 빠지면 걸리지 않던 길)", () => {
-    const notes = ttsOpeningNotesOf(view);
-    expect(hitWith(notes, "Jimin is a nice name!")).toBe(true);
-    const without = ttsOpeningNotesOf({ ...view, retryTurn: null });
-    expect(hitWith(without, "Jimin is a nice name!")).toBe(false);
-  });
-
-  it("AC-28s '잘 모르겠어요' · 글 없는 끊긴 행은 재료가 아니다", () => {
-    expect(
-      ttsOpeningNotesOf({
-        ...view,
-        retryTurn: { mode: "dont_know", text: null },
-      }).child,
-    ).toEqual(["I went to the lake"]);
-    expect(
-      ttsOpeningNotesOf({ ...view, retryTurn: { mode: "speech", text: null } })
-        .child,
-    ).toEqual(["I went to the lake"]);
   });
 });
 

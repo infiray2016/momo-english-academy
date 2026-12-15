@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, expectTypeOf, it, vi } from "vitest";
 import type { z } from "zod";
-import type { IosVoiceNoteSchema } from "@/core/conversation/client-listen";
+import { IosVoiceNoteSchema } from "@/core/conversation/client-listen";
 import type { DiscardMode } from "@/core/speech/discard-settings";
 import type { ListenOutcome } from "@/core/speech/listen";
 import {
@@ -35,9 +35,8 @@ const MAC = { name: "Mac Safari 19.0" };
 const CHROME = { name: "Windows Chrome 140" };
 
 describe("대신 음성 까닭 · 소리 출력 상태 목록(접점 표)", () => {
-  it("IOS_SWITCH_WHYS 는 path.ts 의 대신 음성 까닭 여덟 + plain · mic · ctx 다", () => {
+  it("IOS_SWITCH_WHYS 는 path.ts 의 대신 음성 까닭 일곱 + plain · mic · ctx 다", () => {
     expect([...IOS_SWITCH_WHYS]).toEqual([
-      "name",
       "length",
       "timeout",
       "error",
@@ -49,10 +48,34 @@ describe("대신 음성 까닭 · 소리 출력 상태 목록(접점 표)", () =
       "mic",
       "ctx",
     ]);
-    // 여덟 까닭은 path.ts 의 TtsFallbackWhy 에서 streak · ios_lesson 을 뺀 값과 같다(양방향 — 한쪽에만 이름이 늘거나 바뀌면 tsc 가 잡는다)
+    // 일곱 까닭은 path.ts 의 TtsFallbackWhy 에서 streak · ios_lesson 을 뺀 값과 같다(양방향 — 한쪽에만 이름이 늘거나 바뀌면 tsc 가 잡는다)
     expectTypeOf<
       Exclude<IosSwitchWhy, "plain" | "mic" | "ctx">
     >().toEqualTypeOf<Exclude<TtsFallbackWhy, "streak" | "ios_lesson">>();
+  });
+
+  it("AC-28s 대신 음성의 까닭 · iPad 바꿈의 까닭 · 읽기 사건 기록의 까닭에 이름 확인(name)이 없다(13절 C265)", () => {
+    // 대신 음성의 까닭(감싸개 · 음성 접점 · 읽기 사건 기록 speak 의 why 가 같은 형)
+    type FallbackHasName = "name" extends TtsFallbackWhy ? true : false;
+    expectTypeOf<FallbackHasName>().toEqualTypeOf<false>();
+    // iPad 바꿈의 까닭(표지 · 주소 검색 칸 · 진짜 듣기 요약의 tv sw)
+    expect(IOS_SWITCH_WHYS).not.toContain("name");
+    type SwitchHasName = "name" extends IosSwitchWhy ? true : false;
+    expectTypeOf<SwitchHasName>().toEqualTypeOf<false>();
+    // 서버가 받는 기록 꼴도 sw name 을 받지 않는다(옛 값은 꼴이 틀린 기록)
+    expect(
+      IosVoiceNoteSchema.safeParse({ p: "device", sw: "length" }).success,
+    ).toBe(true);
+    expect(
+      IosVoiceNoteSchema.safeParse({ p: "device", sw: "name" }).success,
+    ).toBe(false);
+    // 옛 기기 저장소 표지(w name)는 표지가 없는 것과 같다
+    expect(
+      iosVoiceMarkOf(
+        JSON.stringify({ s: "s-1", w: "name", at: "2026-12-14T03:04:05.678Z" }),
+        "s-1",
+      ),
+    ).toBeNull();
   });
 
   it("IOS_AUDIO_STATES 는 running · suspended · interrupted · closed 다", () => {
@@ -106,7 +129,7 @@ describe("수업 길 iosVoicePathOf(설계 1 다섯 조건 · 7-4 표지, AC-1)"
     expect(iosVoicePathOf({ ...inScope, layerPlaced: false })).toBeNull();
     expect(iosVoicePathOf({ ...inScope, deviceVoiceCalled: true })).toBeNull();
     expect(iosVoicePathOf({ ...inScope, scopeSettings: false })).toBeNull();
-    for (const flag of ["mic", "name", "ctx"] as const)
+    for (const flag of ["mic", "length", "ctx"] as const)
       expect(iosVoicePathOf({ ...inScope, flag })).toBe("device");
   });
 
@@ -336,6 +359,8 @@ describe("수업 표지 꼴(설계 7-4 · 접점 표 '표지 꼴', AC-8)", () =>
     expect(iosVoiceParamOf("")).toBeNull();
     expect(iosVoiceParamOf("?voice=")).toBeNull();
     expect(iosVoiceParamOf("?voice=streak")).toBeNull();
+    // 이름 확인은 13절 C265 로 걷었다: 옛 까닭 name 이 든 주소는 표지가 없는 것과 같다
+    expect(iosVoiceParamOf("?voice=name")).toBeNull();
     expect(iosVoiceParamOf("?voice=MIC")).toBeNull();
     expect(iosVoiceParamOf("?voices=mic")).toBeNull();
   });
@@ -343,7 +368,7 @@ describe("수업 표지 꼴(설계 7-4 · 접점 표 '표지 꼴', AC-8)", () =>
   it("기기 저장소 글 쓰기 · 읽기: 세션 id · 까닭 · 시각 세 칸만 왕복한다", () => {
     const mark = {
       s: SESSION,
-      w: "name",
+      w: "length",
       at: "2026-12-14T03:04:05.678Z",
     } as const;
     const text = iosVoiceMarkText(mark);

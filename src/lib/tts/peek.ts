@@ -1,6 +1,6 @@
 // 이 문서에 이미 있는 문서 단위 객체의 가벼운 보기(AI 음성 묶음 라 고침 2 — 수업 목록 묶음 크기). 문서 단위 잠금 풀기(lib/speech/unlock.ts)가
-// 수업 목록의 누름 안에서 소리 출력을 깨울 때 쓴다. 깨우기에 필요한 꼴만 형으로 알고 무거운 모듈(document · web-audio · request · 이름 확인 ·
-// 음성 접점 · core/speech/listen)을 가져오지 않는다. 객체는 document.ts 의 ttsDocumentFor 가 만들 때 그때의 iOS 판정(core/speech/listen
+// 수업 목록의 누름 안에서 소리 출력을 깨울 때 쓴다. 깨우기에 필요한 꼴만 형으로 알고 무거운 모듈(document · web-audio · request · 음성 접점 ·
+// core/speech/listen)을 가져오지 않는다. 객체는 document.ts 의 ttsDocumentFor 가 만들 때 그때의 iOS 판정(core/speech/listen
 // isIosWebkit — 음성 접점 · 버리는 듣기 · 마이크 감지와 같은 함수, 판정 재료는 회화 틀이 넘긴 describeDevice(deviceFacts()))과 함께 등록한다.
 // 만들지 않았으면 늘 없음이다(끔 · non_ios 의 iOS · 서버 렌더).
 

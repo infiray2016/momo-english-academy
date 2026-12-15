@@ -19,11 +19,11 @@
 // 턴을 보낸 뒤 끝 줄까지 서버 기다림을 알리고, 쉬는 안내 · 막힘 · 마무리 · 홈은 새 화면 줄보다 먼저 떠남을 보낸다(끝나는 화면은 층을 닫아 그 뒤
 // 읽기가 버림을 다시 열지 않게). 버림 안 짧은 말은 시드 목록(talkShortLines)에서 자리마다 돌려 고르고, 아이 차례 칸 위에 선생님 줄 꼴로
 // 보이며(1~4단계 뜻) 대화 기록 · talk_turns 에 넣지 않는다. 따라 말하기의 다시 말할 차례는 짧은 말 대신 그 들려줄 말을 읽힌다.
-// AI 음성(읽어 주기 AI 음성 plan 정한 것 1 · 3 · 11 · 12 · 14 · 접점 라 · 마 · 사 · '이야기 방식과 만나는 자리', 13절 C223 · C228 · C229 · C237 ·
-// C255, 묶음 마): 세션 쪽 서버 화면이 넘긴 tts 자료가 켬이고 쉬는 중이 아니며 이 기기에서 AI 음성을 쓰면(core/tts/mode ttsOnDevice — tts.mode
+// AI 음성(읽어 주기 AI 음성 plan 정한 것 1 · 3 · 11 · 12 · 14 · 접점 라 · 마 · 사 · '이야기 방식과 만나는 자리', 13절 C223 · C228 · C229 · C255 ·
+// C265, 묶음 마): 세션 쪽 서버 화면이 넘긴 tts 자료가 켬이고 쉬는 중이 아니며 이 기기에서 AI 음성을 쓰면(core/tts/mode ttsOnDevice — tts.mode
 // non_ios 의 iOS · iPadOS WebKit 판정은 아님) 문서 단위 객체를 음성 접점에 넘기고 사슬을 음성 접점 → 버리는 듣기 층 → 준비 기다림 감싸개 →
 // 선생님 감싸개로 잇는다(감싸개 하나가 수업 하나 — 만들 때 수업 상태를 비운다). 수업을 열 때 필수 목록을 미리 받고, 읽기 줄 · 따라 말하기 · 힌트 ·
-// '인사 듣기'에 표지와 미리 받기를 넘기며, 이름 확인 재료(화면에 온 선생님 문장 · 아이 인식 글 하나씩)를 넘긴다. 글이 온 뒤에도 그 차례의 첫
+// '인사 듣기'에 표지와 미리 받기를 넘긴다(보내기 전 이름 확인은 하지 않는다 — C265). 글이 온 뒤에도 그 차례의 첫
 // 소리까지 '생각'과 점 셋을 잇고, talk.wait_line_seconds 가 찼는데 줄 머리 소리가 아직이면 맞장구를 앞에 끼운다. 가져오는 중 누름은 그 차례에
 // 소리 줄이 있으면 들려주지 못함으로 적는다. tts 자료가 없거나(off) 켜지 않은 기기면 사슬 · 읽기 선택 칸 · 요청이 고치기 전과 같다(AC-28n).
 // 이 판의 회화 화면 쓰임은 선생님 영어 하나라 그때 만든 한국어 글(한국어 도움 답의 sayKo · 뜻 줄)은 합성에 보내지 않는다(C255 보완 2).
@@ -111,7 +111,6 @@ import {
 } from "@/core/conversation/log";
 import {
   ttsFetchPressHitchOf,
-  ttsOpeningNotesOf,
   ttsRequiredListOf,
   ttsSoundWaitOnFirstLine,
   ttsThinkingOf,
@@ -2299,15 +2298,12 @@ function TalkLessonFrameBody({
   const sessionIdRef = useRef(view.sessionId);
   /** 처음 그릴 때의 수업 방식(iPad Google 음성의 범위 — 13절 C264). */
   const leadRef = useRef(talkLeadOf(view));
-  /** 이름 확인 재료로 다시 넣을, 이 판을 열 때 이미 온 글(대화 기록 · 지금 말풍선의 선생님 문장, 아이 인식 글 — 한 행씩). */
   /**
-   * 이 판을 열 때의 AI 음성 재료(켠 자료일 때만 처음 그릴 때 한 번 만든다 — 끔이면 없음): 이름 확인 재료로 다시 넣을 이미 온 글(대화 기록 · 지금
-   * 말풍선의 선생님 문장, 아이 인식 글 한 행씩)과 수업을 열 때의 필수 목록 재료(spec 설계 1).
+   * 이 판을 열 때의 AI 음성 재료(켠 자료일 때만 처음 그릴 때 한 번 만든다 — 끔이면 없음): 수업을 열 때의 필수 목록 재료(spec 설계 1).
    */
   const [ttsOpening] = useState(() =>
     ttsData.current
       ? {
-          notes: ttsOpeningNotesOf(view),
           required: {
             current: view.current
               ? lessonSpokenItemsOf(lessonBubbleOf(view.current), view.level)
@@ -2449,12 +2445,6 @@ function TalkLessonFrameBody({
             settings: ttsOn.settings,
             teacherKey: teacherKeyRef.current,
             verdict: created.device(),
-            knownWords: ttsOn.knownWords,
-            people: {
-              callName: englishNameRef.current,
-              englishName: ttsOn.exempt.englishName,
-              names: ttsOn.exempt.names,
-            },
             speech: speechSettings.current,
             sessionId: sessionIdRef.current,
           })
@@ -2463,9 +2453,6 @@ function TalkLessonFrameBody({
     ttsGateRef.current = gate;
     const opening = ttsOpeningRef.current;
     if (doc && gate && ttsOn && opening) {
-      // 이름 확인 재료: 다시 그린 틀(판이 바뀜)도 그 수업에서 이미 온 선생님 문장 · 아이 인식 글을 다시 넣는다(재료는 수업마다 비워지므로)
-      for (const text of opening.notes.teacher) doc.noteTeacher(text);
-      for (const text of opening.notes.child) doc.noteChild(text);
       // 수업을 열 때의 필수 목록(spec 설계 1): 지금 말풍선 → 맞장구 → 짧은 준비 → 짧은 말(버리는 듣기 층이 있을 때만 읽히므로 그때만 —
       // 범위 안은 두 자리 목록 전부, talkShortPrefetchOf)
       const context = ttsLineContext.current ?? {
@@ -2583,8 +2570,6 @@ function TalkLessonFrameBody({
         retry.mode === "dont_know"
           ? { mode: "dont_know", ...(retry.nospeech ? { nospeech: true } : {}) }
           : { mode: "speech", text: retry.text ?? "" };
-      // 이름 확인 재료(AI 음성): 끊긴 아이 말을 다시 보내기 전에 넣는다(다시 그린 틀의 재료에도 들어 있다 — 두 겹, 묶음 마 고침 1 I-1)
-      if (input.mode === "speech" && input.text) ttsDoc?.noteChild(input.text);
       pushBubbleToLog();
       // 끊긴 아이 말도 기록에 둔다(화면 자료 log 는 살아 있는 행만이라 그 행이 없다 — 검토 M-1)
       setLog((l) =>
@@ -2955,16 +2940,8 @@ function TalkLessonFrameBody({
     return step.verdict;
   }
 
-  /**
-   * 정리 자료를 화면에 둔다. AI 음성이면 그 전에 되짚을 말 · 끝인사를 이름 확인 재료로 넣는다(정리 화면의 미리 받기는 자식 효과라 틀의 효과보다
-   * 먼저 돈다 — 재료를 먼저 넣으려고 자료를 두는 자리에서 한다, 검토 rev-ma M-5). 켜지 않은 기기는 문서 단위 객체가 없다.
-   */
+  /** 정리 자료를 화면에 둔다. */
   function showWrap(next: WrapView) {
-    if (ttsDoc) {
-      for (const line of next.lines)
-        ttsDoc.noteTeacher(fillName(line.en, view.englishName));
-      ttsDoc.noteTeacher(fillName(next.farewell.en, view.englishName));
-    }
     setWrap(next);
   }
 
@@ -2973,8 +2950,6 @@ function TalkLessonFrameBody({
     voiceClosing();
     leave(true);
     setCloseLine(farewell);
-    // 이름 확인 재료(AI 음성 — 켜지 않은 기기는 문서 단위 객체가 없다)
-    ttsDoc?.noteTeacher(fillName(farewell.en, view.englishName));
     pushBubbleToLog();
     setTurnKey((k) => k + 1);
     bubbleLines.current = 1;
@@ -3136,14 +3111,10 @@ function TalkLessonFrameBody({
           ttsSoundWaitOnFirstLine({ ttsOn: ttsDoc !== undefined, sentAt }),
         );
     };
-    /** 화면에 온 선생님 문장을 이름 확인 재료로(읽기 줄에 넣기 전 — 그 문장의 이름 확인이 재료를 본다). */
-    const noteTeacher = (en: string) =>
-      ttsDoc?.noteTeacher(fillName(en, view.englishName));
     const handlers = {
       onSentence: (en: string) => {
         lineIn();
         firstLine();
-        noteTeacher(en);
         bubbleLines.current += 1;
         setBubble((b) => lessonBubbleStep(b, { t: "s", en }));
         // 바꿈이 걸린 뒤의 남은 문장은 읽지 않는다(합성 요청 0 — 새 쪽이 기기 음성으로 다시 읽는다, 검토 review-sa M-1)
@@ -3156,7 +3127,6 @@ function TalkLessonFrameBody({
       onAdd: (line: Extract<TalkLessonLine, { t: "add" }>) => {
         lineIn();
         firstLine();
-        noteTeacher(line.en);
         bubbleLines.current += 1;
         setBubble((b) => lessonBubbleStep(b, line));
         if (!switchHolds()) queue.enqueue([{ text: line.en, w: "card" }]);
@@ -3217,7 +3187,6 @@ function TalkLessonFrameBody({
         pendingSend.current = null;
         retryAction.current = null;
         setWaitingSince(null);
-        noteTeacher(line.en);
         bubbleLines.current = 1;
         setBubble({
           lines: [{ t: "s", en: line.en }],
@@ -3537,10 +3506,6 @@ function TalkLessonFrameBody({
 
   function onChildSend(send: ChildSend) {
     setFlash(false);
-    // 이름 확인 재료: 아이 인식 글을 인식 결과 하나씩(이어 붙이지 않는다 — 13절 C255 보완 3 (4)). 켜지 않은 기기는 문서 단위 객체가 없다
-    if (send.input.text) ttsDoc?.noteChild(send.input.text);
-    if (send.recognizer?.alternative)
-      ttsDoc?.noteChild(send.recognizer.alternative);
     // 지금 말풍선과 보낸 아이 말을 기록에 올린다(인식 글 · '잘 모르겠어요' · '못 들었어요' — 4절 대화 기록, 바로 보낸 턴도)
     pushBubbleToLog();
     setLog((l) =>

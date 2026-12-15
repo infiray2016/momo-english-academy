@@ -9,7 +9,6 @@ import {
   type RecognitionRun,
   type UtteranceRun,
 } from "@/core/speech/script";
-import type { NameGuardPeople } from "@/core/tts/name-guard";
 import {
   type TtsClientSettings,
   ttsClientSettingsOf,
@@ -73,15 +72,6 @@ export const IPAD = {
 
 /** 화면 틀 하나의 흉내 간격(ms, 시험 값). */
 export const FRAME_MS = 16;
-
-/** 지어낸 표본 이름(실제 아이 이름이 아니다). */
-export const PEOPLE: NameGuardPeople = {
-  callName: "Sky",
-  englishName: "Sky",
-  names: ["Mina", "Rio", "Tori"],
-};
-export const KNOWN_WORDS =
-  "hello hi how are you today is good nice great I my dog cat friend play with do did say can like it fun let's talk what name your Monday English";
 
 const doc = { hidden: false };
 let visibilityHandlers: (() => void)[] = [];
@@ -305,8 +295,6 @@ export function lessonContext(
   return {
     settings: ttsClient,
     unit: "sentence",
-    knownWords: KNOWN_WORDS,
-    people: PEOPLE,
     sessionId: "s-1",
     ...overrides,
   };
@@ -426,8 +414,6 @@ export function scopeChain(
     settings: ttsClient,
     teacherKey: "rio",
     verdict,
-    knownWords: KNOWN_WORDS,
-    people: PEOPLE,
     speech,
     sessionId: "s-1",
   });

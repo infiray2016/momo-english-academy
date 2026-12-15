@@ -2,22 +2,14 @@
 // 문서마다 하나다. 소리 요청과 미리 받기, 받은 바이트의 보관(기기 메모리만), 줄마다의 준비 상태(없음 · 가져오는 중 · 준비됨 · 실패), 기기
 // 음성을 부른 수, 소리 출력 하나를 가진다. 미리 받기는 음성 접점의 메서드가 아니다: 화면(묶음 마)이 이 객체의 prefetch 를 부르고, 준비 기다림
 // 감싸개(gate.ts)가 whenReady → arm 뒤 안쪽 읽기를 부르며, 음성 접점(browser.ts)이 claim 으로 걸린 소리를 찾는다.
-// 수업마다 바뀌는 상태(이어진 대신 음성 · '쉬는 중' 응답 · 이름 확인 재료)는 beginLesson 이 비운다. 받은 바이트와 소리 출력은 문서가 열린 동안 남는다.
-// 기기 저장소(IndexedDB · Cache Storage · localStorage)에는 아무것도 쓰지 않는다(FR-13 · AC-28m). 이름 확인에 걸린 글은 요청하지 않는다(C237).
+// 수업마다 바뀌는 상태(이어진 대신 음성 · '쉬는 중' 응답)는 beginLesson 이 비운다. 받은 바이트와 소리 출력은 문서가 열린 동안 남는다.
+// 기기 저장소(IndexedDB · Cache Storage · localStorage)에는 아무것도 쓰지 않는다(FR-13 · AC-28m). 보내기 전 이름 확인은 하지 않는다(13절 C265).
+// 수업을 열지 않은 동안에는 그때 만든 글의 요청을 내지 않는다(이름과 상관없는 지킴 — 수업 밖 요청을 막는다).
 import type { DeviceVerdict } from "@/core/speech/device";
 import { isIosWebkit } from "@/core/speech/listen";
 import type { VoiceUse } from "@/core/teacher/voice";
 import { normalizeTtsText, type TtsTextKind } from "@/core/tts/key";
 import { type TtsFallbackUnit, ttsOnDevice } from "@/core/tts/mode";
-import {
-  NAME_GUARD_MEMO_START,
-  type NameGuardLexicon,
-  type NameGuardMemo,
-  type NameGuardPeople,
-  nameGuardLexiconOf,
-  noteChildText,
-  noteTeacherText,
-} from "@/core/tts/name-guard";
 import {
   TTS_LESSON_START,
   type TtsFallbackWhy,
@@ -47,7 +39,7 @@ import { createTtsAudioOutput, type TtsAudioOutput } from "./web-audio";
  */
 export const TTS_MEMORY_MAX_BYTES = 16 * 1024 * 1024;
 
-/** 읽을 줄 하나(줄 열쇠는 글 · 쓰임 · 언어 · 선생님 · 빠르기 — 접점 라). koHelp 는 이름 확인에만 쓴다. */
+/** 읽을 줄 하나(줄 열쇠는 글 · 쓰임 · 언어 · 선생님 · 빠르기 — 접점 라). */
 export type TtsLine = Readonly<{
   text: string;
   use: VoiceUse;
@@ -56,7 +48,6 @@ export type TtsLine = Readonly<{
   /** 소수 둘째 자리로 맞춘 합성 빠르기(core/tts/rate ttsRateOf). */
   rate: number;
   kind: TtsTextKind;
-  koHelp?: boolean | undefined;
 }>;
 
 /** 수업을 열 때 넘기는 값(회화 틀 · 감싸개). */
@@ -64,10 +55,6 @@ export type TtsLessonContext = Readonly<{
   settings: TtsClientSettings;
   /** 대신 음성의 단위(core/tts/mode ttsFallbackUnit). */
   unit: TtsFallbackUnit;
-  /** 아는 낱말을 빈칸으로 이은 글(접점 사 knownWords — vocab 대문자 낱말은 대문자 그대로). */
-  knownWords: string;
-  /** 이름 확인의 면제 이름(호칭 · 영어 이름 · 명단의 선생님 이름 · 글의 등장인물). */
-  people: NameGuardPeople;
   sessionId?: string | undefined;
 }>;
 
@@ -100,7 +87,7 @@ export type TtsClaim =
   | { path: "device"; why: TtsFallbackWhy; calledAt: number }
   | { path: "plain" };
 
-/** 준비 기다림의 끝: 준비됨 · 대신 음성(까닭) · 끊김(부르는 쪽이 끊음). */
+/** 준비 기다림의 끝: 준비됨 · 대신 음성(까닭) · 끊김(부르는 쪽이 끊음 · 수업을 열지 않은 동안의 그때 만든 글). */
 export type TtsReady =
   | { ok: true }
   | { ok: false; why: TtsFallbackWhy }
@@ -108,16 +95,16 @@ export type TtsReady =
 
 export interface TtsDocument {
   /**
-   * 수업을 연다: 수업 상태 · 이름 확인 재료를 비우고 준비되지 않은 줄을 지운다. 소리 출력을 만들어 깨워 본다(누름 밖이면 실패할 수 있다).
+   * 수업을 연다: 수업 상태를 비우고 준비되지 않은 줄을 지운다. 소리 출력을 만들어 깨워 본다(누름 밖이면 실패할 수 있다).
    * iPad 범위 안 객체(openWake 거짓)는 깨워 보지 않는다: 소리 출력은 그 쪽의 첫 누름 안에서만 만든다(iPad Google 음성 spec 설계 2).
    */
   beginLesson(ctx: TtsLessonContext): void;
   /**
    * 수업을 닫는다(감싸개의 dispose — 검토 rev-ra M-5): 미리 받기 차례열을 비우고 미리 받기 중인 요청을 끊는다. 다음 beginLesson 까지
-   * 미리 받기를 내지 않고 이름 확인은 '걸림'으로 본다. 받아 둔 소리는 남긴다.
+   * 미리 받기를 내지 않고 준비 기다림은 그때 만든 글의 요청을 내지 않는다(끊김으로 끝냄). 받아 둔 소리는 남긴다.
    */
   endLesson(): void;
-  /** 미리 받기(동시 요청 tts.prefetch_concurrency 까지, 넣은 차례대로). 멈춘 수업 · 글 길이 · 이름 확인에 걸린 그때 만든 글은 보내지 않는다. */
+  /** 미리 받기(동시 요청 tts.prefetch_concurrency 까지, 넣은 차례대로). 수업을 열지 않았거나 멈춘 수업 · 글 길이에 걸린 글은 보내지 않는다. */
   prefetch(line: TtsLine): void;
   /** 준비 기다림(감시 첫 단): deadline 은 읽을 차례가 온 때 + tts.fetch_timeout_ms. signal 이 끊으면 가져오는 중인 요청도 끊는다. */
   whenReady(
@@ -140,11 +127,6 @@ export interface TtsDocument {
   /** 깨어나기를 timeoutMs 까지 기다린다(깨어 있으면 곧바로 참, 깨우는 중이 아니면 곧바로 거짓 — web-audio whenAwake). */
   whenAwake(timeoutMs: number, signal?: AbortSignal): Promise<boolean>;
   readonly output: TtsAudioOutput;
-  /** 이름 확인 재료: 아이 인식 글 · 화면에 온 선생님 문장. */
-  noteChild(text: string): void;
-  noteTeacher(text: string): void;
-  /** 그때 만든 글이 이름 확인에 걸리는가. 수업을 열지 않았으면 참(보내지 않는 쪽). */
-  nameHit(text: string, koHelp?: boolean): boolean;
   /** 지금 수업 상태. */
   lesson(): TtsLessonState;
   /** 문장 하나의 길이 굳은 뒤 수업 상태를 고친다(이어진 대신 음성 · 수업 단위). */
@@ -205,9 +187,7 @@ export function createTtsDocument(
   let activePrefetch = 0;
   let storedBytes = 0;
   let ctx: TtsLessonContext | undefined;
-  let lexicon: { words: string; lexicon: NameGuardLexicon } | undefined;
   let lesson: TtsLessonState = TTS_LESSON_START;
-  let memo: NameGuardMemo = NAME_GUARD_MEMO_START;
   let lessonId = 0;
   let deviceCount = 0;
 
@@ -332,26 +312,10 @@ export function createTtsDocument(
     }
   }
 
-  /**
-   * 13절 C265(요청자 결정 2026-12-15): 보내기 전 이름 확인을 하지 않는다. 아이가 말한 사람 · 학교 · 사는 곳의 이름이 든 글도 다른 글과 같이
-   * Google 음성으로 읽는다. 수업을 열지 않은 동안에는 지금처럼 보내지 않는다(이름과 상관없는 지킴 — 수업 밖 요청을 막는다).
-   * 이름 확인 모듈과 재료(아는 낱말 · 면제 이름 · 아이 말 메모)는 이어지는 커밋에서 걷는다.
-   */
-  function nameHit(_text: string, _koHelp = false): boolean {
-    return ctx === undefined || lexicon === undefined;
-  }
-
   function beginLesson(next: TtsLessonContext) {
     lessonId += 1;
     ctx = next;
-    if (lexicon?.words !== next.knownWords) {
-      lexicon = {
-        words: next.knownWords,
-        lexicon: nameGuardLexiconOf(next.knownWords.split(/\s+/)),
-      };
-    }
     lesson = TTS_LESSON_START;
-    memo = NAME_GUARD_MEMO_START;
     queue = [];
     armed.clear();
     // 준비된 소리는 문서가 열린 동안 남기고, 나머지(가져오는 중 · 실패 · 셈)는 새 수업에서 처음부터 센다
@@ -364,9 +328,7 @@ export function createTtsDocument(
 
   function prefetch(line: TtsLine) {
     if (ctx === undefined) return;
-    const text = normalizeTtsText(line.text);
-    const hit = line.kind === "made" && nameHit(line.text, line.koHelp);
-    if (!ttsMayPrefetch({ lesson, text, nameHit: hit })) return;
+    if (!ttsMayPrefetch({ lesson, text: normalizeTtsText(line.text) })) return;
     const state = stateOf(line);
     if (state.status !== "none" || state.prefetched) return;
     const key = keyOf(line);
@@ -386,7 +348,7 @@ export function createTtsDocument(
         resolve({ ok: false, cancelled: true });
         return;
       }
-      // 보내는 길 한 곳(요청을 내기 전)에서 미리 받기와 같은 판정을 한다: 멈춘 수업 · 글 길이 · 그때 만든 글의 이름 확인(검토 rev-ra M-3, C237)
+      // 보내는 길 한 곳(요청을 내기 전)에서 미리 받기와 같은 판정을 한다: 멈춘 수업 · 글 길이(검토 rev-ra M-3)
       if (lesson.stopped !== null) {
         resolve({ ok: false, why: lesson.stopped });
         return;
@@ -395,8 +357,11 @@ export function createTtsDocument(
         resolve({ ok: false, why: "length" });
         return;
       }
-      if (line.kind === "made" && nameHit(line.text, line.koHelp)) {
-        resolve({ ok: false, why: "name" });
+      // 수업을 열지 않은 동안(endLesson 뒤 · beginLesson 전)에는 그때 만든 글의 요청을 내지 않는다(이름과 상관없는 지킴, 13절 C265 로 이름
+      // 확인을 걷은 뒤에도 남긴다). 수업이 닫혀 기다림을 끊은 것과 같은 꼴(끊김)로 끝낸다: 기기 음성의 까닭을 지어내지 않고(iPad 범위 안에서
+      // 까닭은 곧 바꿈의 계기다) 감싸개는 { kind: "cancelled", fetching: true } 로 끝낸다. 고정 글은 지금 동작 그대로다
+      if (line.kind === "made" && ctx === undefined) {
+        resolve({ ok: false, cancelled: true });
         return;
       }
       const key = keyOf(line);
@@ -509,15 +474,6 @@ export function createTtsDocument(
     isWaking: () => output.waking(),
     whenAwake: (timeoutMs, signal) => output.whenAwake(timeoutMs, signal),
     output,
-    noteChild: (text) => {
-      if (lexicon !== undefined)
-        memo = noteChildText(memo, text, lexicon.lexicon);
-    },
-    noteTeacher: (text) => {
-      if (lexicon !== undefined)
-        memo = noteTeacherText(memo, text, lexicon.lexicon);
-    },
-    nameHit,
     lesson: () => lesson,
     afterLine: (result) => {
       if (ctx === undefined) return;
@@ -561,7 +517,7 @@ export function ttsDocumentFor(
   verdict: Pick<DeviceVerdict, "name">,
   options: { iosScope?: boolean } = {},
 ): TtsDocument | undefined {
-  // 브라우저가 아니면(서버 렌더) 만들지 않는다: 모듈 하나라 서버 인스턴스에서는 가정끼리 공유되기 때문이다(이름 확인 재료 · 호칭 · 받은 소리)
+  // 브라우저가 아니면(서버 렌더) 만들지 않는다: 모듈 하나라 서버 인스턴스에서는 가정끼리 공유되기 때문이다(수업 상태 · 받은 소리)
   if (typeof window === "undefined") return undefined;
   if (!ttsOnDevice(mode, verdict)) return undefined;
   const ios = isIosWebkit(verdict);

@@ -1,6 +1,6 @@
 // 준비 기다림 감싸개(AI 음성 spec 설계 3 '준비 기다림 감싸개' · '발화 감시' (1) · 설계 5 '대신 음성', plan 정한 것 1 · 2 · 11 · 접점 마, 묶음 라).
 // 사슬은 음성 접점(browser) → 버리는 듣기 층(iOS 만) → 이 감싸개 → 선생님 감싸개 → 화면이다. 화면이 부르는 읽기는 모두 여기를 지난다.
-// 읽기마다: 이 판에서 AI 음성으로 읽는 줄인지 가르고 → 이름 확인 · 글 길이 · 멈춘 수업 · 잠김이면 곧바로 기기 음성 → 아니면 읽기를 부른 때부터
+// 읽기마다: 이 판에서 AI 음성으로 읽는 줄인지 가르고 → 글 길이 · 멈춘 수업 · 잠김이면 곧바로 기기 음성 → 아니면 읽기를 부른 때부터
 // tts.fetch_timeout_ms 동안 소리를 기다린 뒤, 준비됐으면 문서 단위 객체에 그 소리를 걸고(arm), 바뀌는 조건이면 대신 음성 표지를 걸고 안쪽 읽기를
 // 부른다. 바뀌는 자리는 문장 사이뿐이다: 바뀌기로 한 문장은 처음부터 끝까지 기기 음성이다(요청자 '한 발화 도중 음성이 갑자기 바뀌지 않도록').
 // 기다리는 동안은 안쪽(층 · 접점)에 읽기가 넘어가 있지 않다(기계는 가져오는 중을 보지 않는다). 읽기 끊기 · 다른 읽기 · 듣기 · 마이크 확인 ·
@@ -13,7 +13,6 @@ import type { SpeechSettings } from "@/core/speech/listen";
 import { isKoreanLang, type VoiceUse } from "@/core/teacher/voice";
 import { normalizeTtsText, ttsTextKindOf } from "@/core/tts/key";
 import { ttsFallbackUnit } from "@/core/tts/mode";
-import type { NameGuardPeople } from "@/core/tts/name-guard";
 import {
   type TtsFallbackWhy,
   type TtsLinePlan,
@@ -34,10 +33,6 @@ export type TtsGateOptions = {
   /** 틀의 선생님 키(읽기 선택 칸 tts.teacher 가 없을 때 — '인사 듣기'는 후보마다 tts.teacher 로 넘긴다). */
   teacherKey: string | undefined;
   verdict: Pick<DeviceVerdict, "name">;
-  /** 아는 낱말을 빈칸으로 이은 글(접점 사). */
-  knownWords: string;
-  /** 이름 확인의 면제 이름(호칭 · 영어 이름 · 명단의 선생님 이름과 Tori). */
-  people: NameGuardPeople;
   /** speech.lang — 읽기 선택 칸에 lang 이 없을 때의 요청 언어. */
   speech: Pick<SpeechSettings, "lang">;
   sessionId?: string | undefined;
@@ -88,7 +83,6 @@ export function ttsLineFor(
       kind: options.tts?.kind ?? "fixed",
       named: options.tts?.named ?? false,
     }),
-    ...(options.tts?.koHelp === true ? { koHelp: true } : {}),
   };
 }
 
@@ -106,8 +100,6 @@ export function ttsGate(
   doc.beginLesson({
     settings,
     unit: ttsFallbackUnit(options.verdict, settings.iosFallbackScope),
-    knownWords: options.knownWords,
-    people: options.people,
     sessionId: options.sessionId,
   });
 
@@ -155,12 +147,11 @@ export function ttsGate(
     });
   }
 
-  /** 그 줄의 길(차례: 멈춘 수업 → 글 길이 → 이름 → 깨어 있음 — core/tts/path 그대로). */
-  function planOf(text: string, line: TtsLine): TtsLinePlan {
+  /** 그 줄의 길(차례: 멈춘 수업 → 글 길이 → 깨어 있음 — core/tts/path 그대로). */
+  function planOf(text: string): TtsLinePlan {
     return ttsLinePlan({
       lesson: doc.lesson(),
       text: normalizeTtsText(text),
-      nameHit: line.kind === "made" && doc.nameHit(text, line.koHelp),
       awake: doc.isAwake(),
     });
   }
@@ -175,9 +166,9 @@ export function ttsGate(
     if (line === undefined)
       return speakArmed(text, speakOptions, { path: "plain" });
     const calledAt = now();
-    const plan = planOf(text, line);
+    const plan = planOf(text);
     // 잠김의 까닭이 '누름이 아직 깨우는 중'뿐이면 깨어나기를 기다린 뒤 길을 다시 정한다(C255 보완 4). 잠김은 판정의 마지막 차례라
-    // 멈춘 수업 · 글 길이 · 이름 확인에 걸린 글은 여기 오지 않는다(기다림과 상관없이 곧바로 기기 음성)
+    // 멈춘 수업 · 글 길이에 걸린 글은 여기 오지 않는다(기다림과 상관없이 곧바로 기기 음성)
     if (plan.path === "device" && plan.why === "locked" && doc.isWaking())
       return afterWake(text, speakOptions, line, calledAt);
     return route(text, speakOptions, line, calledAt, plan);
@@ -210,9 +201,7 @@ export function ttsGate(
         .then(() => {
           if (waiting !== wait) return;
           waiting = undefined;
-          resolve(
-            route(text, speakOptions, line, calledAt, planOf(text, line)),
-          );
+          resolve(route(text, speakOptions, line, calledAt, planOf(text)));
         });
     });
   }

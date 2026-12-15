@@ -28,9 +28,7 @@ import {
   fakeSpeech,
   hidePage,
   installDevice,
-  KNOWN_WORDS,
   makeDocument,
-  PEOPLE,
   plainIpadChain,
   type ScopeChain,
   scopeChain,
@@ -75,8 +73,6 @@ function chain(audio?: Partial<FakeAudioConfig>) {
     settings: ttsClient,
     teacherKey: "rio",
     verdict: { name: "Windows Chrome 146" },
-    knownWords: KNOWN_WORDS,
-    people: PEOPLE,
     speech,
   });
   return { endpoint, doc, browser, layer, gate };

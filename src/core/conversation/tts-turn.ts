@@ -15,13 +15,12 @@ export type TtsTurnMark = {
   kind: TtsTurnKind;
   named: boolean;
   teacher?: string;
-  koHelp?: true;
 };
 
 /**
  * 읽기 줄 항목의 갈래(client_listen sp 의 w — plan 정한 것 14): 붙인 카드 줄 · 맞장구 · 짧은 준비 · 바닥선 · 짧은 말은 시드 · 목록의 줄이라 고정 글.
  * 선생님 문장(tori) · 소리 줄(sound — 새 방식 · 이야기 방식은 AI 가 고른 말일 수 있다) · 정리 줄(wrap)은 그때 만든 글이다. 고정 글인지 확실하지
- * 않은 줄은 그때 만든 글로 둔다(이름 확인이 더 걸릴 뿐 보내는 것이 줄어드는 쪽).
+ * 않은 줄은 그때 만든 글로 둔다(곧바로 미리 받을 뿐 읽는 길은 같다).
  */
 const FIXED_WHATS: ReadonlySet<ClientSpeakEntry["w"]> = new Set([
   "card",
@@ -41,7 +40,7 @@ export function ttsNamedOf(rawText: string): boolean {
 }
 
 /**
- * 읽기 하나의 AI 음성 표지(채우기 전 글로 판정). 한국어로 묻기의 알려 준 표현은 그때 만든 글이고 이름 확인 (ㄴ)의 첫머리 예외를 받는다(koHelp).
+ * 읽기 하나의 AI 음성 표지(채우기 전 글로 판정). 한국어로 묻기의 알려 준 표현(koHelp)은 그때 만든 글이다.
  * teacher 는 '인사 듣기'처럼 틀의 선생님과 다른 후보를 읽을 때만 싣는다.
  */
 export function ttsMarkOf({
@@ -59,7 +58,6 @@ export function ttsMarkOf({
     kind: koHelp ? "made" : kind,
     named: ttsNamedOf(rawText),
     ...(teacher === undefined ? {} : { teacher }),
-    ...(koHelp ? { koHelp: true as const } : {}),
   };
 }
 
@@ -77,8 +75,8 @@ export function ttsItemMarkOf(item: {
 }
 
 /**
- * 읽기 줄에서 지금 미리 받을 항목의 차례(spec 설계 1 '앞서 받기' · plan '이야기 방식과 만나는 자리' 4): 그때 만든 글은 넣는 순간 곧바로(이름
- * 확인은 문서 단위 객체가 한다), 고정 글은 읽는 차례보다 tts.prefetch_lines 줄 앞까지. waiting 은 아직 읽지 않은 항목(줄 머리가 0).
+ * 읽기 줄에서 지금 미리 받을 항목의 차례(spec 설계 1 '앞서 받기' · plan '이야기 방식과 만나는 자리' 4): 그때 만든 글은 넣는 순간 곧바로,
+ * 고정 글은 읽는 차례보다 tts.prefetch_lines 줄 앞까지. waiting 은 아직 읽지 않은 항목(줄 머리가 0).
  */
 export function ttsPrefetchIndicesOf(
   waiting: readonly { kind: TtsTurnKind }[],
@@ -189,43 +187,6 @@ export function ttsFetchPressHitchOf({
     return undefined;
   if (!pressed || soundStarted || !turnHasSound) return undefined;
   return { w: "sound", h: "not_played" };
-}
-
-/** 다시 그린 틀이 다시 넣을 재료의 원천(회화 화면 자료의 몫 — 구조로만 받는다). */
-export type TtsOpeningView = {
-  englishName: string;
-  log: readonly (
-    | { speaker: "teacher"; lines: readonly { en: string }[] }
-    | { speaker: "child"; text: string | null }
-  )[];
-  current: { lines: readonly { en: string }[] } | null;
-  /** 선생님 말이 없는 마지막 아이 행(끊긴 행 — 화면 자료의 대화 기록에는 없다). */
-  retryTurn: { mode: string; text: string | null } | null;
-};
-
-/**
- * 판이 바뀌어 다시 그린 틀이 이름 확인 재료로 다시 넣을 글(문서 단위 객체는 감싸개를 만들 때 재료를 비운다 — 묶음 마 고침 1, 검토 rev-ma I-1 ·
- * 13절 C237). 선생님 문장은 대화 기록 · 지금 말풍선의 줄을 이름 자리를 채운 글로(읽기 글과 같게), 아이 인식 글은 대화 기록의 행마다 하나씩
- * 그리고 끊긴 아이 행(retryTurn)이 말 입력이고 글이 있으면 그 글도 넣는다(대화 기록이 끊긴 행을 빼므로 — 빠지면 그 행에서 말한 친구 이름이
- * 다시 보낸 턴의 답 첫머리에 올 때 걸리지 않는다). 앞 턴의 다른 후보 글(recognizer.alternative)은 저장되지 않아 되살리지 못한다(남는 한계).
- */
-export function ttsOpeningNotesOf(view: TtsOpeningView): {
-  teacher: string[];
-  child: string[];
-} {
-  const teacher: string[] = [];
-  const child: string[] = [];
-  const fill = (text: string) =>
-    text.split(PLACEHOLDER_NAME).join(view.englishName);
-  for (const row of view.log) {
-    if (row.speaker === "teacher")
-      for (const line of row.lines) teacher.push(fill(line.en));
-    else if (row.text) child.push(row.text);
-  }
-  for (const line of view.current?.lines ?? []) teacher.push(fill(line.en));
-  const retry = view.retryTurn;
-  if (retry?.mode === "speech" && retry.text) child.push(retry.text);
-  return { teacher, child };
 }
 
 // ── 맞장구 끼우기 · 붙잡기 · 버리기의 상태(plan 정한 것 12 · spec 설계 2 '맞장구', 묶음 마 고침 1 — 검토 rev-ma I-3 · M-3) ──

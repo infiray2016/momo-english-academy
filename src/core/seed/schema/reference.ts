@@ -595,22 +595,13 @@ export type TalkSituationLinesFile = z.infer<
   typeof TalkSituationLinesFileSchema
 >;
 
-/** 첫 글자 대문자 한 낱말(영문자만 — 'Roblox' · 'YouTube'). 아는 낱말의 이름 배열(names)에 쓴다. */
-const CapitalWordSchema = z
-  .string()
-  .regex(/^[A-Z][A-Za-z]*$/, { message: "첫 글자 대문자 한 낱말이 아니다" });
-
 /**
  * 허용 낱말 목록 lists/talk-allowed-words.json(C209 · C211 (1)): 감탄 · 수업 말(allowed, 상황 차례 어휘 범위에 더함) · 느낌 낱말(feeling, 'Child
- * said more'). 아는 낱말 두 배열(iPad Google 음성 plan '아는 낱말 목록' · 13절 C263): 소리 흉내 말(sounds, 소문자) · 놀이 · 캐릭터 이름(names,
- * 대소문자 그대로)은 AI 음성의 아는 낱말 글(server/tts/config knownWordsTextOf)만 읽는다. 시드 검증기의 허용 낱말 규칙과 어휘 범위 검사는 읽지
- * 않는다. 두 배열이 없는 옛 꼴도 받는다(없으면 빈 목록과 같다).
+ * said more'). AI 음성의 아는 낱말 두 배열(sounds · names — 13절 C263)은 보내기 전 이름 확인과 함께 걷었다(C265).
  */
 export const TalkAllowedWordsFileSchema = z.strictObject({
   allowed: uniqueStrings(ListWordSchema).min(1),
   feeling: uniqueStrings(ListWordSchema).min(1),
-  sounds: uniqueStrings(ListWordSchema).optional(),
-  names: uniqueStrings(CapitalWordSchema).optional(),
 });
 export type TalkAllowedWordsFile = z.infer<typeof TalkAllowedWordsFileSchema>;
 

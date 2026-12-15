@@ -1,6 +1,7 @@
 // 이야기 방식 묶음 C(설정 · 방식 값 — spec 판 3 FR-1 · 설계 1 · 설정 표 · AC-1 · AC-19, plan 묶음 표 'C 설정 · 방식 값'): talk.lead_mode 의 셋째 값 chat,
 // 처음 스냅숏 칸 · 읽기, 이야기 방식 판단 함수 isChatSession, 스냅숏 조건 넷, isLeadSession 은 chat 에서 거짓, 설정 읽기의 세 값 검증, 새 키(talk.chat_* ·
 // ai.* 의 talk_chat_hint · talk_chat_eval)의 시드 · 시험 설정 · 읽기, 개발용 쪽 서버 액션의 두 값 고정(묶음 E 전까지), 변경 앞 기준 파일 대조.
+// 13절 C265 (2)로 기준이 옮겨졌다: claude 기준 파일(AC-27s)은 지금 새 방식 안내문 Safety 줄의 이름 문장(' If the child names a person …')만 뺀 꼴이다.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";

@@ -1,6 +1,7 @@
 // 문서 단위 객체와 합성 끝점 요청기(AI 음성 plan 묶음 라 · 정한 것 2 · 3 · 접점 라 · 바, spec 설계 1 '미리 받기' · 설계 3 '보관' · 설계 5,
 // 정본 AC-28f · AC-28i · AC-28m · AC-N35). 미리 받기의 동시 요청 상한, 차례가 온 요청의 따로 나감, 한 문장 요청 두 번까지, 기다림은 차례가
-// 온 때부터, '쉬는 중' 답, 이름 확인 · 글 길이에 걸린 줄은 요청 0, 끊김, 메모리 상한, 기기 저장소 쓰기 0 을 본다. 가짜 끝점 · 가짜 시계.
+// 온 때부터, '쉬는 중' 답, 글 길이에 걸린 줄 · 수업 밖의 그때 만든 글은 요청 0(아이가 말한 이름이 든 글은 요청이 나감 — 13절 C265), 끊김,
+// 메모리 상한, 기기 저장소 쓰기 0 을 본다. 가짜 끝점 · 가짜 시계.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -167,7 +168,6 @@ describe("미리 받기(AC-28f)", () => {
 
   it("AC-28i 아이가 말한 이름이 든 그때 만든 글도 다른 글과 같이 미리 받기 요청이 나가고(13절 C265), 글 길이 상한을 넘는 글은 요청이 없다", async () => {
     const { doc, endpoint } = openDocument();
-    doc.noteChild("my friend is jimin");
     doc.prefetch(line("Do you like to play with Jimin?", { kind: "made" }));
     doc.prefetch(line("x".repeat(TTS_TEXT_MAX_CHARS + 1)));
     doc.prefetch(line("Nice to meet you, Sky!", { kind: "made" }));
@@ -233,14 +233,13 @@ describe("미리 받기(AC-28f)", () => {
     expect(doc.claim("Say it again.")).toBeUndefined();
   });
 
-  it("AC-28i 이름 확인 · 글 길이 · 잠김으로 기기 음성이 된 문장은 이어진 대신 음성 셈에 들지 않는다", () => {
+  it("AC-28i 글 길이 · 잠김으로 기기 음성이 된 문장은 이어진 대신 음성 셈에 들지 않는다", () => {
     const { doc } = openDocument();
     for (const why of [
-      "name",
       "length",
       "locked",
       "timeout",
-      "name",
+      "length",
       "error",
     ] as const)
       doc.afterLine({ path: "device", why });
@@ -380,7 +379,6 @@ describe("기기 저장소 · 소리 통로(AC-28m · AC-28g)", () => {
 describe("고침 1: 보내는 길 한 곳 · 미리 받기 차례열(검토 rev-ra M-3 · M-5)", () => {
   it("AC-28i whenReady 를 직접 불러도 글 길이 상한을 넘는 글 · 멈춘 수업의 줄은 소리 요청 없이 그 까닭으로 끝나고, 아이가 말한 이름이 든 그때 만든 글은 다른 글과 같이 요청이 나간다(13절 C265)", async () => {
     const { doc, endpoint } = openDocument();
-    doc.noteChild("my friend is jimin");
     const deadline = () => performance.now() + ttsClient.fetchTimeoutMs;
     const named = doc.whenReady(line("Do you like Jimin?", { kind: "made" }), {
       deadline: deadline(),
@@ -438,6 +436,47 @@ describe("고침 1: 보내는 길 한 곳 · 미리 받기 차례열(검토 rev-
     doc.prefetch(line("After leaving."));
     await vi.advanceTimersByTimeAsync(5000);
     expect(endpoint.bodies).toHaveLength(sent);
+  });
+
+  it("AC-28f 수업을 열지 않은 동안(beginLesson 전 · endLesson 뒤)에는 그때 만든 글의 요청이 나가지 않는다: 미리 받기는 보내지 않고 준비 기다림은 요청 없이 끊김으로 끝난다(이름 확인을 걷은 뒤에도 남는 지킴, 13절 C265)", async () => {
+    const endpoint = fakeEndpoint([], { after: 10, result: "ok" });
+    const doc = makeDocument(endpoint);
+    const deadline = () => performance.now() + ttsClient.fetchTimeoutMs;
+    const made = (text: string) => line(text, { kind: "made" });
+    // 수업을 열기 전
+    doc.prefetch(made("Before the lesson."));
+    expect(
+      await doc.whenReady(made("Before the lesson."), { deadline: deadline() }),
+    ).toEqual({ ok: false, cancelled: true });
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(endpoint.bodies).toEqual([]);
+    // 수업 안에서는 같은 꼴의 글이 나간다
+    doc.beginLesson(lessonContext());
+    const inLesson = doc.whenReady(made("In the lesson."), {
+      deadline: deadline(),
+    });
+    await vi.advanceTimersByTimeAsync(100);
+    expect(await inLesson).toEqual({ ok: true });
+    expect(endpoint.bodies.map((b) => b.text)).toEqual(["In the lesson."]);
+    // 수업을 닫은 뒤
+    doc.endLesson();
+    doc.prefetch(made("After the lesson."));
+    expect(
+      await doc.whenReady(made("After the lesson."), { deadline: deadline() }),
+    ).toEqual({ ok: false, cancelled: true });
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(endpoint.bodies.map((b) => b.text)).toEqual(["In the lesson."]);
+    // 고정 글은 지금 동작 그대로다: 미리 받기는 보내지 않고, 준비 기다림은 그 줄을 받는다
+    doc.prefetch(line("Fixed after."));
+    await vi.advanceTimersByTimeAsync(100);
+    expect(endpoint.bodies).toHaveLength(1);
+    const fixed = doc.whenReady(line("Fixed after."), { deadline: deadline() });
+    await vi.advanceTimersByTimeAsync(100);
+    expect(await fixed).toEqual({ ok: true });
+    expect(endpoint.bodies.map((b) => b.text)).toEqual([
+      "In the lesson.",
+      "Fixed after.",
+    ]);
   });
 });
 

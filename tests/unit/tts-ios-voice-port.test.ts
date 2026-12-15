@@ -266,19 +266,19 @@ describe("바꿈 관리자(spec 설계 7-3 · 7-4 · 7-7)", () => {
     const { switcher, reloads } = makeSwitch(store);
     const seen: (IosSwitchWhy | null)[] = [];
     switcher.subscribe((s) => seen.push(s.why));
-    switcher.trigger("name");
+    switcher.trigger("length");
     switcher.trigger("mic");
-    expect(reloads).toEqual(["?voice=name"]);
+    expect(reloads).toEqual(["?voice=length"]);
     expect(switcher.state()).toEqual({
-      why: "name",
+      why: "length",
       closing: false,
       reloading: true,
     });
     expect(
       iosVoiceMarkOf(store.items.get(IOS_VOICE_STORE_KEY), SESSION),
-    ).toEqual({ s: SESSION, w: "name", at: "2026-12-14T09:00:00.000Z" });
+    ).toEqual({ s: SESSION, w: "length", at: "2026-12-14T09:00:00.000Z" });
     expect([...store.items.keys()]).toEqual([IOS_VOICE_STORE_KEY]);
-    expect(seen).toEqual(["name", "name"]);
+    expect(seen).toEqual(["length", "length"]);
   });
 
   it("AC-31h 서버 차례를 기다리는 중에 걸린 계기는 끝 줄(serverWait 거짓) 뒤에 한 번만 새로 불러온다", () => {
@@ -297,7 +297,7 @@ describe("바꿈 관리자(spec 설계 7-3 · 7-4 · 7-7)", () => {
     const store = memoryStore();
     const { switcher, reloads } = makeSwitch(store);
     switcher.closing();
-    switcher.trigger("name");
+    switcher.trigger("length");
     expect(switcher.state()).toEqual({
       why: null,
       closing: true,
@@ -353,7 +353,7 @@ describe("바꿈 관리자(spec 설계 7-3 · 7-4 · 7-7)", () => {
     switcher.subscribe((s) => seen.push(s));
     switcher.dispose();
     switcher.dispose();
-    switcher.trigger("name");
+    switcher.trigger("length");
     switcher.serverWait(true);
     switcher.serverWait(false);
     switcher.closing();
@@ -411,11 +411,10 @@ describe("바꿈 관리자(spec 설계 7-3 · 7-4 · 7-7)", () => {
     });
   });
 
-  it("AC-31h 대신 음성 까닭 streak · ios_lesson 은 바꿈의 까닭 error 로 옮기고, 나머지 여덟과 plain 은 그대로다", () => {
+  it("AC-31h 대신 음성 까닭 streak · ios_lesson 은 바꿈의 까닭 error 로 옮기고, 나머지 일곱과 plain 은 그대로다", () => {
     expect(iosSwitchWhyOf("streak")).toBe("error");
     expect(iosSwitchWhyOf("ios_lesson")).toBe("error");
     for (const why of [
-      "name",
       "length",
       "timeout",
       "error",
@@ -739,12 +738,12 @@ describe("범위 안 감싸개 — 기록 tv(spec 설계 9)", () => {
   });
 
   it("AC-31i 바뀐 수업(path device)은 진짜마다 voice-note(p device)만 남기고 sw 는 첫 진짜에만 싣는다. 감지 규칙 · 알림은 그대로 넘긴다", async () => {
-    const s = scope({ path: "device", sw: "name" });
+    const s = scope({ path: "device", sw: "length" });
     const on = { sound: vi.fn() };
     s.port.listen(RULE, on);
     s.port.listen(RULE);
     expect(notes(s.trace)).toEqual([
-      { p: "device", sw: "name" },
+      { p: "device", sw: "length" },
       { p: "device" },
     ]);
     expect(s.inner.listens[0]?.rule).toEqual(RULE);

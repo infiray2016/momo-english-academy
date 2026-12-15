@@ -49,8 +49,8 @@ export type SpeakOptions = {
   onStart?: () => void;
   /**
    * AI 음성 표지(AI 음성 plan 접점 다 — 켜는 판 1). kind 는 글의 갈래(고정 글 · 그때 만든 글), named 는 채우기 전 글에 이름 자리({NAME})가
-   * 있었는가('호칭 든 글'), teacher 는 그 읽기의 선생님 키('인사 듣기'의 후보마다 — 없으면 틀의 선생님), koHelp 는 한국어로 묻기의 알려 준
-   * 표현(이름 확인 (ㄴ)의 예외). 없으면 고정 글 · 호칭 없음 · 틀의 선생님이다. 음성 접점은 이 칸을 읽지 않는다(감싸개만 읽는다).
+   * 있었는가('호칭 든 글'), teacher 는 그 읽기의 선생님 키('인사 듣기'의 후보마다 — 없으면 틀의 선생님)다. 없으면 고정 글 · 호칭 없음 · 틀의
+   * 선생님이다. 음성 접점은 이 칸을 읽지 않는다(감싸개만 읽는다).
    */
   tts?: SpeakTts;
 };
@@ -60,7 +60,6 @@ export type SpeakTts = {
   kind: "fixed" | "made";
   named: boolean;
   teacher?: string;
-  koHelp?: true;
 };
 
 /** 마이크 확인 결과(plan-p02 나-5). */

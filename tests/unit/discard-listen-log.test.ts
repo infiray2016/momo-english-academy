@@ -459,7 +459,7 @@ describe("iPad Google 음성 기록 칸 tv 꼴(iPad AI 음성 켜기 spec 설계
       TV,
       { p: "ai" },
       { p: "device" },
-      { p: "device", sw: "name" },
+      { p: "device", sw: "length" },
       { p: "ai", ac: "interrupted" },
     ] as IosVoiceNote[])
       expect(ClientListenEntrySchema.parse({ ...entry, tv })).toEqual({

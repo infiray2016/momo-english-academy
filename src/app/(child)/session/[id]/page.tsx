@@ -42,7 +42,7 @@ export default async function SessionPage(props: PageProps<"/session/[id]">) {
     // 회화 자료와 AI 음성 자료를 나란히 읽는다(off 에서도 DB 왕복이 늘지 않게 — 검토 rev-ma M-7)
     const [talk, tts] = await Promise.all([
       area.open ? talkViewOf(id) : Promise.resolve(undefined),
-      talkTtsOf(profile.englishName),
+      talkTtsOf(),
     ]);
     if (!talk) go(sessionDestinationOf(id, { area: "talk", completed: false }));
     return (
@@ -79,10 +79,10 @@ async function talkViewOf(
   }
 }
 
-/** 회화 틀의 AI 음성 자료(tts.mode off 이면 null). 던지면 오류 이름만 남기고 다시 던진다(글 · 이름은 남기지 않는다). */
-async function talkTtsOf(englishName: string): Promise<TalkTtsView | null> {
+/** 회화 틀의 AI 음성 자료(tts.mode off 이면 null). 던지면 오류 이름만 남기고 다시 던진다(글은 남기지 않는다). */
+async function talkTtsOf(): Promise<TalkTtsView | null> {
   try {
-    return await loadTalkTtsView({ englishName });
+    return await loadTalkTtsView();
   } catch (error) {
     console.error(
       `회화 AI 음성 자료 읽기 실패(${error instanceof Error ? error.name : "Error"})`,

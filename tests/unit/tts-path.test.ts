@@ -1,5 +1,5 @@
-// 문장마다의 길 판정(읽어 주기 AI 음성 plan 묶음 나 · AC-28i 의 순수 몫, spec 설계 5 · 설계 2 '타임아웃' · 13절 C229 (2) · (3) · C237 ·
-// C255 ㄴ3). 바뀌는 조건 다섯 · 처음부터 합성하지 않는 글 · 한 문장 요청 두 번까지 · 이어진 대신 음성 · '쉬는 중' · iOS 수업 단위 · 잠김.
+// 문장마다의 길 판정(읽어 주기 AI 음성 plan 묶음 나 · AC-28i 의 순수 몫, spec 설계 5 · 설계 2 '타임아웃' · 13절 C229 (2) · (3) · C255 ㄴ3 ·
+// C265 — 보내기 전 이름 확인은 걷었다). 바뀌는 조건 다섯 · 처음부터 합성하지 않는 글 · 한 문장 요청 두 번까지 · 이어진 대신 음성 · '쉬는 중' · iOS 수업 단위 · 잠김.
 // 시간 값은 spec 설계 10 의 잠정 기본값을 시험 값으로 쓴다.
 import { describe, expect, it } from "vitest";
 import type { TtsFallbackUnit } from "@/core/tts/mode";
@@ -42,7 +42,6 @@ describe("읽기 전 길", () => {
     ttsLinePlan({
       lesson: TTS_LESSON_START,
       text: SENTENCE,
-      nameHit: false,
       awake: true,
       ...over,
     });
@@ -62,8 +61,14 @@ describe("읽기 전 길", () => {
     expect(TTS_TEXT_MAX_CHARS * 3).toBeLessThan(5000);
   });
 
-  it("이름 확인에 걸린 글은 곧바로 기기 음성(까닭 이름 확인)이다", () => {
-    expect(plan({ nameHit: true })).toEqual({ path: "device", why: "name" });
+  it("AC-28s 아이가 말한 이름이 든 글도 AI 음성 길이고 미리 받기에 보낸다(13절 C265 — 길 판정에 이름 확인이 없다)", () => {
+    expect(plan({ text: "Is Jimin your friend?" })).toEqual({ path: "ai" });
+    expect(
+      ttsMayPrefetch({
+        lesson: TTS_LESSON_START,
+        text: "Is Jimin your friend?",
+      }),
+    ).toBe(true);
   });
 
   it("소리 출력이 깨어 있지 않으면 시작 상한을 기다리지 않고 곧바로 기기 음성(까닭 잠김)이다", () => {
@@ -76,16 +81,13 @@ describe("읽기 전 길", () => {
       const state: TtsLessonState = { streak: 0, stopped };
       expect(plan({ lesson: state })).toEqual({ path: "device", why: stopped });
       expect(ttsLessonRequests(state)).toBe(false);
-      expect(
-        ttsMayPrefetch({ lesson: state, text: SENTENCE, nameHit: false }),
-      ).toBe(false);
+      expect(ttsMayPrefetch({ lesson: state, text: SENTENCE })).toBe(false);
     },
   );
 
-  it("미리 받기는 이름 확인 · 글 길이에 걸린 줄을 보내지 않는다(잠김은 판정 인자에 없다)", () => {
-    const base = { lesson: TTS_LESSON_START, text: SENTENCE, nameHit: false };
+  it("미리 받기는 글 길이에 걸린 줄을 보내지 않는다(잠김은 판정 인자에 없다)", () => {
+    const base = { lesson: TTS_LESSON_START, text: SENTENCE };
     expect(ttsMayPrefetch(base)).toBe(true);
-    expect(ttsMayPrefetch({ ...base, nameHit: true })).toBe(false);
     expect(ttsMayPrefetch({ ...base, text: "" })).toBe(false);
   });
 });
@@ -215,7 +217,7 @@ describe("문장 뒤 수업 상태", () => {
     expect(state).toEqual(TTS_LESSON_START);
   });
 
-  it.each(["name", "length", "locked"] as const)(
+  it.each(["length", "locked"] as const)(
     "까닭 %s 는 이어진 셈에 넣지도 빼지도 않는다",
     (why) => {
       expect(countsInFallbackStreak(why)).toBe(false);
@@ -244,14 +246,13 @@ describe("문장 뒤 수업 상태", () => {
   });
 
   it("iOS 수업 단위면 어떤 까닭이든 기기 음성으로 읽은 문장부터 그 수업 끝까지 기기 음성이다", () => {
-    for (const why of ["timeout", "name", "length", "locked"] as const) {
+    for (const why of ["timeout", "length", "locked"] as const) {
       const state = afterLine(TTS_LESSON_START, why, lesson);
       expect(state.stopped).toBe("ios_lesson");
       expect(
         ttsLinePlan({
           lesson: state,
           text: SENTENCE,
-          nameHit: false,
           awake: true,
         }),
       ).toEqual({ path: "device", why: "ios_lesson" });

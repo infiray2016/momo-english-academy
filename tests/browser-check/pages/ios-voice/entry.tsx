@@ -7,7 +7,6 @@
 // window.__voice 로 부른다). 브라우저가 스스로 하는 숨김 처리(소리 출력 멈춤 · 타이머 늦춤)는 따라오지 않는다.
 import { discardSettingsFrom } from "@/core/speech/discard-settings";
 import { speechSettingsFrom } from "@/core/speech/listen";
-import type { NameGuardPeople } from "@/core/tts/name-guard";
 import { ttsClientSettingsOf, ttsSettingsFrom } from "@/core/tts/settings";
 import { createBrowserSpeech } from "@/lib/speech/browser";
 import {
@@ -36,13 +35,6 @@ const SPEAK: SpeakOptions = { rate: 1, tts: { kind: "fixed", named: false } };
 const FAKE_TTS_DELAY_MS = 50;
 const TONE = { seconds: 0.4, longSeconds: 2, rate: 24000, hz: 440, gain: 0.05 };
 const LONG_TEXT_CHARS = 40;
-/** 지어낸 표본 이름(실제 아이 이름이 아니다). */
-const PEOPLE: NameGuardPeople = {
-  callName: "Sky",
-  englishName: "Sky",
-  names: ["Mina", "Rio", "Tori"],
-};
-const KNOWN_WORDS = "hello hi how are you today is good nice great let's talk";
 /** 버림 층의 자리별 대비 줄(틀이 seed 짧은 말 목록의 첫 줄을 넣는 꼴 — 쪽 글). */
 const FALLBACK_LINES = {
   again: { text: "Okay, it's your turn.", sound: "short" },
@@ -189,8 +181,6 @@ const gate = ttsGate(layer?.port ?? port, {
   settings: ttsClient,
   teacherKey: "rio",
   verdict,
-  knownWords: KNOWN_WORDS,
-  people: PEOPLE,
   speech,
   sessionId: "s-ios-voice",
 });

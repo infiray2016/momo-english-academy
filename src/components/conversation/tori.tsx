@@ -918,7 +918,7 @@ export type SpeakQueueTts = {
   prefetchLines: number;
   /** tts.fetch_timeout_ms(맞장구를 끼운 줄 머리의 기다림 상한을 그 문장이 줄 머리에 온 때부터 잰다). */
   fetchTimeoutMs: number;
-  /** 그 읽기의 소리를 미리 받는다(문서 단위 객체 — 이름 확인 · 멈춘 수업은 객체가 거른다). */
+  /** 그 읽기의 소리를 미리 받는다(문서 단위 객체 — 멈춘 수업 · 글 길이는 객체가 거른다). */
   prefetch(text: string, options: SpeakOptions): void;
   /** 감싸개가 소리를 기다리는 읽기가 있는가. */
   isFetching(): boolean;
