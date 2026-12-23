@@ -37,8 +37,12 @@
 // 선생님 고르기(묶음 마-2 · 델타 spec 설계 4 [L3 · C177] · 정본 AC-3i): 가르치는 수업이고 집에 고른 선생님이 없으면 여는 차례의 막힘 · 쉼(말하기는
 // 마이크 못 씀) 뒤, 오늘 배울 것 앞에 회화의 '선생님을 골라요' 조각(TeacherChoice)을 그대로 보인다. 저장은 회화의 chooseTeacher 액션이고, 고른 뒤
 // router.refresh 로 화면 자료(teaching — 고른 선생님)를 다시 읽어 오늘 배울 것으로 간다. 활동 · 시도 · 지금 활동 번호는 바뀌지 않는다(활동이 아님).
+// 마이크 보호와 듣기 요약(13절 C292): 말하기 · 쓰기의 음성 접점은 createSessionSpeech 가 만든다(회화의 기기 음성용 버리는 듣기 층 · 띠 감지 · 못 들은
+// 듣기 셈 — 켜지 않은 기기는 지금 그대로). 활동이 바뀌거나 세션을 떠날 때 열린 버림은 틀이 닫고(말하지 않는 활동에서는 마이크를 열어 두지 않음), 무음이
+// speech.deaf_skip_after 번 이어지면 말하기는 '이 탭을 닫고 새로 열기' 안내(세션은 진행으로 남음), 쓰기는 그 활동만 건너뛴다. 앞서 안내에 닿았던 말하기
+// 활동에서 또 이어지면 그 활동만 건너뛴다(보완 2 (3)). 듣기 요약은 말하는 활동의 시도에 clientListen 으로 싣는다(글 없음).
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   NewWordsPreview,
   type PictureLookup,
@@ -80,6 +84,11 @@ import {
   ReadingTogetherChoices,
   type TogetherMark,
 } from "@/components/session/reading";
+import {
+  createSessionSpeech,
+  type SessionMic,
+  type SessionSpeech,
+} from "@/components/session/session-speech";
 import {
   JudgedQuestionActivity,
   type JudgedQuestionInput,
@@ -135,7 +144,9 @@ import {
   type RewriteInput,
   sentencesOf,
 } from "@/components/session/writing-rewrite";
+import { MicReopenGuide } from "@/components/speech/mic-reopen";
 import { TeacherChoice } from "@/components/teacher/teacher-choice";
+import type { ClientListen } from "@/core/conversation/client-listen";
 import {
   INPUT_VERSION,
   type OutcomeContext,
@@ -173,6 +184,11 @@ import {
   speakingCounters,
   speakingCountersStart,
 } from "@/core/speaking/judge";
+import {
+  listenProgressOf,
+  micGuidedNos,
+  withListenSummary,
+} from "@/core/speaking/listen-summary";
 import { speakRateOf } from "@/core/speech/pace";
 import type { TeacherView } from "@/core/teacher/roster";
 import { afterGuidedCheck, guidedSpareItemsOf } from "@/core/writing/guided";
@@ -573,6 +589,23 @@ export function SessionFrame({ view }: { view: SessionView }) {
   /** 끝내기가 막혀 다시 해야 하는가('다음'과 online 이 다시 부른다). */
   const [finishPending, setFinishPending] = useState(false);
   const [speech, setSpeech] = useState<SpeechPort | undefined>();
+  /** 말하기 · 쓰기의 마이크 보호(켜지 않은 기기 · 읽기는 없음 — C292). */
+  const [mic, setMic] = useState<SessionMic | undefined>();
+  const sessionSpeech = useRef<SessionSpeech | undefined>(undefined);
+  /** 못 들은 듣기가 이어져 '이 탭을 닫고 새로 열기' 안내를 보이는가(C292 (3)). */
+  const [micReopen, setMicReopen] = useState(false);
+  /** 앞서 새로 열기 안내에 닿은 활동(서버의 시도 + 이 기기 대기열에 남은 시도 — 보완 2 (3)). */
+  const micGuided = useRef<ReadonlySet<number>>(new Set(view.micGuided));
+  /** 무음이 speech.deaf_skip_after 번 이어진 때의 길과 안내(음성 접점은 한 번 만들므로 그림마다 새 값을 읽게 한다). */
+  const silentOver = useRef<{
+    as: () => "guide" | "skip";
+    guide: () => void;
+  }>({ as: () => "guide", guide: () => {} });
+  /** AI 판정 질문에 실어 보낸 듣기 요약(같은 시도를 다시 보낼 때 같은 값 — 한 번 꺼내면 비므로). */
+  const sentSummary = useRef<
+    | { activityNo: number; key: string; value: ClientListen | undefined }
+    | undefined
+  >(undefined);
   const queue = useRef<AttemptQueue | undefined>(undefined);
   const cardRef = useRef<HTMLDivElement>(null);
   const finishing = useRef(false);
@@ -596,6 +629,12 @@ export function SessionFrame({ view }: { view: SessionView }) {
         (a.kind !== "writing-task" ||
           view.guided !== null ||
           view.composition !== null);
+  /** 말로 답하는 활동인가(처음 마이크 안내를 그 앞에 둔다 — 짝은 base 종류로, 같이 해 보기는 말하기 영역). */
+  const spokenActivity = (a: Activity) =>
+    SPOKEN_KINDS.has(a.kind) ||
+    (a.kind === "spare" && SPOKEN_KINDS.has(a.base)) ||
+    (a.kind === "together" && view.area === "speaking");
+  const spokenNow = activity !== undefined && spokenActivity(activity);
   // ── 가르치는 수업(라-2) ──
   const teaching = view.teaching;
   /** 짝 고르기 · 같이 해 보기 판정 맥락(기기 — 서버 scoringOf 와 같은 outcomeContextOf). */
@@ -758,6 +797,10 @@ export function SessionFrame({ view }: { view: SessionView }) {
       .pending()
       .filter((a) => a.sessionId === view.sessionId)
       .map(({ activityNo, input }) => ({ activityNo, input }));
+    micGuided.current = new Set([
+      ...view.micGuided,
+      ...micGuidedNos(localAttempts.current),
+    ]);
     aids.current = readingAidsFrom(
       inputs.read(view.sessionId, READING_AID_SLOT),
     );
@@ -772,19 +815,56 @@ export function SessionFrame({ view }: { view: SessionView }) {
   }, []);
 
   // 음성 접점은 렌더 뒤에 만든다(SpeechPort.device 는 useEffect 에서만, P2b). 읽기 지문 읽어 주기 · 말하기 들려주기는 문장마다
-  // 단계 구간 빠르기로 읽고 문장 사이에 쉰다(C125 — 쓰기는 그대로)
+  // 단계 구간 빠르기로 읽고 문장 사이에 쉰다(C125 — 쓰기는 그대로). 말하기 · 쓰기는 마이크 보호를 놓는다(C292 — 읽기는 듣지 않아 놓지 않음)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 선생님 목소리는 화면 자료를 다시 읽을 때(설정도 새 값) 함께 바뀐다
   useEffect(() => {
-    const created = createBrowserSpeech({ settings: view.config.speech });
-    setSpeech(
-      view.area === "writing"
-        ? created
-        : pacedSpeech(created, {
-            rate: speakRateOf(view.level, view.config.speech),
-            pauseMs: view.config.speech.sentencePauseMs,
-          }),
-    );
-    return () => created.dispose();
-  }, [view.config.speech, view.area, view.level]);
+    const rate = speakRateOf(view.level, view.config.speech);
+    const paced = { rate, pauseMs: view.config.speech.sentencePauseMs };
+    if (view.area === "reading") {
+      const created = createBrowserSpeech({ settings: view.config.speech });
+      setSpeech(pacedSpeech(created, paced));
+      return () => created.dispose();
+    }
+    const speaking = view.area === "speaking";
+    const voice = view.teaching?.teacher?.voice;
+    const created = createSessionSpeech({
+      create: (onTrace) =>
+        createBrowserSpeech({ settings: view.config.speech, onTrace }),
+      speech: view.config.speech,
+      discard: view.config.discard,
+      ...(speaking ? { paced } : {}),
+      cueOptions: {
+        ...(speaking ? { rate } : {}),
+        ...(voice ? { pitch: voice.pitch, voicePrefer: voice.prefer } : {}),
+      },
+      discardWhen: view.config.discardSession,
+      spoken: spokenNow,
+      overAs: () => silentOver.current.as(),
+      onGuide: () => silentOver.current.guide(),
+    });
+    sessionSpeech.current = created;
+    setSpeech(created.port);
+    setMic(created.mic);
+    return () => {
+      sessionSpeech.current = undefined;
+      created.dispose();
+    };
+  }, [
+    view.config.speech,
+    view.config.discard,
+    view.config.discardSession,
+    view.area,
+    view.level,
+  ]);
+  // 활동이 바뀌면 버림 층에 말하는 활동인지 알린다. 새 조각의 본보기 읽기(조각의 효과)보다 먼저 돌아야 해서 배치 효과다
+  useLayoutEffect(() => {
+    sessionSpeech.current?.enter(spokenNow);
+  }, [spokenNow]);
+  // 막힘 판 · 쉬는 안내 · 새로 열기 안내는 떠남이다(열린 버림을 닫는다 — 돌아오면 다음 읽기나 누름이 다시 연다)
+  useEffect(() => {
+    if (blocked !== undefined || resting || micReopen)
+      sessionSpeech.current?.leave();
+  }, [blocked, resting, micReopen]);
 
   // 끝내기가 막혔으면 다시 연결될 때 다시 해 본다(7절 네트워크 행)
   // biome-ignore lint/correctness/useExhaustiveDependencies: finish 는 매 그림 새로 만들어진다
@@ -840,6 +920,7 @@ export function SessionFrame({ view }: { view: SessionView }) {
   async function finish() {
     if (finishing.current) return;
     finishing.current = true;
+    sessionSpeech.current?.leave();
     setBusy(true);
     setStatus("");
     try {
@@ -889,6 +970,62 @@ export function SessionFrame({ view }: { view: SessionView }) {
     }
   }
 
+  /** 앞 기록 뒤 끝난 듣기의 요약(회화와 같은 꼴 — 글 없음). 없으면 없음. */
+  function listenSummary(): ClientListen | undefined {
+    const listens = sessionSpeech.current?.takeListens() ?? [];
+    if (listens.length === 0) return undefined;
+    return {
+      br: readDeviceVerdict().name,
+      r3d: false,
+      listens,
+      mf: counters.current.micFailures,
+    };
+  }
+
+  /** AI 판정 질문에 실을 요약: 같은 시도의 같은 말(key)을 다시 보내면 앞에 보낸 값 그대로다. */
+  function sentSummaryOf(key: string): { clientListen?: ClientListen } {
+    if (sentSummary.current?.key !== key)
+      sentSummary.current = {
+        activityNo: current,
+        key,
+        value: listenSummary(),
+      };
+    const value = sentSummary.current.value;
+    return value ? { clientListen: value } : {};
+  }
+
+  /**
+   * 끝내지 않고 떠나는 말하는 활동의 듣기 요약을 진행 시도로 남긴다(새로 열기 안내 · 도중의 '홈' — 말한 글 · 실패 수 없이, 이어 할 자리 · 점수에
+   * 닿지 않음). 남길 듣기가 없으면 아무 일도 없다.
+   */
+  function saveListenProgress() {
+    if (!activity || !spokenNow) return;
+    const summary = listenSummary();
+    if (!summary) return;
+    void queue.current?.add({
+      clientAttemptId: crypto.randomUUID(),
+      sessionId: view.sessionId,
+      activityNo: current,
+      input: listenProgressOf(activity, summary),
+    });
+  }
+
+  /**
+   * 못 들은 듣기가 speech.deaf_skip_after 번 이어짐(C292 (3)): 말하기는 안내를 띄우고 세션을 진행으로 남긴다. 부모 알림은 지금의 '마이크가 멈춤'
+   * 그대로다. 앞서 안내에 닿았던 활동이면(다시 연 뒤 — 마이크가 멀쩡한데 아이가 말하지 않은 때에도 갇히지 않게) 그 활동만 건너뛰고, 쓰기는 늘 건너뛴다.
+   */
+  silentOver.current = {
+    as: () =>
+      view.area === "speaking" && !micGuided.current.has(current)
+        ? "guide"
+        : "skip",
+    guide() {
+      setMicReopen(true);
+      report("mic_stalled", "deaf");
+      saveListenProgress();
+    },
+  };
+
   /**
    * 활동 끝: 끝 시도를 대기열에 넣고(저장소에 바로 쌓임 — 보내기는 기다리지 않음) 끝 시도가 없는 가장 앞 활동으로. 시도 꼴은 판 2
    * (INPUT_VERSION — 판 2 전용 종류 · 칸이 거부되지 않게, UI · UX 5-나 요청 1)이고, 짝은 base 종류 꼴에 slot "spare" 를 단다(정한 것 2).
@@ -896,13 +1033,16 @@ export function SessionFrame({ view }: { view: SessionView }) {
   function complete(content: Record<string, unknown>) {
     if (!activity) return;
     const spare = activity.kind === "spare";
-    const input = {
-      v: INPUT_VERSION,
-      kind: spare ? activity.base : activity.kind,
-      step: "final",
-      ...(spare ? { slot: "spare" } : {}),
-      ...content,
-    };
+    const input = withListenSummary(
+      {
+        v: INPUT_VERSION,
+        kind: spare ? activity.base : activity.kind,
+        step: "final",
+        ...(spare ? { slot: "spare" } : {}),
+        ...content,
+      },
+      spokenNow ? listenSummary() : undefined,
+    );
     localAttempts.current.push({ activityNo: current, input });
     void queue.current?.add({
       clientAttemptId: crypto.randomUUID(),
@@ -950,14 +1090,20 @@ export function SessionFrame({ view }: { view: SessionView }) {
     setAiQuestionsResting(true);
     const skipped = aiRestSkipsOf(view.activities, finals, current);
     for (const activityNo of skipped) {
-      const input = {
-        v: INPUT_VERSION,
-        kind: "question",
-        step: "final",
-        heard: [],
-        failures: 0,
-        skipped: "ai_rest",
-      };
+      const input = withListenSummary(
+        {
+          v: INPUT_VERSION,
+          kind: "question",
+          step: "final",
+          heard: [],
+          failures: 0,
+          skipped: "ai_rest",
+        },
+        // 쉬는 중 응답은 서버가 시도를 남기지 않으므로, 그 질문에 실어 보낸 요약을 여기 남긴다
+        activityNo === current && sentSummary.current?.activityNo === current
+          ? sentSummary.current.value
+          : undefined,
+      );
       localAttempts.current.push({ activityNo, input });
       void queue.current?.add({
         clientAttemptId: crypto.randomUUID(),
@@ -997,21 +1143,24 @@ export function SessionFrame({ view }: { view: SessionView }) {
 
   async function home() {
     setBusy(true);
+    sessionSpeech.current?.leave();
     // 초고를 쓰던 중이면 마지막 글을 먼저 대기열에(plan-p11b 값 7 · 위험 3)
     draftFlush.current?.();
+    // 막힌 안내 · 안전 상한 안내의 '홈'은 세션을 진행으로 남긴다(7절 · C50 (2) — 첫 활동이어도 지우지 않음, 검토 review-p11-4-code M-1)
+    const onFirstActivity =
+      !blocked && !resting && !micReopen && current === 1 && finals.size === 0;
+    // 하던 말하는 활동의 듣기 기록(C292 보완 2 (5)). 첫 활동에서 나가 지워질 세션에는 남기지 않는다(시도가 있으면 지워지지 않는다 — AC-2e)
+    if (!onFirstActivity) saveListenProgress();
     try {
       await queue.current?.idle();
       await queue.current?.flush();
-      await leaveSession({
-        sessionId: view.sessionId,
-        // 막힌 안내 · 안전 상한 안내의 '홈'은 세션을 진행으로 남긴다(7절 · C50 (2) — 첫 활동이어도 지우지 않음, 검토 review-p11-4-code M-1)
-        onFirstActivity:
-          !blocked && !resting && current === 1 && finals.size === 0,
-      });
+      await leaveSession({ sessionId: view.sessionId, onFirstActivity });
     } catch {
       // 닿지 않으면 세션은 진행으로 남는다(다음 목록 요청 · 오래 멈춤 닫기가 정리)
     }
-    router.push("/");
+    // 새로 열기 안내의 '홈'은 문서를 새로 불러온다(같은 문서에 남은 마이크 상태를 버림 — 보완 2 (5))
+    if (micReopen) window.location.assign("/");
+    else router.push("/");
   }
 
   const registerDraftFlush = useMemo(
@@ -1033,6 +1182,7 @@ export function SessionFrame({ view }: { view: SessionView }) {
     level: view.level,
     homophones: view.homophones,
     onSpeech,
+    mic,
   };
   const micNotice = (
     <MicNotice
@@ -1043,11 +1193,6 @@ export function SessionFrame({ view }: { view: SessionView }) {
       }}
     />
   );
-  /** 말로 답하는 활동인가(처음 마이크 안내를 그 앞에 둔다 — 짝은 base 종류로, 같이 해 보기는 말하기 영역). */
-  const spokenActivity = (a: Activity) =>
-    SPOKEN_KINDS.has(a.kind) ||
-    (a.kind === "spare" && SPOKEN_KINDS.has(a.base)) ||
-    (a.kind === "together" && view.area === "speaking");
   /** 말하기 가르치는 수업 조각의 자료(혼자 · 짝 — 묶음 라-3). 가르치는 수업이 아니면 undefined(지금 화면 그대로). */
   const speakingTeach = view.teaching
     ? (mode: "solo" | "spare"): SpeakingTeach => ({
@@ -1604,6 +1749,7 @@ export function SessionFrame({ view }: { view: SessionView }) {
             speechSettings: view.config.speech,
             level: view.level,
             homophones: view.homophones,
+            mic,
           }}
           phraseLevels={view.config.ui.matchPhraseLevels}
           autoNextSeconds={view.config.ui.autoNextSeconds}
@@ -1636,6 +1782,7 @@ export function SessionFrame({ view }: { view: SessionView }) {
             speechSettings: view.config.speech,
             level: view.level,
             homophones: view.homophones,
+            mic,
           }}
           phraseLevels={view.config.ui.matchPhraseLevels}
           autoNextSeconds={view.config.ui.autoNextSeconds}
@@ -1732,6 +1879,9 @@ export function SessionFrame({ view }: { view: SessionView }) {
                       sessionId: view.sessionId,
                       activityNo,
                       ...request,
+                      ...sentSummaryOf(
+                        `${request.clientAttemptId}:${request.echo === undefined ? "answer" : "echo"}`,
+                      ),
                     }),
                   waitHintSeconds: view.config.ui.waitHintSeconds,
                 }
@@ -1891,9 +2041,16 @@ export function SessionFrame({ view }: { view: SessionView }) {
       </div>
     );
   }
+  // 새로 열기 안내(한 화면 — 안내 · 큰 '홈', 세션은 진행으로 남음, C292 (3)). 마이크가 소리를 못 듣는 상태는 다시 해 보아도 풀리지 않는다
+  if (micReopen && !blocked) {
+    ownButtons = true;
+    body = (
+      <MicReopenGuide fill busy={busy} home={{ onClick: () => void home() }} />
+    );
+  }
   // 끝내기가 막힌 동안은 마지막 활동 자리에 안내와 '다음'(다시 해 봄)만. 막힌 안내 · 안전 상한 안내가 먼저다('홈'이 늘 보이게 —
   // 마지막 활동이 말소리 없음으로 막힌 채 끝내기가 실패한 때, 검토 review-p11-fix4-code M-2)
-  const stopped = Boolean(blocked) || resting;
+  const stopped = Boolean(blocked) || resting || micReopen;
   const showFinishRetry = finishPending && !stopped;
   if (showFinishRetry) ownButtons = false;
   /** 위 띠 자리 이름(설계 5 '정본 밖 문구' 표 글자 그대로 — 가르치는 수업만). */

@@ -164,7 +164,11 @@ const port = iosVoicePort(browser, {
   path: "ai",
   doc,
   switcher,
-  settings: ttsClient,
+  settings: {
+    ...ttsClient,
+    deafButtonMinMs: speech.deafButtonMinMs,
+    deafSkipAfter: speech.deafSkipAfter,
+  },
   onTrace,
 });
 const verdict = browser.device();

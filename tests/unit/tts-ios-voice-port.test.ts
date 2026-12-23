@@ -13,6 +13,7 @@ import type { EndRule, ListenOutcome } from "@/core/speech/listen";
 import {
   IOS_VOICE_STORE_KEY,
   type IosSwitchWhy,
+  iosUnheardOf,
   iosVoiceMarkOf,
 } from "@/core/tts/ios-voice";
 import { createBrowserSpeech } from "@/lib/speech/browser";
@@ -44,6 +45,7 @@ import {
   IPAD,
   installDevice,
   makeDocument,
+  portSettings,
   speech,
   ttsClient,
 } from "./tts-device-harness";
@@ -205,6 +207,7 @@ function scope(
     path?: "ai" | "device";
     sw?: IosSwitchWhy;
     switcher?: IosSwitch;
+    onStuck?: () => void;
   } = {},
 ) {
   // 깨우기를 흉내 내는 소리 출력은 멈춘 채 만들어진다(누름의 resume 이 끝나야 running)
@@ -222,9 +225,10 @@ function scope(
     path: options.path ?? "ai",
     doc,
     switcher,
-    settings: ttsClient,
+    settings: portSettings,
     ...(options.sw === undefined ? {} : { sw: options.sw }),
     onTrace: (entry) => trace.push(entry),
+    ...(options.onStuck === undefined ? {} : { onStuck: options.onStuck }),
     visibility: vis.visibility,
   });
   return { doc, inner, switcher, reloads: made.reloads, trace, vis, port };
@@ -458,11 +462,15 @@ describe("범위 안 감싸개 — 못 들음 셈(spec 설계 3)", () => {
   it("AC-31c 아무것도 듣지 못한 진짜: 첫째는 말소리 없음 그대로, 둘째는 deaf(회복), 셋째는 deaf 로 돌려주기 전에 바꿈(mic)을 건다", async () => {
     const s = scope();
     s.port.unlockFromGesture();
-    expect(await oneReal(s, NO_SPEECH, { audioAt: 12 })).toEqual(NO_SPEECH);
+    expect(await oneReal(s, NO_SPEECH, { audioAt: 12 })).toEqual({
+      ...NO_SPEECH,
+      unheard: { n: 1 },
+    });
     expect(await oneReal(s, { kind: "no-result" }, { audioAt: 15 })).toEqual({
       kind: "deaf",
       audiostartMs: 15,
       retries: 0,
+      unheard: { n: 2, stage: "recover" },
     });
     expect(s.switcher.state().why).toBeNull();
     const third = s.port.listen(RULE);
@@ -473,18 +481,19 @@ describe("범위 안 감싸개 — 못 들음 셈(spec 설계 3)", () => {
       kind: "deaf",
       audiostartMs: 0,
       retries: 0,
+      unheard: { n: 3, stage: "switch" },
     });
     expect(whyAtEnd).toEqual(["mic"]);
     expect(s.reloads).toEqual(["?voice=mic"]);
   });
 
-  it("AC-31c 들은 진짜(speechstart · 모은 글 · 결과) 뒤 셈은 0 이고, 단추 끝 · 끊김 · 그 밖 오류는 셈을 바꾸지 않는다", async () => {
+  it("AC-31c 들은 진짜(speechstart · 모은 글 · 결과) 뒤 셈은 0 이고, 짧은 단추 끝 · 끊김 · 그 밖 오류는 셈을 바꾸지 않는다", async () => {
     const s = scope();
     s.port.unlockFromGesture();
-    expect(await oneReal(s, NO_SPEECH)).toEqual(NO_SPEECH);
+    expect(await oneReal(s, NO_SPEECH)).toMatchObject(NO_SPEECH);
     // speechstart 만 있고 말소리 없음 — 들은 진짜(셈 0)
     expect(await oneReal(s, NO_SPEECH, { sound: true })).toEqual(NO_SPEECH);
-    expect(await oneReal(s, NO_SPEECH)).toEqual(NO_SPEECH);
+    expect(await oneReal(s, NO_SPEECH)).toMatchObject(NO_SPEECH);
     // 단추 끝(결과 없음) · 끊김 · 마이크를 쓸 수 없음은 셈 그대로(1)
     const pressed = s.port.listen(RULE);
     pressed.press();
@@ -515,6 +524,7 @@ describe("범위 안 감싸개 — 못 들음 셈(spec 설계 3)", () => {
     });
     expect(await oneReal(s, { kind: "no-result" })).toEqual({
       kind: "no-result",
+      unheard: { n: 1 },
     });
     expect(s.switcher.state().why).toBeNull();
   });
@@ -522,17 +532,144 @@ describe("범위 안 감싸개 — 못 들음 셈(spec 설계 3)", () => {
   it("AC-31c 셈은 감싸개(수업) 하나 안에서만 센다 — 새 감싸개는 0 부터", async () => {
     const a = scope();
     a.port.unlockFromGesture();
-    expect(await oneReal(a, NO_SPEECH)).toEqual(NO_SPEECH);
+    expect(await oneReal(a, NO_SPEECH)).toMatchObject(NO_SPEECH);
     const inner = new InnerPort(a.doc);
     const b = iosVoicePort(inner, {
       path: "ai",
       doc: a.doc,
       switcher: makeSwitch().switcher,
-      settings: ttsClient,
+      settings: portSettings,
     });
     const handle = b.listen(RULE);
     inner.last().finish(NO_SPEECH);
-    expect(await handle.outcome).toEqual(NO_SPEECH);
+    expect(await handle.outcome).toEqual({ ...NO_SPEECH, unheard: { n: 1 } });
+  });
+});
+
+describe("12-23 밤의 듣기(13절 C292 — 모두 단추로 끝남 · audiostart 만 오고 소리 없음)", () => {
+  /** 기록의 듣기 길이(ms, 분석 보고 1절 · 브리프 할 일 7). 바꿈까지와 바꾼 뒤로 나눈다. */
+  const NIGHT = [4298, 227, 5978, 5166, 2626, 4190, 5377, 542, 3137];
+  const AUDIOSTART_MS = 12;
+
+  /** 단추로 끝낸 소리 없는 진짜 하나(열고 ms 뒤 단추). */
+  async function pressedReal(
+    s: ReturnType<typeof scope>,
+    ms: number,
+    rule: EndRule = RULE,
+  ) {
+    const handle = s.port.listen(rule);
+    await flush();
+    const real = s.inner.last();
+    await advance(AUDIOSTART_MS);
+    real.on?.audio?.();
+    await advance(ms - AUDIOSTART_MS);
+    handle.press();
+    expect(real.presses).toBe(1);
+    real.finish(NO_SPEECH);
+    return handle.outcome;
+  }
+  const kindsOf = (o: ListenOutcome) => [o.kind, iosUnheardOf(o)] as const;
+
+  it("셈 1 → 짧은 누름은 그대로 → 셈 2 회복 → 셈 3 바꿈 → (새로 불러온 쪽) 회복 둘 → 안내로 가고, 어느 듣기도 표지 없는 긴 무음으로 남지 않는다", async () => {
+    const before = scope();
+    before.port.unlockFromGesture();
+    const seen: ReturnType<typeof kindsOf>[] = [];
+    let used = 0;
+    while (before.switcher.state().why === null) {
+      seen.push(kindsOf(await pressedReal(before, NIGHT[used] ?? 0)));
+      used += 1;
+    }
+    expect(seen).toEqual([
+      ["error", { n: 1 }],
+      ["error", undefined],
+      ["deaf", { n: 2, stage: "recover" }],
+      ["deaf", { n: 3, stage: "switch" }],
+    ]);
+    expect(before.reloads).toEqual(["?voice=mic"]);
+
+    const stuck = vi.fn();
+    const after = scope({ path: "device", sw: "mic", onStuck: stuck });
+    const later: ReturnType<typeof kindsOf>[] = [];
+    while (stuck.mock.calls.length === 0 && used < NIGHT.length) {
+      later.push(kindsOf(await pressedReal(after, NIGHT[used] ?? 0)));
+      used += 1;
+    }
+    expect(later).toEqual([
+      ["deaf", { n: 1, stage: "recover" }],
+      ["deaf", { n: 2, stage: "recover" }],
+      ["deaf", { n: 3, stage: "guide" }],
+    ]);
+    expect(stuck).toHaveBeenCalledTimes(1);
+    expect(after.reloads).toEqual([]);
+  });
+
+  it("한국어 물음 듣기(ko-KR)도 같은 셈에 든다: 영어 듣기의 긴 무음 뒤 한국어 듣기의 긴 무음이 둘째(회복)다", async () => {
+    const s = scope();
+    s.port.unlockFromGesture();
+    await pressedReal(s, 4190);
+    const ko = await pressedReal(s, 5377, { ...RULE, lang: "ko-KR" });
+    expect(s.inner.last().rule.lang).toBe("ko-KR");
+    expect(kindsOf(ko)).toEqual(["deaf", { n: 2, stage: "recover" }]);
+  });
+
+  it("생각하다 2초 넘게 말없이 누른 아이: 두 번이면 회복 한 번이고, 다음에 말하면 셈이 0 이라 바꿈으로 가지 않는다", async () => {
+    const s = scope();
+    s.port.unlockFromGesture();
+    await pressedReal(s, 2600);
+    expect(kindsOf(await pressedReal(s, 3000))).toEqual([
+      "deaf",
+      { n: 2, stage: "recover" },
+    ]);
+    expect(await oneReal(s, RESULT, { audioAt: 12, sound: true })).toEqual(
+      RESULT,
+    );
+    expect(kindsOf(await pressedReal(s, 3000))[1]).toEqual({ n: 1 });
+    expect(s.switcher.state().why).toBeNull();
+  });
+
+  it("12-21 의 잘된 듣기(소리 · 결과 있음, 단추로 끝남)는 길어도 세지 않고 결과를 그대로 돌려준다", async () => {
+    for (const path of ["ai", "device"] as const) {
+      const s = scope({ path });
+      s.port.unlockFromGesture();
+      for (const ms of [2600, 4300, 6100]) {
+        const handle = s.port.listen(RULE);
+        await flush();
+        const real = s.inner.last();
+        await advance(AUDIOSTART_MS);
+        real.on?.audio?.();
+        await advance(ms);
+        real.on?.sound?.();
+        real.on?.text?.("apple");
+        handle.press();
+        const ended: ListenOutcome = { ...RESULT, endedBy: "button" };
+        real.finish(ended);
+        expect(await handle.outcome).toEqual(ended);
+      }
+      expect(notes(s.trace).every((tv) => tv.dn === undefined)).toBe(true);
+    }
+  });
+
+  it("바뀐 수업의 저절로 끝난 말소리 없음은 지금 그대로 돌려주고(표지 없음) 안내의 셈에 넣지 않는다", async () => {
+    const stuck = vi.fn();
+    const s = scope({ path: "device", onStuck: stuck });
+    for (let i = 0; i < portSettings.deafSkipAfter + 1; i += 1)
+      expect(await oneReal(s, NO_SPEECH, { audioAt: 300 })).toEqual(NO_SPEECH);
+    expect(stuck).not.toHaveBeenCalled();
+  });
+
+  it("셈 · 되살림 단계를 그 듣기 끝의 voice-note(dn · dr)로 바꿈보다 먼저 남기고, 짧은 누름은 남기지 않는다. 글 칸은 없다", async () => {
+    const s = scope();
+    s.port.unlockFromGesture();
+    const notesAtSwitch: number[] = [];
+    s.switcher.subscribe(() => notesAtSwitch.push(notes(s.trace).length));
+    for (const ms of NIGHT.slice(0, 4)) await pressedReal(s, ms);
+    const ends = notes(s.trace).filter((tv) => tv.dn !== undefined);
+    expect(ends).toEqual([
+      { p: "ai", dn: 1 },
+      { p: "ai", dn: 2, dr: "recover" },
+      { p: "ai", dn: 3, dr: "switch" },
+    ]);
+    expect(notesAtSwitch[0]).toBe(notes(s.trace).length);
   });
 });
 
@@ -747,7 +884,8 @@ describe("범위 안 감싸개 — 기록 tv(spec 설계 9)", () => {
       { p: "device" },
     ]);
     expect(s.inner.listens[0]?.rule).toEqual(RULE);
-    expect(s.inner.listens[0]?.on).toBe(on);
+    s.inner.listens[0]?.on?.sound?.();
+    expect(on.sound).toHaveBeenCalledTimes(1);
   });
 
   it("AC-31i 바꿈 상태의 감싸개는 voice-note 를 남기지 않는다(음성 접점이 마이크를 열지 않고 끝냄)", async () => {
@@ -865,7 +1003,7 @@ describe("실제 음성 접점의 알림 차례로 본 못 들음 셈(묶음 다
       path: "ai",
       doc,
       switcher,
-      settings: ttsClient,
+      settings: portSettings,
       visibility: fakeVisibility().visibility,
     });
     port.unlockFromGesture();

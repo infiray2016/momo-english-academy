@@ -753,6 +753,29 @@ describe("AI 질문 '같이 말해 볼까요' 뒤 말(AC-22k · fix 1 I1)", () =
     ).toBeUndefined();
   });
 
+  it("C292 (4) echo 를 합칠 때 듣기 요약은 앞 요약 뒤에 이어지고, 요약이 없으면 칸이 생기지 않으며 판정 칸은 그대로다", () => {
+    const listens = (d: number) => ({
+      br: "iPad Safari 27.0",
+      r3d: false,
+      listens: [{ o: "result" as const, d, snd: true, hid: false }],
+      mf: 0,
+    });
+    const first = { ...saved, clientListen: listens(1) } as AttemptInput;
+    const merged = echoMergedInput(first, modelAnswer, listens(2));
+    expect(parseAttemptInput(merged)).toEqual(merged);
+    expect(merged).toEqual({
+      ...saved,
+      echo: modelAnswer,
+      clientListen: {
+        ...listens(2),
+        listens: [...listens(1).listens, ...listens(2).listens],
+      },
+    });
+    expect(echoMergedInput(saved, modelAnswer)).not.toHaveProperty(
+      "clientListen",
+    );
+  });
+
   it("AC-22k echo 는 한 번만 합친다(다시 보냄 · 끊김 뒤 같은 시도 id — 이미 있으면 그대로), 빈 글 · 질문 끝 시도가 아니면 그대로다", () => {
     const merged = echoMergedInput(saved, modelAnswer);
     expect(echoMergedInput(merged, "They eat pizza.")).toBe(merged);

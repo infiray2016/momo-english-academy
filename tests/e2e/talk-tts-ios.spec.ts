@@ -15,13 +15,16 @@ import { TalkShortLinesFileSchema } from "../../src/core/seed/schema/reference";
 import type { TalkCard } from "../../src/core/seed/schema/talk";
 import { bandOf, LEVEL_MAX } from "../../src/core/seed/structure";
 import { DISCARD_MODE_KEY } from "../../src/core/speech/discard-settings";
+import { MIC_REOPEN_TEXT } from "../../src/core/speech/mic-reopen-text";
 import type { RecognitionRun } from "../../src/core/speech/script";
 import { IOS_SWITCH_WHYS } from "../../src/core/tts/ios-voice";
 import { lessons } from "../../src/db/schema/content";
 import { sessions } from "../../src/db/schema/learning";
 import { MIC_NOTICE_KEY } from "../../src/lib/mic-state";
+import { LISTEN_STASH_KEY } from "../../src/lib/speech/listen-stash";
 import type { FakeAudioConfig } from "../../src/lib/tts/fake-audio";
 import { type FakeRule, messageBody } from "../fixtures/ai/fake-anthropic";
+import { testSettingValues } from "../fixtures/settings";
 import {
   closeE2eDb,
   e2eDb,
@@ -49,6 +52,7 @@ import { fakeAiRequests, pushFakeAi, resetFakeAi } from "./fake-ai";
 import { expect, speechPage, test } from "./fixtures";
 import { insertHousehold } from "./household";
 import {
+  deafRun,
   greetingTalkLesson,
   insertTalkLesson,
   openTalkSession,
@@ -143,6 +147,10 @@ const LATE_AUDIOSTART_MS = 2054;
 const BEFORE_AUDIO_MS = 500;
 /** 진짜 start 를 알아채는 물음 간격(ms, 시험 값 — 기본 간격은 1초까지 벌어져 위 확인이 audiostart 뒤로 밀린다). */
 const START_POLL_MS = 50;
+/** 단추로 끝낸 긴 무음의 길이(ms — speech.deaf_button_min_ms 를 넉넉히 넘김) · 바뀐 수업에서 안내까지의 수(시험용 설정). */
+const LONG_SILENCE_MS =
+  (testSettingValues()["speech.deaf_button_min_ms"] as number) + 1500;
+const DEAF_SKIP_AFTER = testSettingValues()["speech.deaf_skip_after"] as number;
 /** 합성 시간 넘김 계기: tts.fetch_timeout_ms 를 시험 동안 줄이고 그보다 늦게 답한다(ms, 시험 값). */
 const SHORT_FETCH_TIMEOUT_MS = 1500;
 const LATE_ANSWER_MS = 6000;
@@ -878,9 +886,123 @@ test.describe("iPad 범위 안 수업 — 듣기 · 첫 듣기 기다림", () =>
         expect(tv?.ac).toBe("running");
       }
       // 새 쪽의 첫 진짜에만 sw mic(p device)
-      const switchedTv = tvOf(rows.at(-1)).filter((tv) => tv !== undefined);
+      const lastTv = tvOf(rows.at(-1)).filter((tv) => tv !== undefined);
+      // 바꿈 직전의 요약(셈 · 단계)이 새로 불러온 뒤의 첫 기록 앞에 붙는다(13절 C292)
+      expect(lastTv.filter((tv) => tv?.p === "ai")).toEqual([
+        { p: "ai", dn: 1 },
+        { p: "ai", dn: 2, dr: "recover" },
+        { p: "ai", dn: 3, dr: "switch" },
+      ]);
+      const switchedTv = lastTv.filter((tv) => tv?.p === "device");
       expect(switchedTv[0]).toEqual({ p: "device", sw: "mic" });
       for (const tv of switchedTv.slice(1)) expect(tv).toEqual({ p: "device" });
+    });
+  });
+
+  test("AC-31c · AC-31h 단추로 끝낸 긴 무음도 센다(13절 C292): 긴 무음 → 짧은 누름 → 긴 무음은 '모름' 없이 회복으로, 셋째 긴 무음은 바꿈(mic)으로 가고, 새 쪽에서도 마이크가 이어 안 잡히면 '이 탭을 닫고 새로 열기' 안내가 '홈' 하나와 함께 보이며, 다시 연 수업은 이어서 시작한다", async ({
+    context,
+  }) => {
+    test.setTimeout(LONG);
+    await withScope(async () => {
+      const s = discardScript([
+        real(saidRun("I'm good.")),
+        dead(),
+        ...realsThenDead([
+          webkitSilentRun(),
+          webkitSilentRun(),
+          webkitSilentRun(),
+          webkitSilentRun(),
+        ]),
+      ]);
+      const switched = discardScript(
+        realsThenDead(Array.from({ length: DEAF_SKIP_AFTER }, () => deafRun())),
+      );
+      const o = await openTalk(context, s.script, {
+        switched: switched.script,
+      });
+      await throughGreeting(o);
+      const ai = await chatCalls();
+      const turns = o.sent.turns.length;
+      const button = speakButton(o.page);
+      const listening = () =>
+        expect(button).toHaveAttribute("data-listening", "", {
+          timeout: STREAM_END_MS,
+        });
+      const ended = () =>
+        expect(button).not.toHaveAttribute("data-listening", "", {
+          timeout: STREAM_END_MS,
+        });
+      /** 열린 진짜를 speech.deaf_button_min_ms 넘게 두었다가 단추로 끝낸다('듣고 있어요'는 audiostart 가 온 뒤다). */
+      const endLong = async () => {
+        await listening();
+        await o.page.waitForTimeout(LONG_SILENCE_MS);
+        await button.click();
+      };
+      // 첫째 긴 무음(셈 1)
+      await button.click();
+      await endLong();
+      await ended();
+      // 짧은 누름(셈 그대로, 말소리 없음 하나 — '모름'에 닿지 않는다)
+      await button.click();
+      await listening();
+      await button.click();
+      await ended();
+      // 둘째 긴 무음(셈 2) → 회복: 누름 없이 다시 듣는다
+      await button.click();
+      await endLong();
+      await expect(discardLine(o.page)).toHaveText(T.micRecover, {
+        timeout: STREAM_END_MS,
+      });
+      // 셋째 긴 무음(셈 3) → 바꿈
+      await endLong();
+      await expectLoads(o, 2);
+      expect(voiceParamOf(o.page)).toBe("mic");
+      // 새 쪽: 띠 감지가 speech.deaf_skip_after 번 이어지면 안내
+      await expect(o.page.locator("[data-talk-start]")).toBeVisible();
+      await o.page.getByRole("button", { name: T.start }).click();
+      await untilChildTurn(o.page);
+      await speakButton(o.page).click();
+      const guide = o.page.locator("[data-mic-reopen]");
+      await expect(guide).toBeVisible({ timeout: STREAM_END_MS });
+      await expect(guide).toContainText(MIC_REOPEN_TEXT.title);
+      await expect(guide).toContainText(
+        `${MIC_REOPEN_TEXT.body} ${MIC_REOPEN_TEXT.resume}`,
+      );
+      await expect(guide.getByRole("button")).toHaveCount(1);
+      await expect(o.page.locator("[data-child-turn]")).toHaveCount(0);
+      // 알아챈 무음은 '모름' 턴도 대화 호출도 만들지 않았다
+      expect(o.sent.turns.length).toBe(turns);
+      expect(await chatCalls()).toBe(ai);
+      expect((await childRowsOf(o.sessionId)).length).toBe(turns);
+      // 바꿈 · 안내까지의 듣기 요약이 다음 기록을 기다린다(셈 · 단계만, 글 없음)
+      const stash = await o.page.evaluate(
+        (key) => localStorage.getItem(key),
+        LISTEN_STASH_KEY,
+      );
+      const kept = JSON.parse(stash ?? "{}") as {
+        s?: string;
+        l?: { tv?: { dr?: string } }[];
+      };
+      expect(kept.s).toBe(o.sessionId);
+      expect(kept.l?.flatMap((e) => e.tv?.dr ?? [])).toEqual([
+        "recover",
+        "switch",
+        ...Array.from({ length: DEAF_SKIP_AFTER - 1 }, () => "recover"),
+        "guide",
+      ]);
+      await guide.getByRole("button", { name: T.home }).click();
+      await expect(o.page).toHaveURL(/\/$/, { timeout: STREAM_END_MS });
+      // 회화를 떠나는 지킴 조각의 새로 불러오기까지 끝난 뒤
+      await expectLoads(o, 3);
+      // 다시 열면 하던 수업이 이어진다
+      await o.page.goto(`/session/${o.sessionId}`);
+      await expect(o.page.locator("[data-talk-start]")).toBeVisible({
+        timeout: STREAM_END_MS,
+      });
+      await o.page.getByRole("button", { name: T.start }).click();
+      await expect(bubble(o.page)).toContainText(SAY.question, {
+        timeout: STREAM_END_MS,
+      });
     });
   });
 

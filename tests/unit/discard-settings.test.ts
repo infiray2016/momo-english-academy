@@ -6,10 +6,13 @@ import { describe, expect, it } from "vitest";
 import { describeDevice } from "@/core/speech/device";
 import {
   DISCARD_MODE_VALUES,
+  DISCARD_SESSION_KEY,
+  DISCARD_SESSION_VALUES,
   DISCARD_SETTING_KEYS,
   discardModeFrom,
   discardNoticeShown,
   discardOnDevice,
+  discardSessionFrom,
   discardSettingsFrom,
 } from "@/core/speech/discard-settings";
 import { TEST_SETTINGS, testSettingValues } from "../fixtures/settings";
@@ -56,6 +59,26 @@ const DEVICES = {
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36",
   ),
 } as const;
+
+describe("말하기 · 쓰기에서 버림 층을 켜는 때(speech.discard_session, 13절 C292 보완 2)", () => {
+  it("시드 · 시험 설정의 기본은 after_silence 이고, 세 값만 읽으며, 없거나 틀리면 던진다", () => {
+    expect(seedRows.find((r) => r.key === DISCARD_SESSION_KEY)).toEqual({
+      key: DISCARD_SESSION_KEY,
+      scope: "household",
+      value: "after_silence",
+      changeVia: "seed",
+    });
+    expect(discardSessionFrom(read)).toBe("after_silence");
+    for (const value of DISCARD_SESSION_VALUES)
+      expect(discardSessionFrom(() => value)).toBe(value);
+    for (const wrong of [undefined, "ios", true])
+      expect(() => discardSessionFrom(() => wrong)).toThrow(
+        DISCARD_SESSION_KEY,
+      );
+    // 회화는 이 키를 읽지 않는다(없어도 회화 화면이 던지지 않게)
+    expect(DISCARD_SETTING_KEYS).not.toContain(DISCARD_SESSION_KEY);
+  });
+});
 
 describe("버리는 듣기 설정 키 일곱(spec 설계 4 · C216)", () => {
   it("키 일곱이 seed/settings.json 에 집 전체 · 바꾸는 곳 시드로 있고, discard_mode 의 시드 값은 ios 다(C213)", () => {

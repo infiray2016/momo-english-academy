@@ -11,11 +11,16 @@ import "server-only";
 // 점수는 맞음 그대로다(C182 (3)).
 // '같이 말해 볼까요' 뒤 말(echo — 가르치고 묶음 라-3 fix 1 · 델타 spec 설계 8 '같은 행의 도움받은 시도'): 화면이 같은 시도 id 와 echo 로 다시 부르면
 // AI 를 다시 부르지 않고 저장된 그 끝 시도 행의 input.echo · word_count 에 한 번만 합친다(이미 echo 가 있으면 그대로 — 다시 보냄 · 끊김에도 한 번).
+// 듣기 요약(clientListen — 13절 C292 (4), 글 없음)은 기록일 뿐이라 꼴이 틀려도 답을 거부하지 않고 버리며, 판정 · 점수 · AI 호출에 쓰지 않는다.
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { SpeakingAnswerOutput } from "@/core/ai/calls/speaking";
 import { speakingRulesOf } from "@/core/ai/calls/speaking";
 import { fillNameDeep } from "@/core/ai/mask";
+import {
+  type ClientListen,
+  ClientListenSchema,
+} from "@/core/conversation/client-listen";
 import { callNameOf } from "@/core/profile/call-name";
 import type { LessonOf } from "@/core/seed/schema/lesson";
 import type { SpeakingLevelSpec } from "@/core/seed/schema/reference";
@@ -34,6 +39,10 @@ import {
   type SpeakingJudgement,
   seedAnswerOf,
 } from "@/core/speaking/judge";
+import {
+  joinListenSummary,
+  withListenSummary,
+} from "@/core/speaking/listen-summary";
 import { lessons } from "@/db/schema/content";
 import { attempts, sessions } from "@/db/schema/learning";
 import { type AiDeps, type AiOutcome, evaluateSpeaking } from "@/server/ai";
@@ -77,6 +86,8 @@ const AnswerInputSchema = z.strictObject({
   techError: z.literal("speak_fail").optional(),
   /** '같이 말해 볼까요' 뒤 말 — 같은 시도 id 의 저장된 끝 시도에 합친다(그 시도가 없으면 invalid). */
   echo: z.string().optional(),
+  /** 이 답(또는 뒷말)까지의 듣기 요약 — 기록만 한다. 꼴이 틀리면 없는 것으로 본다(아이의 답을 막지 않게). */
+  clientListen: ClientListenSchema.optional().catch(undefined),
 });
 
 /** 질문 답 평가 결과. 판정(judgement)은 화면이 반응('잘 말했어요' · 바른 답 들려주기)을 고르는 데만 쓰고 글로 그리지 않는다(AC-5d). */
@@ -180,16 +191,21 @@ const wordsIn = (text: string) => text.trim().split(/\s+/).filter(Boolean);
 
 /**
  * 저장된 질문 끝 시도에 '같이 말해 볼까요' 뒤 말을 합친 시도(순수 — 델타 spec 설계 8 · 정본 3.8 '같은 행의 도움받은 시도', 시도 꼴 question 의 echo
- * 칸). 질문 끝 시도가 아니거나, 이미 echo 가 있거나(한 번만), 빈 글이면 그대로 돌려준다.
+ * 칸). 질문 끝 시도가 아니거나, 이미 echo 가 있거나(한 번만), 빈 글이면 그대로 돌려준다. 뒷말의 듣기 요약은 앞 요약 뒤에 잇는다(C292 (4)).
  */
 export function echoMergedInput(
   input: AttemptInput,
   echo: string,
+  clientListen?: ClientListen,
 ): AttemptInput {
   if (input.kind !== "question" || input.step !== "final") return input;
   const text = echo.trim();
   if (input.echo !== undefined || text === "") return input;
-  return { ...input, echo: text };
+  const { clientListen: before, ...rest } = input;
+  return withListenSummary(
+    { ...rest, echo: text },
+    joinListenSummary(before, clientListen),
+  );
 }
 
 /**
@@ -212,6 +228,7 @@ export async function evaluateAnswer(
     story,
     techError,
     echo,
+    clientListen,
   } = parsed.data;
   if (techError === undefined && transcript.trim() === "")
     return { ok: false, reason: "invalid" };
@@ -261,7 +278,9 @@ export async function evaluateAnswer(
       // '같이 말해 볼까요' 뒤 말: 그 끝 시도 행에 한 번만 합친다(AI 는 다시 부르지 않음 — 같은 행의 도움받은 시도)
       if (echo !== undefined) {
         const stored = parseAttemptInput(same.input);
-        const merged = stored ? echoMergedInput(stored, echo) : undefined;
+        const merged = stored
+          ? echoMergedInput(stored, echo, clientListen)
+          : undefined;
         const activity = ctx.activities[activityNo - 1];
         if (
           stored &&
@@ -340,10 +359,12 @@ export async function evaluateAnswer(
     const activity = ctx.activities[activityNo - 1];
     if (!activity) return { ok: false, reason: "not_found" };
     const save = async (
-      input: AttemptInput,
+      judged: AttemptInput,
       aiFeedback: StoredFeedback | undefined,
       score: number | null,
     ) => {
+      // 듣기 요약은 판정 칸까지 넣은 뒤의 글자 수로 상한을 본다
+      const input = withListenSummary(judged, clientListen);
       // 글자 수 상한 · NUL 글자(시도 꼴 — 대기열과 같은 규칙)
       if (!parseAttemptInput(input)) return false;
       const inserted = await db

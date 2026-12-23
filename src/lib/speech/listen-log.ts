@@ -3,12 +3,14 @@
 // 시각 k0 · ks · kd · kn — 회화 Claude 주도 plan 묶음 V, 이야기 방식의 인식기 칸 cf · na · int — 회화 대화 구조 R spec 설계 11)으로 줄인다. 받을 때 글 · 인식 글 · 오류 메시지를 버리고 시각 · 종류만 남긴다(녹음 금지 ·
 // 이름 가림). window 를 읽지 않는다(단위 시험이 돈다). 버리는 듣기(iPad 버리는 듣기 spec 설계 5)는 버림 객체의 end 만 pe 의 앞 객체로 보고,
 // 층이 남긴 discard-note 를 다음 진짜 요약의 dc 로 붙인다. 버림의 소리 · 결과 사건은 진짜 칸에 넣지 않는다. iPad Google 음성(iPad AI 음성
-// 켜기 spec 설계 9)은 감싸개가 남긴 voice-note 를 같은 꼴로 다음 진짜 요약의 tv 로 붙인다.
+// 켜기 spec 설계 9)은 감싸개가 남긴 voice-note 를 같은 꼴로 다음 진짜 요약의 tv 로 붙인다. 못 들은 듣기의 셈 · 되살림 단계(dn · dr — 13절 C292)는
+// 듣기가 끝난 뒤에 남으므로 방금 끝난 진짜 요약의 tv 에 더한다.
 import {
   CLIENT_ALTERNATIVES_MAX,
   CLIENT_LISTEN_MS_MAX,
   CLIENT_LISTENS_MAX,
   CLIENT_SPEAKS_MAX,
+  CLIENT_UNHEARD_MAX,
   type ClientListenEntry,
   DISCARD_COUNT_MAX,
   type DiscardNote,
@@ -18,6 +20,7 @@ import {
 import type { EndedBy, ListenOutcome } from "@/core/speech/listen";
 import {
   IOS_AUDIO_STATES,
+  IOS_REVIVE_STAGES,
   IOS_SWITCH_WHYS,
   type IosVoiceNote,
 } from "@/core/tts/ios-voice";
@@ -66,9 +69,10 @@ function noteOf(dc: DiscardNote): DiscardNote {
 
 const AUDIO_STATES: ReadonlySet<string> = new Set(IOS_AUDIO_STATES);
 const SWITCH_WHYS: ReadonlySet<string> = new Set(IOS_SWITCH_WHYS);
+const REVIVE_STAGES: ReadonlySet<string> = new Set(IOS_REVIVE_STAGES);
 
 /**
- * 감싸개가 남긴 voice-note 에서 접점 표 칸(p · ac · ck · sw)만 옮긴다(순수). 섞여 온 다른 칸(글 등)과 목록 밖 값은 버린다 — 서버 꼴이 목록 밖
+ * 감싸개가 남긴 voice-note 에서 접점 표 칸(p · ac · ck · sw · dn · dr)만 옮긴다(순수). 섞여 온 다른 칸(글 등)과 목록 밖 값은 버린다 — 서버 꼴이 목록 밖
  * 값을 받지 않아 턴 요청 · 따라 말하기 저장이 통째로 거절되지 않게(noteOf 와 같은 뜻). p 가 목록 밖이면 칸째 없다. ck 는 ac 가 running 일
  * 때만 옮긴다.
  */
@@ -79,6 +83,11 @@ function voiceNoteOf(tv: IosVoiceNote): IosVoiceNote | undefined {
   // ck 는 ac 가 running 일 때만 뜻이 있다(spec 설계 9) — 그 밖이면 옮기지 않는다
   if (typeof tv.ck === "boolean" && out.ac === "running") out.ck = tv.ck;
   if (tv.sw !== undefined && SWITCH_WHYS.has(tv.sw)) out.sw = tv.sw;
+  if (tv.dn !== undefined && Number.isFinite(tv.dn))
+    out.dn = Math.min(CLIENT_UNHEARD_MAX, Math.max(1, Math.round(tv.dn)));
+  // dr 은 센 듣기에만 뜻이 있다
+  if (out.dn !== undefined && tv.dr !== undefined && REVIVE_STAGES.has(tv.dr))
+    out.dr = tv.dr;
   return out;
 }
 
@@ -133,6 +142,8 @@ type Kept =
   | { at: number; k: "note"; dc: DiscardNote }
   /** iPad Google 음성 감싸개가 진짜 앞에 남긴 칸(다음 진짜 요약의 tv). */
   | { at: number; k: "voice"; tv: IosVoiceNote }
+  /** 감싸개가 못 들은 듣기의 끝에 남긴 셈 · 되살림 단계(방금 끝난 진짜 요약의 tv 에 더한다). */
+  | { at: number; k: "unheard"; tv: IosVoiceNote }
   | { at: number; k: "button"; listen: number }
   | {
       at: number;
@@ -242,7 +253,8 @@ function keptOf(entry: SpeechTraceEntry): Kept | undefined {
       return { at, k: "note", dc: noteOf(entry.dc) };
     case "voice-note": {
       const tv = voiceNoteOf(entry.tv);
-      return tv === undefined ? undefined : { at, k: "voice", tv };
+      if (tv === undefined) return undefined;
+      return { at, k: tv.dn === undefined ? "voice" : "unheard", tv };
     }
     default:
       return undefined;
@@ -410,6 +422,19 @@ function voiceBefore(
   return undefined;
 }
 
+/** 이 듣기 끝 바로 뒤(다음 듣기의 시작 · 끝 앞)에 남은 못 들은 듣기의 셈 · 되살림 단계(tv 의 dn · dr, 순수). 세지 않았으면 없음. */
+function unheardAfter(
+  kept: readonly Kept[],
+  done: Extract<Kept, { k: "done" }>,
+): IosVoiceNote | undefined {
+  for (let j = kept.indexOf(done) + 1; j < kept.length; j++) {
+    const e = kept[j];
+    if (e?.k === "begin" || e?.k === "done") return undefined;
+    if (e?.k === "unheard") return e.tv;
+  }
+  return undefined;
+}
+
 /** 끝난 듣기 하나의 요약(순수). */
 function summaryOf(
   kept: readonly Kept[],
@@ -441,7 +466,9 @@ function summaryOf(
     startAt === undefined ? undefined : recognizerEndBefore(kept, startAt);
   const synth = startCalls[0]?.synth;
   const dc = noteBefore(kept, begin);
-  const tv = voiceBefore(kept, begin);
+  const before = voiceBefore(kept, begin);
+  const unheard = unheardAfter(kept, done);
+  const tv = unheard === undefined ? before : { ...before, ...unheard };
   const info = done.rec;
   return {
     o: done.o,

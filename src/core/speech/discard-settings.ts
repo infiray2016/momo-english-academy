@@ -10,6 +10,18 @@ import { isIosWebkit } from "./listen";
 export const DISCARD_MODE_VALUES = ["ios", "all", "off"] as const;
 export type DiscardMode = (typeof DISCARD_MODE_VALUES)[number];
 
+/**
+ * speech.discard_session 의 값(13절 C292 보완 2 (2) · 보완 4): 말하기 · 쓰기의 말하는 활동에서 버리는 듣기 층을 켜는 때. after_silence 는 그
+ * 문서에서 띠 감지에 걸린 무음이면 한 번에, 단추로 끝낸 긴 무음이면 두 번 이어질 때(사이에 들리면 0 부터), always 는 늘, off 는 켜지 않음.
+ * speech.discard_mode 가 켜지 않은 기기에서는 어느 값이어도 층이 없다.
+ */
+export const DISCARD_SESSION_VALUES = [
+  "after_silence",
+  "always",
+  "off",
+] as const;
+export type DiscardSession = (typeof DISCARD_SESSION_VALUES)[number];
+
 export type DiscardSettings = {
   /** speech.discard_mode — 버리는 듣기를 켤 기기. */
   mode: DiscardMode;
@@ -47,6 +59,10 @@ export const DISCARD_SETTING_KEYS: readonly string[] = [
   OPEN_AFTER_KEY,
 ];
 
+/** speech.discard_session(세션 화면 자료만 읽는다 — 회화 화면 자료의 키 일곱에 넣지 않음). */
+export const DISCARD_SESSION_KEY = "speech.discard_session";
+
+const sessionSchema = z.enum(DISCARD_SESSION_VALUES);
 const modeSchema = z.enum(DISCARD_MODE_VALUES);
 const msSchema = z.int().nonnegative();
 
@@ -66,6 +82,13 @@ function readSetting<T>(
 /** speech.discard_mode 하나만 읽는다(첫 실행 부모 줄). 없거나 꼴이 틀리면 던진다. */
 export function discardModeFrom(read: (key: string) => unknown): DiscardMode {
   return readSetting(read, DISCARD_MODE_KEY, modeSchema);
+}
+
+/** speech.discard_session 을 읽는다(세 영역 세션 화면 자료). 없거나 꼴이 틀리면 던진다. */
+export function discardSessionFrom(
+  read: (key: string) => unknown,
+): DiscardSession {
+  return readSetting(read, DISCARD_SESSION_KEY, sessionSchema);
 }
 
 /** 설정 읽기 함수로 버리는 듣기 설정을 만든다. 키가 하나라도 없거나 꼴이 틀리면 던진다(조용한 기본값 없음). */

@@ -49,6 +49,10 @@ import {
   teachSlotAt,
   togetherTryRight,
 } from "@/core/session/teach-frame";
+import {
+  discardSessionFrom,
+  discardSettingsFrom,
+} from "@/core/speech/discard-settings";
 import { speechSettingsFrom } from "@/core/speech/listen";
 import { type TeacherView, teacherViewOf } from "@/core/teacher/roster";
 import type { SessionView } from "@/server/session";
@@ -375,6 +379,8 @@ describe("같이 해 보기 한 시도(AC-4d · 설계 1)", () => {
 const settingValues = testSettingValues();
 const CONFIG: SessionView["config"] = {
   speech: speechSettingsFrom((key) => settingValues[key]),
+  discard: discardSettingsFrom((key) => settingValues[key]),
+  discardSession: discardSessionFrom((key) => settingValues[key]),
   maxRetries: settingValues["speech.max_retries"] as number,
   silentItemsMax: settingValues["speech.silent_items_max"] as number,
   ui: {
@@ -410,6 +416,7 @@ function teachView(
     activities,
     current: 1,
     finals: [],
+    micGuided: [],
     config: CONFIG,
     homophones: [],
     lemmaEntries: [],

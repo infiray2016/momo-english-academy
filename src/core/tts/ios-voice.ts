@@ -1,7 +1,7 @@
 // iPad 회화 Google 음성의 순수 판정과 꼴(iPad AI 음성 켜기 spec 설계 1 · 3 · 7 · 9, plan 접점 표의 묶음 다, 13절 C260 · C262 · C263).
 // 범위 설정 · 수업 길(범위 안 ai · 바뀐 수업 device · 그 밖), 아무것도 듣지 못한 진짜의 셈(deaf · 바꿈), 바꿈의 때, '이 수업은 기기 음성'
 // 표지의 꼴(주소 검색 칸 · 기기 저장소 글 ↔ 값), 진짜 듣기 요약의 tv 칸 꼴을 둔다. DB · 시각 · 브라우저 객체를 읽지 않는다. 셈의 문턱은
-// 설정값(tts.ios_deaf_after · tts.ios_switch_after)을 인자로 받는다. 저장소 · 주소에 쓰고 읽는 일은 lib(lib/tts/ios-voice)의 몫이다.
+// 설정값(tts.ios_deaf_after · tts.ios_switch_after · speech.deaf_button_min_ms · speech.deaf_skip_after)을 인자로 받는다. 저장소 · 주소에 쓰고 읽는 일은 lib(lib/tts/ios-voice)의 몫이다.
 import { z } from "zod";
 import type { DeviceVerdict } from "@/core/speech/device";
 import {
@@ -55,6 +55,13 @@ export type IosAudioState = (typeof IOS_AUDIO_STATES)[number];
 export type IosVoicePath = "ai" | "device";
 
 /**
+ * 못 들은 듣기의 되살림 단계(13절 C292 (3), 기록 dr): recover 회복 · switch 기기 음성으로 바꿈 · guide '이 탭을 닫고 새로 열기' 안내.
+ * 첫째 못 들은 듣기처럼 셈만 오른 때는 단계가 없다.
+ */
+export const IOS_REVIVE_STAGES = ["recover", "switch", "guide"] as const;
+export type IosReviveStage = (typeof IOS_REVIVE_STAGES)[number];
+
+/**
  * 진짜 듣기 요약의 tv 칸(spec 설계 9). p 는 수업 길, ac 는 진짜 start 때 소리 출력 상태(소리 출력이 없는 바뀐 수업은 없음), ck 는 ac 가
  * running 일 때만 — 소리 출력의 시계가 앞 진짜 start(첫 진짜는 깨운 때) 뒤로 나아갔는가, sw 는 새로 불러온 쪽의 첫 진짜에만 — 바꾼 까닭.
  * 글 · 소리 칸은 없다. 서버 꼴은 core/conversation/client-listen 의 IosVoiceNoteSchema 다(같은 칸 — 단위 시험이 형으로 맞댄다).
@@ -64,6 +71,10 @@ export type IosVoiceNote = {
   ac?: IosAudioState;
   ck?: boolean;
   sw?: IosSwitchWhy;
+  /** 이 듣기를 못 들은 듣기로 셌을 때만: 센 뒤의 이어진 수(감싸개가 듣기 끝에 남긴다, 13절 C292). */
+  dn?: number;
+  /** 못 들은 듣기 뒤의 되살림 단계(셈만 오른 때는 없다). */
+  dr?: IosReviveStage;
 };
 
 // ── 범위 판정(spec 설계 1 · 설계 6 (나)) ──
@@ -110,22 +121,29 @@ export function iosVoicePathOf(input: {
 /**
  * 진짜 하나에서 본 것(감싸개가 접점 알림 · 손잡이에서 모은다): sound 는 소리 들어옴 알림(ListenCallbacks.sound — soundstart · speechstart,
  * WebKit 은 speechstart 만), text 는 빈 글이 아닌 모은 글을 받았는가(ListenCallbacks.text 가 한 번이라도 빈 글 아닌 값으로 옴 — 결과),
- * button 은 말하기 단추로 끝냄(ListenHandle.press). 음성 접점은 걸음마다 on.text 를 빈 글로도 부르므로 알림이 온 것만으로 참으로 두면 모든
+ * button 은 말하기 단추로 끝냄(ListenHandle.press), openMs 는 audiostart 부터 그 누름까지(ms — audiostart 가 오지 않았으면 없음). 음성 접점은 걸음마다 on.text 를 빈 글로도 부르므로 알림이 온 것만으로 참으로 두면 모든
  * 진짜가 heard 가 된다.
  */
-export type IosHeard = { sound: boolean; text: boolean; button: boolean };
+export type IosHeard = {
+  sound: boolean;
+  text: boolean;
+  button: boolean;
+  openMs?: number | undefined;
+};
 
 /** 진짜 하나의 갈래: heard(들은 진짜 — 셈 0) · silent(아무것도 듣지 못한 진짜 — 셈 + 1) · other(셈 그대로). */
 export type IosHeardKind = "heard" | "silent" | "other";
 
 /**
- * 진짜 하나의 갈래(순수, spec 설계 3 규칙 3). speechstart · 결과가 하나라도 있으면(결과로 끝남 · 모은 글이 있는 끝 포함) heard. 그 밖에
- * 단추로 끝냈으면 other. 결과 없음, 또는 모은 글 없는 말소리 없음 오류(listen.ts 의 조용함과 같은 뜻)면 silent. 끊김 · 멈춤 · 마이크를
- * 쓸 수 없음 · 그 밖 오류(범위 안에서는 오지 않는 deaf 포함)는 other.
+ * 진짜 하나의 갈래(순수, spec 설계 3 규칙 3 — 단추 끝은 13절 C292 (1) 로 바꿈). speechstart · 결과가 하나라도 있으면(결과로 끝남 · 모은
+ * 글이 있는 끝 포함) heard. 단추로 끝낸 듣기는 audiostart 뒤 buttonMinMs(speech.deaf_button_min_ms) 넘게 열려 있었을 때만 아래로 가고, 그보다
+ * 짧은 누름은 other. 결과 없음 · 모은 글 없는 말소리 없음 오류(listen.ts 의 조용함과 같은 뜻) · deaf(띠 감지 — 바뀐 수업에서만 온다)면
+ * silent. 끊김 · 멈춤 · 마이크를 쓸 수 없음 · 그 밖 오류는 other.
  */
 export function iosHeardOf(
   outcome: ListenOutcome,
   heard: IosHeard,
+  buttonMinMs: number,
 ): IosHeardKind {
   if (heard.sound || heard.text || outcome.kind === "result") return "heard";
   if (
@@ -135,8 +153,12 @@ export function iosHeardOf(
     outcome.partialText !== ""
   )
     return "heard";
-  if (heard.button) return "other";
-  if (outcome.kind === "no-result") return "silent";
+  if (
+    heard.button &&
+    (heard.openMs === undefined || heard.openMs <= buttonMinMs)
+  )
+    return "other";
+  if (outcome.kind === "no-result" || outcome.kind === "deaf") return "silent";
   if (outcome.kind === "error" && outcome.code === NO_SPEECH_CODE)
     return "silent";
   return "other";
@@ -160,6 +182,59 @@ export function iosListenStep(
     deaf: next >= at.deafAfter,
     switchNow: next >= at.switchAfter,
   };
+}
+
+/**
+ * 바뀐 수업(기기 음성)의 듣기 갈래(순수, 13절 C292 (3)). 알아챈 무음만 silent 다: 띠 감지가 끝낸 deaf 와 단추로 끝낸 긴 무음. 단추 없이 저절로
+ * 끝난 결과 없음 · 말소리 없음은 띠 감지가 이미 멀쩡하다고 본 마이크라 셈을 바꾸지 않고 지금 동작(말소리 없음 갈래)으로 간다.
+ */
+export function iosSwitchedHeardOf(
+  outcome: ListenOutcome,
+  heard: IosHeard,
+  buttonMinMs: number,
+): IosHeardKind {
+  const kind = iosHeardOf(outcome, heard, buttonMinMs);
+  return kind === "silent" && outcome.kind !== "deaf" && !heard.button
+    ? "other"
+    : kind;
+}
+
+/**
+ * 바뀐 수업의 셈 한 걸음(순수, 13절 C292 (3)). 바꾼 뒤에도 못 들은 듣기가 guideAfter(speech.deaf_skip_after) 번 이어지면 guide('이 탭을 닫고 새로
+ * 열기' 안내), 그 전은 deaf(지금 버림 층의 회복)다. heard 면 0, other 면 그대로.
+ */
+export function iosSwitchedStep(
+  n: number,
+  kind: IosHeardKind,
+  guideAfter: number,
+): { n: number; deaf: boolean; guide: boolean } {
+  if (kind === "heard") return { n: 0, deaf: false, guide: false };
+  if (kind === "other") return { n, deaf: false, guide: false };
+  const next = n + 1;
+  return { n: next, deaf: true, guide: next >= guideAfter };
+}
+
+/** 못 들은 듣기의 표지: 센 뒤의 이어진 수와 되살림 단계(기록 dn · dr 과 같은 값). */
+export type IosUnheard = { n: number; stage?: IosReviveStage };
+
+/** 감싸개가 못 들은 듣기의 결과에 다는 표지를 붙인다(순수 — 결과의 다른 칸은 그대로). */
+export function withIosUnheard(
+  outcome: ListenOutcome,
+  unheard: IosUnheard,
+): ListenOutcome {
+  const marked: ListenOutcome & { unheard: IosUnheard } = {
+    ...outcome,
+    unheard,
+  };
+  return marked;
+}
+
+/**
+ * 듣기 결과에 달린 못 들은 듣기 표지(순수, 13절 C292 (2)). 있으면 기기 쪽 일이라 화면은 아이의 말소리 없음 · 실패 · '모름'으로 세지 않는다.
+ * 짧은 누름 · 들은 듣기 · 감싸개가 없는 수업의 결과에는 없다.
+ */
+export function iosUnheardOf(outcome: ListenOutcome): IosUnheard | undefined {
+  return (outcome as { unheard?: IosUnheard }).unheard;
 }
 
 // ── 바꿈의 때(spec 설계 7-3 · 7-7) ──

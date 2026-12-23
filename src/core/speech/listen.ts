@@ -51,6 +51,11 @@ export type SpeechSettings = {
    * 건너뛴다(아이의 실패 · 말소리 없음 · 건너뜀 셈에 넣지 않음). 대화 차례는 안내 한 줄만(잠정 11-06 fix 2, 13절 C210 보완).
    */
   deafSkipAfter: number;
+  /**
+   * speech.deaf_button_min_ms — 단추로 끝낸 듣기가 audiostart 뒤 이만큼 넘게 열려 있었는데 말소리 알림 · 결과가 없으면 '못 들은 듣기'로 센다(ms,
+   * 13절 C292 (1), 잠정). 그보다 짧은 누름은 세지 않는다. 회화의 되살림(core/tts/ios-voice)과 말하기 · 쓰기의 듣기가 함께 읽는다.
+   */
+  deafButtonMinMs: number;
 };
 
 /** speech.deaf_detect 의 값. */
@@ -75,6 +80,7 @@ const DEAF_SILENCE_KEY = "speech.deaf_silence_ms";
 const DEAF_RETRY_MAX_KEY = "speech.deaf_retry_max";
 const DEAF_DETECT_KEY = "speech.deaf_detect";
 const DEAF_SKIP_AFTER_KEY = "speech.deaf_skip_after";
+const DEAF_BUTTON_MIN_KEY = "speech.deaf_button_min_ms";
 
 /**
  * speechSettingsFrom 이 읽는 12절 키(듣기 · 읽어 주기 빠르기 · 문장 사이 쉼 · 읽어 주기 감시 · 건너뜀 안내 · 선생님 한국어 줄 · 못 듣는
@@ -100,6 +106,7 @@ export const SPEECH_SETTING_KEYS: readonly string[] = [
   DEAF_RETRY_MAX_KEY,
   DEAF_DETECT_KEY,
   DEAF_SKIP_AFTER_KEY,
+  DEAF_BUTTON_MIN_KEY,
 ];
 
 const MS_PER_SECOND = 1000;
@@ -186,6 +193,11 @@ export function speechSettingsFrom(
     DEAF_SKIP_AFTER_KEY,
     z.int().positive(),
   );
+  const deafButtonMinMs = readSetting(
+    read,
+    DEAF_BUTTON_MIN_KEY,
+    z.int().positive(),
+  );
   return {
     lang,
     maxListenMs,
@@ -205,6 +217,7 @@ export function speechSettingsFrom(
     deafRetryMax,
     deafDetect,
     deafSkipAfter,
+    deafButtonMinMs,
   };
 }
 

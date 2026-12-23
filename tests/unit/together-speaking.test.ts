@@ -54,6 +54,10 @@ import {
   type SpeakingJudgement,
 } from "@/core/speaking/judge";
 import { type MeaningWord, meaningWordsFor } from "@/core/speaking/meaning";
+import {
+  discardSessionFrom,
+  discardSettingsFrom,
+} from "@/core/speech/discard-settings";
 import { speechSettingsFrom } from "@/core/speech/listen";
 import type { SessionView } from "@/server/session";
 import { testSettingValues } from "../fixtures/settings";
@@ -206,6 +210,8 @@ describe("같이 해 보기 말하기 화면(AC-4d · AC-5d)", () => {
 
 const CONFIG: SessionView["config"] = {
   speech: speechSettingsFrom((key) => settings[key]),
+  discard: discardSettingsFrom((key) => settings[key]),
+  discardSession: discardSessionFrom((key) => settings[key]),
   maxRetries: settings["speech.max_retries"] as number,
   silentItemsMax: settings["speech.silent_items_max"] as number,
   ui: {
@@ -234,6 +240,7 @@ function speakingView(over: Partial<SessionView> = {}): SessionView {
     activities,
     current: 1,
     finals: [],
+    micGuided: [],
     config: CONFIG,
     homophones: [],
     lemmaEntries: [],

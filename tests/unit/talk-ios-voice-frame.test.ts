@@ -14,11 +14,15 @@ import {
   CHILD_TURN_TEXT,
   voiceSwitchNoteOf,
 } from "@/components/conversation/child-turn";
-import { lessonWrapFollowOf } from "@/components/conversation/follow-along";
+import {
+  followListenOf,
+  lessonWrapFollowOf,
+} from "@/components/conversation/follow-along";
 import {
   beginTalkVoice,
   closedWrapStageOf,
   lessonCloseActionOf,
+  lessonResumableOf,
   switchHeldSpeech,
   type TalkFrameDoc,
   talkLeadOf,
@@ -44,6 +48,7 @@ import {
   type DiscardSoundLine,
   discardLayerFor,
 } from "@/lib/speech/discard-layer";
+import { createListenLog } from "@/lib/speech/listen-log";
 import type {
   SpeakOutcome,
   SpeechPort,
@@ -394,13 +399,17 @@ describe("길 셋의 사슬 꼴(talkVoiceChainOf)", () => {
       sw = null,
       lead = "chat",
       closed = false,
+      recognitions = [SAID, SAID],
+      onStuck,
     }: {
       sw?: "mic" | null;
       lead?: "chat" | "other" | null;
       closed?: boolean;
+      recognitions?: RecognitionRun[];
+      onStuck?: () => void;
     } = {},
   ) {
-    installDevice({ device: IPAD, recognitions: [SAID, SAID] });
+    installDevice({ device: IPAD, recognitions });
     const trace: SpeechTraceEntry[] = [];
     const reloads: string[] = [];
     const doc =
@@ -417,6 +426,7 @@ describe("길 셋의 사슬 꼴(talkVoiceChainOf)", () => {
       lead,
       closed,
       onTrace: (e) => trace.push(e),
+      ...(onStuck === undefined ? {} : { onStuck }),
       switcherOf: (sessionId) =>
         createIosSwitch({
           sessionId,
@@ -569,6 +579,161 @@ describe("길 셋의 사슬 꼴(talkVoiceChainOf)", () => {
     expect(soundAt).toBeGreaterThanOrEqual(audioAt ?? Infinity);
     expect(fakeSpeech().spoken).toEqual([]);
     layer.dispose();
+  });
+
+  /** iPad WebKit 의 죽은 진짜: audiostart 만 빨리 오고, 앱이 멈추면 'No speech detected'(12-23 밤의 꼴 — 13절 C292). */
+  const SILENT: RecognitionRun = {
+    events: [
+      { at: 5, type: "start" },
+      { at: 12, type: "audiostart" },
+    ],
+    onStop: [
+      {
+        at: 10,
+        type: "error",
+        error: "aborted",
+        message: "No speech detected",
+      },
+      { at: 20, type: "end" },
+    ],
+  };
+  const LONG_PRESS_MS = speech.deafButtonMinMs + 1000;
+  async function pressed(
+    built: ReturnType<typeof chain>["built"],
+    ms: number,
+    rule: EndRule = RULE,
+  ) {
+    const handle = built.port.listen(rule, {});
+    await vi.advanceTimersByTimeAsync(ms);
+    handle.press();
+    await vi.advanceTimersByTimeAsync(200);
+    return handle.outcome;
+  }
+
+  it("C292 ai 길의 실제 음성 접점: 단추로 끝낸 긴 무음 셋(둘째는 한국어 듣기)이 셈 → 회복 → 바꿈(mic)이고, 사이의 짧은 누름은 세지 않는다. 듣기 요약에 셈 · 단계가 남는다", async () => {
+    const { built, trace, reloads } = chain("ai", { recognitions: [SILENT] });
+    built.port.unlockFromGesture();
+    await vi.advanceTimersByTimeAsync(50);
+    const first = await pressed(built, LONG_PRESS_MS);
+    expect(first).toMatchObject({ kind: "error", code: "no-speech" });
+    expect((await pressed(built, 227)).kind).toBe("error");
+    const ko = await pressed(built, LONG_PRESS_MS, { ...RULE, lang: "ko-KR" });
+    expect(ko.kind).toBe("deaf");
+    expect(built.switcher?.state().why).toBeNull();
+    expect((await pressed(built, LONG_PRESS_MS)).kind).toBe("deaf");
+    expect(reloads).toEqual(["?voice=mic"]);
+    const log = createListenLog();
+    for (const e of trace) log.record(e);
+    const out = log.take();
+    expect(out.map((e) => [e.by, e.tv?.dn, e.tv?.dr])).toEqual([
+      ["button", 1, undefined],
+      ["button", undefined, undefined],
+      ["button", 2, "recover"],
+      ["button", 3, "switch"],
+    ]);
+    expect(out[2]?.lg).toBe("ko-KR");
+  });
+
+  it("C292 바뀐 수업에서도 못 들은 듣기(띠 감지 · 단추로 끝낸 긴 무음)가 speech.deaf_skip_after 번 이어지면 onStuck 을 한 번 부르고 마지막 듣기의 단계가 guide 다. ai 길은 부르지 않는다", async () => {
+    const onStuck = vi.fn();
+    const { built, trace } = chain("device", {
+      sw: "mic",
+      recognitions: [SILENT],
+      onStuck,
+    });
+    for (let i = 1; i <= speech.deafSkipAfter; i += 1) {
+      expect(onStuck).not.toHaveBeenCalled();
+      const handle = built.port.listen(RULE, {});
+      await vi.advanceTimersByTimeAsync(
+        RULE.deaf ? RULE.deaf.silenceMs * 3 : 0,
+      );
+      expect((await handle.outcome).kind).toBe("deaf");
+    }
+    expect(onStuck).toHaveBeenCalledTimes(1);
+    const log = createListenLog();
+    for (const e of trace) log.record(e);
+    const out = log.take();
+    expect(out[0]?.tv).toEqual({
+      p: "device",
+      sw: "mic",
+      dn: 1,
+      dr: "recover",
+    });
+    expect(out.at(-1)?.tv).toEqual({
+      p: "device",
+      dn: speech.deafSkipAfter,
+      dr: "guide",
+    });
+  });
+
+  it("C292 따라 말하기(짧은 준비 · 정리): 첫 긴 무음은 unheard(실패로 세지 않음), 둘째는 deaf, 짧은 누름은 지금처럼 말소리 없음이다", async () => {
+    const { built } = chain("ai", { recognitions: [SILENT] });
+    built.port.unlockFromGesture();
+    await vi.advanceTimersByTimeAsync(50);
+    expect(followListenOf(await pressed(built, LONG_PRESS_MS))).toEqual({
+      kind: "unheard",
+    });
+    expect(followListenOf(await pressed(built, 227))).toEqual({
+      kind: "event",
+      event: { type: "error", code: "no-speech" },
+    });
+    expect(followListenOf(await pressed(built, LONG_PRESS_MS))).toEqual({
+      kind: "deaf",
+    });
+  });
+
+  it("C292 따라 말하기: 안내가 뜨는 듣기(guide)는 stuck 이다 — 건너뜀 저장 · 회복 없이 멈춘다", async () => {
+    const { built } = chain("device", { sw: "mic", recognitions: [SILENT] });
+    const kinds: string[] = [];
+    for (let i = 1; i <= speech.deafSkipAfter; i += 1) {
+      const handle = built.port.listen(RULE, {});
+      await vi.advanceTimersByTimeAsync(
+        RULE.deaf ? RULE.deaf.silenceMs * 3 : 0,
+      );
+      kinds.push(followListenOf(await handle.outcome).kind);
+    }
+    expect(kinds.at(-1)).toBe("stuck");
+    expect(kinds.slice(0, -1).every((k) => k === "deaf")).toBe(true);
+  });
+
+  it("C292 감싸개가 없는 수업의 따라 말하기 듣기는 지금 그대로다(말소리 없음 · 마이크 안 잡힘 · 멈춤)", () => {
+    expect(
+      followListenOf({ kind: "deaf", audiostartMs: 5, retries: 0 }),
+    ).toEqual({ kind: "deaf" });
+    expect(
+      followListenOf({ kind: "interrupted", reason: "leave", partialText: "" }),
+    ).toEqual({ kind: "none" });
+    expect(
+      followListenOf({
+        kind: "error",
+        code: "no-speech",
+        group: "retry",
+        partialText: "",
+      }),
+    ).toEqual({
+      kind: "event",
+      event: { type: "error", code: "no-speech" },
+    });
+  });
+
+  it("C292 안내의 '이어서 할 수 있어요'는 참여 완료 전에만 참이다", () => {
+    const talk = {
+      stage: "talk",
+      segment: "talk",
+      closingAsked: false,
+      choice: null,
+    } as const;
+    expect(lessonResumableOf(talk)).toBe(true);
+    expect(lessonResumableOf({ ...talk, segment: "prep" })).toBe(true);
+    // 마무리 제안은 참여 완료가 아니고, 마무리 물음은 답해야 참여 완료다
+    expect(lessonResumableOf({ ...talk, choice: "suggestion" })).toBe(true);
+    const asked = { ...talk, closingAsked: true } as const;
+    expect(lessonResumableOf({ ...asked, choice: "closing" })).toBe(true);
+    expect(lessonResumableOf(asked)).toBe(false);
+    expect(lessonResumableOf({ ...asked, segment: "more_talk" })).toBe(false);
+    // 정리 토막 · 정리 화면(닫힌 수업)
+    expect(lessonResumableOf({ ...talk, segment: "wrap_up" })).toBe(false);
+    expect(lessonResumableOf({ ...talk, stage: "wrap" })).toBe(false);
   });
 
   it("AC-N41 길이 없으면(범위 밖) 감싸개 · 바꿈 관리자 없이 음성 접점 그대로이고 voice-note 가 없다", async () => {

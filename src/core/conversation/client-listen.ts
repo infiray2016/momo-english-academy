@@ -8,7 +8,11 @@ import {
   DISCARD_REOPEN_WHYS,
   DISCARD_SOUND_KINDS,
 } from "@/core/speech/discard";
-import { IOS_AUDIO_STATES, IOS_SWITCH_WHYS } from "@/core/tts/ios-voice";
+import {
+  IOS_AUDIO_STATES,
+  IOS_REVIVE_STAGES,
+  IOS_SWITCH_WHYS,
+} from "@/core/tts/ios-voice";
 
 /** 한 기록에 남기는 듣기 요약 수 상한(기술 값 — 최근 것부터 남김). */
 export const CLIENT_LISTENS_MAX = 20;
@@ -27,6 +31,8 @@ const RESTARTS_MAX = 100;
 export const DISCARD_COUNT_MAX = 1000;
 /** 듣기 사이 읽기 요청 수(kn) 상한(기술 값 — 꼴 검사). 화면은 이 값으로 잘라 보낸다(ms 와 같음). */
 export const CLIENT_SPEAKS_MAX = 1000;
+/** 이어진 못 들은 듣기 수(tv 의 dn) 상한(기술 값 — 꼴 검사). 화면은 이 값으로 잘라 보낸다. */
+export const CLIENT_UNHEARD_MAX = 1000;
 /** 인식기 후보 수(na) 상한(기술 값 — 꼴 검사, 화면이 여는 maxAlternatives 는 설정값 talk.chat_alternatives). 화면은 이 값으로 잘라 보낸다. */
 export const CLIENT_ALTERNATIVES_MAX = 100;
 
@@ -100,6 +106,11 @@ export const IosVoiceNoteSchema = z.strictObject({
   ck: z.boolean().optional(),
   /** 새로 불러온 쪽(주소에 표지가 있는 쪽)의 첫 진짜에만: 바꾼 까닭. */
   sw: z.enum(IOS_SWITCH_WHYS).optional(),
+  // ── 아래 두 칸은 2026-12-23 에 더함(13절 C292 — 못 들은 듣기로 센 진짜에만, 옛 기록에는 없다) ──
+  /** 이 듣기를 못 들은 듣기로 센 뒤의 이어진 수. 있으면 셌다는 뜻이고, 짧은 누름 · 들은 듣기에는 없다. */
+  dn: z.int().min(1).max(CLIENT_UNHEARD_MAX).optional(),
+  /** 그 뒤의 되살림 단계: recover(회복) · switch(기기 음성으로 바꿈) · guide(새로 열기 안내). 셈만 올랐으면 없다. */
+  dr: z.enum(IOS_REVIVE_STAGES).optional(),
 });
 
 export const ClientListenEntrySchema = z.strictObject({

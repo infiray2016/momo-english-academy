@@ -41,6 +41,10 @@ import {
   teachQuestionStageOf,
 } from "@/components/session/reading";
 import {
+  type SessionMic,
+  sessionListen,
+} from "@/components/session/session-speech";
+import {
   SoundRetry,
   soundRetryStepOf,
   soundTechErrorOf,
@@ -77,6 +81,7 @@ import {
   speechEventOf,
 } from "@/core/speaking/judge";
 import type { MeaningWord } from "@/core/speaking/meaning";
+import { repeatActionOf } from "@/core/speaking/mic-silence";
 import {
   type AnswerShape,
   endRuleFor,
@@ -131,6 +136,8 @@ export type SpeakingEnv = {
   homophones: string[][];
   /** 인식 결과를 틀의 셈에 넣고 판정을 받는다(막힌 안내 · 알림은 틀이 한다). */
   onSpeech: (event: SpeechEvent) => SpeechVerdict;
+  /** 마이크 보호(버리는 듣기 · 못 들은 듣기 셈 — 13절 C292). 켜지 않은 기기면 없고 듣기가 지금 그대로다. */
+  mic?: SessionMic | undefined;
 };
 
 /**
@@ -173,16 +180,23 @@ function useTeacherEnglish(
   );
 }
 
-/** 한 번 듣기. 듣는 중에 다시 부르면 듣기를 끝낸다(7절 '말하기 버튼은 어느 규칙에서나 듣기를 끝낸다'). */
-function useListen(speech: SpeechPort | undefined) {
+/**
+ * 한 번 듣기. 듣는 중에 다시 부르면 듣기를 끝낸다(7절 '말하기 버튼은 어느 규칙에서나 듣기를 끝낸다'). cue 는 지금 활동의 영어 글이다(마이크 보호가
+ * 버림 안에서 다시 읽을 것). "silent" 는 못 들은 듣기 — 기기 쪽 일이라 셈에 넣지 않고 다시 말할 차례만 보인다(C292 (2)). "skip" 은 그것이
+ * 이어져 이 활동만 기술 사유로 끝낼 듣기다(다시 연 뒤에도 이어진 때 — 보완 2 (3)).
+ */
+function useListen({ speech, mic }: Pick<SpeakingEnv, "speech" | "mic">) {
   const handle = useRef<ListenHandle | undefined>(undefined);
   const [listening, setListening] = useState(false);
+  /** 누름이 진짜 듣기를 기다리는 중(버리는 듣기를 켠 기기만 — '준비 중이에요', C215). */
+  const [preparing, setPreparing] = useState(false);
   /** 이 듣기에서 소리가 들어왔는가(단추의 소리 들어옴 표시 — U4-2). */
   const [soundIn, setSoundIn] = useState(false);
   useEffect(() => () => handle.current?.cancel(), []);
   async function listen(
     rule: ReturnType<typeof endRuleFor>,
-  ): Promise<SpeechEvent | undefined> {
+    cue: string,
+  ): Promise<SpeechEvent | "silent" | "skip" | undefined> {
     if (!speech) return undefined;
     if (handle.current) {
       handle.current.press();
@@ -192,18 +206,41 @@ function useListen(speech: SpeechPort | undefined) {
     // 읽어 주는 중에 누르면 읽어 주기를 멈추고 듣는다(C53 (2))
     speech.cancelSpeaking();
     setSoundIn(false);
-    setListening(true);
-    const current = speech.listen(rule, { sound: () => setSoundIn(true) });
-    handle.current = current;
-    const outcome = await current.outcome;
-    handle.current = undefined;
-    setListening(false);
-    setSoundIn(false);
-    return speechEventOf(outcome);
+    const end = await sessionListen({
+      speech,
+      mic,
+      rule,
+      cue,
+      on: {
+        handle: (next) => {
+          handle.current = next;
+          if (next) return;
+          setListening(false);
+          setPreparing(false);
+          setSoundIn(false);
+        },
+        preparing: () => setPreparing(true),
+        opened: () => {
+          setPreparing(false);
+          setListening(true);
+        },
+        sound: () => setSoundIn(true),
+      },
+    });
+    if (end.kind === "outcome") return speechEventOf(end.outcome);
+    return end.kind === "over" ? undefined : end.kind;
   }
   /** 지금 듣기의 상한 시각(남은 시간 고리 — P2b ListenHandle.capAt). */
   const capAt = () => handle.current?.capAt;
-  return { listen, listening, soundIn, capAt };
+  /** 말하기 단추에 그대로 넘기는 것(steady 는 회화와 같이 층이 있을 때 단추 너비를 붙든다). */
+  const button = {
+    listening,
+    soundIn,
+    capAt,
+    preparing,
+    steady: mic?.listenAuto !== undefined,
+  };
+  return { listen, listening, button };
 }
 
 /** 건너뜀 안내 뒤 넘김(U4-4): 안내를 speech.skip_notice_seconds 보인 뒤 한 번 부른다. 조각이 사라지면 타이머를 지운다. */
@@ -288,7 +325,7 @@ export function RepeatActivity({
   onChange: (input: RepeatInput) => void;
   onDone: (
     input: { heard: string[]; failures: number } & {
-      skipped?: "recognition" | "silent";
+      skipped?: "recognition" | "silent" | "no_mic";
     } & Partial<typeof speakFailFields>,
   ) => void;
 }) {
@@ -296,7 +333,7 @@ export function RepeatActivity({
   const [failures, setFailures] = useState(initial?.failures ?? 0);
   const [retrying, setRetrying] = useState(initial?.retrying ?? false);
   const [message, setMessage] = useState("");
-  const { listen, listening, soundIn, capAt } = useListen(env.speech);
+  const { listen, listening, button } = useListen(env);
   // 따라 말하기 본보기는 선생님이 보이는 영어(가르치는 수업 — 설계 4 목소리 표)
   const english = useTeacherEnglish(env.speech, teach);
   // 들어올 때 읽기 · '다시 듣기'가 도는 동안(R2 — 단추를 흐리게)
@@ -379,8 +416,18 @@ export function RepeatActivity({
         { area: "speaking", level: env.level, answer: "one-sentence" },
         env.speechSettings,
       ),
+      text,
     );
     if (!event) return;
+    if (event === "silent") {
+      setMessage(SPEAKING_TEXT.retry);
+      return;
+    }
+    if (event === "skip") {
+      setMessage(SPEAKING_TEXT.skipped);
+      skipThen(() => finish({ heard, failures, skipped: "no_mic" }));
+      return;
+    }
     const verdict = env.onSpeech(event);
     const nextFailures = FAILURE_VERDICTS.has(verdict)
       ? failures + 1
@@ -393,7 +440,10 @@ export function RepeatActivity({
       onChange({ heard: next, failures: nextFailures, retrying });
       return;
     }
-    if (verdict === "retry") setMessage(SPEAKING_TEXT.retry);
+    if (verdict === "retry") {
+      setMessage(SPEAKING_TEXT.retry);
+      env.mic?.again();
+    }
     if (verdict === "offline") setMessage(SPEAKING_TEXT.offline);
     if (verdict === "skip") {
       // 말없이 휙 넘어가지 않게 한 줄 안내 뒤(U4-4)
@@ -410,16 +460,15 @@ export function RepeatActivity({
     <SpeakButton
       {...(className ? { className } : {})}
       label={label}
-      listening={listening}
-      soundIn={soundIn}
+      {...button}
       waiting={reading}
-      capAt={capAt}
       disabled={!env.speech}
       {...(ringGapClassName ? { gapClassName: ringGapClassName } : {})}
       onPress={() => void speak()}
     />
   );
   const spareRight = teachStage === "spare-right";
+  const repeatAction = repeatActionOf(phrase);
   let action: React.ReactNode = null;
   if (skipping) action = null;
   else if (teachStage === "why" && teach)
@@ -447,9 +496,9 @@ export function RepeatActivity({
         {SPEAKING_TEXT.next}
       </BigButton>
     );
-  else if (phrase === undefined || message)
-    action = speakButton(SPEAKING_TEXT.speak);
-  else if (phrase !== "good")
+  else if (repeatAction === "speak") action = speakButton(SPEAKING_TEXT.speak);
+  else if (repeatAction === "again")
+    // 들린 글이 있으면 그 뒤 인식이 실패해 안내가 떠도 '다음'이 남는다(C292 (5))
     // '한 번 더 말하기'의 고리 자리(바깥 12px)를 가로로만 걷어 단추 끝을 내용 끝에 맞추고, 그만큼 틈을 넓혀 보이는 간격은 그대로
     // (화면 검토 review-p11-5-design M-6 · fix 4 N-2 — 위아래 간격 · 가운데 놓인 '말하기'는 그대로)
     action = (
@@ -504,7 +553,7 @@ export function RepeatActivity({
             playPort?.unlockFromGesture();
             void playPort?.speak(text);
           }}
-          {...((phrase === undefined || message) && !spareWrong
+          {...(repeatAction === "speak" && !spareWrong
             ? { onNext: () => finish({ heard, failures }) }
             : {})}
         />
@@ -780,14 +829,16 @@ export function QuestionAnswerActivity({
   initial?: QuestionAnswerInput;
   onChange: (input: QuestionAnswerInput) => void;
   onDone: (
-    input: QuestionAnswerInput & { skipped?: "recognition" | "silent" },
+    input: QuestionAnswerInput & {
+      skipped?: "recognition" | "silent" | "no_mic";
+    },
   ) => void;
 }) {
   const [heard, setHeard] = useState<string[]>(initial?.heard ?? []);
   const [failures, setFailures] = useState(initial?.failures ?? 0);
   const [message, setMessage] = useState("");
   const [koShown, setKoShown] = useState(false);
-  const { listen, listening, soundIn, capAt } = useListen(env.speech);
+  const { listen, listening, button } = useListen(env);
   const { skipping, skipThen } = useSkipNotice(env.speechSettings.skipNoticeMs);
   const accepted = question.accepted ?? [];
   const first = heard[0];
@@ -824,8 +875,17 @@ export function QuestionAnswerActivity({
   }, [stage, model, env.speech]);
 
   async function speak() {
-    const event = await listen(rule);
+    const event = await listen(rule, stage === "echo" ? model : question.en);
     if (!event) return;
+    if (event === "silent") {
+      setMessage(SPEAKING_TEXT.retry);
+      return;
+    }
+    if (event === "skip") {
+      setMessage(SPEAKING_TEXT.skipped);
+      skipThen(() => onDone({ heard, failures, skipped: "no_mic" }));
+      return;
+    }
     const verdict = env.onSpeech(event);
     const nextFailures = FAILURE_VERDICTS.has(verdict)
       ? failures + 1
@@ -844,7 +904,10 @@ export function QuestionAnswerActivity({
       onChange({ heard: next, failures: nextFailures });
       return;
     }
-    if (verdict === "retry") setMessage(SPEAKING_TEXT.retry);
+    if (verdict === "retry") {
+      setMessage(SPEAKING_TEXT.retry);
+      env.mic?.again();
+    }
     if (verdict === "offline") setMessage(SPEAKING_TEXT.offline);
     if (verdict === "skip") {
       setMessage(SPEAKING_TEXT.skipped);
@@ -896,9 +959,7 @@ export function QuestionAnswerActivity({
       ) : skipping ? null : (
         <SpeakButton
           label={SPEAKING_TEXT.speak}
-          listening={listening}
-          soundIn={soundIn}
-          capAt={capAt}
+          {...button}
           disabled={!env.speech}
           onPress={() => void speak()}
         />
@@ -1027,7 +1088,7 @@ export type ServerSavedQuestion = {
 export type QuestionFinal = {
   heard: string[];
   failures: number;
-  skipped?: "recognition" | "silent";
+  skipped?: "recognition" | "silent" | "no_mic";
   echo?: string;
   story?: { replayed: boolean };
 } & Partial<typeof speakFailFields>;
@@ -1105,7 +1166,7 @@ export function JudgedQuestionActivity({
   const [koShown, setKoShown] = useState(false);
   /** 바른 답을 들려준 뒤인가(짝 틀림의 '다음'을 밝힌다). */
   const [modelPlayed, setModelPlayed] = useState(false);
-  const { listen, listening, soundIn, capAt } = useListen(env.speech);
+  const { listen, listening, button } = useListen(env);
   // 질문 · 바른 답은 선생님이 보이는 영어(가르치는 수업 — 설계 4 목소리 표), 이야기는 글 자료라 세션 접점 그대로
   const english = useTeacherEnglish(env.speech, teach);
   const { port: readPort, speaking: reading } = useSpeakingPort(english);
@@ -1315,15 +1376,10 @@ export function JudgedQuestionActivity({
   }, [stage]);
 
   async function speak() {
-    const event = await listen(rule);
+    const event = await listen(rule, stage === "echo" ? model : question.en);
     if (!event) return;
-    const verdictNow = env.onSpeech(event);
-    const nextFailures = FAILURE_VERDICTS.has(verdictNow)
-      ? failures + 1
-      : failures;
-    setFailures(nextFailures);
     // '같이 말해 볼까요' 뒤에는 첫 답이 이미 있다 — 건너뛰어도 그 답이 시도다(건너뜀 표시를 달지 않음)
-    const finishEcho = (echo: string | undefined) => {
+    const finishEcho = (echo: string | undefined, fails: number) => {
       if (judge.by === "ai") {
         // 말이 있으면 서버가 저장된 그 끝 시도 행에 합친다(같은 시도 id — 같은 행의 도움받은 시도, fix 1 I1)
         if (echo !== undefined) void sendEcho(echo);
@@ -1335,17 +1391,35 @@ export function JudgedQuestionActivity({
       } else
         onDone(
           finalOf({
-            failures: nextFailures,
+            failures: fails,
             ...(echo === undefined ? {} : { echo }),
           }),
         );
     };
+    if (event === "silent") {
+      setMessage(SPEAKING_TEXT.retry);
+      return;
+    }
+    if (event === "skip") {
+      setMessage(SPEAKING_TEXT.skipped);
+      skipThen(() =>
+        stage === "echo"
+          ? finishEcho(undefined, failures)
+          : onDone(finalOf({ skipped: "no_mic" })),
+      );
+      return;
+    }
+    const verdictNow = env.onSpeech(event);
+    const nextFailures = FAILURE_VERDICTS.has(verdictNow)
+      ? failures + 1
+      : failures;
+    setFailures(nextFailures);
     if (verdictNow === "heard" && event.type === "heard") {
       const text = event.text.trim();
       setMessage("");
       if (stage === "echo") {
         // 한 번 말하면 결과 말 없이 다음
-        finishEcho(text);
+        finishEcho(text, nextFailures);
         return;
       }
       const next = [...heard, text];
@@ -1360,18 +1434,21 @@ export function JudgedQuestionActivity({
       save({ heard: next, failures: nextFailures });
       return;
     }
-    if (verdictNow === "retry") setMessage(SPEAKING_TEXT.retry);
+    if (verdictNow === "retry") {
+      setMessage(SPEAKING_TEXT.retry);
+      env.mic?.again();
+    }
     if (verdictNow === "offline") setMessage(SPEAKING_TEXT.offline);
     if (verdictNow === "skip") {
       setMessage(SPEAKING_TEXT.skipped);
       skipThen(() =>
         stage === "echo"
-          ? finishEcho(undefined)
+          ? finishEcho(undefined, nextFailures)
           : onDone(finalOf({ failures: nextFailures, skipped: "recognition" })),
       );
     }
     if (verdictNow === "speech-silent") {
-      if (stage === "echo") finishEcho(undefined);
+      if (stage === "echo") finishEcho(undefined, nextFailures);
       else onDone(finalOf({ failures: nextFailures, skipped: "silent" }));
     }
   }
@@ -1397,10 +1474,8 @@ export function JudgedQuestionActivity({
   const speakButton = (
     <SpeakButton
       label={SPEAKING_TEXT.speak}
-      listening={listening}
-      soundIn={soundIn}
+      {...button}
       waiting={stage === "echo" && reading}
-      capAt={capAt}
       disabled={!env.speech}
       onPress={() => void speak()}
     />
@@ -1571,6 +1646,8 @@ export function SpeakingTogetherInput({
   onSkip,
 }: {
   item: {
+    /** 영어 질문(마이크 보호가 다시 읽을 글). */
+    en: string;
     choices?: readonly string[] | undefined;
     modelAnswer?: string | undefined;
     accepted: readonly string[];
@@ -1591,7 +1668,7 @@ export function SpeakingTogetherInput({
   const [picked, setPicked] = useState<number | undefined>();
   const [failures, setFailures] = useState(0);
   const [message, setMessage] = useState("");
-  const { listen, listening, soundIn, capAt } = useListen(env.speech);
+  const { listen, button } = useListen(env);
   const english = useTeacherEnglish(
     env.speech,
     teacher === undefined ? undefined : { teacher },
@@ -1630,8 +1707,19 @@ export function SpeakingTogetherInput({
         { area: "speaking", level: env.level, answer: "one-sentence" },
         env.speechSettings,
       ),
+      // 바른 답은 보여 준 뒤에만 다시 읽는다(말하기 전에 답이 들리지 않게 — 그 전에는 질문)
+      echo ? model : item.en,
     );
     if (!event) return;
+    if (event === "silent") {
+      setMessage(SPEAKING_TEXT.retry);
+      return;
+    }
+    if (event === "skip") {
+      setMessage(SPEAKING_TEXT.skipped);
+      skipThen(onSkip);
+      return;
+    }
     const verdict = env.onSpeech(event);
     if (FAILURE_VERDICTS.has(verdict)) setFailures(failures + 1);
     if (verdict === "heard" && event.type === "heard") {
@@ -1642,7 +1730,10 @@ export function SpeakingTogetherInput({
       });
       return;
     }
-    if (verdict === "retry") setMessage(SPEAKING_TEXT.retry);
+    if (verdict === "retry") {
+      setMessage(SPEAKING_TEXT.retry);
+      env.mic?.again();
+    }
     if (verdict === "offline") setMessage(SPEAKING_TEXT.offline);
     if (verdict === "skip") {
       setMessage(SPEAKING_TEXT.skipped);
@@ -1684,10 +1775,8 @@ export function SpeakingTogetherInput({
         <div className="mt-auto flex justify-center">
           <SpeakButton
             label={SPEAKING_TEXT.speak}
-            listening={listening}
-            soundIn={soundIn}
+            {...button}
             waiting={!lineDone || reading}
-            capAt={capAt}
             disabled={!env.speech}
             onPress={() => void speak()}
           />

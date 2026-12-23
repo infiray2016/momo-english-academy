@@ -55,6 +55,12 @@ export const speech = speechSettingsFrom((key) => values[key]);
 export const ttsClient: TtsClientSettings = ttsClientSettingsOf(
   ttsSettingsFrom((key) => values[key]),
 );
+/** 감싸개(iosVoicePort)가 받는 설정(회화 틀 talkVoiceChainOf 와 같은 꼴 — AI 음성 값 + 못 들은 듣기 값 둘). */
+export const portSettings = {
+  ...ttsClient,
+  deafButtonMinMs: speech.deafButtonMinMs,
+  deafSkipAfter: speech.deafSkipAfter,
+};
 export const discard = discardSettingsFrom((key) => values[key]);
 
 /** 데스크톱 크롬(iOS 밖). */
@@ -396,7 +402,7 @@ export function scopeChain(
     path: "ai",
     doc: document,
     switcher,
-    settings: ttsClient,
+    settings: portSettings,
     onTrace,
   });
   const verdict = browser.device();

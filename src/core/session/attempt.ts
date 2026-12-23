@@ -10,6 +10,7 @@
 // 그 판정을 시도 꼴 judge 칸에 다시 써 넣는다(withAppJudge — plan 다, 서버 값이 정본).
 import { z } from "zod";
 import { type Answer, checkAnswer } from "@/core/answer/check";
+import { ClientListenSchema } from "@/core/conversation/client-listen";
 import type { LessonOf } from "@/core/seed/schema/lesson";
 import type { Area } from "@/core/seed/structure";
 import type { Activity } from "@/core/session/preview";
@@ -62,6 +63,7 @@ const V2_FIELDS = [
   "techError",
   "correct",
   "items",
+  "clientListen",
 ] as const;
 /** 짝 시도 표시(정한 것 2 — 짝을 둔 혼자 문항과 같은 꼴에 단다). 없으면 혼자 문항 시도. */
 const spareSlot = { slot: z.literal("spare").optional() };
@@ -71,6 +73,11 @@ const spareSlot = { slot: z.literal("spare").optional() };
  * 누를 수 있어 이 칸이 있으면 고른 보기가 없어도 된다(아래 superRefine).
  */
 const techError = { techError: z.literal("speak_fail").optional() };
+/**
+ * 말로 답하는 활동의 듣기 요약(13절 C292 (4) — 회화 턴과 같은 꼴, 글 없음). 기록일 뿐이라 판정 · 점수 · 이어 할 자리에 쓰지 않는다. 그 앞에 저장된
+ * 시도에는 없다.
+ */
+const listenSummary = { clientListen: ClientListenSchema.optional() };
 /** 읽기 혼자 문항 · 짝의 첫 답 전 도움(지문 · 짝 글 읽어 주기 누름 · 뜻을 연 낱말, 델타 spec 설계 9 — 라-2 가 채운다). */
 const ReadingAidSchema = z.strictObject({
   readAloud: z.literal(true).optional(),
@@ -110,6 +117,7 @@ const spoken = {
   heard: z.array(z.string()),
   failures: z.int().min(0),
   skipped: z.enum(["recognition", "no_mic", "silent", "stalled"]).optional(),
+  ...listenSummary,
 };
 /** 질문 답의 건너뛴 까닭: 말로 답한 활동의 까닭 + 'AI 쉬는 중'(ai_rest — 안전 상한 뒤 남은 AI 판정 질문, plan-p11c 값 3). */
 const questionSkipped = z
@@ -122,6 +130,7 @@ const sentenceList = z.array(z.string()).min(1);
 const ownSpoken = {
   heard: z.array(z.string()).optional(),
   skipped: z.enum(["chose_skip", "no_mic"]).optional(),
+  ...listenSummary,
 };
 
 export const AttemptInputSchema = z
@@ -135,6 +144,7 @@ export const AttemptInputSchema = z
       index: z.int().min(0),
       tries: z.array(TogetherTrySchema),
       judge: QuestionJudgeSchema.optional(),
+      ...listenSummary,
     }),
     z.strictObject({ ...head("preview"), shownWords: z.array(z.string()) }),
     /** 누른 글로서리 낱말의 원형(P12 단어장). */

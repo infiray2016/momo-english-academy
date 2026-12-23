@@ -5,22 +5,32 @@
 // - iosVoicePort: 음성 접점(browser.ts) 바로 위 · 버리는 듣기 층 아래의 감싸개. 범위 안(p ai)에서 진짜 규칙의 deaf 를 빼고, 진짜 · 버림을
 //   열기 전에 소리 출력이 깨어 있는지 보고(아니면 누름 밖 깨우기 → tts.start_timeout_ms 기다림 → 깨지 않으면 바꿈 ctx), 진짜 listen 바로
 //   앞에 voice-note 를 남기며, 아무것도 듣지 못한 진짜의 셈(core/tts/ios-voice iosListenStep)으로 deaf · 바꿈(mic)을 가른다. 쪽이 다시
-//   보이면 소리 출력을 누름 밖에서 깨운다. 바뀐 수업(p device)은 voice-note 만 남긴다.
+//   보이면 소리 출력을 누름 밖에서 깨운다. 바뀐 수업(p device)은 voice-note 를 남기고, 바꾼 뒤에도 못 들은 듣기가 이어지는지 세어 안내(onStuck)를
+//   알린다(13절 C292 (3)). 못 들은 듣기의 결과에는 표지(iosUnheardOf)를 달고, 그 셈 · 단계를 듣기 끝의 voice-note 로 남긴다.
 // 버리는 듣기 기계(core/speech/discard) · 한 번 듣기 판정(core/speech/listen)은 고치지 않는다. 감싸개의 늦은 열기는 기계에는 늦게 온
 // audiostart 와 같은 꼴이다(plan 어긋남 5). 녹음하지 않는다(마이크 · 녹음 API 를 쓰지 않음). 기기 저장소에는 표지 열쇠 하나(세션 id · 까닭 ·
 // 시각)만 쓰고 소리 · 글은 쓰지 않는다 — 저장소 접근은 ./voice-mark 한 곳이다. 소리 통로 꼴은 건드리지 않는다. 설정 숫자는 settings 로 받는다.
-import type { CancelReason, ListenOutcome } from "@/core/speech/listen";
+import type {
+  CancelReason,
+  ListenOutcome,
+  SpeechSettings,
+} from "@/core/speech/listen";
 import {
   IOS_AUDIO_STATES,
   IOS_SWITCH_WHYS,
   type IosAudioState,
+  type IosHeard,
+  type IosReviveStage,
   type IosSwitchWhy,
   type IosVoiceNote,
   type IosVoicePath,
   iosHeardOf,
   iosListenStep,
+  iosSwitchedHeardOf,
+  iosSwitchedStep,
   iosSwitchWhen,
   iosVoiceSearchOf,
+  withIosUnheard,
 } from "@/core/tts/ios-voice";
 import type { TtsFallbackWhy } from "@/core/tts/path";
 import type { TtsClientSettings } from "@/core/tts/settings";
@@ -184,7 +194,13 @@ export type IosVoicePortOptions = {
   settings: Pick<
     TtsClientSettings,
     "iosDeafAfter" | "iosSwitchAfter" | "startTimeoutMs"
-  >;
+  > &
+    Pick<SpeechSettings, "deafButtonMinMs" | "deafSkipAfter">;
+  /**
+   * 바뀐 수업에서 못 들은 듣기가 speech.deaf_skip_after 번 이어짐(되살림 차례의 끝, 13절 C292 (3)) — 화면이 '이 탭을 닫고 새로 열기' 안내를 보인다.
+   * 그 듣기의 결과를 돌려주기 전에 부른다.
+   */
+  onStuck?: (() => void) | undefined;
   /** 주소 표지의 까닭(새로 불러온 쪽 — iosVoiceFlagOf 의 sw). 이 감싸개의 첫 진짜 voice-note 에만 싣는다. */
   sw?: IosSwitchWhy | null | undefined;
   /** 음성 접점과 같은 기록 통로(회화 틀은 listenLog.record). voice-note 를 남긴다. */
@@ -207,7 +223,7 @@ type WaitingDiscard = { end(): void };
 /**
  * 범위 안 감싸개(plan '범위 안 접점 · 감싸개 · 틀이 하는 일' 표의 iosVoicePort 줄). 회화 틀이 음성 접점 위 · 버리는 듣기 층 아래에 놓는다.
  * 감싸개 하나가 수업 하나다(셈 n 은 이 감싸개 안에서 센다). 바뀐 수업(path device)은 진짜 listen 바로 앞에 voice-note(p device, 첫 진짜에만
- * sw)를 남기고 나머지는 그대로 넘긴다.
+ * sw)를 남기고, 못 들은 듣기의 셈(listenDevice) 밖은 그대로 넘긴다.
  */
 export function iosVoicePort(
   inner: SpeechPort,
@@ -265,6 +281,52 @@ export function iosVoicePort(
     };
   }
 
+  /** 못 들은 듣기의 셈 · 되살림 단계를 그 듣기가 끝난 때 남긴다(기록 dn · dr — 듣기 기록이 방금 끝난 듣기에 붙인다). */
+  function noteUnheard(n: number, stage: IosReviveStage | undefined) {
+    note({ p: path, dn: n, ...(stage === undefined ? {} : { dr: stage }) });
+  }
+
+  /** 진짜 하나에서 본 것을 모은다: 화면 알림을 그대로 넘기면서 소리 · 글 · audiostart 를 적고, 첫 누름 때 열려 있던 길이를 잰다. */
+  function watchReal(on: ListenCallbacks | undefined) {
+    const seen: IosHeard = { sound: false, text: false, button: false };
+    let audioAt: number | undefined;
+    const callbacks: ListenCallbacks = {
+      ...on,
+      sound() {
+        seen.sound = true;
+        on?.sound?.();
+      },
+      text(text) {
+        if (text !== "") seen.text = true;
+        on?.text?.(text);
+      },
+      audio() {
+        audioAt ??= now();
+        on?.audio?.();
+      },
+    };
+    return {
+      seen,
+      callbacks,
+      audioAt: () => audioAt,
+      press() {
+        if (seen.button) return;
+        seen.button = true;
+        if (audioAt !== undefined) seen.openMs = now() - audioAt;
+      },
+    };
+  }
+
+  /** '마이크 안 잡힘' 결과(audiostart 가 오지 않았으면 0). */
+  const deafOf = (
+    openedAt: number,
+    audioAt: number | undefined,
+  ): ListenOutcome => ({
+    kind: "deaf",
+    audiostartMs: audioAt === undefined ? 0 : Math.round(audioAt - openedAt),
+    retries: 0,
+  });
+
   /** 첫 진짜에만 주소 표지의 까닭을 단다. */
   function withSw(tv: IosVoiceNote): IosVoiceNote {
     reals += 1;
@@ -320,9 +382,8 @@ export function iosVoicePort(
     const outcome = new Promise<ListenOutcome>((r) => {
       resolve = r;
     });
-    const seen = { sound: false, text: false, button: false };
+    const watch = watchReal(on);
     let openedAt = 0;
-    let audioAt: number | undefined;
     let real: ListenHandle | undefined;
     let settled = false;
     const controller = new AbortController();
@@ -336,46 +397,39 @@ export function iosVoicePort(
         resolve(early);
       },
     };
-    const wrapped: ListenCallbacks = {
-      ...on,
-      sound() {
-        seen.sound = true;
-        on?.sound?.();
-      },
-      text(text) {
-        if (text !== "") seen.text = true;
-        on?.text?.(text);
-      },
-      audio() {
-        audioAt ??= now();
-        on?.audio?.();
-      },
-    };
     const open = () => {
       waitingReals.delete(waiting);
       if (settled) return;
       if (!switched()) note(withSw(aiNote()));
       openedAt = now();
-      real = inner.listen(rule, wrapped);
+      real = inner.listen(rule, watch.callbacks);
       void real.outcome.then((ended) => {
         if (settled) return;
         settled = true;
-        const step = iosListenStep(silentRun, iosHeardOf(ended, seen), {
+        const kind = iosHeardOf(ended, watch.seen, settings.deafButtonMinMs);
+        const step = iosListenStep(silentRun, kind, {
           deafAfter: settings.iosDeafAfter,
           switchAfter: settings.iosSwitchAfter,
         });
         silentRun = step.n;
+        if (kind !== "silent") {
+          resolve(ended);
+          return;
+        }
+        const stage = step.switchNow
+          ? "switch"
+          : step.deaf
+            ? "recover"
+            : undefined;
+        // 기록을 바꿈보다 먼저 남긴다(바꿈은 곧바로 쪽을 새로 불러올 수 있다)
+        noteUnheard(step.n, stage);
         // 바꿈(mic)은 deaf 로 돌려주기 전에 건다(spec 설계 3 표 셋째 줄)
         if (step.switchNow) switcher.trigger("mic");
         resolve(
-          step.deaf
-            ? {
-                kind: "deaf",
-                audiostartMs:
-                  audioAt === undefined ? 0 : Math.round(audioAt - openedAt),
-                retries: 0,
-              }
-            : ended,
+          withIosUnheard(
+            step.deaf ? deafOf(openedAt, watch.audioAt()) : ended,
+            { n: step.n, ...(stage === undefined ? {} : { stage }) },
+          ),
         );
       });
     };
@@ -387,8 +441,8 @@ export function iosVoicePort(
     );
     return {
       press() {
-        // 단추로 끝낸 진짜는 셈을 바꾸지 않는다(spec 설계 3 규칙 3)
-        seen.button = true;
+        // 단추로 끝낸 진짜는 audiostart 뒤 열려 있던 길이로 가른다(13절 C292 (1) — 짧은 누름은 셈을 바꾸지 않음)
+        watch.press();
         if (real !== undefined) {
           real.press();
           return;
@@ -405,6 +459,47 @@ export function iosVoicePort(
       outcome,
       get capAt() {
         return real?.capAt;
+      },
+    };
+  }
+
+  /**
+   * 바뀐 수업의 진짜(13절 C292 (1) · (3)): 감지 띠는 그대로 두고 여는 규칙 · 때도 지금과 같다. 끝난 뒤 알아챈 무음만 세어 단추로 끝낸 긴 무음도
+   * deaf(회복)로 돌려주고, speech.deaf_skip_after 번 이어지면 onStuck 을 알린다.
+   */
+  function listenDevice(
+    rule: Parameters<SpeechPort["listen"]>[0],
+    on: ListenCallbacks | undefined,
+  ): ListenHandle {
+    note(withSw({ p: "device" }));
+    const watch = watchReal(on);
+    const openedAt = now();
+    const real = inner.listen(rule, watch.callbacks);
+    return {
+      press() {
+        watch.press();
+        real.press();
+      },
+      cancel: () => real.cancel(),
+      outcome: real.outcome.then((ended) => {
+        const kind = iosSwitchedHeardOf(
+          ended,
+          watch.seen,
+          settings.deafButtonMinMs,
+        );
+        const step = iosSwitchedStep(silentRun, kind, settings.deafSkipAfter);
+        silentRun = step.n;
+        if (!step.deaf) return ended;
+        const stage = step.guide ? "guide" : "recover";
+        noteUnheard(step.n, stage);
+        if (step.guide && !disposed) options.onStuck?.();
+        return withIosUnheard(
+          ended.kind === "deaf" ? ended : deafOf(openedAt, watch.audioAt()),
+          { n: step.n, stage },
+        );
+      }),
+      get capAt() {
+        return real.capAt;
       },
     };
   }
@@ -484,12 +579,12 @@ export function iosVoicePort(
       unlockFromGesture: () => inner.unlockFromGesture(),
       speak: (text, speakOptions) => inner.speak(text, speakOptions),
       cancelSpeaking: () => inner.cancelSpeaking(),
-      listen(rule, on) {
-        note(withSw({ p: "device" }));
-        return inner.listen(rule, on);
-      },
+      listen: listenDevice,
       checkMicrophone: () => inner.checkMicrophone(),
-      dispose: () => inner.dispose(),
+      dispose() {
+        disposed = true;
+        inner.dispose();
+      },
       ...(openDiscardInner === undefined
         ? {}
         : { openDiscard: openDiscardInner }),

@@ -25,6 +25,7 @@ import {
 import type { EndRule, ListenOutcome } from "@/core/speech/listen";
 import {
   IOS_AUDIO_STATES,
+  IOS_REVIVE_STAGES,
   IOS_SWITCH_WHYS,
   type IosVoiceNote,
 } from "@/core/tts/ios-voice";
@@ -461,13 +462,23 @@ describe("iPad Google 음성 기록 칸 tv 꼴(iPad AI 음성 켜기 spec 설계
       { p: "device" },
       { p: "device", sw: "length" },
       { p: "ai", ac: "interrupted" },
+      { p: "ai", dn: 1 },
+      { p: "device", dn: 3, dr: "guide" },
     ] as IosVoiceNote[])
       expect(ClientListenEntrySchema.parse({ ...entry, tv })).toEqual({
         ...entry,
         tv,
       });
     const shape = IosVoiceNoteSchema.shape;
-    expect(Object.keys(shape).sort()).toEqual(["ac", "ck", "p", "sw"]);
+    expect(Object.keys(shape).sort()).toEqual([
+      "ac",
+      "ck",
+      "dn",
+      "dr",
+      "p",
+      "sw",
+    ]);
+    expect(shape.dr.unwrap().options).toEqual([...IOS_REVIVE_STAGES]);
     expect(shape.p.options).toEqual(["ai", "device"]);
     expect(shape.ac.unwrap().options).toEqual([...IOS_AUDIO_STATES]);
     expect(shape.sw.unwrap().options).toEqual([...IOS_SWITCH_WHYS]);
@@ -480,6 +491,8 @@ describe("iPad Google 음성 기록 칸 tv 꼴(iPad AI 음성 켜기 spec 설계
       { p: "ai", ac: "paused" },
       { p: "ai", ck: "yes" },
       { p: "device", sw: "streak" },
+      { p: "ai", dn: 0 },
+      { p: "ai", dn: 2, dr: "reload" },
       { ...TV, text: MARK },
       { ...TV, heard: [MARK] },
     ]) {

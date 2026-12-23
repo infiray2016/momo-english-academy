@@ -59,11 +59,12 @@ import {
   speechEventOf,
 } from "@/core/speaking/judge";
 import type { DiscardView } from "@/core/speech/discard";
-import type { SpeechSettings } from "@/core/speech/listen";
+import type { ListenOutcome, SpeechSettings } from "@/core/speech/listen";
 import { listenGapMsOf } from "@/core/speech/listen-gap";
 import { bestMatchRate } from "@/core/speech/match-rate";
 import { createSleeper, speakInTurn } from "@/core/speech/pace";
 import { TEACHER_TEXT } from "@/core/teacher/name";
+import { iosUnheardOf } from "@/core/tts/ios-voice";
 import { createSpeakSettle } from "@/lib/speech/speak-settle";
 import type {
   ListenHandle,
@@ -263,18 +264,48 @@ export function followRereadStep(
   return { state: { done: true }, reread: !busy };
 }
 
-/** 따라 말하기 한 번의 끝 뒤 층에 알릴 것(순수): 다시 말할 차례(못 들었어요 · 끊긴 연결)는 again, 회복은 누름 없는 듣기, 그 밖은 없음. */
+/** 따라 말하기 듣기 하나의 갈래(followListenOf). */
+export type FollowListen =
+  | { kind: "event"; event: SpeechEvent }
+  /** 마이크 안 잡힘(기기 쪽 — 이어짐은 deafStreakOf). */
+  | { kind: "deaf" }
+  /** 못 들은 듣기지만 아직 회복 전(범위 안 수업의 첫 무음) — 안내만 하고 실패로 세지 않는다. */
+  | { kind: "unheard" }
+  /** 되살림 차례의 끝 — 틀이 '이 탭을 닫고 새로 열기' 안내를 보인다. */
+  | { kind: "stuck" }
+  /** 멈춘 듣기(셈의 일이 없음). */
+  | { kind: "none" };
+
+/**
+ * 듣기 결과 → 따라 말하기의 갈래(순수, 13절 C292 (2) · (3)). 못 들은 듣기 표지(iosUnheardOf)가 있으면 기기 쪽 일이라 틀의 실패 셈 · 이 차례의
+ * 실패 수에 넣지 않는다(대화 차례 child-turn listenEnded 와 같은 규칙). 표지가 없는 수업은 지금 그대로다.
+ */
+export function followListenOf(outcome: ListenOutcome): FollowListen {
+  const unheard = iosUnheardOf(outcome);
+  if (unheard?.stage === "guide") return { kind: "stuck" };
+  if (deafListenOf(outcome)) return { kind: "deaf" };
+  const event = speechEventOf(outcome);
+  if (!event) return { kind: "none" };
+  return unheard === undefined ? { kind: "event", event } : { kind: "unheard" };
+}
+
+/**
+ * 따라 말하기 한 번의 끝 뒤 층에 알릴 것(순수): 다시 말할 차례(못 들었어요 · 못 들은 듣기 · 끊긴 연결)는 again, 회복은 누름 없는 듣기, 그 밖은
+ * 없음.
+ */
 export function followDiscardAfterOf(
   kind:
     | "heard"
     | "retry"
+    | "unheard"
     | "offline"
     | "skip"
     | "deaf-skip"
     | "recover"
     | "none",
 ): "again" | "recover" | "none" {
-  if (kind === "retry" || kind === "offline") return "again";
+  if (kind === "retry" || kind === "unheard" || kind === "offline")
+    return "again";
   if (kind === "recover") return "recover";
   return "none";
 }
@@ -457,10 +488,8 @@ function useFollowListen(env: FollowEnv) {
     env.settings.speech,
     env.settings.talkSpeech,
   );
-  /** 듣기 결과를 셈의 일로. 마이크 안 잡힘이면 "deaf"(셈의 일이 아님 — speechEventOf 는 없음을 돌려준다). */
-  async function listen(
-    auto = false,
-  ): Promise<SpeechEvent | "deaf" | undefined> {
+  /** 한 번 듣고 결과의 갈래(followListenOf)를 돌려준다. 듣는 중에 다시 누른 것이면 없음. */
+  async function listen(auto = false): Promise<FollowListen | undefined> {
     if (!env.speech) return undefined;
     if (handle.current) {
       handle.current.press();
@@ -490,8 +519,7 @@ function useFollowListen(env: FollowEnv) {
     setListening(false);
     setSoundIn(false);
     env.onListening(false);
-    if (deafListenOf(outcome)) return "deaf";
-    return speechEventOf(outcome);
+    return followListenOf(outcome);
   }
   return { listen, listening, soundIn, capAt: () => handle.current?.capAt };
 }
@@ -515,6 +543,8 @@ function useFollowTry(env: FollowEnv) {
     | { kind: "heard"; text: string; rate: number; phrase: ResultPhrase }
     | { kind: "skip" }
     | { kind: "retry" }
+    /** 못 들은 듣기(기기 쪽, 회복 전): 안내는 retry 와 같고 실패로 세지 않는다(13절 C292 (2)). */
+    | { kind: "unheard" }
     /** 마이크 안 잡힘이 speech.deaf_skip_after 번 이어짐 — 기술 사유 건너뜀(셈 없음). */
     | { kind: "deaf-skip" }
     /** 버리는 듣기: 마이크 안 잡힘 뒤 누름 없이 다시 듣는다(F10). */
@@ -523,15 +553,17 @@ function useFollowTry(env: FollowEnv) {
     | { kind: "offline" }
     | undefined
   > {
-    const event = await listen(auto);
-    if (!event) return undefined;
+    const heard = await listen(auto);
+    // 되살림 차례의 끝이면 틀의 안내가 화면을 덮는다 — 회복 · 건너뜀 저장 없이 멈춘다(13절 C292 (3))
+    if (!heard || heard.kind === "none" || heard.kind === "stuck")
+      return undefined;
     const deaf = deafStreakOf(
       deafStreak.current,
-      event === "deaf",
+      heard.kind === "deaf",
       env.settings.speech.deafSkipAfter,
     );
     deafStreak.current = deaf.streak;
-    if (event === "deaf") {
+    if (heard.kind === "deaf") {
       // 마이크 안 잡힘: 틀의 셈 · 이 차례의 실패 수(건너뜀)에 넣지 않고 같은 차례를 이어 간다(잠정 11-06). 이어지면 기술 사유로 다음(fix 2)
       if (deaf.over) {
         setMessage(FOLLOW_TEXT.micDeafSkip);
@@ -545,6 +577,11 @@ function useFollowTry(env: FollowEnv) {
       setMessage(FOLLOW_TEXT.micDeaf);
       return undefined;
     }
+    if (heard.kind === "unheard") {
+      setMessage(TEACHER_TEXT.notHeard(env.teacherName));
+      return { kind: "unheard" };
+    }
+    const { event } = heard;
     const verdict = env.onSpeech(event);
     if (verdict === "heard" && event.type === "heard") {
       setMessage("");
@@ -589,7 +626,12 @@ function useFollowTry(env: FollowEnv) {
         continue;
       }
       if (next === "again") env.discard?.again(target);
-      if (out?.kind === "recover" || out?.kind === "offline") return undefined;
+      if (
+        out?.kind === "recover" ||
+        out?.kind === "offline" ||
+        out?.kind === "unheard"
+      )
+        return undefined;
       return out;
     }
   }
