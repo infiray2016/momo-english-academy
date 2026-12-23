@@ -286,6 +286,865 @@
      }
     ]
    }
+  },
+  {
+   "kind": "assigned",
+   "lessonNo": 2,
+   "variant": 1,
+   "revision": 9,
+   "correction": 0,
+   "generation": {
+    "method": "generated",
+    "model": "claude-opus-5-6",
+    "effort": "xhigh",
+    "briefHash": "02603f3adb4ee8c31e3772fe26a2d09ca96946580ec904dff9678c02b8aea268",
+    "agentHash": "259027cdfc8e1f71e943b3867e1ef42c9fb6bf9ea7a84e85fac6144b0d0012f9",
+    "createdOn": "2026-12-23",
+    "retries": 1
+   },
+   "title": "사진 속 사람들을 알려 줘요",
+   "newWords": [
+    "scientist",
+    "writer",
+    "pilot",
+    "person"
+   ],
+   "unitWords": [
+    "scientist",
+    "writer",
+    "pilot",
+    "person",
+    "artist"
+   ],
+   "preview": [
+    {
+     "word": "scientist",
+     "meaningKo": "과학자",
+     "example": "I am a good scientist."
+    },
+    {
+     "word": "writer",
+     "meaningKo": "작가",
+     "example": "She is a funny writer."
+    },
+    {
+     "word": "pilot",
+     "meaningKo": "조종사",
+     "example": "He is a pilot."
+    },
+    {
+     "word": "person",
+     "meaningKo": "사람",
+     "example": "My teacher is a kind person."
+    }
+   ],
+   "teach": {
+    "goals": [
+     "write-4-1-1"
+    ],
+    "shiftKo": {
+     "before": "My friend 뒤의 is 는 고르지만, 앞 문장에 나온 사람을 He, She 로 부를 때 am 과 is 가운데 무엇을 쓸지 고르지 못한다",
+     "after": "빈칸 바로 앞이 I 인지 He, She 인지 보고 am, is 를 골라 넣어, 나와 사진 속 두 사람이 어떤 사람인지 알리는 세 문장을 스스로 완성한다"
+    },
+    "todayKo": "오늘은 He, She 뒤에 is 를 골라 사람을 소개해요.",
+    "todayEn": "He is a kind friend.",
+    "models": [
+     {
+      "en": "I am a kind friend.",
+      "ko": "나는 친절한 친구야.",
+      "chips": [
+       {
+        "text": "I",
+        "role": "who"
+       },
+       {
+        "text": "am",
+        "role": "be"
+       },
+       {
+        "text": "a kind friend",
+        "role": "what"
+       }
+      ],
+      "lineKo": "'누가' 자리가 I 이면, '이에요' 자리에는 am 을 써요."
+     },
+     {
+      "en": "He is a kind friend.",
+      "ko": "그는 친절한 친구야.",
+      "chips": [
+       {
+        "text": "He",
+        "role": "who"
+       },
+       {
+        "text": "is",
+        "role": "be"
+       },
+       {
+        "text": "a kind friend",
+        "role": "what"
+       }
+      ],
+      "lineKo": "'누가' 자리가 He, She 이면, '이에요' 자리에는 is 를 써요."
+     }
+    ],
+    "together": [
+     {
+      "type": "fill-blank",
+      "frame": "I know this girl. She ___ a great artist.",
+      "meaningKo": "나는 이 여자아이를 알아. 그녀는 훌륭한 화가야.",
+      "choices": [
+       "is",
+       "am"
+      ],
+      "answerNo": 1,
+      "lineKo": "빈칸 바로 앞을 보고 알맞은 말을 골라 봐요.",
+      "rightKo": "맞아요! She 는 다른 한 사람이라 is 예요.",
+      "wrongKo": "빈칸 바로 앞은 I 가 아니라 She 예요. 다시 골라 봐요."
+     }
+    ],
+    "recap": {
+     "frameEn": "He is a kind friend.",
+     "chips": [
+      {
+       "text": "He",
+       "role": "who"
+      },
+      {
+       "text": "is",
+       "role": "be"
+      },
+      {
+       "text": "a kind friend",
+       "role": "what"
+      }
+     ],
+     "closeKo": "이제 He, She 뒤에 is 를 써서 사람을 소개할 수 있어요.",
+     "closeKoPracticed": "오늘은 He, She 뒤에 is 를 쓰는 문장을 배우고 연습했어요."
+    }
+   },
+   "content": {
+    "shape": "guided",
+    "task": "내 사진첩을 보는 친구에게 쪽지를 써요. 사진 속 남자(He)와 여자(She), 그리고 나(I)는 어떤 사람인지 단어 상자의 말로 빈칸을 채워 봐요.",
+    "example": "He is a great doctor. I am a funny friend.",
+    "hints": [
+     "He is",
+     "I am"
+    ],
+    "rubric": [
+     "I 뒤에는 am, He 와 She 뒤에는 is 를 썼다",
+     "빈칸마다 단어 상자의 말을 알맞은 자리에 넣어 세 문장을 모두 완성했다",
+     "나는 어떤 사람인지, 사진 속 두 사람은 무슨 일을 하는 사람인지 드러난다"
+    ],
+    "sentences": [
+     {
+      "frame": "I know this man. He ___ a great ___.",
+      "wordBox": [
+       "writer",
+       "is",
+       "pilot",
+       "am",
+       "scientist"
+      ],
+      "answers": [
+       [
+        "is"
+       ],
+       [
+        "writer",
+        "pilot",
+        "scientist"
+       ]
+      ],
+      "model": "I know this man. He is a great pilot.",
+      "goal": "write-4-1-1",
+      "whyKo": "빈칸 바로 앞은 I 가 아니라 He 예요. He 는 다른 한 사람이라 is 를 써요.",
+      "spare": {
+       "frame": "I see a man. He ___ a ___ pilot.",
+       "wordBox": [
+        "cool",
+        "am",
+        "good",
+        "is",
+        "smart"
+       ],
+       "answers": [
+        [
+         "is"
+        ],
+        [
+         "cool",
+         "good",
+         "smart"
+        ]
+       ],
+       "model": "I see a man. He is a good pilot.",
+       "whyKo": "He 는 앞에 나온 a man 이에요. 다른 한 사람이라 is 를 써요."
+      }
+     },
+     {
+      "frame": "I know this woman. She ___ a ___ scientist.",
+      "wordBox": [
+       "am",
+       "smart",
+       "good",
+       "is",
+       "kind"
+      ],
+      "answers": [
+       [
+        "is"
+       ],
+       [
+        "smart",
+        "good",
+        "kind"
+       ]
+      ],
+      "model": "I know this woman. She is a smart scientist.",
+      "goal": "write-4-1-1",
+      "whyKo": "빈칸 바로 앞은 I 가 아니라 She 예요. She 는 다른 한 사람이라 is 를 써요.",
+      "spare": {
+       "frame": "I see a girl. She ___ a smart ___.",
+       "wordBox": [
+        "person",
+        "is",
+        "student",
+        "am",
+        "writer"
+       ],
+       "answers": [
+        [
+         "is"
+        ],
+        [
+         "person",
+         "student",
+         "writer"
+        ]
+       ],
+       "model": "I see a girl. She is a smart writer.",
+       "whyKo": "She 는 앞에 나온 a girl 이에요. 다른 한 사람이라 is 를 써요."
+      }
+     },
+     {
+      "frame": "I ___ a ___ person.",
+      "wordBox": [
+       "kind",
+       "is",
+       "funny",
+       "am",
+       "happy"
+      ],
+      "answers": [
+       [
+        "am"
+       ],
+       [
+        "kind",
+        "funny",
+        "happy"
+       ]
+      ],
+      "model": "I am a happy person.",
+      "goal": "write-4-1-1",
+      "whyKo": "빈칸 앞이 I 예요. is 는 다른 한 사람 뒤에 쓰고, I 뒤에는 am 을 써요.",
+      "spare": {
+       "frame": "I ___ a ___ student.",
+       "wordBox": [
+        "good",
+        "am",
+        "smart",
+        "is",
+        "happy"
+       ],
+       "answers": [
+        [
+         "am"
+        ],
+        [
+         "good",
+         "smart",
+         "happy"
+        ]
+       ],
+       "model": "I am a good student.",
+       "whyKo": "I 는 나예요. 나를 말할 때는 I 뒤에 am 을 써요."
+      }
+     }
+    ]
+   }
+  },
+  {
+   "kind": "assigned",
+   "lessonNo": 3,
+   "variant": 1,
+   "revision": 9,
+   "correction": 0,
+   "generation": {
+    "method": "generated",
+    "model": "claude-opus-5-6",
+    "effort": "xhigh",
+    "briefHash": "02603f3adb4ee8c31e3772fe26a2d09ca96946580ec904dff9678c02b8aea268",
+    "agentHash": "259027cdfc8e1f71e943b3867e1ef42c9fb6bf9ea7a84e85fac6144b0d0012f9",
+    "createdOn": "2026-12-23"
+   },
+   "title": "고마운 어른께 카드를 써요",
+   "newWords": [
+    "kid",
+    "parent",
+    "adult",
+    "team"
+   ],
+   "unitWords": [
+    "kid",
+    "parent",
+    "adult",
+    "team",
+    "writer"
+   ],
+   "preview": [
+    {
+     "word": "kid",
+     "meaningKo": "아이",
+     "example": "I am a good kid."
+    },
+    {
+     "word": "parent",
+     "meaningKo": "부모(한 사람)",
+     "example": "You are a busy parent."
+    },
+    {
+     "word": "adult",
+     "meaningKo": "어른",
+     "example": "She is an adult."
+    },
+    {
+     "word": "team",
+     "meaningKo": "팀",
+     "example": "We are a new team."
+    }
+   ],
+   "teach": {
+    "goals": [
+     "write-4-1-1"
+    ],
+    "shiftKo": {
+     "before": "I 뒤의 am 과 다른 한 사람 뒤의 is 는 고르지만, You 와 We 뒤에 무엇을 쓸지 고르지 못한다",
+     "after": "빈칸 앞이 I 인지 You, We 인지 보고 am, are 를 골라 넣어, 고마운 어른께 그분과 나와 우리를 말하는 세 문장을 스스로 완성한다"
+    },
+    "todayKo": "오늘은 You, We 뒤에 are 를 골라 카드를 써요.",
+    "todayEn": "You are a good friend.",
+    "models": [
+     {
+      "en": "I am a good friend.",
+      "ko": "나는 좋은 친구야.",
+      "chips": [
+       {
+        "text": "I",
+        "role": "who"
+       },
+       {
+        "text": "am",
+        "role": "be"
+       },
+       {
+        "text": "a good friend",
+        "role": "what"
+       }
+      ],
+      "lineKo": "'누가' 자리가 I 이면, '이에요' 자리에는 am 을 써요."
+     },
+     {
+      "en": "You are a good friend.",
+      "ko": "너는 좋은 친구야.",
+      "chips": [
+       {
+        "text": "You",
+        "role": "who"
+       },
+       {
+        "text": "are",
+        "role": "be"
+       },
+       {
+        "text": "a good friend",
+        "role": "what"
+       }
+      ],
+      "lineKo": "'누가' 자리가 You, We 이면, '이에요' 자리에는 are 를 써요."
+     }
+    ],
+    "together": [
+     {
+      "type": "fill-blank",
+      "frame": "We ___ a happy team.",
+      "meaningKo": "우리는 행복한 팀이야.",
+      "choices": [
+       "am",
+       "are"
+      ],
+      "answerNo": 2,
+      "lineKo": "나 혼자인지, 함께인지 보고 골라 봐요.",
+      "rightKo": "맞아요! We 는 '우리'라서 are 를 써요.",
+      "wrongKo": "am 은 나 혼자일 때 I 뒤에 써요. 다시 골라 봐요."
+     }
+    ],
+    "recap": {
+     "frameEn": "You are a good friend.",
+     "chips": [
+      {
+       "text": "You",
+       "role": "who"
+      },
+      {
+       "text": "are",
+       "role": "be"
+      },
+      {
+       "text": "a good friend",
+       "role": "what"
+      }
+     ],
+     "closeKo": "이제 You, We 뒤에 are 를 써서 카드를 쓸 수 있어요.",
+     "closeKoPracticed": "오늘은 You, We 뒤에 are 를 쓰는 문장을 배우고 연습했어요."
+    }
+   },
+   "content": {
+    "shape": "guided",
+    "task": "나를 도와준 어른께 카드를 써요. 카드를 받는 어른(You)과 나(I), 우리(We)가 어떤지 단어 상자의 말로 빈칸을 채워 봐요.",
+    "example": "You are a great cook. I am a strong kid.",
+    "hints": [
+     "You are",
+     "I am"
+    ],
+    "rubric": [
+     "You 와 We 뒤에는 are, I 뒤에는 am 을 썼다",
+     "빈칸마다 단어 상자의 말을 알맞은 자리에 넣어 세 문장을 모두 완성했다",
+     "카드를 받는 어른과 나, 그리고 우리가 어떤지 드러난다"
+    ],
+    "sentences": [
+     {
+      "frame": "You ___ a kind ___.",
+      "wordBox": [
+       "parent",
+       "am",
+       "adult",
+       "are",
+       "teacher"
+      ],
+      "answers": [
+       [
+        "are"
+       ],
+       [
+        "parent",
+        "adult",
+        "teacher"
+       ]
+      ],
+      "model": "You are a kind teacher.",
+      "goal": "write-4-1-1",
+      "whyKo": "빈칸 앞이 You 예요. am 은 I 뒤에만 쓰고, You 뒤에는 are 를 써요.",
+      "spare": {
+       "frame": "You ___ a ___ doctor.",
+       "wordBox": [
+        "great",
+        "are",
+        "good",
+        "am",
+        "funny"
+       ],
+       "answers": [
+        [
+         "are"
+        ],
+        [
+         "great",
+         "good",
+         "funny"
+        ]
+       ],
+       "model": "You are a great doctor.",
+       "whyKo": "You 는 내가 아니라 내 말을 듣는 사람이에요. You 뒤에는 are 를 써요."
+      }
+     },
+     {
+      "frame": "I ___ a ___ kid.",
+      "wordBox": [
+       "are",
+       "busy",
+       "nice",
+       "am",
+       "smart"
+      ],
+      "answers": [
+       [
+        "am"
+       ],
+       [
+        "busy",
+        "nice",
+        "smart"
+       ]
+      ],
+      "model": "I am a smart kid.",
+      "goal": "write-4-1-1",
+      "whyKo": "빈칸 앞이 I 예요. are 는 You, We 뒤에 쓰고, I 뒤에는 am 을 써요.",
+      "spare": {
+       "frame": "I ___ a funny ___.",
+       "wordBox": [
+        "kid",
+        "am",
+        "friend",
+        "are",
+        "writer"
+       ],
+       "answers": [
+        [
+         "am"
+        ],
+        [
+         "kid",
+         "friend",
+         "writer"
+        ]
+       ],
+       "model": "I am a funny kid.",
+       "whyKo": "I 는 나 혼자예요. 그래서 are 가 아니라 am 을 써요."
+      }
+     },
+     {
+      "frame": "We ___ a ___ team.",
+      "wordBox": [
+       "strong",
+       "are",
+       "good",
+       "am",
+       "great"
+      ],
+      "answers": [
+       [
+        "are"
+       ],
+       [
+        "strong",
+        "good",
+        "great"
+       ]
+      ],
+      "model": "We are a great team.",
+      "goal": "write-4-1-1",
+      "whyKo": "We 는 '우리'예요. 나 혼자가 아니라서 are 를 써요.",
+      "spare": {
+       "frame": "We ___ a ___ dance team.",
+       "wordBox": [
+        "am",
+        "new",
+        "cool",
+        "are",
+        "big"
+       ],
+       "answers": [
+        [
+         "are"
+        ],
+        [
+         "new",
+         "cool",
+         "big"
+        ]
+       ],
+       "model": "We are a new dance team.",
+       "whyKo": "am 은 나 혼자일 때 써요. We 는 '우리'라서 are 를 써요."
+      }
+     }
+    ]
+   }
+  },
+  {
+   "kind": "assigned",
+   "lessonNo": 4,
+   "variant": 1,
+   "revision": 9,
+   "correction": 0,
+   "generation": {
+    "method": "generated",
+    "model": "claude-opus-5-6",
+    "effort": "xhigh",
+    "briefHash": "02603f3adb4ee8c31e3772fe26a2d09ca96946580ec904dff9678c02b8aea268",
+    "agentHash": "259027cdfc8e1f71e943b3867e1ef42c9fb6bf9ea7a84e85fac6144b0d0012f9",
+    "createdOn": "2026-12-23"
+   },
+   "title": "동물 동아리에 놀러 와요",
+   "newWords": [
+    "club",
+    "kitchen",
+    "skin",
+    "special"
+   ],
+   "unitWords": [
+    "club",
+    "kitchen",
+    "skin",
+    "special"
+   ],
+   "preview": [
+    {
+     "word": "club",
+     "meaningKo": "동아리, 클럽",
+     "example": "I am in a small club."
+    },
+    {
+     "word": "kitchen",
+     "meaningKo": "부엌",
+     "example": "The kitchen is very clean."
+    },
+    {
+     "word": "skin",
+     "meaningKo": "피부",
+     "example": "Whale skin is very thick."
+    },
+    {
+     "word": "special",
+     "meaningKo": "특별한",
+     "example": "My friend is special to me."
+    }
+   ],
+   "teach": {
+    "goals": [
+     "write-4-1-1"
+    ],
+    "shiftKo": {
+     "before": "사람 뒤에는 am, is, are 를 고르지만, 사람이 아닌 것이 문장 앞에 오면 무엇을 쓸지 고르지 못한다",
+     "after": "빈칸 앞이 나인지, 사람이 아닌 것 하나인지 보고 am, is 를 골라 넣어, 동아리와 동아리 방과 동물 이야기를 알리는 세 문장을 스스로 완성한다"
+    },
+    "todayKo": "오늘은 방이나 나무처럼 사람이 아닌 것 하나에도 is 를 골라 써요.",
+    "todayEn": "The tree is in the garden.",
+    "models": [
+     {
+      "en": "I am in the garden.",
+      "ko": "나는 정원에 있어.",
+      "chips": [
+       {
+        "text": "I",
+        "role": "who"
+       },
+       {
+        "text": "am",
+        "role": "am"
+       },
+       {
+        "text": "in the garden",
+        "role": "where"
+       }
+      ],
+      "lineKo": "'누가' 자리가 I 이면, 뒤에 am 을 써요."
+     },
+     {
+      "en": "The tree is in the garden.",
+      "ko": "나무는 정원에 있어.",
+      "chips": [
+       {
+        "text": "The tree",
+        "role": "thing"
+       },
+       {
+        "text": "is",
+        "role": "is"
+       },
+       {
+        "text": "in the garden",
+        "role": "where"
+       }
+      ],
+      "lineKo": "'무엇' 자리가 나무 하나예요. 사람이 아니어도 하나면 is 를 써요."
+     }
+    ],
+    "together": [
+     {
+      "type": "fill-blank",
+      "frame": "This room ___ very bright.",
+      "meaningKo": "이 방은 아주 밝아.",
+      "choices": [
+       "is",
+       "are"
+      ],
+      "answerNo": 1,
+      "lineKo": "빈칸 앞에 무엇이 있는지 보고 골라 봐요.",
+      "rightKo": "맞아요! 방 하나라서 is 를 써요.",
+      "wrongKo": "are 는 You, We 뒤에 써요. 방은 하나예요."
+     }
+    ],
+    "recap": {
+     "frameEn": "The tree is in the garden.",
+     "chips": [
+      {
+       "text": "The tree",
+       "role": "thing"
+      },
+      {
+       "text": "is",
+       "role": "is"
+      },
+      {
+       "text": "in the garden",
+       "role": "where"
+      }
+     ],
+     "closeKo": "이제 사람이 아닌 것 하나에도 is 를 쓸 수 있어요.",
+     "closeKoPracticed": "오늘은 사람이 아닌 것 하나에 is 를 쓰는 문장을 배우고 연습했어요."
+    }
+   },
+   "content": {
+    "shape": "guided",
+    "task": "새 친구에게 우리 동물 동아리를 알리는 쪽지를 써요. 내 동아리, 동아리 방이 있는 곳, 코끼리 피부 이야기를 단어 상자의 말로 완성해 봐요.",
+    "example": "I am in the book club. The library is very big.",
+    "hints": [
+     "I am in",
+     "The club room is"
+    ],
+    "rubric": [
+     "I 뒤에는 am, 사람이 아닌 것 하나 뒤에는 is 를 썼다",
+     "빈칸마다 단어 상자의 말을 알맞은 자리에 넣어 세 문장을 모두 완성했다",
+     "어떤 동아리인지, 동아리 방이 어디 가까이에 있는지, 코끼리 피부가 어떤지 드러난다"
+    ],
+    "sentences": [
+     {
+      "frame": "I ___ in a ___ animal club.",
+      "wordBox": [
+       "special",
+       "is",
+       "new",
+       "am",
+       "great"
+      ],
+      "answers": [
+       [
+        "am"
+       ],
+       [
+        "special",
+        "new",
+        "great"
+       ]
+      ],
+      "model": "I am in a special animal club.",
+      "goal": "write-4-1-1",
+      "whyKo": "빈칸 앞이 I 예요. 나를 말할 때는 is 가 아니라 am 을 써요.",
+      "spare": {
+       "frame": "I ___ in the ___ club.",
+       "wordBox": [
+        "music",
+        "am",
+        "soccer",
+        "is",
+        "robot"
+       ],
+       "answers": [
+        [
+         "am"
+        ],
+        [
+         "music",
+         "soccer",
+         "robot"
+        ]
+       ],
+       "model": "I am in the music club.",
+       "whyKo": "I 는 나예요. 어디에 있는지 말할 때도 I 뒤에는 am 을 써요."
+      }
+     },
+     {
+      "frame": "The club room ___ near the ___.",
+      "wordBox": [
+       "are",
+       "kitchen",
+       "library",
+       "is",
+       "playground"
+      ],
+      "answers": [
+       [
+        "is"
+       ],
+       [
+        "kitchen",
+        "library",
+        "playground"
+       ]
+      ],
+      "model": "The club room is near the kitchen.",
+      "goal": "write-4-1-1",
+      "whyKo": "The club room 은 방 하나예요. 사람이 아니어도 하나면 is 를 써요.",
+      "spare": {
+       "frame": "This ___ ___ special to me.",
+       "wordBox": [
+        "kitchen",
+        "are",
+        "garden",
+        "is",
+        "room"
+       ],
+       "answers": [
+        [
+         "kitchen",
+         "garden",
+         "room"
+        ],
+        [
+         "is"
+        ]
+       ],
+       "model": "This kitchen is special to me.",
+       "whyKo": "어느 곳을 골라도 하나예요. 그래서 are 가 아니라 is 를 써요."
+      }
+     },
+     {
+      "frame": "Elephant skin ___ very ___.",
+      "wordBox": [
+       "thick",
+       "is",
+       "strong",
+       "am",
+       "special"
+      ],
+      "answers": [
+       [
+        "is"
+       ],
+       [
+        "thick",
+        "strong",
+        "special"
+       ]
+      ],
+      "model": "Elephant skin is very thick.",
+      "goal": "write-4-1-1",
+      "whyKo": "am 은 I 뒤에만 써요. Elephant skin 은 하나로 보니까 is 를 써요.",
+      "spare": {
+       "frame": "Frog skin ___ thin and ___.",
+       "wordBox": [
+        "soft",
+        "am",
+        "cold",
+        "is"
+       ],
+       "answers": [
+        [
+         "is"
+        ],
+        [
+         "soft",
+         "cold"
+        ]
+       ],
+       "model": "Frog skin is thin and soft.",
+       "whyKo": "Frog skin 도 하나로 봐요. am 은 I 뒤에만 쓰니까 is 를 써요."
+      }
+     }
+    ]
+   }
   }
  ]
 }
