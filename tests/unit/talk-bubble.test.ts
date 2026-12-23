@@ -116,6 +116,26 @@ describe("차례 5 fix 1 — 말풍선 렌더 · 아이 차례 · 틀 셈", () =
     expect(html).not.toContain('alt="apple"');
   });
 
+  it("C266 고침 2: 한국어 도움이 떠 있는 동안만 영어 말풍선이 종이색으로 채운 띠로 칸 위에 붙고, 말풍선 단추는 하나다", () => {
+    const render = (pinned?: boolean) =>
+      renderToStaticMarkup(
+        createElement(LessonToriBubble, {
+          ...base,
+          content: textContent(["Look!"]),
+          waiting: null,
+          ...(pinned === undefined ? {} : { pinned }),
+        }),
+      );
+    const on = render(true);
+    expect(on).toMatch(
+      /<div data-tori-pin="" class="sticky [^"]*bg-paper[^"]*"><button[^>]*data-tori-bubble=""/,
+    );
+    expect(on.split('data-tori-bubble=""')).toHaveLength(2);
+    expect(render()).not.toContain("data-tori-pin");
+    expect(render()).not.toContain("sticky");
+    expect(render(false)).toBe(render());
+  });
+
   it("회화 화면: 문장은 앞 줄이 다 흐른 뒤 다음 줄이 나온다 — 처음 그림에는 첫 줄만 있다(검토 M-5)", () => {
     const html = renderToStaticMarkup(
       createElement(LessonToriBubble, {

@@ -84,6 +84,7 @@ import type { ChatOpen } from "@/core/conversation/chat-turn-plan";
 import type { ClientListen } from "@/core/conversation/client-listen";
 import {
   type KoAskNotice,
+  type KoCarryItem,
   type KoCarrySound,
   type KoHelpTurnEntry,
   koAnsweredOf,
@@ -95,6 +96,7 @@ import {
   koResumeOf,
   koSoundDroppedOf,
   koTaughtOf,
+  koTaughtTextOf,
 } from "@/core/conversation/ko-ask";
 import { KO_ASK_SEGMENTS } from "@/core/conversation/ko-help";
 import { koAskEndRuleOf } from "@/core/conversation/listen";
@@ -146,6 +148,7 @@ import {
   markMicUnavailable,
   micNoticeSeen,
   micUsable,
+  micUsedBefore,
   readDeviceVerdict,
 } from "@/lib/mic-state";
 import { createBrowserSpeech } from "@/lib/speech/browser";
@@ -241,9 +244,9 @@ import {
 } from "./follow-along";
 import { HintLoadingDots } from "./hint-loading-dots";
 import {
+  KoCarryHelp,
   KoHelpBubble,
   type KoHelpExchange,
-  KoReplayButton,
 } from "./ko-help-bubble";
 import {
   keepLessonInView,
@@ -1440,6 +1443,8 @@ export function talkVoiceChainOf({
   speech,
   ttsSettings,
   sw,
+  lead,
+  closed = false,
   onTrace,
   switcherOf,
 }: {
@@ -1449,6 +1454,10 @@ export function talkVoiceChainOf({
   speech: SpeechSettings;
   ttsSettings: TtsClientSettings | undefined;
   sw: IosSwitchWhy | null;
+  /** 수업의 방식(talkLeadOf). 모르면(null — 선생님을 고르는 그림) 첫 버림을 켜지 않는다('인사 듣기'가 마이크를 열지 않게). */
+  lead: TalkLead | null;
+  /** 닫힌 수업을 다시 연 때(정리만 보인다). 들을 것이 없으므로 '시작!'에 마이크를 열지 않는다. */
+  closed?: boolean;
   onTrace: (entry: SpeechTraceEntry) => void;
   switcherOf?: (sessionId: string) => IosSwitch;
 }): {
@@ -1459,6 +1468,8 @@ export function talkVoiceChainOf({
   switcher: IosSwitch | undefined;
   /** 층의 started 미루기(범위 안만). */
   startedOnAudio: { waitMs: number } | undefined;
+  /** 첫 인사 앞에 버림을 먼저 여는가(13절 C267 — 범위 안만, 첫 마이크 안내를 지난 기기에서). */
+  firstDiscard: { when: () => boolean; waitMs: number } | undefined;
 } {
   if (
     path === null ||
@@ -1475,6 +1486,7 @@ export function talkVoiceChainOf({
       port: created,
       switcher: undefined,
       startedOnAudio: undefined,
+      firstDiscard: undefined,
     };
   }
   const switcher = (
@@ -1498,6 +1510,10 @@ export function talkVoiceChainOf({
       }),
       switcher,
       startedOnAudio: { waitMs: ttsSettings.iosOpenWaitMs },
+      firstDiscard:
+        lead === null || closed
+          ? undefined
+          : { when: micUsedBefore, waitMs: ttsSettings.iosOpenWaitMs },
     };
   }
   const created = createBrowserSpeech({ settings: speech, onTrace });
@@ -1512,6 +1528,7 @@ export function talkVoiceChainOf({
     }),
     switcher,
     startedOnAudio: undefined,
+    firstDiscard: undefined,
   };
 }
 
@@ -1698,7 +1715,8 @@ type KoSound = {
 
 /**
  * 이어 열 때 지금 차례의 한국어 문답(묶음 5-나 — 화면 자료 koHelps 가운데 지금 열린 아이 차례의 열린 도움, '알려 준 말 듣기' 포함). 1~3단계 표현
- * 답은 글 없이 듣기 단추만 되살리고 저절로 다시 읽지 않는다. 다음 영어 턴 요청에 실을 도움 · 가르친 표현 · 기록에 올릴 줄을 함께 짓는다.
+ * 답은 표현 글 · 한국어 뜻과 듣기 단추를 되살리고(C266 — 옛 행은 듣기 단추만) 저절로 다시 읽지 않는다. 다음 영어 턴 요청에 실을 도움 · 가르친
+ * 표현 · 기록에 올릴 줄을 함께 짓는다.
  */
 function openingKoOf(view: TalkLessonView) {
   const lowBand = view.spec.band === TALK_LOW_BAND;
@@ -1713,8 +1731,8 @@ function openingKoOf(view: TalkLessonView) {
       key: `${help.turnNo}:${help.seq}`,
       question: help.question,
       sayKo: has ? (help.sayKo ?? "") : "",
-      shownEn: has && !lowBand && help.teachEn ? help.teachEn : undefined,
-      soundOnly:
+      ...(has ? koTaughtTextOf(help, { lowBand }) : {}),
+      listenButton:
         has &&
         lowBand &&
         koHelpSoundOf(help, { lowBand, soundPauseMs: 0 }).kind === "taught",
@@ -1943,13 +1961,7 @@ function TalkLessonFrameBody({
   /** 지금 차례의 한국어 문답 기록 줄 — 그 턴의 선생님 말을 기록에 올릴 때 바로 뒤에 함께 올린다(묶음 5-나, 아이 말보다 앞). */
   const koLogPending = useRef<TalkLogKoEntry[]>(koOpening.logPending);
   /** 이 수업에서 받은 도움의 가르친 표현(이어받은 차례의 '알려 준 말 듣기'가 끝 줄에 글이 없을 때 찾는다 — 접점 마). */
-  const koKnown = useRef<{ turnNo: number; seq: number; teachEn?: string }[]>(
-    view.koHelps.map((h) => ({
-      turnNo: h.turnNo,
-      seq: h.seq,
-      ...(h.teachEn ? { teachEn: h.teachEn } : {}),
-    })),
-  );
+  const koKnown = useRef<readonly KoCarryItem[]>(view.koHelps);
   /** 되묻는 차례 뒤 이어받은 차례에 다시 둔 '알려 준 말 듣기'(1~3단계 — 끝 줄 lesson.koCarry · 이어 열면 koHelps 의 이어받은 도움). */
   const [koCarried, setKoCarried] = useState<KoCarrySound[]>(koOpening.carried);
   const koAsking = useRef(false);
@@ -2109,7 +2121,7 @@ function TalkLessonFrameBody({
       }
       const hitch = speakHitchOf(item.w, outcome);
       if (hitch) hitchLog.record(hitch);
-      // 한국어 도움 답의 소리: 1~3단계 표현은 말풍선의 셈에 넣지 않는다(글 없는 답 — 들려주지 못함 안내는 곁 말풍선이 맡는다)
+      // 한국어 도움 답의 소리: 1~3단계 표현은 말풍선의 셈에 넣지 않는다(들려주지 못함 안내는 곁 말풍선이 맡는다)
       if (item.ko !== undefined) {
         koSpoken(item, outcome);
         if (item.ko === "taught_low") return;
@@ -2319,6 +2331,8 @@ function TalkLessonFrameBody({
       : null,
   );
   const ttsOpeningRef = useRef(ttsOpening);
+  /** 닫힌 수업을 다시 연 것인가(열 때 한 번 정한다 — 수업 도중 끝나도 음성 접점을 다시 만들지 않는다). */
+  const openedClosed = useRef(view.step.kind === "closed");
   /** 자리마다 다음에 고를 짧은 말 차례(돌려 쓰기). */
   const shortCount = useRef<Record<DiscardSoundNeed, number>>({
     again: 0,
@@ -2369,6 +2383,8 @@ function TalkLessonFrameBody({
       speech: speechSettings.current,
       ttsSettings: ttsViewRef.current?.settings,
       sw: voiceStart.sw,
+      lead: leadRef.current,
+      closed: openedClosed.current,
       onTrace: listenLog.record,
     });
     const created = chain.created;
@@ -2415,6 +2431,7 @@ function TalkLessonFrameBody({
           ...(chain.startedOnAudio
             ? { startedOnAudio: chain.startedOnAudio }
             : {}),
+          ...(chain.firstDiscard ? { firstDiscard: chain.firstDiscard } : {}),
         })
       : null;
     soundSource.current = (need) => {
@@ -3385,21 +3402,14 @@ function TalkLessonFrameBody({
           replays: 0,
         };
         koEntries.current = [...koEntries.current, entry];
-        // 차례가 바뀌어 곁 말풍선이 사라지면 대화 기록이 잇는다(1~3단계는 가르친 표현 글 없이 — 묶음 5-나 · T2)
+        // 차례가 바뀌어 곁 말풍선이 사라지면 대화 기록이 잇는다(가르친 표현 글 · 한국어 뜻 포함 — 묶음 5-나 · C266)
         const logEntry = koLogEntryOf(help, { lowBand: lowLevel });
         if (logEntry)
           koLogPending.current = [
             ...koLogPending.current.filter((e) => e.key !== logEntry.key),
             logEntry,
           ];
-        koKnown.current = [
-          ...koKnown.current,
-          {
-            turnNo: help.turnNo,
-            seq: help.seq,
-            ...(help.teachEn ? { teachEn: help.teachEn } : {}),
-          },
-        ];
+        koKnown.current = [...koKnown.current, help];
         setKoTaught((list) =>
           koTaughtOf([...list.map((teachEn) => ({ teachEn })), help]),
         );
@@ -3409,9 +3419,9 @@ function TalkLessonFrameBody({
             key,
             question: help.question,
             sayKo: help.sayKo ?? "",
-            // 1~3단계는 가르친 표현 글을 그리지 않는다(소리 줄과 같은 대접, T2)
-            shownEn: !lowLevel && help.teachEn ? help.teachEn : undefined,
-            soundOnly: lowLevel && sound.kind === "taught",
+            // 가르친 표현 글과 한국어 뜻은 모든 단계에서 함께 보인다(C266)
+            ...koTaughtTextOf(help, { lowBand: lowLevel }),
+            listenButton: lowLevel && sound.kind === "taught",
             retry: "none",
           },
         ]);
@@ -4082,6 +4092,12 @@ function TalkLessonFrameBody({
                 level={view.level}
                 englishName={view.englishName}
                 teacherName={teacherName}
+                // 한국어 도움이 떠 있는 동안 지금 질문을 기록 칸 맨 위에 붙여 둔다(C266 고침 2)
+                pinned={
+                  koExchanges.length > 0 ||
+                  koPending !== null ||
+                  koCarried.length > 0
+                }
                 soundWait={soundWaitSince !== null}
                 waiting={waitingSince}
                 waitSeconds={view.settings.ui.waitHintSeconds}
@@ -4144,12 +4160,14 @@ function TalkLessonFrameBody({
                   }
                 />
               ))}
-              {/* 되묻는 차례 뒤 이어받은 차례: 앞에서 알려 준 표현의 '알려 준 말 듣기'만 다시 둔다(1~3단계, 글 없음 — 접점 마) */}
+              {/* 되묻는 차례 뒤 이어받은 차례: 앞에서 알려 준 표현 글 · 한국어 뜻과 '알려 준 말 듣기'를 다시 둔다(1~3단계 — 접점 마 · C266) */}
               {koCarried.length > 0 ? (
                 <div data-ko-carry="" className="flex flex-col gap-2">
                   {koCarried.map((sound) => (
-                    <KoReplayButton
+                    <KoCarryHelp
                       key={sound.key}
+                      sound={sound}
+                      englishName={view.englishName}
                       disabled={phase !== "child" || listening}
                       onReplay={() => koCarryReplay(sound)}
                     />

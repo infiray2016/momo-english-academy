@@ -1641,7 +1641,8 @@ export function lessonCurrentOf(
 
 /**
  * 화면 자료의 한국어 도움 목록(접점 라): 지금 열린 아이 차례가 읽는 턴 번호(core koHelpTurnNosOf — 살아 있는 행으로 고름)의 도움은 open 참.
- * 1~3단계는 open 이 거짓인 항목의 가르친 표현 글을 내리지 않는다(T2 · plan 위험 8).
+ * 글로 보인 도움은 모든 단계에서 가르친 표현과 한국어 뜻을 늘 싣는다(C266). 1~3단계의 옛 행(소리로만 준 도움 — text_shown 거짓)만 open 이 거짓이면
+ * 그 글을 내리지 않는다(T2 · plan 위험 8).
  */
 export function lessonKoHelpsOf(
   state: Pick<TalkLessonState, "liveRows" | "spec">,
@@ -1752,7 +1753,7 @@ export type TalkLessonView = {
   current: TalkLessonCurrent | null;
   /**
    * 이 수업의 한국어 도움(talk_ko_helps — 이어 하기 · 대화 기록에서 두 표를 합쳐 그린다, 접점 라). open 은 지금 열린 아이 차례가 읽는 도움인가(되묻는
-   * 차례를 건너 이어받은 것 포함 [N-1])이고, 1~3단계는 open 이 거짓인 항목의 teachEn 을 싣지 않는다.
+   * 차례를 건너 이어받은 것 포함 [N-1])이다. 글로 보인 도움은 teachEn · teachKo 를 늘 싣고, 1~3단계의 옛 행(소리로만 준 도움)만 open 이 거짓이면 싣지 않는다(C266).
    */
   koHelps: (TalkKoHelpItem & { open: boolean })[];
   /** 선생님 말이 없는 마지막 아이 행 — 화면이 같은 시도 id 로 다시 보낸다(8절 · AC-15f). 들리지 않음 행이면 nospeech(묶음 11 재검토 N-3). */

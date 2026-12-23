@@ -1,0 +1,1 @@
+ALTER TABLE "talk_ko_helps" ADD COLUMN "teach_ko" text;

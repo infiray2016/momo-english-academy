@@ -85,6 +85,13 @@
       "when": 1796350168536,
       "tag": "0011_tts",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797986653424,
+      "tag": "0012_talk_ko_helps_teach_ko",
+      "breakpoints": true
     }
   ]
 }

@@ -32,6 +32,7 @@ import {
   judgeableQuestion,
   judgeSpeakingQuestion,
   type SpeakingJudgement,
+  seedAnswerOf,
 } from "@/core/speaking/judge";
 import { lessons } from "@/db/schema/content";
 import { attempts, sessions } from "@/db/schema/learning";
@@ -152,7 +153,7 @@ function outcomeOf(
     feedback: changed ? null : value.feedback,
     correctSentence:
       changed && judgement !== "correct"
-        ? (item.modelAnswer ?? value.correctSentence)
+        ? (seedAnswerOf(item) ?? value.correctSentence)
         : value.correctSentence,
     grammarNotes: changed ? [] : value.grammarNotes,
   };
@@ -397,7 +398,7 @@ export async function evaluateAnswer(
           story: item.storyEn ?? null,
           transcript,
           grammarNoteMax: rules.grammarNoteMax,
-          seedCorrectAnswer: item.modelAnswer ?? null,
+          seedCorrectAnswer: seedAnswerOf(item),
         },
         { profileId: profile.id, sessionId, level: ctx.level },
         deps,

@@ -255,7 +255,16 @@ async function openTurnNo(sessionId: string): Promise<number> {
 let helpNo = 0;
 type HelpRow = typeof talkKoHelps.$inferInsert;
 
-/** 답이 있는 한국어 도움 행 하나(기본은 1~3단계 표현 갈래 — 가르친 표현은 소리로만, 새로 보인 영어 글 없음). */
+/** C266 뒤의 1~3단계 표현 행: 가르친 표현이 영어 글과 한국어 뜻으로 보였다. */
+const shownHelpOf = (teachEn: string) =>
+  ({
+    teachEn,
+    teachKo: "나는 이것을 좋아해.",
+    shownEn: [teachEn],
+    textShown: true,
+  }) satisfies Partial<HelpRow>;
+
+/** 답이 있는 한국어 도움 행 하나(기본은 1~3단계 표현 갈래의 옛 행 — 가르친 표현은 소리로만, 새로 보인 영어 글 없음. 새 행은 shownHelpOf 를 덮는다). */
 async function addHelp(
   sessionId: string,
   turnNo: number,
@@ -531,6 +540,30 @@ describe("기기 값 적기의 좁힘 · 1~3단계 들려주지 못한 표현", 
     expect(child.hintKind).toBe("none");
     expect(child.sentUserMessage).not.toContain(KO_LINE_HEAD);
     expect(run.sent[0]?.bodyText).not.toContain(KO_LINE_HEAD);
+  });
+});
+
+describe("C266 1~3단계에서 글로 보인 표현(새 행)", () => {
+  it("소리를 한 번도 들려주지 못했어도(heard 거짓) 글로 보았으므로 '영어' · 한 줄 taught 이고, 가르친 말을 그대로 말한 것은 '말했다'(said_words)에 들지 않는다", async () => {
+    const answer = { tori_en: "Yummy!", self_used_words: [unitWord] };
+    const text = `I like ${unitWord}.`;
+    const shown = shownHelpOf(text);
+    const plain = await scenario(answer, { input: { text } });
+    expect(plain.child.saidWords).toContain(unitWord);
+    const run = await scenario(answer, {
+      help: (sessionId, turnNo) => addHelp(sessionId, turnNo, shown),
+      input: (turnNo) => ({
+        text,
+        koHelp: [{ turnNo, seq: 1, heard: false }],
+      }),
+    });
+    expect(run.child.hintKind).toBe("english");
+    const message = run.child.sentUserMessage ?? "";
+    expect(message.split(`${KO_LINE_HEAD} taught '${text}'`)).toHaveLength(2);
+    expect(run.child.saidWords ?? []).not.toContain(unitWord);
+    const rows = await helpRowsOf(run.sessionId);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ ...shown, heard: false });
   });
 });
 

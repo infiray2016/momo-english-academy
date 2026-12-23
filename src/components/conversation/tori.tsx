@@ -148,6 +148,13 @@ function TurnPicture({ picture }: { picture: PictureInfo }) {
 export const BUBBLE_CLASS =
   "flex flex-col gap-2 rounded-[4px_18px_18px_18px] border-[3px] border-ink bg-[color-mix(in_srgb,var(--color-postit-talk)_30%,var(--color-paper))] px-5 py-4 text-ink";
 
+/**
+ * 붙은 질문의 띠(C266 고침 2): 기록 칸 너비를 종이색으로 채워 뒤로 지나가는 글이 비치지 않는다. 브라우저는 칸의 안쪽 여백(py-2)
+ * 안에 붙이므로, 그만큼 더 올리고 위 여백으로 채워 칸의 위 끝까지 덮는다.
+ */
+const PIN_CLASS =
+  "sticky top-[calc(var(--talk-log-pin-top,0px)-0.5rem)] z-10 -mx-1 -mt-2 -mb-1 bg-paper px-1 pt-2 pb-1";
+
 /** 답 두 개 단추 표(글 없는 번호). */
 /** 답 두 개 듣기 단추의 차례 숫자(보드 글꼴 Fredoka 숫자를 원 테 안에 — 동그라미 숫자 글자는 Jua 에 없어 대체 글꼴로 떨어짐, 전체 디자인 리뷰 M-5). */
 const ANSWER_MARKS = [1, 2] as const;
@@ -635,6 +642,7 @@ export function LessonToriBubble({
   answerTip,
   onAnswerTipShown,
   soundWait = false,
+  pinned = false,
 }: {
   content: LessonBubbleContent;
   level: number;
@@ -674,6 +682,11 @@ export function LessonToriBubble({
    * 그대로다.
    */
   soundWait?: boolean;
+  /**
+   * 지금 차례에 한국어 도움이 떠 있다: 영어 말풍선을 기록 칸 맨 위에 붙여 두고(칸을 내려도 지금 질문이 보임 — C266 고침 2), 그 아래 줄들(뜻 · 듣기
+   * 단추 …)은 곁 말풍선과 함께 그 뒤로 지나간다. 붙는 자리는 기록 칸이 잰다(talk-log talkLogPinTopOf). 없으면 지금 그대로다.
+   */
+  pinned?: boolean;
 }) {
   const english = lessonShownEnglishOf(content);
   const ko = lessonShownKoOf(content);
@@ -742,48 +755,63 @@ export function LessonToriBubble({
     sounds: sounds.length,
   });
   return (
-    <div className="flex items-start gap-4">
-      <div className="flex min-w-0 flex-1 flex-col gap-3">
-        {wait === "in-place" && waiting !== null ? (
-          <div data-tori-waiting="" className={cn(BUBBLE_CLASS, BUBBLE_WIDTH)}>
-            <ToriWaiting
-              startedAt={waiting}
-              seconds={waitSeconds}
-              teacherName={teacherName}
-            />
-          </div>
-        ) : (
-          <button
-            type="button"
-            data-tori-bubble=""
-            aria-label={TEACHER_TEXT.replay(teacherName)}
-            disabled={(empty && sounds.length === 0) || listening}
-            onClick={onReplay}
-            className={cn(
-              FOCUS_RING,
-              CHILD_SIZE.target,
-              BUBBLE_CLASS,
-              BUBBLE_WIDTH,
-              "text-left",
-            )}
-          >
-            <span
-              lang="en"
-              className="flex flex-col gap-1 font-en text-[28px] font-bold leading-snug"
+    // 붙이는 동안 두 감싸개를 배치에서 뺀다(contents): 붙은 말풍선이 제 감싸개가 아니라 지금 턴 전체를 따라 붙어 있게
+    <div className={pinned ? "contents" : "flex items-start gap-4"}>
+      <div
+        className={
+          pinned
+            ? "contents [&>*+*]:mt-3"
+            : "flex min-w-0 flex-1 flex-col gap-3"
+        }
+      >
+        <div
+          {...(pinned ? { "data-tori-pin": "" } : {})}
+          className={pinned ? PIN_CLASS : undefined}
+        >
+          {wait === "in-place" && waiting !== null ? (
+            <div
+              data-tori-waiting=""
+              className={cn(BUBBLE_CLASS, BUBBLE_WIDTH)}
             >
-              {english.slice(0, typed + 1).map((line, i) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: 흘러 받은 차례가 곧 열쇠다
-                <span key={i} data-tori-line="" className="block">
-                  <TypedText
-                    text={fillName(line, englishName)}
-                    onDone={onTyped}
-                  />
-                </span>
-              ))}
-            </span>
-            {soundWait ? <SoundWaitDots /> : null}
-          </button>
-        )}
+              <ToriWaiting
+                startedAt={waiting}
+                seconds={waitSeconds}
+                teacherName={teacherName}
+              />
+            </div>
+          ) : (
+            <button
+              type="button"
+              data-tori-bubble=""
+              aria-label={TEACHER_TEXT.replay(teacherName)}
+              disabled={(empty && sounds.length === 0) || listening}
+              onClick={onReplay}
+              className={cn(
+                FOCUS_RING,
+                CHILD_SIZE.target,
+                BUBBLE_CLASS,
+                BUBBLE_WIDTH,
+                "text-left",
+              )}
+            >
+              <span
+                lang="en"
+                className="flex flex-col gap-1 font-en text-[28px] font-bold leading-snug"
+              >
+                {english.slice(0, typed + 1).map((line, i) => (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: 흘러 받은 차례가 곧 열쇠다
+                  <span key={i} data-tori-line="" className="block">
+                    <TypedText
+                      text={fillName(line, englishName)}
+                      onDone={onTyped}
+                    />
+                  </span>
+                ))}
+              </span>
+              {soundWait ? <SoundWaitDots /> : null}
+            </button>
+          )}
+        </div>
         {sounds.length > 0 || ko.length > 0 ? (
           <div
             data-tori-under=""

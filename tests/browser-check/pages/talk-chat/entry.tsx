@@ -450,6 +450,7 @@ function turnLines(reply: Extract<Reply, { kind: "turn" }>): object[] {
 
 /** 표현 답(1~3단계는 글 없이 소리로만, 4단계부터 글과 읽기). */
 const KO_TAUGHT = "I like ducks.";
+const KO_TAUGHT_KO = "나는 오리를 좋아해.";
 let koAt = 0;
 async function koHelpReply(body: Record<string, unknown>): Promise<Response> {
   chat.koCalls.push({ at: clock(), body });
@@ -469,7 +470,8 @@ async function koHelpReply(body: Record<string, unknown>): Promise<Response> {
             kind: "expression",
             sayKo: "'오리를 좋아해요'는 이렇게 말해요. 잘 듣고 따라 해 봐요.",
             teachEn: KO_TAUGHT,
-            textShown: cfg.level > 3,
+            teachKo: KO_TAUGHT_KO,
+            textShown: true,
             fallback: "none",
             replay: "taught",
             ...("help" in reply ? reply.help : {}),

@@ -20,6 +20,7 @@ import {
   type SpeakingJudgement,
   type SpeechEvent,
   type SpeechVerdict,
+  seedAnswerOf,
   skipAfterAiRest,
   speakingCounters,
   speakingCountersStart,
@@ -701,5 +702,16 @@ describe("말하기 질문 판정(설계 8)", () => {
     expect(texts).toContain(teachSpeaking.teach?.together[0]?.en);
     expect(texts).toContain("Momo and Ted eat cookies.");
     expect(questionTextsOf(teachSeedLessons().reading)).toEqual([]);
+  });
+});
+
+describe("시드가 정한 바른 답(seedAnswerOf)", () => {
+  it("바른 답 칸이 있으면 그 값, 없으면(4단계부터) 허용 답 첫 값, 둘 다 없으면 null 이다", () => {
+    const accepted = ["The driver reads a map.", "A driver reads a map."];
+    expect(seedAnswerOf({ modelAnswer: "Yes, they do.", accepted })).toBe(
+      "Yes, they do.",
+    );
+    expect(seedAnswerOf({ accepted })).toBe("The driver reads a map.");
+    expect(seedAnswerOf({})).toBeNull();
   });
 });

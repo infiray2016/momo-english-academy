@@ -40,6 +40,8 @@ const COLUMNS: readonly [string, string, boolean][] = [
   ["client_listen", "jsonb", true],
   ["asked_at", "timestamp with time zone", false],
   ["answered_at", "timestamp with time zone", true],
+  // 13절 C266 — 가르친 표현의 한국어 뜻(마이그레이션 0012)
+  ["teach_ko", "text", true],
 ];
 
 describe("표 talk_ko_helps(spec 설계 5 · plan 정한 것 7)", () => {
@@ -150,5 +152,30 @@ describe("마이그레이션 0010(더하기만 · C225 보완 1 (5))", () => {
       ...TALK_KO_HELP_KINDS,
     ]);
     expect(snap.tables["public.talk_ko_helps"]?.isRLSEnabled).toBe(true);
+  });
+});
+
+describe("마이그레이션 0012(칸 하나 더하기 — 13절 C266)", () => {
+  const TAG = "0012_talk_ko_helps_teach_ko";
+
+  it("든 것은 talk_ko_helps 에 빈 값을 허용하는 teach_ko text 를 더하는 문장 하나뿐이다", () => {
+    expect(readFileSync(join(DRIZZLE, `${TAG}.sql`), "utf8").trim()).toBe(
+      'ALTER TABLE "talk_ko_helps" ADD COLUMN "teach_ko" text;',
+    );
+  });
+
+  it("journal 의 열셋째 줄이고 스냅숏이 0011 에서 이어 그 칸을 담는다", () => {
+    const read = (file: string) =>
+      JSON.parse(readFileSync(join(DRIZZLE, "meta", file), "utf8"));
+    const journal = read("_journal.json") as {
+      entries: { idx: number; tag: string }[];
+    };
+    expect(journal.entries.find((e) => e.tag === TAG)?.idx).toBe(12);
+    const snap = read("0012_snapshot.json");
+    expect(snap.prevId).toBe(read("0011_snapshot.json").id);
+    expect(snap.tables["public.talk_ko_helps"].columns.teach_ko).toMatchObject({
+      type: "text",
+      notNull: false,
+    });
   });
 });

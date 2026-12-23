@@ -6,6 +6,7 @@
 //
 // 기계 파일 머리 '층과의 약속'을 이렇게 지킨다:
 // - unlock 은 첫 누름의 press 보다 먼저 보낸다(listen 이 잠금 풀기를 먼저 부른다). 그 전에는 기계가 start 효과를 내지 않는다(I-4).
+//   firstDiscard 옵션이 켜진 수업(13절 C267)은 첫 읽기 · 첫 누름 전의 잠금 풀기 누름에 first 를 실어 첫 인사 앞에 버림을 먼저 연다.
 // - synth 는 매 입력 앞에 speechSynthesis.speaking 을 읽어 바뀐 때 보낸다(tick · press · speak-end · cut 앞 모두, 검토 1 6절 3).
 // - 가로챈 읽기는 speak-release 뒤에만 읽고, speak-drop 이면 읽지 않고 끊김(cancelled)으로 돌려준다.
 // - 화면 cancel 은 읽는 중 읽기를 걷을 때 cut(started: false)을 그 자리에서 보낸다. 틀이 listen 앞에 cancel 을 부르므로 press 보다 먼저 오고, 시작 알림 전
@@ -108,6 +109,13 @@ export type DiscardLayerOptions = {
    * 결과를 넘기기 전). 범위 안 수업만 넘긴다. 없으면 지금처럼 진짜를 연 그때 부르고 audio 알림을 더하지 않는다.
    */
   startedOnAudio?: { waitMs: number };
+  /**
+   * 첫 인사 앞에 버림을 먼저 연다(13절 C267). 화면의 잠금 풀기 누름마다(첫 읽기 요청 · 첫 듣기 누름 전까지만) 묻고, 참이면 그 누름에서 버림을
+   * 연다 — 그 뒤 온 첫 읽기는 기계가 그 버림 안에서 흘린다. 거짓이면 그 누름은 지금 그대로다(마이크를 처음 쓰는 기기 · 막힘 판). 범위 안 수업만
+   * 넘긴다. waitMs 는 그 버림의 audiostart 를 기다리는 상한(tts.ios_open_wait_ms)이고, 넘으면 인사를 세션 없이 읽는다. 없으면 층의 모든 동작이
+   * 지금 그대로다.
+   */
+  firstDiscard?: { when: () => boolean; waitMs: number };
 };
 
 /** 화면 · 틀이 쓰는 층 접점(plan 접점 표 '층'). */
@@ -259,6 +267,8 @@ function createDiscardLayer(
 
   let disposed = false;
   let unlocked = false;
+  /** 듣기를 부른 적이 있다(그 뒤의 잠금 풀기 누름은 첫 버림을 열지 않는다, C267). */
+  let pressed = false;
   // 처음 걸음의 효과는 view 하나뿐이고 상태에 이미 있다(깨울 시각도 없다).
   const first = startDiscardFlow(
     discardTimesOf(options.discard, options.speech),
@@ -703,7 +713,9 @@ function createDiscardLayer(
   ): ListenHandle {
     if (disposed) return inner.listen(rule, on);
     // 첫 누름: 잠금 풀기(무음 읽기)를 press 보다 먼저(I-4). 화면이 이미 불렀으면 음성 접점이 다시 읽지 않는다.
-    if (!auto && !unlocked) unlockFromGesture();
+    // 이 누름은 곧바로 진짜를 열므로 첫 버림을 열지 않는다(C267 은 화면의 잠금 풀기 누름만).
+    if (!auto && !unlocked) unlock(false);
+    pressed = true;
     // 앞 손잡이는 새 듣기가 대신한다(음성 접점 listen 이 앞 듣기를 끊는 것과 같은 뜻).
     if (pending !== undefined) {
       const previous = pending;
@@ -804,11 +816,27 @@ function createDiscardLayer(
 
   // ── 접점 ──
 
-  function unlockFromGesture() {
+  function unlock(mayOpenFirst: boolean) {
     inner.unlockFromGesture();
-    if (unlocked || disposed) return;
+    if (disposed) return;
+    const first = options.firstDiscard;
+    const opens =
+      first !== undefined &&
+      mayOpenFirst &&
+      readingCount === 0 &&
+      !pressed &&
+      first.when();
+    if (unlocked && !opens) return;
     unlocked = true;
-    send({ type: "unlock" });
+    send(
+      opens
+        ? { type: "unlock", first: { waitMs: first.waitMs } }
+        : { type: "unlock" },
+    );
+  }
+
+  function unlockFromGesture() {
+    unlock(true);
   }
 
   function checkMicrophone(): Promise<MicrophoneCheck> {

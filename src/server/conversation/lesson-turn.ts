@@ -340,7 +340,8 @@ export type TalkLessonNext = {
   turnNo: number;
   /**
    * 되묻는 차례 뒤 이어받은 한국어 도움(접점 마 · [N-1] — 1~3단계 화면이 그 차례에 '알려 준 말 듣기'를 다시 둔다). Claude 주도 방식의 끝 줄만 싣고
-   * (묶음 4-라 lead-turn), 이어받은 것이 없으면 칸이 없다. teachEn 은 읽기 재료다(1~3단계 화면은 그 글을 그리지 않는다).
+   * (묶음 4-라 lead-turn), 이어받은 것이 없으면 칸이 없다. teachEn 은 읽기 재료이고, 글로 보인 도움(textShown)은
+   * 화면이 그 글과 한국어 뜻(teachKo)도 그린다(C266 — 소리로만 준 옛 행은 글 없이 단추만).
    */
   koCarry?: KoCarryEntry[];
 };

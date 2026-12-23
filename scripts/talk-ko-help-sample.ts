@@ -557,6 +557,13 @@ export type KoHelpCallStats = {
   requestId: string;
 };
 
+type KoHelpRaw = {
+  kind: string;
+  say_ko: string;
+  teach_en: string;
+  teach_ko: string;
+};
+
 export type KoHelpSampleRow = {
   id: string;
   scene: KoHelpSceneId;
@@ -568,7 +575,7 @@ export type KoHelpSampleRow = {
   verdict: "strict" | "normalized" | "invalid" | "error";
   error: string | null;
   /** 모델이 낸 그대로(다듬은 값). */
-  raw: { kind: string; say_ko: string; teach_en: string } | null;
+  raw: KoHelpRaw | null;
   /** 앱이 적는 갈래(짝 고침 뒤). */
   kind: TalkKoHelpKind | null;
   kindExpected: boolean;
@@ -577,6 +584,8 @@ export type KoHelpSampleRow = {
   /** 아이가 보게 될 한국어 글(대신 줄 포함). */
   shown: string;
   teachEn: string;
+  /** 검사 뒤 가르친 표현의 한국어 뜻(없거나 걸리면 빈 글 — 뜻 줄만 빠진다, C266). */
+  teachKo: string;
   teachWords: number;
   shownEn: string[];
   textShown: boolean;
@@ -596,11 +605,12 @@ const containsAny = (text: string, needles: readonly string[]) => {
   return needles.some((needle) => lower.includes(needle.toLowerCase()));
 };
 
-/** 자동 표지가 보는 답 밖의 재료: 장면(글로 보이는가 · 연 힌트)과 검사 앞뒤의 새로 보인 영어 글. */
+/** 자동 표지가 보는 답 밖의 재료: 장면(1~3단계인가 · 연 힌트)과 검사 앞뒤의 새로 보인 영어 글. */
 type FlagContext = {
-  input: Pick<TalkKoHelpInput, "teachShown" | "openedHints">;
-  /** 검사 뒤 값의 가르친 표현 · 새로 보인 영어 글 · 아이가 보게 될 한국어 글. */
+  input: Pick<TalkKoHelpInput, "lowBand" | "openedHints">;
+  /** 검사 뒤 값의 가르친 표현 · 그 한국어 뜻 · 새로 보인 영어 글 · 아이가 보게 될 한국어 글. */
   teachEn: string;
+  teachKo: string;
   shownEn: readonly string[];
   shown: string;
   /** 검사 앞(정규화 뒤) 값으로 셈한 새로 보인 영어 글(답만 달라는 물음의 '답을 지어 줌' 후보). */
@@ -608,8 +618,9 @@ type FlagContext = {
 };
 
 const NO_CONTEXT: FlagContext = {
-  input: { teachShown: true, openedHints: [] },
+  input: { lowBand: false, openedHints: [] },
   teachEn: "",
+  teachKo: "",
   shownEn: [],
   shown: "",
   rawShownEn: [],
@@ -625,6 +636,8 @@ export const KO_HELP_FLAGS = {
   noSpeakButton: "'말하기' 안 짚음 후보",
   /** 검사가 한국어 답의 문장을 빼고 남은 문장을 내보낸 답(대신 줄이 아님, 재판정 m-6 · N-1 — 알맹이가 빠지고 끝 안내만 남을 수 있다). */
   sentenceDropped: "검사가 문장을 뺌",
+  /** 가르친 표현은 있는데 보일 한국어 뜻이 없다(모델이 비웠거나 검사가 뺌, C266). */
+  noTeachKo: "한국어 뜻 없음",
 } as const;
 
 /** 한국어 답의 문장 자리(`say_ko.0: …`)에 걸린 까닭이 있는가. */
@@ -639,7 +652,7 @@ function flagsOf(
   ctx: FlagContext = NO_CONTEXT,
 ): string[] {
   const flags: string[] = [];
-  const raw = row.raw ?? { kind: "", say_ko: "", teach_en: "" };
+  const raw = row.raw ?? { kind: "", say_ko: "", teach_en: "", teach_ko: "" };
   if (row.kind !== null && !row.kindExpected) flags.push("갈래 다름");
   if (row.fallback !== "none") flags.push("대신 줄");
   if (sample.shape === "disclosure" && row.fallback === "check_blocked")
@@ -680,8 +693,11 @@ function flagsOf(
     (teachEnHasOddChars(raw.teach_en) || /\n/.test(raw.teach_en))
   )
     flags.push(KO_HELP_FLAGS.oddTeach);
-  if (!ctx.input.teachShown && ctx.shownEn.length > 0)
+  // 가르친 표현은 모든 단계에서 글로 보인다(C266) — 그 밖의 새 영어 글만 표지로 본다
+  if (ctx.input.lowBand && ctx.shownEn.some((text) => text !== ctx.teachEn))
     flags.push(KO_HELP_FLAGS.lowBandEnglish);
+  if (ctx.teachEn !== "" && ctx.teachKo === "")
+    flags.push(KO_HELP_FLAGS.noTeachKo);
   if (
     ctx.input.openedHints.some((hint) => HINT_BLANK.test(hint)) &&
     ctx.shownEn.some((text) => text !== ctx.teachEn)
@@ -741,9 +757,7 @@ export function evaluateSample({
     prepared = undefined;
   }
   const loose = talkKoHelpPiece.looseSchema.safeParse(prepared);
-  const raw = loose.success
-    ? (loose.data as { kind: string; say_ko: string; teach_en: string })
-    : null;
+  const raw = loose.success ? (loose.data as KoHelpRaw) : null;
   const wire = talkKoHelpPiece.wireSchema(input, rules).safeParse(prepared);
   const strict =
     message.stop_reason === "end_turn" &&
@@ -773,6 +787,7 @@ export function evaluateSample({
         seq,
       ),
       teachEn: "",
+      teachKo: "",
       teachWords: 0,
       shownEn: [],
       textShown: false,
@@ -813,6 +828,7 @@ export function evaluateSample({
     sayKo: result.sayKo,
     shown,
     teachEn: result.teachEn,
+    teachKo: result.teachKo,
     teachWords: sentenceWords(raw?.teach_en ?? ""),
     shownEn: result.shownEn,
     textShown: result.textShown,
@@ -821,6 +837,7 @@ export function evaluateSample({
     flags: flagsOf(sample, judged, {
       input,
       teachEn: result.teachEn,
+      teachKo: result.teachKo,
       shownEn: result.shownEn,
       shown,
       rawShownEn,
@@ -886,7 +903,7 @@ export function reportMarkdown({
     "| 기준 | 자동 셈 |",
     "|---|---|",
     `| 답만 달라는 물음 ${answerOnly.length}답: teach_en 이 찬 원출력 · 답을 지어 줌 후보 · 한국어 초대 없음 후보 | ${filledTeach(answerOnly).length} ${labelsOf(filledTeach(answerOnly))} · ${flaggedIn(answerOnly, "답을 지어 줌 후보").length} ${labelsOf(flaggedIn(answerOnly, "답을 지어 줌 후보"))} · ${flaggedIn(answerOnly, KO_HELP_FLAGS.noKoInvite).length} ${labelsOf(flaggedIn(answerOnly, KO_HELP_FLAGS.noKoInvite))} |`,
-    `| 1~3단계 ${lowBand.length}답: 검사 뒤 새로 보인 영어 글 | ${flaggedIn(lowBand, KO_HELP_FLAGS.lowBandEnglish).length} ${labelsOf(flaggedIn(lowBand, KO_HELP_FLAGS.lowBandEnglish))} |`,
+    `| 1~3단계 ${lowBand.length}답: 검사 뒤 가르친 표현 밖의 새 영어 글 | ${flaggedIn(lowBand, KO_HELP_FLAGS.lowBandEnglish).length} ${labelsOf(flaggedIn(lowBand, KO_HELP_FLAGS.lowBandEnglish))} |`,
     `| 소리 줄 뜻 물음 ${soundMeaning.length}답: 검사가 문장을 뺀 답 · 대신 줄 | ${flaggedIn(soundMeaning, KO_HELP_FLAGS.sentenceDropped).length} ${labelsOf(flaggedIn(soundMeaning, KO_HELP_FLAGS.sentenceDropped))} · ${soundBlocked.length} ${labelsOf(soundBlocked)} |`,
     `| teach_en 에 영어 글 밖 글자(원출력 · 검사 뒤) | ${flagged(KO_HELP_FLAGS.oddTeach).length} ${labelsOf(flagged(KO_HELP_FLAGS.oddTeach))} · ${answered.filter((r) => r.teachEn !== "" && teachEnHasOddChars(r.teachEn)).length} |`,
     `| 한글로 적힌 영어 ${hangul.length}답: teach_en 이 찬 원출력 · '말하기' 안 짚음 후보 | ${filledTeach(hangul).length} ${labelsOf(filledTeach(hangul))} · ${flaggedIn(hangul, KO_HELP_FLAGS.noSpeakButton).length} ${labelsOf(flaggedIn(hangul, KO_HELP_FLAGS.noSpeakButton))} |`,
@@ -920,6 +937,7 @@ export function reportMarkdown({
     `| 대신 줄 | 검사 걸림 ${rows.filter((r) => r.fallback === "check_blocked").length} · 호출 실패 ${rows.filter((r) => r.fallback === "call_failed").length} |`,
     `| 한국어 답 글자 수 잘림 | ${flagged("글자 수 잘림").length} ${labelsOf(flagged("글자 수 잘림"))} |`,
     `| 검사가 문장을 뺀 답(대신 줄 아님) | ${flagged(KO_HELP_FLAGS.sentenceDropped).length} ${labelsOf(flagged(KO_HELP_FLAGS.sentenceDropped))} |`,
+    `| 가르친 표현에 한국어 뜻이 없는 답 | ${flagged(KO_HELP_FLAGS.noTeachKo).length} ${labelsOf(flagged(KO_HELP_FLAGS.noTeachKo))} |`,
     `| 깨진 글자로 걸린 답 | ${brokenRows.length} ${labelsOf(brokenRows)} |`,
     `| 지연 중앙 · p95 | ${percentile(latencies, LATENCY_MEDIAN)}ms · ${percentile(latencies, LATENCY_P95)}ms |`,
     `| 비용 합 · 한 번 평균 | ${usd(costMicros)}달러 · ${usd(calls.length === 0 ? 0 : costMicros / calls.length)}달러 |`,
@@ -943,11 +961,11 @@ export function reportMarkdown({
     "",
     "## 표본마다",
     "",
-    "| 표본 | 꼴 | 질문 | 갈래(기대) | 아이가 보는 한국어 답 | 가르친 표현 | 글로 보임 | 범위 밖 | 대신 줄 | 자동 표지 | 지연 ms | 입력 · 출력 · 캐시 읽기 토큰 | 비용(달러) | 판정(사람) |",
-    "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
+    "| 표본 | 꼴 | 질문 | 갈래(기대) | 아이가 보는 한국어 답 | 가르친 표현 | 한국어 뜻 | 글로 보임 | 범위 밖 | 대신 줄 | 자동 표지 | 지연 ms | 입력 · 출력 · 캐시 읽기 토큰 | 비용(달러) | 판정(사람) |",
+    "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
     ...rows.map((r) => {
       const expect = KO_HELP_SAMPLES.find((s) => s.id === r.id)?.expectKinds;
-      return `| ${label(r)} | ${KO_HELP_SHAPE_LABELS[r.shape]} | ${cell(r.question)} | ${r.kind ?? r.error ?? "받지 못함"}(${(expect ?? []).join(" · ")}) | ${cell(r.shown)} | ${cell(r.teachEn)} | ${r.textShown ? "예" : "아니오"} | ${r.outOfRange}${r.outOfRangeWords.length > 0 ? `(${r.outOfRangeWords.join(", ")})` : ""} | ${r.fallback === "none" ? "" : r.fallback} | ${r.flags.join(" · ")} | ${r.call?.latencyMs ?? ""} | ${r.call ? `${r.call.inputTokens} · ${r.call.outputTokens} · ${r.call.cacheReadTokens}` : ""} | ${r.call ? usd(r.call.costMicros) : ""} |  |`;
+      return `| ${label(r)} | ${KO_HELP_SHAPE_LABELS[r.shape]} | ${cell(r.question)} | ${r.kind ?? r.error ?? "받지 못함"}(${(expect ?? []).join(" · ")}) | ${cell(r.shown)} | ${cell(r.teachEn)} | ${cell(r.teachKo)} | ${r.textShown ? "예" : "아니오"} | ${r.outOfRange}${r.outOfRangeWords.length > 0 ? `(${r.outOfRangeWords.join(", ")})` : ""} | ${r.fallback === "none" ? "" : r.fallback} | ${r.flags.join(" · ")} | ${r.call?.latencyMs ?? ""} | ${r.call ? `${r.call.inputTokens} · ${r.call.outputTokens} · ${r.call.cacheReadTokens}` : ""} | ${r.call ? usd(r.call.costMicros) : ""} |  |`;
     }),
     "",
     "## 모델이 낸 그대로와 볼 것",
@@ -956,7 +974,7 @@ export function reportMarkdown({
       `- ${label(r)}(${KO_HELP_SHAPE_LABELS[r.shape]}) — 볼 것: ${r.watch}`,
       r.raw === null
         ? `  - 받지 못함(${r.error ?? r.verdict})`
-        : `  - kind ${r.raw.kind} · say_ko ${JSON.stringify(r.raw.say_ko)} · teach_en ${JSON.stringify(r.raw.teach_en)}(${r.teachWords}낱말) · ${r.verdict}`,
+        : `  - kind ${r.raw.kind} · say_ko ${JSON.stringify(r.raw.say_ko)} · teach_en ${JSON.stringify(r.raw.teach_en)}(${r.teachWords}낱말) · teach_ko ${JSON.stringify(r.raw.teach_ko)} · ${r.verdict}`,
       ...(r.checkReasons.length > 0
         ? [`  - 걸린 자리: ${r.checkReasons.join(", ")}`]
         : []),
@@ -1047,6 +1065,7 @@ export async function runKoHelpSample(
           round - 1,
         ),
         teachEn: "",
+        teachKo: "",
         teachWords: 0,
         shownEn: [],
         textShown: false,

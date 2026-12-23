@@ -242,7 +242,7 @@ export const talkTurns = pgTable(
  * 회화 수업 안 한국어 문답(수업 안 한국어로 묻기 spec 판 3 설계 5 · plan 정한 것 7 · 13절 C225 (1)). talk_turns 에 넣지 않고 따로 둔다 — 그 표를
  * 읽는 셈(흐름 · '말했다' · 수행 근거 · 이월 · 통계)에 처음부터 보이지 않게 하려는 것이다. 턴 번호는 그때 열려 있던 아이 차례의 턴 번호(그 앞
  * 선생님 행의 턴 번호와 같다)이고 순번은 그 차례 안의 차례다. 답이 오기 전에는 갈래 · 답 칸이 비어 있다. question · say_ko · teach_en ·
- * shown_en 은 원문과 같이 지우는 칸이다(5.1, 원문 지우기는 1-나).
+ * teach_ko · shown_en 은 원문과 같이 지우는 칸이다(5.1, 원문 지우기는 1-나).
  */
 export const talkKoHelps = pgTable(
   "talk_ko_helps",
@@ -259,7 +259,7 @@ export const talkKoHelps = pgTable(
     kind: koHelpKindEnum("kind"),
     // 화면에 보인 한국어 답
     sayKo: text("say_ko"),
-    // 가르친 표현(1~3단계는 소리로만 준 글)
+    // 가르친 표현(글로 보이고 소리로 읽는다. 1~3단계의 옛 행은 소리로만 준 글 — text_shown 거짓)
     teachEn: text("teach_en"),
     // 새로 보인 영어 글(정한 것 7 — 다음 영어 턴의 힌트 종류 · 한 줄 · '말했다' 거름이 이 칸만 읽는다)
     shownEn: text("shown_en").array(),
@@ -277,6 +277,8 @@ export const talkKoHelps = pgTable(
     // 서버가 요청을 받은 때와 답을 돌려준 때
     askedAt: tstz("asked_at").notNull(),
     answeredAt: tstz("answered_at"),
+    // 가르친 표현의 한국어 뜻(13절 C266 — 뜻이 없거나 이 칸이 생기기 전의 행은 비어 있다)
+    teachKo: text("teach_ko"),
   },
   (t) => [
     unique("talk_ko_helps_turn_seq_unique").on(t.sessionId, t.turnNo, t.seq),

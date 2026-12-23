@@ -193,25 +193,27 @@ export function messageBody({
 export const TALK_KO_HELP_PURPOSE = "talk_ko_help";
 
 /**
- * 한국어 도움 응답(규격 제목 talk_ko_help). 세 칸 kind · say_ko · teach_en 은 모두 required 이고 쓰지 않는 칸은 빈 글이다(spec 설계 4).
- * 1~3단계 표현 답의 say_ko 에는 라틴 글자를 쓰지 않는다(검사가 그 문장을 뺀다).
+ * 한국어 도움 응답(규격 제목 talk_ko_help). 네 칸 kind · say_ko · teach_en · teach_ko 는 모두 required 이고 쓰지 않는 칸은 빈 글이다
+ * (spec 설계 4 · 13절 C266 — teach_ko 는 가르친 표현의 한국어 뜻).
  */
 export function talkKoHelpBody({
   model,
   kind,
   sayKo,
   teachEn = "",
+  teachKo = "",
   usage,
 }: {
   model: string;
   kind: "expression" | "meaning" | "unclear" | "other";
   sayKo: string;
   teachEn?: string;
+  teachKo?: string;
   usage?: FakeUsage;
 }): Record<string, unknown> {
   return messageBody({
     model,
-    json: { kind, say_ko: sayKo, teach_en: teachEn },
+    json: { kind, say_ko: sayKo, teach_en: teachEn, teach_ko: teachKo },
     ...(usage === undefined ? {} : { usage }),
   });
 }

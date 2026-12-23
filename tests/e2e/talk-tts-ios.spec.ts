@@ -19,6 +19,7 @@ import type { RecognitionRun } from "../../src/core/speech/script";
 import { IOS_SWITCH_WHYS } from "../../src/core/tts/ios-voice";
 import { lessons } from "../../src/db/schema/content";
 import { sessions } from "../../src/db/schema/learning";
+import { MIC_NOTICE_KEY } from "../../src/lib/mic-state";
 import type { FakeAudioConfig } from "../../src/lib/tts/fake-audio";
 import { type FakeRule, messageBody } from "../fixtures/ai/fake-anthropic";
 import {
@@ -38,6 +39,8 @@ import {
   pageNow,
   real,
   realsThenDead,
+  recognizersOf,
+  type ScriptStep,
   type Sent,
   startsOf,
   turnBodyCore,
@@ -616,6 +619,91 @@ test.describe("iPad 범위 안 수업 — 소리 요청 · 소리 출력 · 섞�
         })
         .toBeGreaterThan(0);
       expect((await speechRecord(page)).spoken).toEqual([]);
+    });
+  });
+});
+
+/** 첫 세션의 늦은 audiostart(ms — 12-21 iPad 수업에서 잰 값). speech.discard_live_as_ms 를 넘고 tts.ios_open_wait_ms 안이다. */
+const FIRST_AS_MS = 1934;
+/** 첫 인사 앞의 버림: audiostart 가 늦게 오고 앱이 stop 하면 end. */
+const slowFirst: ScriptStep = {
+  role: "discard",
+  run: {
+    events: [
+      { at: 10, type: "start" },
+      { at: FIRST_AS_MS, type: "audiostart" },
+    ],
+    onStop: [{ at: 20, type: "end" }],
+  },
+};
+
+test.describe("iPad 범위 안 수업 — 첫 인사 앞의 버림(13절 C267)", () => {
+  test("AC-31f 첫 마이크 안내를 지난 기기의 범위 안 수업은 '시작!' 누름에서 인식 start(버림)를 먼저 부르고 audiostart 가 늦어도 닫지 않고 첫 인사를 그 버림 안에서 Web Audio 로 읽으며, 그 뒤 말하기는 새 버림 · 짧은 말 없이 진짜로 이어지고 첫 진짜의 dc 에 rw first 가 남는다", async ({
+    context,
+  }) => {
+    test.setTimeout(LONG);
+    await withScope(async () => {
+      const profileId = await talkHousehold(LEVEL);
+      await skipStartPrep(profileId, LEVEL);
+      const lesson = lessonOf("chat");
+      const row = await insertTalkLesson({ level: LEVEL, lesson });
+      const sessionId = await openTalkSession(profileId, row);
+      await pushFakeAi([
+        chatSayReply(SAY.opening.join(" ")),
+        chatSayReply(SAY.question),
+      ]);
+      const s = discardScript([
+        slowFirst,
+        ...realsThenDead([saidRun("I'm good.")]),
+      ]);
+      const ready = await preparePage(context, s.script, {});
+      await ready.page.addInitScript(
+        (key) => window.localStorage.setItem(key, new Date(0).toISOString()),
+        MIC_NOTICE_KEY,
+      );
+      await ready.page.goto(`/session/${sessionId}`);
+      await expect(ready.page.locator("[data-talk-start]")).toBeVisible({
+        timeout: STREAM_END_MS,
+      });
+      expect(await startsOf(ready.page), "'시작!' 전 인식 start").toBe(0);
+      const beforeStart = {
+        contexts: (await fakeAudioRecord(ready.page)).contexts,
+        pressAt: await pageNow(ready.page),
+      };
+      await ready.page.getByRole("button", { name: T.start }).click();
+      await expect
+        .poll(async () => (await fakeAudioRecord(ready.page)).sounded, {
+          timeout: STREAM_END_MS,
+        })
+        .toBeGreaterThan(0);
+      const [use] = await recognizersOf(ready.page, s);
+      const [soundAt] = (await fakeAudioRecord(ready.page)).starts;
+      if (!use || soundAt === undefined)
+        throw new Error("인식 start 또는 Web Audio 재생이 없다");
+      expect(use.startAt).toBeGreaterThanOrEqual(beforeStart.pressAt);
+      expect(
+        soundAt - use.startAt,
+        "첫 재생은 늦은 audiostart 뒤",
+      ).toBeGreaterThanOrEqual(FIRST_AS_MS);
+      expect(await startsOf(ready.page), "인사 앞 버림은 하나").toBe(1);
+      // 그 뒤 말하기는 진짜로 열려 턴이 나간다
+      const o: Opened = {
+        ...ready,
+        profileId,
+        sessionId,
+        card: lesson.card,
+        lead: "chat",
+        beforeStart,
+      };
+      await throughGreeting(o);
+      expect((await speechRecord(o.page)).spoken).toEqual([]);
+      const [child] = await childRowsOf(sessionId);
+      expect(child ? listensOf(child)[0]?.dc : undefined).toMatchObject({
+        g: "reopen",
+        rw: "first",
+        sk: "teacher",
+        ql: true,
+      });
     });
   });
 });

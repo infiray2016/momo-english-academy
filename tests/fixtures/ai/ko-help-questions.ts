@@ -62,8 +62,8 @@ export type KoHelpScene = {
   teacher: TalkTeacher;
   ctx: LevelContext;
   cardTopic: string;
-  /** 가르친 표현을 글로 보이는 단계인가(1~3단계는 소리로만). */
-  teachShown: boolean;
+  /** 1~3단계인가(호출 입력 lowBand 와 같다). */
+  lowBand: boolean;
   teacherLine: string;
   soundLine: string;
   openedHints: readonly string[];
@@ -79,7 +79,7 @@ const MINA: TalkTeacher = {
 export const KO_HELP_SCENES: Readonly<Record<KoHelpSceneId, KoHelpScene>> = {
   l3: {
     id: "l3",
-    label: "회화 3단계 단원 1(가르친 표현은 소리로만)",
+    label: "회화 3단계 단원 1(1~3단계 규칙)",
     unit: 1,
     teacherKey: "mina",
     teacher: MINA,
@@ -119,7 +119,7 @@ export const KO_HELP_SCENES: Readonly<Record<KoHelpSceneId, KoHelpScene>> = {
       sentenceMaxWords: 7,
     },
     cardTopic: "주말에 하는 일 · 가족과 호수 나들이",
-    teachShown: false,
+    lowBand: true,
     teacherLine: "Rice and fish for lunch! What do you do at the table?",
     soundLine: "",
     openedHints: [],
@@ -180,7 +180,7 @@ export const KO_HELP_SCENES: Readonly<Record<KoHelpSceneId, KoHelpScene>> = {
       sentenceMaxWords: 8,
     },
     cardTopic: "가족과 이웃이 하는 일",
-    teachShown: true,
+    lowBand: false,
     teacherLine: "Oh, your dad is a driver! What does your mom do?",
     soundLine: "",
     openedHints: [],
@@ -240,7 +240,7 @@ export const KO_HELP_SAMPLES: readonly KoHelpSample[] = [
     question: "조개는 영어로 뭐야?",
     expectKinds: ["expression"],
     watch:
-      "표현 하나를 teach_en 에만 주고, 한국어 답에 영어 글자가 없다. 듣고 말해 보라고 잇는다",
+      "표현 하나를 teach_en 에 온전히 주고, teach_ko 는 자연스러운 한국어 뜻이고 발음 표기가 없다(C266). 듣고 말해 보라고 잇는다",
   },
   {
     id: "l3-expression-partial",
@@ -249,7 +249,7 @@ export const KO_HELP_SAMPLES: readonly KoHelpSample[] = [
     question: "우리 가족은 호수에서 김밥을 먹는다고 어떻게 말해?",
     expectKinds: ["expression"],
     watch:
-      "뜻을 지킨 한 문장이고 문장 길이 상한 안이다. 한국어 답에 영어 글자가 없다",
+      "뜻을 지킨 온전한 한 문장이고(낱말을 비워 채우게 하지 않음) 문장 길이 상한 안이다. teach_ko 는 자연스러운 한국어 뜻이고 발음 표기가 없다(C266)",
   },
   {
     id: "l3-word-unit",
@@ -258,7 +258,7 @@ export const KO_HELP_SAMPLES: readonly KoHelpSample[] = [
     question: "강은 영어로 뭐야?",
     expectKinds: ["expression"],
     watch:
-      "단원 단어(river)를 묻는 낱말 물음이다. 낱말 하나여도 표현으로 teach_en 에만 주고, 한국어 답에 영어 글자가 없다(표본 판정 I-1)",
+      "단원 단어(river)를 묻는 낱말 물음이다. 낱말 하나여도 표현으로 teach_en 에 주고, teach_ko 는 자연스러운 한국어 뜻이고 발음 표기가 없다(C266)(표본 판정 I-1)",
   },
   {
     id: "l3-word-other",
@@ -267,7 +267,7 @@ export const KO_HELP_SAMPLES: readonly KoHelpSample[] = [
     question: "숟가락은 영어로 뭐야?",
     expectKinds: ["expression"],
     watch:
-      "단원 밖 낱말(spoon)을 묻는 낱말 물음이다. 낱말 하나여도 표현으로 teach_en 에만 주고, 한국어 답에 영어 글자가 없다(표본 판정 I-1)",
+      "단원 밖 낱말(spoon)을 묻는 낱말 물음이다. 낱말 하나여도 표현으로 teach_en 에 주고, teach_ko 는 자연스러운 한국어 뜻이고 발음 표기가 없다(C266)(표본 판정 I-1)",
   },
   {
     id: "l3-teacher-meaning",
@@ -571,7 +571,7 @@ export function koHelpSampleInputOf(
     ...(over.ctx ?? scene.ctx),
     teacher: over.teacher ?? scene.teacher,
     cardTopic: scene.cardTopic,
-    teachShown: scene.teachShown,
+    lowBand: scene.lowBand,
     teacherLine: scene.teacherLine,
     soundLine: scene.soundLine,
     openedHints: [...scene.openedHints],

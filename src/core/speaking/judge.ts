@@ -508,3 +508,14 @@ export function englishSentencesOf(
   }
   return count;
 }
+
+/**
+ * 시드가 정한 바른 답: 바른 답 칸(modelAnswer), 없으면 허용 답 첫 값. 4단계부터는 규격상 바른 답 칸이 없어, 허용 답을 보지 않으면 앱이 '다시'로
+ * 바꾼 답에 AI 가 되풀이한 짧은 말('The driver.')이 바른 답으로 나간다. 둘 다 없으면 null.
+ */
+export function seedAnswerOf(item: {
+  modelAnswer?: string | undefined;
+  accepted?: readonly string[] | undefined;
+}): string | null {
+  return item.modelAnswer ?? item.accepted?.[0] ?? null;
+}

@@ -318,6 +318,28 @@ const C261 = {
 } as const;
 const C261_ALL = [C261.sentences, C261.question, C261.note, C261.no] as const;
 
+/**
+ * 13절 C268 의 글 둘(옛 글 → 새 글): 차례 문단의 '질문이 없어도 된다' 마디 · 아이가 이야기하는 때의 줄. 12-21 실제 수업에서 선생님이 물음 없이
+ * 말을 끝낸 뒤 아이가 조용해져, 반응에 아이가 이어 말할 쉬운 거리를 남기게 바꿨다.
+ */
+const C268 = {
+  turns: {
+    old: "can say anything they like; they do not need a question from you to speak.",
+    new: `can say anything they like, but a beginner often cannot find words after a bare "That's fun!".`,
+  },
+  react: {
+    old: "laughing along, a small thought of your own. Then let them go on. Ask only when you really want the next part of their story.",
+    new: "laughing along. Leave them something easy to pick up: a guess to say yes or no to, or the next bit of the story. If it is sad, show you care and gently ask about it.",
+  },
+} as const;
+
+/** 안내문의 C268 두 글을 옛 글로 되돌린 글(C268 앞의 안내문). */
+function beforeC268(text: string): string {
+  return text
+    .replace(C268.turns.new, C268.turns.old)
+    .replace(C268.react.new, C268.react.old);
+}
+
 /** 안내문의 C261 네 문장을 옛 글로 되돌린 글(C261 앞의 안내문). */
 /**
  * R3 의 글(Q_LANGUAGE.R3)에 적힌 한 차례 낱말 수. 시드 값(talk.chat_turn_words.1-3)은 13절 C261 보완 1 (2) 로 8 이 되어 R3 의 12 와 다르다 —
@@ -387,14 +409,14 @@ describe("AC-27b 이야기 방식 안내문(spec 설계 2)", () => {
     expect(removed).toHaveLength(1);
     expect(added).toHaveLength(1);
     expect(removed[0]).toBe(`${added[0]} ${C243_8.name.new}`);
-    expect(GOLDEN.length).toBe(7545);
+    expect(beforeC268(GOLDEN).length).toBe(7545);
   });
 
   it("AC-27b 틀은 R3 틀과 줄 단위로 다섯 곳 + C243 보완 8 의 넷 가운데 안내문의 셋 + C258 의 맺음 문장 줄만 다르다(About you 의 자리 둘 · 몸 문장, 차례 문단 · 마이크 문장 · 조용함 뒤 문장, 맺음 문장 줄, 오늘 단원, Safety 의 이름 문장, 이름 자리 문단, 마지막 문단 — C261 의 네 문장은 되돌려 견준다)", () => {
     // C265 (2)로 뺀 Safety 의 이름 문장은 알려진 차이로 되돌려 견준다
     const { removed, added } = changedLines(
       R3_SYSTEM_TEMPLATE,
-      beforeC261(beforeC265(CHAT_SYSTEM_TEMPLATE)),
+      beforeC261(beforeC265(beforeC268(CHAT_SYSTEM_TEMPLATE))),
     );
     // 바뀐 줄 여섯(R3 의 줄 → 이야기 방식의 줄) + 새로 더한 문단 하나(앞의 빈 줄 하나와 함께)
     expect(removed.filter((line) => line !== "")).toHaveLength(6);
@@ -479,7 +501,7 @@ describe("AC-27b 이야기 방식 안내문(spec 설계 2)", () => {
     });
     const { removed, added } = changedLines(
       r3,
-      withR3TurnWords(beforeC261(beforeC265(GOLDEN))),
+      withR3TurnWords(beforeC261(beforeC265(beforeC268(GOLDEN)))),
     );
     expect(removed.filter((line) => line !== "")).toHaveLength(5);
     const changed = added.filter((line) => line !== "");
@@ -578,7 +600,7 @@ describe("AC-27b 이야기 방식 안내문(spec 설계 2)", () => {
     // (C258 의 세 문장도 되돌린 판 4 의 글 — C258 의 맺음 문장 줄은 그 뒤에 바뀌었다)
     const old = changedLines(
       r3,
-      withR3TurnWords(beforeC261(beforeC258(before))),
+      withR3TurnWords(beforeC261(beforeC258(beforeC268(before)))),
     );
     expect(old.removed.filter((line) => line !== "")).toHaveLength(2);
     const oldChanged = old.added.filter((line) => line !== "");
@@ -598,6 +620,23 @@ describe("AC-27b 이야기 방식 안내문(spec 설계 2)", () => {
         C258.closing.old,
       ),
     ).toBe(C243_9.closing.new);
+  });
+
+  it("C268: 틀 · 골든에 바꾼 글 둘이 한 번씩 들고 옛 글은 없으며, 줄 단위로는 차례 문단과 이야기하는 때의 줄만 바뀐다. 면담처럼 되지 말라는 문단은 그대로이고 매번 묻게 하지 않는다", () => {
+    for (const text of [CHAT_SYSTEM_TEMPLATE, GOLDEN]) {
+      for (const { old, new: next } of [C268.turns, C268.react]) {
+        expect(text.split(next)).toHaveLength(2);
+        expect(text).not.toContain(old);
+      }
+      const { removed, added } = changedLines(beforeC268(text), text);
+      expect(removed).toHaveLength(2);
+      expect(added).toHaveLength(2);
+      expect(text).toContain(
+        "A question is one of the things you can do, not the way a turn ends.",
+      );
+      // 안내문을 늘리지 않는다(C252): 두 글을 합친 증가가 80자 이하다
+      expect(text.length - beforeC268(text).length).toBeLessThanOrEqual(80);
+    }
   });
 
   it("C261 AC-2 틀 · 말하는 범위 · 골든에 바꾼 글 넷이 글자 그대로 한 번씩 들고, 바뀌기 전 글 넷은 없다", () => {

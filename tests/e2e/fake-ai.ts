@@ -177,15 +177,20 @@ export function feedbackReply({
 }
 
 /**
- * 한국어 도움 시험 고정 글(수업 안 한국어로 묻기 묶음 4-가). 선생님 반말이고 아이 이름 · {NAME} 을 쓰지 않는다. 표현 답의 say_ko 에는 라틴 글자가
- * 없어 1~3단계 검사를 지난다.
+ * 한국어 도움 시험 고정 글(수업 안 한국어로 묻기 묶음 4-가). 선생님 반말이고 아이 이름 · {NAME} 을 쓰지 않는다. 표현 답은 영어 문장과 그
+ * 한국어 뜻(teachKo)을 함께 준다(13절 C266).
  */
 export const FAKE_KO_HELP = {
   expression: {
     sayKo: "이렇게 말하면 돼. 잘 듣고 따라 해 봐.",
     teachEn: "I like clams.",
+    teachKo: "나는 조개를 좋아해.",
   },
-  meaning: { sayKo: "무엇을 좋아하는지 묻는 말이야.", teachEn: "" },
+  meaning: {
+    sayKo: "무엇을 좋아하는지 묻는 말이야.",
+    teachEn: "",
+    teachKo: "",
+  },
 } as const;
 
 /**
@@ -197,12 +202,14 @@ export function talkKoHelpReply({
   kind = "expression",
   sayKo,
   teachEn,
+  teachKo,
   delayMs,
 }: {
   band?: "1-3" | "4-6" | "7-9" | "10-12";
   kind?: "expression" | "meaning" | "unclear" | "other";
   sayKo?: string;
   teachEn?: string;
+  teachKo?: string;
   delayMs?: number;
 } = {}): FakeReply {
   const fixed =
@@ -214,6 +221,7 @@ export function talkKoHelpReply({
       kind,
       sayKo: sayKo ?? fixed.sayKo,
       teachEn: teachEn ?? (kind === "expression" ? fixed.teachEn : ""),
+      teachKo: teachKo ?? (kind === "expression" ? fixed.teachKo : ""),
     }),
     ...(delayMs === undefined ? {} : { delayMs }),
   };

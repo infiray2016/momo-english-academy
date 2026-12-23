@@ -204,6 +204,7 @@ const expressionRule = () =>
     kind: "expression",
     sayKo: "이렇게 말하면 돼. 잘 듣고 따라 해 봐.",
     teachEn: "I found a shell.",
+    teachKo: "나는 조개를 찾았어.",
   });
 
 describe("수업 안 한국어 질문 길(통합)", () => {
@@ -222,7 +223,8 @@ describe("수업 안 한국어 질문 길(통합)", () => {
         kind: "expression",
         sayKo: "이렇게 말하면 돼. 잘 듣고 따라 해 봐.",
         teachEn: "I found a shell.",
-        textShown: false,
+        teachKo: "나는 조개를 찾았어.",
+        textShown: true,
         fallback: "none",
         replay: "taught",
       },
@@ -246,13 +248,16 @@ describe("수업 안 한국어 질문 길(통합)", () => {
       seq: 1,
       kind: "expression",
       fallback: "none",
-      textShown: false,
+      teachEn: "I found a shell.",
+      teachKo: "나는 조개를 찾았어.",
+      shownEn: ["I found a shell."],
+      textShown: true,
     });
     expect(rows[0]?.question).not.toContain(ENGLISH_NAME);
     expect(rows[0]?.question).toContain("{NAME}");
     expect(rows[0]?.answeredAt).not.toBeNull();
     expect(await turnRows(sessionId)).toEqual(before);
-    // 화면 자료(접점 라 · 검토 rev-b4b M-4): 단추가 켜져 있고, 지금 열린 아이 차례가 읽는 도움 하나(1단계라도 open 이면 가르친 표현 글을 싣는다)
+    // 화면 자료(접점 라 · 검토 rev-b4b M-4): 단추가 켜져 있고, 지금 열린 아이 차례가 읽는 도움 하나(1단계도 가르친 표현 글과 한국어 뜻을 싣는다 — C266)
     const view = await loadTalkLessonView({ sessionId }, h.deps());
     expect(view?.settings.koAsk.on).toBe(true);
     expect(view?.koHelps).toHaveLength(1);
@@ -262,6 +267,7 @@ describe("수업 안 한국어 질문 길(통합)", () => {
       open: true,
       sayKo: "이렇게 말하면 돼. 잘 듣고 따라 해 봐.",
       teachEn: "I found a shell.",
+      teachKo: "나는 조개를 찾았어.",
       replay: "taught",
     });
   });

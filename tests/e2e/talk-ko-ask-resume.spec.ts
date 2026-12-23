@@ -50,6 +50,8 @@ const QUESTION = "조개는 영어로 뭐야?";
 const ASKED_ONLY = "수영은 영어로 뭐라고 해요";
 const SAYS = "I like it.";
 const TAUGHT = FAKE_KO_HELP.expression.teachEn;
+/** 그 표현의 한국어 뜻(영어 글 바로 아래 — 13절 C266). */
+const TAUGHT_KO = FAKE_KO_HELP.expression.teachKo;
 const SAY_KO = FAKE_KO_HELP.expression.sayKo;
 /**
  * 1~3단계 인사 차례의 가짜 응답(두 문장 모두 인사 끝 상황 검사를 지난다 — talk-ko-ask.spec 과 같은 값). 'Wow! Clams are cool.' 은 인사 차례에서
@@ -293,7 +295,7 @@ async function insertAskedOnly(
 }
 
 test.describe("수업 안 한국어로 묻기 — 이어 하기의 답이 빈 행과 지난 문답(3단계)", () => {
-  test("AC-25i · AC-N26 지금 차례의 답이 빈 행은 다시 열면 곁 말풍선에 물은 말만 있고 '한국어 도움' 딱지가 없으며, 한국어 질문을 다시 보내지 않고 다음 회화 턴 요청의 koHelp 에 들지 않는다. 3단계 지난 문답은 누를 것 · 표현 글이 없고 지난 턴의 답이 빈 행은 물은 말만 보인다(rev-b5b-2 N-1 · rev-b5b I-1)", async ({
+  test("AC-25i · AC-N26 지금 차례의 답이 빈 행은 다시 열면 곁 말풍선에 물은 말만 있고 '한국어 도움' 딱지가 없으며, 한국어 질문을 다시 보내지 않고 다음 회화 턴 요청의 koHelp 에 들지 않는다. 3단계 지난 문답은 표현의 영어 글과 한국어 뜻이 남고(C266) 지난 턴의 답이 빈 행은 물은 말만 보인다(rev-b5b-2 N-1 · rev-b5b I-1)", async ({
     context,
   }) => {
     test.setTimeout(LONG);
@@ -324,7 +326,7 @@ test.describe("수업 안 한국어로 묻기 — 이어 하기의 답이 빈 �
     await expect(live.locator("[data-ko-badge]")).toHaveCount(0);
     await expect(live.locator("[data-ko-say]")).toHaveCount(0);
     await expect(live.locator("[data-ko-replay]")).toHaveCount(0);
-    // 대화 기록: 지난 턴의 답이 있는 문답(1~3단계 — 누를 것 · 표현 글 없음)과 답이 빈 행(물은 말만)
+    // 대화 기록: 지난 턴의 답이 있는 문답(1~3단계도 영어 글 · 한국어 뜻이 남고 누르면 다시 듣는다 — C266)과 답이 빈 행(물은 말만)
     const log = back.page.locator("[data-talk-log] [data-ko-log]");
     await expect(log).toHaveCount(2);
     const answered = log.filter({ has: back.page.locator("[data-ko-say]") });
@@ -336,8 +338,9 @@ test.describe("수업 안 한국어로 묻기 — 이어 하기의 답이 빈 �
     await expect(
       askedOnly.locator("[data-ko-say], [data-ko-badge]"),
     ).toHaveCount(0);
-    await expect(back.page.locator("[data-ko-log-replay]")).toHaveCount(0);
-    await expect(back.page.locator("body")).not.toContainText(TAUGHT);
+    await expect(back.page.locator("[data-ko-log-replay]")).toHaveCount(1);
+    await expect(answered.locator("[data-ko-log-taught]")).toHaveText(TAUGHT);
+    await expect(answered.locator("[data-ko-taught-ko]")).toHaveText(TAUGHT_KO);
     // 다시 부르지 않는다(이 쪽의 한국어 질문 요청 0 · 가짜 AI 가 받은 한국어 도움 요청 그대로)
     expect(back.koAsks).toHaveLength(0);
     expect(await koHelpRequests()).toBe(2);
@@ -431,6 +434,7 @@ test.describe("수업 안 한국어로 묻기 — 다시 연 대화 기록의 �
     const replay = back.page.locator("[data-ko-log] [data-ko-log-replay]");
     await expect(replay).toHaveCount(1);
     await expect(replay.locator("[data-ko-log-taught]")).toHaveText(TAUGHT);
+    await expect(replay.locator("[data-ko-taught-ko]")).toHaveText(TAUGHT_KO);
     await expect(replay.locator("[data-ko-say]")).toHaveText(SAY_KO);
     const heard = await spokenCount(back.page, TAUGHT);
     await replay.click();

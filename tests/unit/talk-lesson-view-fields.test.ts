@@ -185,6 +185,7 @@ const helpRow = (over: Partial<KoHelpRowFacts> = {}): KoHelpRowFacts => ({
   kind: "expression",
   sayKo: "이렇게 말하면 돼.",
   teachEn: "I found a shell.",
+  teachKo: null,
   textShown: false,
   fallback: "none",
   ...over,
@@ -326,7 +327,33 @@ describe("화면 자료 koHelps · 안내 열쇠(접점 라)", () => {
     expect(views[0]?.teachEn).toBe("I found a shell.");
   });
 
-  it("AC-25i 화면 자료 koHelps: 1~3단계는 open 이 거짓인 항목의 가르친 표현 글을 내리지 않는다(T2), 답의 소리 고르기는 그대로다", () => {
+  it("C266 화면 자료 koHelps: 글로 보인 도움은 1~3단계도 지난 차례까지 영어 글과 한국어 뜻을 싣고, 뜻이 없으면 칸이 없다", () => {
+    const shown = {
+      teachKo: "나는 조개를 찾았어.",
+      textShown: true,
+    } as const;
+    for (const lowBand of [true, false]) {
+      const [past, now, noMeaning] = koHelpViewsOf(
+        [
+          helpRow({ turnNo: 3, ...shown }),
+          helpRow(shown),
+          helpRow({ ...shown, seq: 2, teachKo: null }),
+        ],
+        { openTurnNos: [5], lowBand },
+      );
+      for (const view of [past, now])
+        expect(view).toMatchObject({
+          teachEn: "I found a shell.",
+          teachKo: "나는 조개를 찾았어.",
+          textShown: true,
+          replay: "taught",
+        });
+      expect(noMeaning?.teachEn).toBe("I found a shell.");
+      expect(noMeaning).not.toHaveProperty("teachKo");
+    }
+  });
+
+  it("AC-25i 화면 자료 koHelps: 1~3단계의 옛 행(소리로만 준 표현 — textShown 거짓)은 open 이 거짓이면 가르친 표현 글을 내리지 않고, 답의 소리 고르기는 그대로다", () => {
     const [past, now] = koHelpViewsOf([helpRow({ turnNo: 3 }), helpRow()], {
       openTurnNos: [5],
       lowBand: true,

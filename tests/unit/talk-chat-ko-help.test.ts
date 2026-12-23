@@ -276,6 +276,35 @@ describe("묶음 K 판정 행 — 도움받은 상황 · '말했다' 거름(AC-1
     expect(j?.legacy.said).toEqual([]);
   });
 
+  it("C266 1~3단계에서 글로 보인 표현(새 행): 소리를 못 들려줬어도 사실 줄 taught · 힌트 종류 '영어'이고, 그 낱말은 두 판정의 said 에서 빠진다", () => {
+    const shown = help({
+      textShown: true,
+      shownEn: ["I like gimbap."],
+      heard: false,
+    });
+    const standing = koHelpStandingOf([shown], { lowBand: true });
+    expect(chatKoHelpOf(standing)).toEqual({ taught: ["I like gimbap."] });
+    const ko = chatKoJudgeOf(standing);
+    expect(ko).toEqual({
+      koHelp: { taught: ["I like gimbap."], hintKind: "english" },
+      koShownWords: ["i", "like", "gimbap"],
+    });
+    expect(
+      chatJudgeRowsOf(ROWS, CTX.spec, undefined, [shown]).rows[3],
+    ).toMatchObject(ko);
+    const [j] = chatJudgesOf(
+      [teacherJ("What do you like?"), childJ("I like gimbap.", ko)],
+      CTX,
+    ).map((x) => x.judge);
+    expect(j?.app.hintKind).toBe("english");
+    expect(j?.app.words.map((w) => [w.word, w.category, w.accepted])).toEqual([
+      ["like", "helped", false],
+      ["gimbap", "helped", false],
+    ]);
+    expect(j?.app.said).toEqual([]);
+    expect(j?.legacy.said).toEqual([]);
+  });
+
   it("AC-27m 대접의 힌트 종류를 따른다: 표현 칸이 비어도 '영어'로 대접한 도움은 '영어'(묶음 4-다 의 순수 함수 그대로)", () => {
     const [j] = chatJudgesOf(
       [

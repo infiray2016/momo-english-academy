@@ -9,6 +9,7 @@
 //
 // 층과의 약속(plan 접점 표의 입력을 이렇게 보낸다):
 // - unlock 은 첫 누름 처리 안에서 잠금 풀기(무음 읽기) 뒤, 그 누름의 press 보다 먼저 보낸다. 그 전에는 어떤 start 효과도 내지 않는다(I-4).
+//   first 를 실은 unlock 만 그 걸음에 버림을 연다(13절 C267 — 층 옵션이 켜진 수업의 '시작!').
 // - synth 는 speechSynthesis.speaking 을 읽은 값이다. tick · press 앞에 보낸다(기계는 마지막 값을 쓴다).
 // - speak-request 는 가로챈 읽기 하나다. speak-release 를 받은 뒤에만 실제로 읽고, speak-drop 이면 읽지 않고 끊김으로 돌려준다.
 //   need-sound 로 부른 짧은 말 · 들려줄 말은 sound 'short' · 'word' 로 보내고, 끝까지 읽은 뒤 sound-end 를 보낸다.
@@ -45,7 +46,8 @@ export type DiscardEndWhy = (typeof DISCARD_END_WHYS)[number];
 /**
  * reopen 이면 다시 열게 한 앞 닫힘의 까닭. check 는 마이크 확인, no_mic 은 '마이크를 쓸 수 없음'으로 끝난 진짜(M-5). quiet 는 이야기 방식의
  * 조용함 입구로 연 버림과 그 버림이 살아 있어 다시 연 버림이다(회화 대화 구조 R spec 설계 6 '기록 칸' (ㄱ)). no_lang 은 '그 언어만 안 됨'으로
- * 끝난 진짜다(다른 언어 듣기 — 수업 안 한국어로 묻기 spec 설계 3 '언어만 안 됨' 행 · plan 정한 것 2, 기계의 끝은 no_mic 과 같다).
+ * 끝난 진짜다(다른 언어 듣기 — 수업 안 한국어로 묻기 spec 설계 3 '언어만 안 됨' 행 · plan 정한 것 2, 기계의 끝은 no_mic 과 같다). first 는
+ * 쪽을 연 뒤 아직 세션이 없을 때 '시작!' 누름이 연 첫 버림과, 그 버림이 소리를 열지 못한 때 첫 진짜가 거치는 새 버림이다(13절 C267).
  */
 export const DISCARD_REOPEN_WHYS = [
   "self_end",
@@ -55,6 +57,7 @@ export const DISCARD_REOPEN_WHYS = [
   "check",
   "no_mic",
   "quiet",
+  "first",
   "no_lang",
 ] as const;
 export type DiscardReopenWhy = (typeof DISCARD_REOPEN_WHYS)[number];
@@ -87,9 +90,12 @@ export type DiscardFlowNote = {
   sk?: DiscardSoundKind;
   np?: number;
   n?: number;
-  /** 조용함 입구에서 처음 연 버림의 start → audiostart(ms). 오지 않았으면 없다(spec 설계 6 '기록 칸' (ㄴ)). */
+  /**
+   * 조용함 입구에서 처음 연 버림의 start → audiostart(ms). 오지 않았으면 없다(spec 설계 6 '기록 칸' (ㄴ)). 첫 버림(C267)의 audiostart 도 다음
+   * 진짜에 이 칸으로 남긴다(rw first 또는 쪽의 첫 진짜로 가른다).
+   */
   qa?: number;
-  /** 조용함 입구에서 처음 연 버림이 살아 있는 버림으로 판정되었나. 조용함 입구가 버림을 열지 않았으면 없다. */
+  /** 조용함 입구에서 처음 연 버림이 살아 있는 버림으로 판정되었나. 첫 버림이면 audiostart 가 live_as 를 넘었거나 오지 않았나. */
   ql?: boolean;
 };
 
@@ -155,7 +161,12 @@ export type RealEndKind =
   | "interrupted";
 
 export type DiscardFlowInput =
-  | { type: "unlock" }
+  /**
+   * 잠금 풀기. first 는 첫 인사 앞에 버림을 먼저 여는 누름이다(13절 C267, 층 옵션 firstDiscard 가 켜진 때만 싣는다): 대기이고 숨김이 아니며
+   * 아직 세션 · 읽기 · 누름이 없으면 읽기 요청을 기다리지 않고 버림 확인부터(까닭 first) 연다. waitMs 는 이 버림의 audiostart 를 기다리는
+   * 상한(tts.ios_open_wait_ms)이다. first 가 없으면 기계는 지금 그대로 돈다.
+   */
+  | { type: "unlock"; first?: { waitMs: number } }
   | { type: "speak-request"; id: number; sound?: DiscardReadKind }
   | { type: "speak-start"; id: number }
   /** heard 는 실제로 들려줬는가(끝 알림 · 읽기 감시 상한으로 끝난 발화는 참, '들려주지 못함'은 거짓). */
@@ -250,7 +261,7 @@ type HeldReading = Readonly<{ id: number; sound: DiscardReadKind }>;
 /** 지금 · 마지막 버림 하나의 기록(시각은 now 와 같은 기준의 절대값). */
 export type DiscardRecord = Readonly<{
   id: number;
-  /** discard 는 진짜 끝(F2), reopen 은 '버림부터'에서 연 버림과 살아 있는 버림 뒤 다시 연 버림(retry). */
+  /** discard 는 진짜 끝(F2), reopen 은 '버림부터'에서 연 버림 · 살아 있는 버림 뒤 다시 연 버림(retry) · 첫 버림(까닭 first, C267). */
   via: "discard" | "reopen";
   /** 살아 있는 버림 뒤 다시 연 버림(C216 F3 뒤, rw 없음) — 이것도 살아 있으면 다시 열지 않고 대기(live)로 간다. */
   retry: boolean;
@@ -259,6 +270,12 @@ export type DiscardRecord = Readonly<{
   audioAt: number | undefined;
   stopAt: number | undefined;
   endAt: number | undefined;
+  /**
+   * 첫 인사 앞의 버림(C267)이면 audiostart 를 기다리는 상한(tts.ios_open_wait_ms), 그 밖은 없음. 첫 버림은 live_as 로 닫지 않는다: audiostart 가 늦게
+   * 와도 소리가 든 버림으로 쓰고, 닫은 뒤에는 보통 버림처럼 간격 뒤 진짜를 연다. 근거는 12-21 iPad 수업(Google 음성)이다: 결과 사건까지 낸
+   * 버림(스스로 소리를 받은 세션) 뒤의 진짜가 12/12 들었고, 그 가운데 5 는 버림 end 1초 뒤에 연 것이다.
+   */
+  firstWaitMs: number | undefined;
   /** 이 버림 안에서 흘린 읽기가 있었나. */
   called: boolean;
   /** 조용함 입구에서 처음 연 버림인가(그 audiostart · 판정을 다음 진짜의 qa · ql 로 남긴다). 다시 연 버림(retry)은 거짓이다. */
@@ -288,6 +305,8 @@ export type DiscardRecord = Readonly<{
 type CloseNext =
   | { to: "gap" }
   | { to: "live" }
+  /** 소리를 열지 못한 첫 버림(C267): 읽기를 세션 없이 흘리고, 그 뒤 첫 진짜는 새 버림을 거친다. */
+  | { to: "bare" }
   | { to: "reopen"; why: DiscardReopenWhy };
 
 export type DiscardFlowState = Readonly<{
@@ -302,6 +321,8 @@ export type DiscardFlowState = Readonly<{
   discards: number;
   /** 대기의 갈래(rest 는 쪽 첫 · 쉰 뒤). 쉼 넘음은 쓸 때 시각으로 다시 가른다. */
   waitBranch: "rest" | "discard" | "live";
+  /** 첫 인사를 세션 없이 읽는 대기(C267) — 소리 끝 알림이나 누름에 버림부터(까닭 first)로 간다. */
+  bareFirst: boolean;
   reopenWhy: DiscardReopenWhy | undefined;
   closeNext: CloseNext | undefined;
   /** 간격을 재는 처음(버림 end 또는 end 상한). */
@@ -330,7 +351,7 @@ export type DiscardFlowState = Readonly<{
   stuckSince: number | undefined;
   /** 닫는 중 · 간격 · 끝난 죽은 버림에서 받은 조용함 입구 — 간격 끝에 대기 대신 버림부터(까닭 quiet)로 간다. */
   quietPending: boolean;
-  /** 조용함 입구에서 처음 연 버림의 qa · ql(다음 진짜의 dc 에 한 번 남기고 지운다). */
+  /** 조용함 입구에서 처음 연 버림 · 첫 인사 앞의 버림(C267)의 qa · ql(다음 진짜의 dc 에 한 번 남기고 지운다). */
   quietNote: Readonly<{ qa?: number; ql: boolean }> | undefined;
   view: DiscardView;
 }>;
@@ -372,6 +393,7 @@ export function startDiscardFlow(times: DiscardTimes): DiscardStep {
     discard: undefined,
     discards: 0,
     waitBranch: "rest",
+    bareFirst: false,
     reopenWhy: undefined,
     closeNext: undefined,
     gapFrom: undefined,
@@ -448,6 +470,9 @@ function onInput(
   switch (input.type) {
     case "unlock":
       d.unlocked = true;
+      if (input.first !== undefined && firstDiscardDue(d)) {
+        startProbe(d, now, fx, "reopen", "first", false, input.first.waitMs);
+      }
       return;
     case "synth":
       d.speaking = input.speaking;
@@ -481,6 +506,7 @@ function onInput(
       if (d.discard && (d.phase === "probe" || d.phase === "dead")) {
         d.discard.notified = true;
       }
+      if (bareFirstWaits(d, now)) toReopen(d, "first");
       return;
     case "press":
       onPress(d, input.auto === true, now, fx);
@@ -537,6 +563,27 @@ function onInput(
       onQuiet(d, now);
       return;
   }
+}
+
+/** 첫 버림을 열 때인가(C267): 쪽을 연 뒤의 대기 그대로다 — 연 세션(버림 · 진짜) · 나온 읽기 · 걸린 누름이 없고 쪽이 보인다. */
+function firstDiscardDue(d: Draft): boolean {
+  return (
+    d.phase === "rest" &&
+    !d.hidden &&
+    d.discards === 0 &&
+    d.lastSessionEndAt === undefined &&
+    d.lastSoundEndAt === undefined &&
+    d.inflight.length === 0 &&
+    d.held.length === 0 &&
+    d.press === undefined
+  );
+}
+
+/** 첫 인사를 세션 없이 읽은 대기인가(C267). 쉼(rest)을 넘기면 지금 규칙대로 버림 없이 진짜를 연다. */
+function bareFirstWaits(d: Draft, now: number): boolean {
+  return (
+    d.phase === "rest" && d.bareFirst && effectiveBranch(d, now) !== "rest"
+  );
 }
 
 /**
@@ -826,6 +873,7 @@ function startProbe(
   via: "discard" | "reopen",
   rw: DiscardReopenWhy | undefined,
   retry = false,
+  firstWaitMs: number | undefined = undefined,
 ): void {
   const id = d.discards + 1;
   d.discards = id;
@@ -838,6 +886,7 @@ function startProbe(
     audioAt: undefined,
     stopAt: undefined,
     endAt: undefined,
+    firstWaitMs,
     called: false,
     quiet: rw === "quiet" && !retry,
     heard: false,
@@ -854,6 +903,7 @@ function startProbe(
     why: undefined,
   };
   d.phase = "probe";
+  d.bareFirst = false;
   d.reopenWhy = undefined;
   // 새 버림이 열렸으니 걸어 둔 조용함 입구는 이 버림이 받는다.
   d.quietPending = false;
@@ -888,8 +938,16 @@ function onDiscardEnd(d: Draft, discard: number, now: number): void {
   disc.endAt = now;
   d.lastDiscardEndAt = now;
   d.lastSessionEndAt = now;
+  if (disc.firstWaitMs !== undefined && disc.audioAt !== undefined)
+    d.lastLiveEndAt = now;
   if (d.phase === "probe") {
-    if (disc.audioAt === undefined) {
+    if (disc.firstWaitMs !== undefined && disc.audioAt === undefined) {
+      // 첫 버림이 소리를 열지 못하고 저절로 끝남(허용 거절 따위, C267): 다시 열지 않고 인사를 세션 없이 읽는다. 소리를 받은 적이 없으니 다음
+      // 누름은 곧바로 진짜다(거절이면 진짜가 곧 알린다).
+      disc.why = "self_end";
+      noteFirst(d, disc);
+      toWait(d, "live");
+    } else if (disc.audioAt === undefined) {
       // 판정 전에 audiostart 없이 끝남: 살아 있는 버림과 같게 본다(end + openAfterMs 뒤 한 번 다시 연다, C216).
       disc.why = "live";
       if (disc.quiet) d.quietNote = { ql: true };
@@ -905,15 +963,21 @@ function onDiscardEnd(d: Draft, discard: number, now: number): void {
   // dead 에서 소리가 있었거나 나오는 중이면 소리 끝 + after 뒤 간격(advanceDead), closing 은 advanceClosing 이 잇는다.
 }
 
-/** 소리 전에 저절로 끝난 버림: '버림부터'(I-2). 그 버림이 이미 '버림부터'에서 연 것이면 다시 열지 않고 대기(live)로 간다(되풀이 막음). */
+/**
+ * 소리 전에 저절로 끝난 버림: '버림부터'(I-2). 그 버림이 이미 '버림부터'에서 연 것이면 다시 열지 않고 대기(live)로 간다(되풀이 막음). 첫 버림
+ * (C267)이 소리를 받은 뒤 끝났으면 앞 닫힘이 없는 처음 연 버림이라 한 번 '버림부터'로 간다 — 인사가 그보다 늦게 와도 버림 안에서 읽는다.
+ */
 function selfEndedSilent(d: Draft): void {
-  if (d.discard) d.discard.why = "self_end";
-  if (d.discard?.via === "reopen") toWait(d, "live");
-  else toReopen(d, "self_end");
+  const disc = d.discard;
+  if (disc) disc.why = "self_end";
+  if (disc?.via === "reopen" && disc.firstWaitMs === undefined) {
+    toWait(d, "live");
+  } else toReopen(d, "self_end");
 }
 
 function toReopen(d: Draft, why: DiscardReopenWhy): void {
   d.phase = "reopen";
+  d.bareFirst = false;
   d.reopenWhy = why;
   d.closeNext = undefined;
   // 다른 까닭의 버림부터(숨김 · 떠남 · 마이크 확인 · 저절로 끝남 · 상한)가 걸어 둔 조용함 입구를 대신한다(그 버림부터의 지금 규칙대로).
@@ -926,6 +990,20 @@ function toWait(d: Draft, branch: "discard" | "live"): void {
   d.closeNext = undefined;
   // 대기 live · 쉼 넘음은 지금 규칙 그대로 세션 없이 읽는다(조용함 입구는 버림을 열지 않음).
   d.quietPending = false;
+}
+
+/** 소리를 열지 못한 첫 버림 뒤의 대기(C267): 인사는 세션 없이 읽고, 소리 끝 알림이나 누름에 버림부터로 간다. */
+function toBareFirst(d: Draft): void {
+  toWait(d, "live");
+  d.bareFirst = true;
+}
+
+/** 첫 버림의 audiostart 를 다음 진짜의 qa · ql 에 남긴다(C267). */
+function noteFirst(d: Draft, disc: Mutable<DiscardRecord>): void {
+  const as =
+    disc.audioAt === undefined ? undefined : ms(disc.audioAt - disc.startAt);
+  d.quietNote =
+    as === undefined ? { ql: true } : { qa: as, ql: as > d.times.liveAsMs };
 }
 
 /** 진짜 뒤 기다림: 읽기 · 누름을 보류하고 마지막으로 소리를 받은 세션 끝 + openAfterMs 에 버림을 연다(C216). */
@@ -1024,6 +1102,10 @@ function advanceRest(d: Draft, now: number, fx: DiscardFlowEffect[]): boolean {
   // 대기의 읽기는 세션 없이 한다(F1 · F3 · 사이 읽기).
   if (d.held.length > 0) releaseHeld(d, now, fx);
   if (d.hidden || !d.unlocked || d.press === undefined) return false;
+  if (bareFirstWaits(d, now)) {
+    toReopen(d, "first");
+    return true;
+  }
   if (d.inflight.length > 0 || now < realReadyAt(d)) return false;
   if (!settled(d, now, fx)) return false;
   openReal(d, now, fx);
@@ -1038,9 +1120,10 @@ function advanceHold(d: Draft, now: number, fx: DiscardFlowEffect[]): boolean {
   }
   if (now < openReadyAt(d)) return false;
   // 기다림이 찼다: 버림 확인부터(보류한 읽기 · 누름은 그 버림이 받는다).
-  // 조용함 입구로 연 버림이 살아 있어 다시 여는 버림에는 까닭 quiet 를 잇는다(spec 설계 6 '기록 칸' (ㄱ)).
+  // 조용함 입구로 연 버림이 살아 있어 다시 여는 버림에는 까닭 quiet 를 잇는다(spec 설계 6 '기록 칸' (ㄱ)). 소리를 열지 못한 첫 버림 뒤의 버림(first)도 같다(C267).
   if (d.holdRetry) {
-    const rw = d.discard?.rw === "quiet" ? "quiet" : undefined;
+    const last = d.discard?.rw;
+    const rw = last === "quiet" || last === "first" ? last : undefined;
     startProbe(d, now, fx, "reopen", rw, true);
   } else startProbe(d, now, fx, "discard", undefined);
   d.holdRetry = false;
@@ -1072,6 +1155,7 @@ function advanceReopen(
 function advanceProbe(d: Draft, now: number, fx: DiscardFlowEffect[]): boolean {
   const disc = d.discard;
   if (!disc) return false;
+  if (disc.firstWaitMs !== undefined) return advanceFirst(d, disc, now, fx);
   // audiostart 가 문턱 안에 왔으면 판정 창 끝을 기다리지 않고 죽은 버림으로 넘긴다(C216).
   if (
     disc.audioAt !== undefined &&
@@ -1092,6 +1176,27 @@ function advanceProbe(d: Draft, now: number, fx: DiscardFlowEffect[]): boolean {
         : { qa: ms(disc.audioAt - disc.startAt), ql: true };
   }
   stopDiscard(d, now, fx, "live", { to: "live" });
+  return true;
+}
+
+/**
+ * 첫 인사 앞의 버림(C267)의 확인: audiostart 가 오면 얼마나 걸렸든 닫지 않고 그 안에서 인사를 흘린다(12-21 iPad 수업의 첫 audiostart 20 ~
+ * 1934ms). 상한까지 오지 않으면 닫고 인사를 세션 없이 읽는다 — 다시 열어 인사를 더 늦추지 않는다.
+ */
+function advanceFirst(
+  d: Draft,
+  disc: Mutable<DiscardRecord>,
+  now: number,
+  fx: DiscardFlowEffect[],
+): boolean {
+  if (disc.audioAt !== undefined) {
+    d.phase = "dead";
+    noteFirst(d, disc);
+    return true;
+  }
+  if (now < disc.startAt + (disc.firstWaitMs ?? 0)) return false;
+  noteFirst(d, disc);
+  stopDiscard(d, now, fx, "live", { to: "bare" });
   return true;
 }
 
@@ -1159,9 +1264,10 @@ function advanceClosing(d: Draft, now: number): boolean {
   const disc = d.discard;
   if (!disc || disc.stopAt === undefined) return false;
   if (disc.endAt === undefined) {
-    if (now < disc.stopAt + d.times.endWaitMs) return false;
+    const endBy = disc.stopAt + endWaitOf(d);
+    if (now < endBy) return false;
     // end 상한: end 없이 그 시각을 end 로 본다.
-    disc.endAt = disc.stopAt + d.times.endWaitMs;
+    disc.endAt = endBy;
     d.lastDiscardEndAt = disc.endAt;
     d.lastSessionEndAt = disc.endAt;
   }
@@ -1169,12 +1275,20 @@ function advanceClosing(d: Draft, now: number): boolean {
   d.closeNext = undefined;
   // 살아 있다고 판정했거나 둘째 '들려주지 못함'으로 닫은 버림은 소리를 받은 세션이다. 닫는 중에 온 숨김 · 떠남 · 마이크 확인이 다음 길을
   // '버림부터'로 바꿔도 그 end 를 남겨, 다시 여는 버림이 openAfterMs 를 채우게 한다(C216).
-  if (next.to === "live" || disc.why === "live" || disc.why === "not_played")
+  // 첫 버림(C267)도 소리를 받은 세션으로 본다(쪽의 첫 세션이라 audiostart 시각으로 가를 수 없어 안전한 쪽으로 둔 가정이다).
+  if (
+    next.to === "live" ||
+    disc.why === "live" ||
+    disc.why === "not_played" ||
+    disc.firstWaitMs !== undefined
+  )
     d.lastLiveEndAt = disc.endAt;
   if (next.to === "reopen") {
     toReopen(d, next.why);
   } else if (d.hidden) {
     toReopen(d, "hidden");
+  } else if (next.to === "bare") {
+    toBareFirst(d);
   } else if (next.to === "live") {
     afterLive(d, disc);
   } else {
@@ -1216,6 +1330,11 @@ function settled(d: Draft, now: number, fx: DiscardFlowEffect[]): boolean {
 }
 
 // ── 시각 계산 ──
+
+/** stop 뒤 end 를 기다리는 상한. 소리를 열지 못한 첫 버림(C267)은 인사가 더 늦지 않게 after_sound 만 기다린다. */
+function endWaitOf(d: Draft): number {
+  return d.closeNext?.to === "bare" ? d.times.afterSoundMs : d.times.endWaitMs;
+}
 
 function restElapsed(d: Draft, now: number): boolean {
   return (
@@ -1263,7 +1382,7 @@ function wakeOf(d: Draft, now: number): number | undefined {
   const disc = d.discard;
   switch (d.phase) {
     case "probe":
-      if (disc) at.push(disc.startAt + t.liveAsMs);
+      if (disc) at.push(disc.startAt + (disc.firstWaitMs ?? t.liveAsMs));
       break;
     case "dead":
       if (!disc || d.inflight.length > 0) break;
@@ -1279,7 +1398,7 @@ function wakeOf(d: Draft, now: number): number | undefined {
       break;
     case "closing":
       if (disc?.stopAt !== undefined && disc.endAt === undefined) {
-        at.push(disc.stopAt + t.endWaitMs);
+        at.push(disc.stopAt + endWaitOf(d));
       }
       break;
     case "gap": {

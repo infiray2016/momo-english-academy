@@ -524,7 +524,7 @@ describe("AC-25i 대화 기록에 한국어 문답을 그 턴의 자리에 합�
     ).toBe(null);
   });
 
-  it("AC-25i 4단계부터 지난 한국어 도움 말풍선을 누르면 가르친 표현 하나만 다시 읽고(한국어 답은 읽지 않음), 1~3단계와 표현이 없는 답 · 물은 말만 있는 행은 누를 것이 없다(rev-b5b I-1 (가))", () => {
+  it("AC-25i 4단계부터 지난 한국어 도움 말풍선을 누르면 가르친 표현 하나만 다시 읽고(한국어 답은 읽지 않음), 1~3단계의 옛 행과 표현이 없는 답 · 물은 말만 있는 행은 누를 것이 없다(rev-b5b I-1 (가))", () => {
     const high = koLogEntryOf(help(2, 1, { teachEn: "I am {NAME}." }), {
       lowBand: false,
     });
@@ -558,7 +558,7 @@ describe("AC-25i 대화 기록에 한국어 문답을 그 턴의 자리에 합�
     expect(render(true, false)).not.toContain("data-ko-log-replay");
   });
 
-  it("AC-25i 1~3단계의 지난 차례에는 가르친 표현 글이 없고 4단계부터는 남는다(T2)", () => {
+  it("AC-25i 1~3단계의 옛 행(소리로만 준 표현)은 지난 차례에 가르친 표현 글이 없고 4단계부터는 남는다", () => {
     const low = koLogEntryOf(help(2, 1), { lowBand: true });
     expect(low).not.toBeNull();
     expect(low && "shownEn" in low).toBe(false);
@@ -570,6 +570,47 @@ describe("AC-25i 대화 기록에 한국어 문답을 그 턴의 자리에 합�
     expect(
       koLogEntryOf(help(2, 1, { teachEn: undefined }), { lowBand: false }),
     ).not.toHaveProperty("shownEn");
+  });
+
+  it("C266 글로 보인 도움은 1~3단계도 기록 칸에 영어 글과 그 바로 아래 한국어 뜻이 남고, 눌러서 영어만 다시 듣는다", () => {
+    const shown = { teachKo: "나는 조개를 찾았어.", textShown: true };
+    for (const lowBand of [true, false]) {
+      const entry = koLogEntryOf(help(2, 1, shown), { lowBand });
+      expect(entry).toMatchObject({
+        shownEn: "I found a shell.",
+        shownKo: "나는 조개를 찾았어.",
+      });
+      expect(entry && koLogReplayOf(entry)).toEqual([
+        { text: "I found a shell.", w: "tori" },
+      ]);
+      const html = renderToStaticMarkup(
+        createElement(TalkLog, {
+          entries: talkLogWithKoOf(base, [help(2, 1, shown)], { lowBand }),
+          englishName: "Momo",
+          onReplay: () => {},
+        }),
+      );
+      expect(html).toContain("data-ko-log-replay");
+      expect(html.indexOf("이렇게 말하면 돼.")).toBeLessThan(
+        html.indexOf("I found a shell."),
+      );
+      expect(html.indexOf("I found a shell.")).toBeLessThan(
+        html.indexOf("나는 조개를 찾았어."),
+      );
+      // 고침 1 M-1 · M-2: 영어 글과 뜻은 한 묶음(사이 4px)이고, 누르는 말풍선에 스피커 그림과 '다시 듣기' 이름이 붙는다
+      const button = /<button[^>]*data-ko-log-replay=""[\s\S]*?<\/button>/.exec(
+        html,
+      )?.[0];
+      expect(button).toMatch(
+        /<span class="[^"]*gap-1[^"]*"><span lang="en" data-ko-log-taught=""[^>]*>I found a shell\.<\/span><span lang="ko" data-ko-taught-ko=""/,
+      );
+      expect(button).toMatch(/<svg[^>]*aria-hidden="true"/);
+      expect(button).toContain('<span class="sr-only">다시 듣기</span>');
+    }
+    // 뜻이 비면 영어 글만 남는다
+    expect(
+      koLogEntryOf(help(2, 1, { textShown: true }), { lowBand: true }),
+    ).not.toHaveProperty("shownKo");
   });
 
   it("AC-N26 도움이 없는 수업은 받은 기록 줄을 그대로 돌려준다(같은 목록)", () => {
@@ -615,7 +656,7 @@ describe("AC-25i 대화 기록에 한국어 문답을 그 턴의 자리에 합�
     expect(out.indexOf("data-ko-log")).toBeLessThan(out.indexOf("A shell."));
   });
 
-  it("AC-25i 1~3단계 기록 칸의 한국어 문답에는 영어 글 · 듣기 단추가 없다(T2)", () => {
+  it("AC-25i 1~3단계의 옛 행은 기록 칸의 한국어 문답에 영어 글 · 듣기 단추가 없다", () => {
     const entries = talkLogWithKoOf(base, [help(2, 1)], { lowBand: true });
     const out = renderToStaticMarkup(
       createElement(TalkLog, {

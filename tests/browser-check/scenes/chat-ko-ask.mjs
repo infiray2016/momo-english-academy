@@ -1,9 +1,11 @@
 // 수업 안 한국어로 묻기 장면(묶음 5-다, 13절 C226 (1) · (4)): 실제 수업 틀 · 아이 차례(child-turn) · 곁 말풍선(ko-help-bubble)을 가짜 음성 · 가짜
 // 서버 응답으로 돌린다. (가) 3단계: '한국어로 물어보기'가 '말하기' 아래 같은 너비에 점선 테 · '가' 표지로 갈리고, 누르면 '한국어로 물어보세요' 줄과
-// 함께 다른 단추가 꺼지며(큰 단추는 그 듣기를 끝내는 단추로 남음), 인식 확인 뒤 '한국어 도움' 딱지의 말풍선이 영어 글 없이 '알려 준 말 듣기'와
-// 뜬다. (나) 뜻 답에는 '알려 준 말 듣기'가 없다. (다) 응답이 꺼짐이면 단추가 사라지고 합친 안내가 보인다. (라) 4단계는 가르친 표현이 글로 보인다.
-// (마) 세로 820×1180 · 가로 1180×820, 기록 칸 줄이 적을 때 · 많을 때 네 단추와 한국어 안내 줄이 화면 안에 있다. 사진은 KO_ASK_SHOTS 폴더(없으면
-// 임시 폴더)에 남긴다.
+// 함께 다른 단추가 꺼지며(큰 단추는 그 듣기를 끝내는 단추로 남음), 인식 확인 뒤 '한국어 도움' 딱지의 말풍선이 영어 글 · 한국어 뜻(C266)과
+// '알려 준 말 듣기'로 뜬다. (나) 뜻 답에는 '알려 준 말 듣기'가 없다. (다) 응답이 꺼짐이면 단추가 사라지고 합친 안내가 보인다. (라) 4단계는 가르친
+// 표현 글을 눌러 다시 듣고 그 아래 한국어 뜻이 있다.
+// (마) 세로 820×1180 · 가로 1180×820 · 낮은 가로 1180×746(브라우저 도구 막대가 있는 iPad 어림), 기록 칸 줄이 적을 때 · 많을 때 네 단추와 한국어
+// 안내 줄이 화면 안에 있다. (바) 답을 받은 뒤에도 선생님의 지금 영어 질문이 칸 맨 위에 붙어 새 답과 함께 다 읽힌다(C266 고침 2 — 짧은 답 · 긴 답 ·
+// 한 차례에 두 번 물음). 칸을 위로 올리면 붙은 질문이 지난 말을 덮지 않는다. 사진은 KO_ASK_SHOTS 폴더(없으면 임시 폴더)에 남긴다.
 import { mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -23,6 +25,9 @@ const SHOTS =
   process.env.KO_ASK_SHOTS || join(tmpdir(), "browser-check-ko-ask");
 const QUESTION = "오리 좋아한다는 말은 영어로 뭐라고 해요";
 const TAUGHT = "I like ducks.";
+const TAUGHT_KO = "나는 오리를 좋아해.";
+/** 낮은 가로(가로 iPad 에서 브라우저 도구 막대가 있을 때의 어림). */
+const LOW_LANDSCAPE = { width: 1180, height: 746 };
 const KO_LISTENING = "한국어로 물어보세요";
 // 합친 안내(ko-ask.ts KO_ASK_NOTICE · KO_ASK_RETRY 글자 그대로 — b5-fix5, 13절 C226 보완 2 (5)): 그 턴에 '힌트'가 있고 열 단이 남았으면 hint 꼴
 const NOTICE_HINT = "지금은 한국어로 물어볼 수 없어요. '힌트'를 눌러 봐요";
@@ -63,10 +68,22 @@ const MEANING = {
     help: {
       kind: "meaning",
       teachEn: undefined,
+      teachKo: undefined,
       replay: "teacher_line",
       textShown: false,
       sayKo: "선생님은 호수에 가 봤다고 말했어요.",
     },
+  },
+};
+/** 한국어 답이 두 줄인 도움(글자 수 상한에 가까운 답). */
+const LONG = {
+  question:
+    "지난 주말에 할머니랑 같이 호수에 가서 오리를 봤다고 말하고 싶은데 영어로 뭐라고 해요",
+  help: {
+    teachEn: "I went to the lake with grandma.",
+    teachKo: "나는 할머니와 함께 호수에 갔어.",
+    sayKo:
+      "'할머니랑 호수에 갔어요'는 이렇게 말해요. 지난 일을 말할 때는 go 대신 went 를 써요. 잘 듣고 천천히 따라 말해 봐요!",
   },
 };
 const OFF = { reply: { t: "off" } };
@@ -203,6 +220,105 @@ async function narrowRowsOf(p) {
   return rows;
 }
 
+/**
+ * 지금 질문과 가장 새 답이 읽히는가(C266 고침 2): 글 · 단추마다 상자가 기록 칸 안에 온전히 들고, 가운데 줄의 왼쪽 · 가운데 · 오른쪽 점의 맨 위
+ * 조각이 그것 자신이다(다른 글에 덮이지 않음). 질문의 글 줄은 하나씩 보고, unread 는 읽히지 않는 것의 이름이다.
+ */
+async function readableOf(p) {
+  return p.evaluate(() => {
+    const now = document.querySelector("[data-talk-log-now]");
+    const log = now?.closest("[data-talk-log]");
+    if (!log) return { ok: false, unread: ["기록 칸 없음"] };
+    const box = log.getBoundingClientRect();
+    const clear = (el) => {
+      // 글자의 줄 상자(화면 낭독용 sr-only 글은 빼고), 단추는 단추 상자
+      const rects = [];
+      if (el.matches("button")) rects.push(el.getBoundingClientRect());
+      else {
+        const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        while (walk.nextNode()) {
+          if (walk.currentNode.parentElement.closest(".sr-only")) continue;
+          const range = document.createRange();
+          range.selectNodeContents(walk.currentNode);
+          rects.push(...[...range.getClientRects()].filter((q) => q.width > 2));
+        }
+      }
+      return (
+        rects.length > 0 &&
+        rects.every((q) => {
+          if (q.top < box.top - 0.5 || q.bottom > box.bottom + 0.5)
+            return false;
+          return [q.left + 1, (q.left + q.right) / 2, q.right - 1].every(
+            (x) => {
+              const top = document.elementFromPoint(x, (q.top + q.bottom) / 2);
+              return top !== null && (el.contains(top) || top.contains(el));
+            },
+          );
+        })
+      );
+    };
+    const help = [...now.querySelectorAll("[data-ko-help]")].at(-1);
+    const parts = [
+      ...[...now.querySelectorAll("[data-tori-line]")].map((el, i) => [
+        `질문 ${i + 1}`,
+        el,
+      ]),
+      ...[
+        ["답", "[data-ko-say]"],
+        ["영어", "[data-ko-taught]"],
+        ["뜻", "[data-ko-taught-ko]"],
+        ["듣기 단추", "[data-ko-replay]"],
+      ].flatMap(([k, q]) => {
+        const el = help?.querySelector(q);
+        return el ? [[k, el]] : [];
+      }),
+    ];
+    const unread = parts.filter(([, el]) => !clear(el)).map(([k]) => k);
+    const pin = now.querySelector("[data-tori-pin]")?.getBoundingClientRect();
+    // 붙은 띠 위(칸의 안쪽 여백)로 뒤의 글이 비치지 않는가: 띠가 제자리면 띠 위는 지난 말이고, 붙었으면 칸의 위 끝에 닿는다
+    const stuck = pin !== undefined && pin.top < box.top + 12;
+    if (stuck && pin.top > box.top + 0.5) unread.push("띠 위 틈");
+    return {
+      ok: help !== undefined && parts.length > 1 && unread.length === 0,
+      seen: parts.map(([k]) => k).join(" · "),
+      unread,
+      pin: pin
+        ? `${Math.round(pin.top)}~${Math.round(pin.bottom)}`
+        : "붙은 질문 없음",
+      log: `${Math.round(box.top)}~${Math.round(box.bottom)}`,
+    };
+  });
+}
+
+/**
+ * 칸을 위로 올려 지난 말을 읽을 때(C266 고침 2): 맨 위까지 올리면 붙은 질문이 제자리(지난 말 아래)로 돌아가 지난 말을 덮지 않고, 앞 도움까지만 올리면
+ * 그 도움이 붙은 질문 아래에 온전히 보인다. 본 뒤 맨 아래로 되돌린다.
+ */
+async function scrollBackOf(p) {
+  const out = await p.evaluate(() => {
+    const now = document.querySelector("[data-talk-log-now]");
+    const log = now.closest("[data-talk-log]");
+    const pin = now.querySelector("[data-tori-pin]");
+    const help = now.querySelector("[data-ko-help]");
+    const last = log.querySelector('[role="log"]').lastElementChild;
+    const at = (el) => el.getBoundingClientRect();
+    log.scrollTop += at(help).top - at(pin).bottom;
+    const first = {
+      under: Math.round(at(help).top - at(pin).bottom),
+      inside: at(help).bottom <= at(log).bottom,
+    };
+    log.scrollTop = 0;
+    const past = Math.round(at(pin).top - at(last).bottom);
+    log.scrollTop = log.scrollHeight;
+    return { first, past };
+  });
+  await advance(p, 300);
+  return {
+    ok: out.first.under >= 0 && out.first.inside && out.past >= 0,
+    detail: `앞 도움의 위 끝 − 붙은 질문 ${out.first.under}px · 칸 안 ${out.first.inside} · 맨 위로 올렸을 때 질문 − 마지막 지난 말 ${out.past}px`,
+  };
+}
+
 async function shot(p, browserName, name) {
   const path = join(SHOTS, `${browserName}-${name}.png`);
   await p.screenshot({ path });
@@ -293,6 +409,9 @@ async function sendKo(p) {
 }
 
 async function helpOf(p) {
+  // 없는 조각은 기다리지 않고 null 이다
+  const textOf = (selector) =>
+    p.evaluate((q) => document.querySelector(q)?.innerText ?? null, selector);
   const help = p.locator("[data-ko-help]").last();
   const has = (await help.count()) > 0;
   const exchange = p.locator("[data-ko-exchange]").last();
@@ -314,11 +433,7 @@ async function helpOf(p) {
       : null,
     exchangeText: has ? await exchange.innerText() : "",
     taught: await p.locator("[data-ko-taught]").count(),
-    taughtText: await p
-      .locator("[data-ko-taught]")
-      .first()
-      .innerText()
-      .catch(() => null),
+    taughtText: await textOf("[data-ko-taught]"),
     // I-2(C226 보완 2 (2)): 딱지 글 크기 · 딱지가 말풍선 위 테에 걸침(딱지 위 끝 < 말풍선 위 끝 < 딱지 아래 끝) · 딱지 아래와 답 글 사이
     badgeLook: has
       ? await p.evaluate(() => {
@@ -338,20 +453,28 @@ async function helpOf(p) {
           };
         })
       : null,
-    taughtHeight: await p
-      .locator("[data-ko-taught]")
-      .first()
-      .evaluate((el) => el.getBoundingClientRect().height)
-      .catch(() => null),
-    replay: await p.locator("[data-ko-replay]").count(),
-    replayText: await p
-      .locator("[data-ko-replay]")
-      .first()
-      .innerText()
-      .catch(() => null),
-    bodyHasTaught: (await p.evaluate(() => document.body.innerText)).includes(
-      "I like ducks",
+    // 4단계부터의 누르는 영어 글 · 뜻 묶음(1~3단계에는 없어 기다리지 않고 바로 본다)
+    taughtHeight: await p.evaluate(
+      () =>
+        document
+          .querySelector("[data-ko-taught-replay]")
+          ?.getBoundingClientRect().height ?? null,
     ),
+    replay: await p.locator("[data-ko-replay]").count(),
+    replayText: await textOf("[data-ko-replay]"),
+    // C266: 한국어 뜻이 영어 글 바로 아래(겹치지 않고 24px 안)에 있는가
+    meaningText: await textOf("[data-ko-taught-ko]"),
+    taughtLook: await p.evaluate(() => {
+      const en = document.querySelector("[data-ko-taught]");
+      const ko = document.querySelector("[data-ko-taught-ko]");
+      if (!en || !ko) return null;
+      const a = en.getBoundingClientRect();
+      const b = ko.getBoundingClientRect();
+      return {
+        enPx: Number.parseFloat(getComputedStyle(en).fontSize),
+        below: Math.round(b.top - a.bottom),
+      };
+    }),
     spoken: await p.evaluate(() => [...(window.__fakeSpeech?.spoken ?? [])]),
   };
 }
@@ -477,25 +600,33 @@ async function lowFlow(browser, url, browserName, check, { view, pairs, tag }) {
     window.__chat.koCalls.map((c) => c.body),
   );
   check(
-    `${where} · 답: '한국어 도움' 딱지 말풍선 · 영어 글 없음 · '알려 준 말 듣기' 있음`,
+    `${where} · 답: '한국어 도움' 딱지 말풍선 · 영어 글 24px 이상과 바로 아래 한국어 뜻(C266) · '알려 준 말 듣기' 있음`,
     sent.opened &&
       koCalls.length === 1 &&
       koCalls[0].question === QUESTION &&
       help.has &&
       help.badge === "한국어 도움" &&
-      help.taught === 0 &&
-      !help.bodyHasTaught &&
-      !/[A-Za-z]/.test(help.exchangeText) &&
+      help.taught === 1 &&
+      help.taughtText?.trim() === TAUGHT &&
+      help.meaningText?.trim() === TAUGHT_KO &&
+      (help.taughtLook?.enPx ?? 0) >= 24 &&
+      Math.abs((help.taughtLook?.below ?? 99) - 12) <= 12 &&
       help.replay >= 1 &&
       help.replayText?.includes("알려 준 말 듣기") &&
       help.spoken.includes(TAUGHT),
-    `기다림 점 셋 ${sent.pending} · 차례 ${sent.phaseWait} → 열림 ${sent.opened} · 질문 요청 ${koCalls.length}('${koCalls[0]?.question}') · 딱지 '${help.badge}' · 답 '${help.say}' · 표현 글 ${help.taught} · 화면에 영어 표현 ${help.bodyHasTaught} · 곁 말풍선 글 '${help.exchangeText.replace(/\s+/g, " ")}' · 듣기 단추 ${help.replay}('${help.replayText}') · 읽은 것에 표현 ${help.spoken.includes(TAUGHT)} · 쪽 오류 ${record.pageErrors.length}`,
+    `기다림 점 셋 ${sent.pending} · 차례 ${sent.phaseWait} → 열림 ${sent.opened} · 질문 요청 ${koCalls.length}('${koCalls[0]?.question}') · 딱지 '${help.badge}' · 답 '${help.say}' · 표현 글 ${help.taught}('${help.taughtText}' · 뜻 '${help.meaningText}' · ${JSON.stringify(help.taughtLook)}) · 곁 말풍선 글 '${help.exchangeText.replace(/\s+/g, " ")}' · 듣기 단추 ${help.replay}('${help.replayText}') · 읽은 것에 표현 ${help.spoken.includes(TAUGHT)} · 쪽 오류 ${record.pageErrors.length}`,
   );
   const bl = help.badgeLook;
   check(
     `${where} · 답: '한국어 도움' 딱지 글 20px 이상 · 말풍선 위 테에 걸침 · 답 글과 겹치지 않음(I-2)`,
     bl !== null && bl.px >= 20 && bl.straddles && bl.clear >= 0,
     JSON.stringify(bl),
+  );
+  const read = await readableOf(p);
+  check(
+    `${where} · 답 뒤: 선생님의 지금 영어 질문과 새 답이 다 읽힘(C266 고침 2)`,
+    read.ok,
+    JSON.stringify(read),
   );
   const helpFit = await fitOf(p, view);
   check(`${where} · 답 뒤: 네 단추가 화면 안`, helpFit.ok, helpFit.detail);
@@ -550,6 +681,59 @@ async function lowFlow(browser, url, browserName, check, { view, pairs, tag }) {
   return [startShot, listening.shot, confirm.shot, helpShot, offShot].filter(
     Boolean,
   );
+}
+
+/** (바): 긴 질문 · 두 줄 답을 한 번 받은 뒤의 화면. 네 단추 · 쪽 넘김 · 지금 질문과 새 답이 다 읽힘을 본다. */
+async function longAnswer(browser, url, browserName, check, { view, tag }) {
+  const p = await openChat(browser, url, {
+    viewport: view,
+    config: {
+      level: 3,
+      recognitions: [
+        {
+          events: KO_RECOGNITION.events.map((e) =>
+            e.type === "result"
+              ? {
+                  ...e,
+                  results: [{ transcript: LONG.question, isFinal: true }],
+                }
+              : e,
+          ),
+        },
+      ],
+      koHelps: [{ reply: { t: "ok", help: LONG.help } }],
+    },
+  });
+  await untilChild(p);
+  const { confirm } = await askKo(p, null, null, view);
+  const sent = confirm.shown ? await sendKo(p) : { opened: false };
+  await advance(p, 1500);
+  const read = await readableOf(p);
+  const fit = await fitOf(p, view);
+  const page = await pageOf(p, view);
+  const button = await boxOf(p, "[data-ko-replay]");
+  const path = await shot(p, browserName, `${tag}-long-answer`);
+  check(
+    `${tag} · 긴 답: 네 단추가 화면 안 · 쪽 넘침 0 · 듣기 단추 56px 이상 · 선생님의 지금 영어 질문과 새 답이 다 읽힘(C266 고침 2)`,
+    sent.opened && fit.ok && page.ok && (button?.height ?? 0) >= 56 && read.ok,
+    `${JSON.stringify(read)} · 듣기 단추 ${fmt(button)} · ${fit.detail} · ${page.detail}`,
+  );
+  // 선생님 말이 네 줄로 길어져 둘이 다 들지 않을 때: 새 답은 가리지 않고 질문은 마지막 줄부터 남는다(글 줄을 베껴 늘려 본다)
+  await p.evaluate(() => {
+    const line = document.querySelector("[data-talk-log-now] [data-tori-line]");
+    for (let i = 0; i < 3; i++) line.after(line.cloneNode(true));
+  });
+  await advance(p, 300);
+  // 사진을 먼저 찍어 그림 한 장을 지나게 한다(칸의 크기 알림이 닿은 뒤에 잰다)
+  await shot(p, browserName, `${tag}-long-answer-tall-question`);
+  const tall = await readableOf(p);
+  check(
+    `${tag} · 긴 답 · 네 줄 질문: 새 답이 다 읽히고 질문의 마지막 줄이 남음(C266 고침 2)`,
+    tall.unread.every((k) => /^질문 [1-3]$/.test(k)),
+    JSON.stringify(tall),
+  );
+  await p.context().close();
+  return path;
 }
 
 /** (나) 뜻 답 · (라) 4단계: 한 번 묻고 답을 본다. */
@@ -660,13 +844,17 @@ async function staleReply(browser, url, check) {
 }
 
 /** I-6: 한 차례에 두 번 물으면 두 곁 말풍선의 '알려 준 말 듣기'가 저마다 제 표현을 읽고, 다음 턴 본문에 두 도움의 다시 들은 수가 실린다. */
-async function twoAsks(browser, url, check, { view, name, browserName }) {
+async function twoAsks(browser, url, check, { view, name, tag, browserName }) {
   const FISH = "I like fish.";
+  const FISH_KO = "나는 물고기를 좋아해.";
   const p = await openChat(browser, url, {
     viewport: view,
     config: {
       recognitions: [KO_RECOGNITION, KO_RECOGNITION, EN_RECOGNITION],
-      koHelps: [{}, { reply: { t: "ok", help: { teachEn: FISH } } }],
+      koHelps: [
+        {},
+        { reply: { t: "ok", help: { teachEn: FISH, teachKo: FISH_KO } } },
+      ],
     },
   });
   await untilChild(p);
@@ -684,19 +872,44 @@ async function twoAsks(browser, url, check, { view, name, browserName }) {
     pages.push([`${i + 1}째 답 뒤`, await pageOf(p, view)]);
     // 지금 질문이 칸 위로 넘어간 꼴을 눈으로 보는 사진(화면 재검토 des-ko-screen-2 N-1)
     if (browserName)
-      await shot(
-        p,
-        browserName,
-        `l3-${view.width > view.height ? "landscape" : "portrait"}-two-asks-${i + 1}-after`,
-      );
+      await shot(p, browserName, `${tag}-two-asks-${i + 1}-after`);
   }
   check(
     `${name} · 한 차례에 두 번 물음: 확인 · 답 뒤마다 쪽 넘침 0 · 위 띠가 화면 안(I-1)`,
     pages.length === 4 && pages.every(([, m]) => m.ok),
     pages.map(([k, m]) => `${k}: ${m.detail}`).join(" / "),
   );
+  const read = await readableOf(p);
+  check(
+    `${name} · 한 차례에 두 번 물음: 선생님의 지금 영어 질문과 새 답이 다 읽힘(C266 고침 2)`,
+    read.ok,
+    JSON.stringify(read),
+  );
+  const back = await scrollBackOf(p);
+  check(
+    `${name} · 한 차례에 두 번 물음: 칸을 위로 올리면 앞 도움 · 지난 말이 붙은 질문에 가리지 않음(C266 고침 2)`,
+    back.ok,
+    back.detail,
+  );
   const spokenAt = async () =>
     p.evaluate(() => [...(window.__fakeSpeech?.spoken ?? [])]);
+  // 두 말풍선이 저마다 제 영어 글과 한국어 뜻을 짝으로 보인다(화면 검토 M-4)
+  const pairs = await p.evaluate(() =>
+    [...document.querySelectorAll("[data-ko-exchange]")].map((x) =>
+      ["[data-ko-taught]", "[data-ko-taught-ko]"].map(
+        (s) => x.querySelector(s)?.textContent ?? null,
+      ),
+    ),
+  );
+  check(
+    `${name} · 한 차례에 두 번 물음: 두 말풍선의 영어 글과 한국어 뜻이 저마다 제 짝`,
+    JSON.stringify(pairs) ===
+      JSON.stringify([
+        [TAUGHT, TAUGHT_KO],
+        [FISH, FISH_KO],
+      ]),
+    JSON.stringify(pairs),
+  );
   const replays = p.locator("[data-ko-replay]");
   const count = await replays.count();
   const heard = [];
@@ -798,6 +1011,20 @@ export async function run({ browserType, browserName, url, check, log }) {
         );
       }
     }
+    shots.push(
+      ...(await lowFlow(browser, url, browserName, check, {
+        view: LOW_LANDSCAPE,
+        pairs: 3,
+        tag: "l3-low-landscape-log3",
+      })),
+    );
+    // (바) 긴 답(두 줄 질문 · 두 줄 답)
+    for (const spec of [
+      { view: PORTRAIT, tag: "l3-portrait" },
+      { view: LANDSCAPE, tag: "l3-landscape" },
+      { view: LOW_LANDSCAPE, tag: "l3-low-landscape" },
+    ])
+      shots.push(await longAnswer(browser, url, browserName, check, spec));
     // (나) 뜻 답: '알려 준 말 듣기' 없음
     {
       const r = await oneAsk(browser, url, browserName, {
@@ -824,6 +1051,7 @@ export async function run({ browserType, browserName, url, check, log }) {
     for (const [view, name] of [
       [PORTRAIT, "portrait"],
       [LANDSCAPE, "landscape"],
+      [LOW_LANDSCAPE, "low-landscape"],
     ]) {
       const r = await oneAsk(browser, url, browserName, {
         level: 4,
@@ -840,13 +1068,14 @@ export async function run({ browserType, browserName, url, check, log }) {
           r.help.badge === "한국어 도움" &&
           r.help.taught === 1 &&
           r.help.taughtText?.trim() === TAUGHT &&
+          r.help.meaningText?.trim() === TAUGHT_KO &&
           (r.help.taughtHeight ?? 0) >= 56 &&
           (r.help.badgeLook?.px ?? 0) >= 20 &&
           r.help.replay === 0 &&
           r.help.spoken.includes(TAUGHT) &&
           r.fit.ok &&
           r.errors.length === 0,
-        `답 뒤 열림 ${r.sent.opened} · 딱지 '${r.help.badge}' · 표현 글 ${r.help.taught}('${r.help.taughtText}' · 누르는 곳 높이 ${r.help.taughtHeight}) · 딱지 ${JSON.stringify(r.help.badgeLook)} · 듣기 알약 ${r.help.replay} · 읽은 것에 표현 ${r.help.spoken.includes(TAUGHT)} · ${r.fit.detail} · 쪽 오류 ${r.errors.length}`,
+        `답 뒤 열림 ${r.sent.opened} · 딱지 '${r.help.badge}' · 표현 글 ${r.help.taught}('${r.help.taughtText}' · 누르는 곳 높이 ${r.help.taughtHeight} · 뜻 '${r.help.meaningText}') · 딱지 ${JSON.stringify(r.help.badgeLook)} · 듣기 알약 ${r.help.replay} · 읽은 것에 표현 ${r.help.spoken.includes(TAUGHT)} · ${r.fit.detail} · 쪽 오류 ${r.errors.length}`,
       );
       log(`4단계 ${name} 답 뒤 영어 턴 요청의 koHelp: ${r.koHelpPart}`);
     }
@@ -856,11 +1085,19 @@ export async function run({ browserType, browserName, url, check, log }) {
     await twoAsks(browser, url, check, {
       view: PORTRAIT,
       name: "세로",
+      tag: "l3-portrait",
       browserName,
     });
     await twoAsks(browser, url, check, {
       view: LANDSCAPE,
       name: "가로",
+      tag: "l3-landscape",
+      browserName,
+    });
+    await twoAsks(browser, url, check, {
+      view: LOW_LANDSCAPE,
+      name: "낮은 가로",
+      tag: "l3-low-landscape",
       browserName,
     });
     await errorReply(browser, url, browserName, check);

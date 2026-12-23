@@ -125,7 +125,8 @@ export type KoHelpFallback = "none" | "call_failed" | "check_blocked";
 
 /**
  * 한국어 도움 하나(응답의 help · 화면 자료 koHelps 의 항목). kind 는 호출 실패 꼴의 대신 줄이면 null 이다(모델 답이 없어 갈래가 없다).
- * 답이 아직 없는 행(호출 중에 끊김)은 sayKo 가 null 이다. teachEn 은 읽기 재료이고 1~3단계 화면은 그리지 않는다(T2).
+ * 답이 아직 없는 행(호출 중에 끊김)은 sayKo 가 null 이다. teachEn 은 가르친 표현(읽기 재료 · 화면 글)이고 teachKo 는 그 한국어 뜻이다(C266 — 뜻이 비면
+ * 칸이 없다). textShown 이 거짓인 1~3단계 행(글로 보이기 전의 옛 행)은 화면이 글을 그리지 않는다(ko-ask koTaughtTextOf).
  */
 export type TalkKoHelpView = {
   turnNo: number;
@@ -134,6 +135,7 @@ export type TalkKoHelpView = {
   kind: TalkKoHelpKind | null;
   sayKo: string | null;
   teachEn?: string;
+  teachKo?: string;
   textShown: boolean;
   fallback: KoHelpFallback | null;
   replay: KoHelpReplay;
@@ -157,6 +159,7 @@ export type TalkKoHelpPending = TalkKoHelpView & {
   kind: null;
   sayKo: null;
   teachEn?: never;
+  teachKo?: never;
   textShown: false;
   fallback: null;
   replay: "teacher_line";
@@ -180,13 +183,15 @@ export type KoHelpRowFacts = {
   kind: TalkKoHelpKind | null;
   sayKo: string | null;
   teachEn: string | null;
+  /** 가르친 표현의 한국어 뜻(teach_ko — 뜻이 없거나 그 칸이 생기기 전의 행은 null, C266). */
+  teachKo: string | null;
   textShown: boolean | null;
   fallback: KoHelpFallback | null;
 };
 
 /**
- * 저장한 행 → 도움 보기. withTeach 가 거짓이면 teachEn 을 내리지 않는다(1~3단계에서 지금 열린 아이 차례가 읽지 않는 도움 — 소리로만 준
- * 표현 글이 화면 자료로 새지 않게, 접점 라 · 위험 8). 답의 소리 고르기는 가르친 표현이 있었는가로 정한다(내리지 않아도 같다).
+ * 저장한 행 → 도움 보기. withTeach 가 거짓이면 teachEn · teachKo 를 내리지 않는다(1~3단계의 옛 행 가운데 지금 열린 아이 차례가 읽지 않는 도움 —
+ * 소리로만 준 표현 글이 화면 자료로 새지 않게, 접점 라 · 위험 8). 답의 소리 고르기는 가르친 표현이 있었는가로 정한다(내리지 않아도 같다).
  * 답 칸(sayKo · fallback — 답을 채울 때 함께 쓴다) 가운데 하나라도 비면 답이 아직 없는 꼴이다(물은 말만).
  */
 export function koHelpViewOf(
@@ -205,6 +210,7 @@ export function koHelpViewOf(
       replay: "teacher_line",
     };
   const teach = row.teachEn ?? "";
+  const teachKo = row.teachKo ?? "";
   return {
     turnNo: row.turnNo,
     seq: row.seq,
@@ -212,6 +218,7 @@ export function koHelpViewOf(
     kind: row.kind,
     sayKo: row.sayKo,
     ...(withTeach && teach !== "" ? { teachEn: teach } : {}),
+    ...(withTeach && teach !== "" && teachKo !== "" ? { teachKo } : {}),
     textShown: row.textShown === true,
     fallback: row.fallback,
     replay: koHelpReplayOf(teach),
@@ -282,10 +289,10 @@ function enWordsIn(text: string): string[] {
  * 그 아이 차례가 읽는 도움 행들(koHelpTurnNosOf 의 턴 번호에 붙은 것 — 되묻는 차례를 건너 이어받은 것 포함 [N-1]) → 다음 영어 턴의 대접.
  * 행마다(설계 4 표):
  * - 답이 없는 행 · 대신 줄(fallback 이 none 이 아님) · 갈래 불분명 · 그 밖 → 도움 없음(검토 rev-b4b 6절 — kind 가 아니라 fallback 으로 먼저 가른다).
- * - 표현을 글로 보았다(4단계부터 행의 textShown — 4-나 가 가르친 표현 글이나 한국어 답 속 새 영어 토막을 보였을 때 적는다) → '영어' · ko_help ·
- *   한 줄 taught(가르친 표현, 그 칸이 비면 그 행의 새로 보인 영어 글 가운데 낱말이 둘 이상인 것).
- * - 표현을 소리로 들었다(1~3단계 가르친 표현 — 기기 값 heard 가 거짓이 아니면) → '영어' · ko_help · 한 줄 taught.
- * - 1~3단계에서 한 번도 들려주지 못한 표현 → 도움 없음(들려주지 못한 소리는 도움으로 적지 않는다, I-6).
+ * - 표현을 글로 보았다(모든 단계 — 행의 textShown. 4-나 가 가르친 표현 글이나 한국어 답 속 새 영어 토막을 보였을 때 적는다) → '영어' · ko_help ·
+ *   한 줄 taught(가르친 표현, 그 칸이 비면 그 행의 새로 보인 영어 글 가운데 낱말이 둘 이상인 것). 글로 보았으므로 소리를 못 들려줬어도 같다(C266).
+ * - 1~3단계의 옛 행(글로 보이지 않은 표현 — textShown 거짓): 소리로 들었으면(기기 값 heard 가 거짓이 아니면) '영어' · ko_help · 한 줄 taught, 한 번도
+ *   들려주지 못했으면 도움 없음(들려주지 못한 소리는 도움으로 적지 않는다, I-6).
  * - 뜻만 받았다(갈래 뜻) → '뜻만' · ko_help · 한 줄 meaning only.
  * 여럿이면 가장 높은 대접을 따르고 한 줄에는 가르친 표현을 모두 적는다. 기기 값(device)은 같은 턴 번호 · 순번의 행 값보다 앞선다. 새로 보인 낱말은
  * 대접과 관계없이 답이 있는 행의 shown_en 에서 모은다(낱말 단위 거름 — 힌트 종류와 관계없이).
@@ -316,9 +323,9 @@ export function koHelpStandingOf(
     if (row.fallback !== "none") continue;
     if (row.kind !== "expression" && row.kind !== "meaning") continue;
     const teach = (row.teachEn ?? "").trim();
-    // 4단계부터의 '보았다'는 행의 textShown 하나로 본다(4-나 가 토막 여부를 정해 적은 값 — shown_en 의 조각 글은 쉼표를 버려 늘어놓은 낱말도
+    // '보았다'는 단계와 관계없이 행의 textShown 하나로 본다(4-나 가 토막 여부를 정해 적은 값 — shown_en 의 조각 글은 쉼표를 버려 늘어놓은 낱말도
     // 이어 보이므로 다시 세지 않는다, 검토 rev-b4c M-1). 가르친 표현 칸이 빈 때 한 줄의 토막도 보았다고 적힌 행의 것만 고른다
-    const seen = !lowBand && row.textShown === true;
+    const seen = row.textShown === true;
     const chunks = seen
       ? (row.shownEn ?? []).filter((c) => enWordsIn(c).length >= 2)
       : [];
@@ -474,17 +481,31 @@ export function koHelpCarryOf<T extends { turnNo: number }>(
 }
 
 /** 끝 줄 lesson.koCarry 의 항목(접점 마 — 화면 ko-ask KoCarryItem 과 같은 꼴). */
-export type KoCarryEntry = { turnNo: number; seq: number; teachEn?: string };
+export type KoCarryEntry = {
+  turnNo: number;
+  seq: number;
+  teachEn?: string;
+  /** 가르친 표현의 한국어 뜻(있을 때만, C266). */
+  teachKo?: string;
+  /** 가르친 표현을 글로 보인 도움이면 참(1~3단계의 옛 행에는 칸이 없다 — 화면이 소리 단추만 둔다). */
+  textShown?: true;
+};
 
 /**
  * 끝 줄 lesson.koCarry(되묻는 차례 뒤 이어받은 도움, [N-1] · 묶음 4-라): 지금 열린 아이 차례가 읽는 턴 번호(koHelpTurnNosOf) 가운데 지금 턴 번호가
- * 아닌 것에 붙은, 답이 있고 대신 줄이 아닌 도움(koHelpCarryOf). 가르친 표현이 있으면 teachEn 을 싣는다 — 이 목록은 지금 열린 차례의 것이라 1~3단계도
+ * 아닌 것에 붙은, 답이 있고 대신 줄이 아닌 도움(koHelpCarryOf). 가르친 표현이 있으면 teachEn 과 그 뜻 · 글로 보였는가를 싣는다 — 이 목록은 지금 열린 차례의 것이라 1~3단계도
  * 실어도 된다(접점 라 · 위험 8 '지금 차례에만'). 되묻는 차례가 없으면 빈 목록이고, 부르는 쪽은 그때 칸을 싣지 않는다(AC-N26).
  */
 export function koCarryOf(
   rows: readonly Pick<
     KoHelpRowFacts,
-    "turnNo" | "seq" | "sayKo" | "fallback" | "teachEn"
+    | "turnNo"
+    | "seq"
+    | "sayKo"
+    | "fallback"
+    | "teachEn"
+    | "teachKo"
+    | "textShown"
   >[],
   turnNos: readonly number[],
 ): KoCarryEntry[] {
@@ -495,10 +516,15 @@ export function koCarryOf(
     .sort((a, b) => a.turnNo - b.turnNo || a.seq - b.seq)
     .map((r) => {
       const teach = (r.teachEn ?? "").trim();
+      const teachKo = (r.teachKo ?? "").trim();
       return {
         turnNo: r.turnNo,
         seq: r.seq,
         ...(teach === "" ? {} : { teachEn: teach }),
+        ...(teach === "" || teachKo === "" ? {} : { teachKo }),
+        ...(teach !== "" && r.textShown === true
+          ? { textShown: true as const }
+          : {}),
       };
     });
 }
@@ -547,7 +573,8 @@ export function leadKoHelpOf(
 
 /**
  * 화면 자료의 도움 목록(이어 하기용, 접점 라): 행마다 open(지금 열린 아이 차례가 읽는 도움인가 — 되묻는 차례를 건너 이어받은 것 포함 [N-1]).
- * 1~3단계(lowBand)는 open 이 거짓인 항목의 teachEn 을 내리지 않는다. 4단계부터는 가르친 표현을 글로 보였으므로 늘 싣는다.
+ * 가르친 표현을 글로 보였으면(모든 단계 — C266) 표현과 한국어 뜻을 늘 싣는다. 1~3단계(lowBand)의 옛 행(글로 보이지 않음)만 open 이 거짓이면 내리지
+ * 않는다.
  */
 export function koHelpViewsOf(
   helps: readonly KoHelpRowFacts[],
@@ -560,6 +587,7 @@ export function koHelpViewsOf(
     .sort((a, b) => a.turnNo - b.turnNo || a.seq - b.seq)
     .map((row) => {
       const open = openTurnNos.includes(row.turnNo);
-      return { ...koHelpViewOf(row, { withTeach: open || !lowBand }), open };
+      const withTeach = open || !lowBand || row.textShown === true;
+      return { ...koHelpViewOf(row, { withTeach }), open };
     });
 }

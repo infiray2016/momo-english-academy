@@ -7,6 +7,7 @@
 // fix 1(검토 M-1): 기록 줄은 앱이 붙인 줄인지(app)를 남기고, 지난 말 다시 읽기(talkLogReplayOf)는 문장마다 나눠 읽기 줄에 넣는다(C125 문장 사이
 // 쉼, 붙인 줄은 감시 기록 w card).
 import { TALK_CUE_LINE_KIND } from "@/core/conversation/cue-line";
+import { koTaughtTextOf } from "@/core/conversation/ko-ask";
 import { splitSentences } from "@/core/seed/text";
 
 /** 기록 칸이 있는 토막(정본 03 4절 — 인사 · 대화 · 더 이야기하기). */
@@ -54,7 +55,7 @@ export type TalkLogEntry =
 
 /**
  * 기록 칸의 한국어 문답 한 줄(수업 안 한국어로 묻기 묶음 5-나 — talk_ko_helps 를 그 턴의 자리에 합쳐 그린다, AC-25i). 아이의 한국어 질문(가린 글 —
- * {NAME} 은 그리는 쪽이 곁 말풍선과 같이 fillName 으로 채운다)과 선생님의 한국어 답, 4단계부터는 가르친 표현 글. 1~3단계는 가르친 표현 글이 없다(T2).
+ * {NAME} 은 그리는 쪽이 곁 말풍선과 같이 fillName 으로 채운다)과 선생님의 한국어 답, 가르친 표현 글과 그 한국어 뜻(모든 단계 — C266, 1~3단계의 옛 행은 없음).
  */
 export type TalkLogKoEntry = {
   who: "ko";
@@ -64,7 +65,9 @@ export type TalkLogKoEntry = {
   question: string;
   /** 선생님의 한국어 답(답이 빈 행 — 호출 중에 끊긴 것 — 은 칸이 없고 물은 말만 그린다, 정본 03 대화 기록). */
   sayKo?: string;
-  shownEn?: string;
+  shownEn?: string | undefined;
+  /** 가르친 표현의 한국어 뜻(shownEn 이 있을 때만). */
+  shownKo?: string | undefined;
 };
 
 /** 보낸 아이 입력 → 남길 말(빈 인식 글은 없음). '모름'은 말소리 없음 출처면 '못 들었어요', 단추면 '잘 모르겠어요'. */
@@ -227,12 +230,15 @@ export type KoLogSource = {
   /** 답이 아직 없는 행(호출 중 · 끊김 · 호출 앞 안전 상한)은 null(plan '접점 다 · 라 보충'). */
   sayKo: string | null;
   teachEn?: string | undefined;
+  teachKo?: string | undefined;
+  /** 가르친 표현을 글로 보였는가(1~3단계의 옛 행은 거짓). */
+  textShown?: boolean | undefined;
 };
 
 /**
  * 한국어 도움 → 기록 줄(순수, 묶음 5-나 · AC-25i): 답이 아직 없으면 물은 말만 남긴다(도움 말풍선 · 표현 글 없음, 다시 부르지 않음 — 정본 03 대화
- * 기록 · rev-b5b I-1 (나)). 질문 글도 비면 null. 가르친 표현 글은 4단계부터만 남기고 1~3단계는 남기지 않는다(소리로만 준 글 — T2, 곁 말풍선과
- * 같은 대접). 열쇠는 턴 번호 · 순번이다.
+ * 기록 · rev-b5b I-1 (나)). 질문 글도 비면 null. 가르친 표현 글과 그 한국어 뜻을 곁 말풍선과 같은 대접으로 남긴다(koTaughtTextOf, C266 — 1~3단계의
+ * 옛 행은 소리로만 준 글이라 남기지 않는다). 열쇠는 턴 번호 · 순번이다.
  */
 export function koLogEntryOf(
   help: KoLogSource,
@@ -240,7 +246,6 @@ export function koLogEntryOf(
 ): TalkLogKoEntry | null {
   const sayKo = help.sayKo?.trim() ?? "";
   if (sayKo === "" && help.question.trim() === "") return null;
-  const teach = help.teachEn?.trim() ?? "";
   return {
     who: "ko",
     key: `ko:${help.turnNo}:${help.seq}`,
@@ -248,13 +253,13 @@ export function koLogEntryOf(
     seq: help.seq,
     question: help.question,
     ...(sayKo === "" ? {} : { sayKo }),
-    ...(sayKo !== "" && !lowBand && teach !== "" ? { shownEn: teach } : {}),
+    ...(sayKo === "" ? {} : koTaughtTextOf(help, { lowBand })),
   };
 }
 
 /**
- * 지난 한국어 도움 말풍선을 누를 때 읽을 차례(순수, 정본 03 대화 기록 · rev-b5b I-1 (가)): 4단계부터 남은 가르친 표현 하나만 선생님 목소리로 읽는다.
- * 한국어 답은 읽지 않는다(AC-25b). 표현 글이 없는 줄(1~3단계 · 뜻 답 · 물은 말만 있는 행)은 비어 누를 것이 없다.
+ * 지난 한국어 도움 말풍선을 누를 때 읽을 차례(순수, 정본 03 대화 기록 · rev-b5b I-1 (가)): 글로 남은 가르친 표현 하나만 선생님 목소리로 읽는다.
+ * 한국어 답과 한국어 뜻은 읽지 않는다(AC-25b). 표현 글이 없는 줄(1~3단계의 옛 행 · 뜻 답 · 물은 말만 있는 행)은 비어 누를 것이 없다.
  */
 export function koLogReplayOf(entry: TalkLogKoEntry): TalkLogReplayItem[] {
   const text = entry.shownEn?.trim() ?? "";

@@ -38,13 +38,16 @@ const TAUGHT = "I like gimbap.";
 const lemmaOf = (w: string) => w.toLowerCase();
 
 /** 답이 있는 한국어 도움 행(기본은 1~3단계 표현 — 소리로만 준 표현, 새로 보인 영어 글 없음). */
-function help(over: Partial<KoHelpStandingRow> = {}): KoHelpStandingRow {
+function help(
+  over: Partial<KoHelpStandingRow & { teachKo: string | null }> = {},
+): KoHelpStandingRow & { teachKo: string | null } {
   return {
     turnNo: 4,
     seq: 1,
     kind: "expression",
     sayKo: "김밥이 좋다고 말하고 싶구나. 이렇게 말해 봐.",
     teachEn: TAUGHT,
+    teachKo: null,
     textShown: false,
     fallback: "none",
     shownEn: [],
@@ -321,6 +324,28 @@ describe("AC-25j AC-25o [N-1] 되묻는 차례(move ask_again) 뒤 이어받기"
     ]);
     expect(koCarryOf(rows, [5])).toEqual([]);
     expect(koCarryOf(rows, [])).toEqual([]);
+  });
+
+  it("C266 끝 줄 koCarry: 글로 보인 도움은 한국어 뜻과 글로 보였다는 표지를 함께 싣고, 뜻이 비면 표지만 싣는다", () => {
+    const shown = { textShown: true, shownEn: [TAUGHT] };
+    expect(
+      koCarryOf(
+        [
+          help({ ...shown, teachKo: "나는 김밥을 좋아해." }),
+          help({ ...shown, seq: 2 }),
+        ],
+        [4, 5],
+      ),
+    ).toEqual([
+      {
+        turnNo: 4,
+        seq: 1,
+        teachEn: TAUGHT,
+        teachKo: "나는 김밥을 좋아해.",
+        textShown: true,
+      },
+      { turnNo: 4, seq: 2, teachEn: TAUGHT, textShown: true },
+    ]);
   });
 
   it("후보 판정 행의 koHelp 재료: 도움 대접이 ko_help 인 아이 차례(되묻는 차례를 건너 이어받은 것 포함)", () => {

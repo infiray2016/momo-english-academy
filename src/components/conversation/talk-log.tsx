@@ -19,7 +19,7 @@ import {
 } from "@/core/conversation/log";
 import { TEACHER_TEXT } from "@/core/teacher/name";
 import { cn } from "@/lib/utils";
-import { KO_HELP_TEXT } from "./ko-help-bubble";
+import { KO_HELP_TEXT, KoTaughtLines } from "./ko-help-bubble";
 
 /** 지난 선생님 말 한 줄(누르면 그 말만 다시 읽음). */
 function PastTeacher({
@@ -79,8 +79,8 @@ function PastTeacher({
 
 /**
  * 지난 한국어 문답 한 줄(수업 안 한국어로 묻기 묶음 5-나 — 곁 말풍선과 같은 꼴: 아이의 한국어 질문 · '한국어 도움' 딱지의 선생님 답). 한국어 답은
- * 읽지 않는다. 4단계부터는 가르친 표현 글이 남고 그 말풍선을 누르면 표현 하나만 다시 읽는다(정본 03 대화 기록 · rev-b5b I-1 (가) — 듣는 동안은
- * 끈다, 지난 선생님 말과 같다). 1~3단계는 그 글도 누를 것도 없다(T2). 답이 빈 행은 물은 말만 그린다(I-1 (나)).
+ * 읽지 않는다. 가르친 표현 글과 그 한국어 뜻이 스피커 그림과 함께 남고 그 말풍선을 누르면 표현 하나만 다시 읽는다(정본 03 대화 기록 · rev-b5b I-1 (가) · C266 — 듣는
+ * 동안은 끈다, 지난 선생님 말과 같다). 1~3단계의 옛 행(소리로만 준 때)은 그 글도 누를 것도 없다. 답이 빈 행은 물은 말만 그린다(I-1 (나)).
  */
 function PastKoHelp({
   entry,
@@ -97,15 +97,6 @@ function PastKoHelp({
   const say = entry.sayKo ? (
     <span lang="ko" data-ko-say="" className={cn(CHILD_SIZE.guide, "block")}>
       {fillName(entry.sayKo, englishName)}
-    </span>
-  ) : null;
-  const taught = entry.shownEn ? (
-    <span
-      lang="en"
-      data-ko-log-taught=""
-      className={cn(CHILD_SIZE.english, "block font-en font-bold")}
-    >
-      {fillName(entry.shownEn, englishName)}
     </span>
   ) : null;
   return (
@@ -139,7 +130,13 @@ function PastKoHelp({
               )}
             >
               {say}
-              {taught}
+              <KoTaughtLines
+                shownEn={entry.shownEn}
+                shownKo={entry.shownKo}
+                englishName={englishName}
+                replay
+                past
+              />
             </button>
           ) : (
             <div className={cn(BUBBLE_CLASS, "pt-6")}>{say}</div>
@@ -464,6 +461,17 @@ const DOM_KEEP_ACCESS: KeepNodeAccess<Element> = {
 
 /** 지금 턴 안의 곁 말풍선(한국어 문답 · 답을 기다리는 질문 — 수업 안 한국어로 묻기). 한국어로 묻지 않는 수업에는 없다. */
 const TALK_LOG_SIDE_SELECTOR = "[data-ko-exchange], [data-ko-pending]";
+/** 되묻는 차례 뒤 이어받은 도움(영어 글 · 뜻 · 듣기 단추 — C266). 문답 뒤에 그려지므로 문답이 있으면 문답부터 센다. */
+const TALK_LOG_CARRY_SELECTOR = "[data-ko-carry]";
+
+/** 칸이 온전히 보여야 할 곁 말풍선: 마지막 문답(기다리는 질문 포함), 없으면 이어받은 도움. 둘 다 없으면 undefined(지금 턴 전체). */
+export function talkLogSideOf<T>(now: {
+  querySelectorAll: (selector: string) => ArrayLike<T>;
+}): T | undefined {
+  const last = (selector: string) =>
+    Array.from(now.querySelectorAll(selector)).at(-1);
+  return last(TALK_LOG_SIDE_SELECTOR) ?? last(TALK_LOG_CARRY_SELECTOR);
+}
 
 /**
  * 칸이 온전히 보여야 할 조각의 높이(순수, 13절 C226 보완 2 (1)): 곁 말풍선이 없으면 지금 턴 전체, 있으면 마지막 곁 말풍선의 위 끝부터 지금 턴의 아래
@@ -496,9 +504,7 @@ function talkLogMinHeightOf(log: HTMLElement): number {
     Number.parseFloat(style.paddingBottom);
   if (!block) return pad;
   const box = block.getBoundingClientRect();
-  const side = now
-    ? Array.from(now.querySelectorAll(TALK_LOG_SIDE_SELECTOR)).at(-1)
-    : undefined;
+  const side = now ? talkLogSideOf<Element>(now) : undefined;
   return (
     talkLogKeepSpanOf({
       top: box.top,
@@ -506,6 +512,52 @@ function talkLogMinHeightOf(log: HTMLElement): number {
       sideTop: side?.getBoundingClientRect().top,
     }) + pad
   );
+}
+
+/** 붙은 질문의 자리(CSS 변수 — tori.tsx 의 붙은 띠가 top 으로 읽는다). */
+export const TALK_LOG_PIN_TOP_VAR = "--talk-log-pin-top";
+
+/**
+ * 붙은 질문의 자리(순수, C266 고침 2): 붙은 질문과 가장 새 답이 칸에 함께 들면 칸 맨 위(0), 넘치면 넘친 만큼 위로 올린다 — 새 답은 가리지 않고, 질문은
+ * 마지막 줄(물음)부터 남는다.
+ */
+export function talkLogPinTopOf({
+  room,
+  pin,
+  newest,
+}: {
+  /** 칸의 보이는 높이에서 아래 안쪽 여백을 뺀 값(px). */
+  room: number;
+  /** 붙은 질문 띠의 높이(px). */
+  pin: number;
+  /** 가장 새 답의 위 끝에서 지금 턴의 아래 끝까지(px). */
+  newest: number;
+}): number {
+  return Math.min(0, Math.floor(room - pin - newest));
+}
+
+/** 가장 새 답: 마지막 선생님 답이나 기다리는 질문, 없으면(답이 빈 행 · 이어받은 도움) 곁 말풍선. */
+const TALK_LOG_NEWEST_SELECTOR = "[data-ko-help], [data-ko-pending]";
+
+/** 붙은 질문이 있으면 그 자리를 재서 지금 턴에 적는다(크기를 바꾸지 않아 크기 알림이 되풀이되지 않는다). */
+function placeTalkLogPin(log: HTMLElement, now: HTMLElement): void {
+  const pin = now.querySelector("[data-tori-pin]");
+  const newest =
+    Array.from(now.querySelectorAll(TALK_LOG_NEWEST_SELECTOR)).at(-1) ??
+    talkLogSideOf<Element>(now);
+  if (!pin || !newest) {
+    now.style.removeProperty(TALK_LOG_PIN_TOP_VAR);
+    return;
+  }
+  const top = talkLogPinTopOf({
+    room:
+      log.clientHeight -
+      Number.parseFloat(window.getComputedStyle(log).paddingBottom),
+    pin: pin.getBoundingClientRect().height,
+    newest:
+      now.getBoundingClientRect().bottom - newest.getBoundingClientRect().top,
+  });
+  now.style.setProperty(TALK_LOG_PIN_TOP_VAR, `${top}px`);
 }
 
 /** keepLessonInView 의 갈래(S5 fix 8). 모두 없으면 fix 7 그대로(세로만 맞춤 · 아래로만 넘김). */
@@ -768,7 +820,10 @@ export function TalkLog({
       for (const [type, fn] of listeners) el.removeEventListener(type, fn);
     };
     if (typeof ResizeObserver === "undefined") return unlisten;
-    const observer = new ResizeObserver(() => follow.current(el, false));
+    const observer = new ResizeObserver(() => {
+      if (now.current) placeTalkLogPin(el, now.current);
+      follow.current(el, false);
+    });
     observer.observe(el);
     if (past.current) observer.observe(past.current);
     if (now.current) observer.observe(now.current);

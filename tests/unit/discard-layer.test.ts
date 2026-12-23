@@ -23,6 +23,7 @@ import {
 import { ttsSettingsFrom } from "@/core/tts/settings";
 import {
   type DiscardLayer,
+  type DiscardLayerOptions,
   type DiscardSoundLine,
   type DiscardSoundNeed,
   discardLayerFor,
@@ -245,7 +246,10 @@ function fakeVisibility() {
   };
 }
 
-function makeLayer(port = new FakePort()) {
+function makeLayer(
+  port = new FakePort(),
+  extra: Pick<DiscardLayerOptions, "firstDiscard" | "startedOnAudio"> = {},
+) {
   const vis = fakeVisibility();
   const layer = discardLayerFor(port, {
     discard,
@@ -254,6 +258,7 @@ function makeLayer(port = new FakePort()) {
     fallbackLines: FALLBACK,
     onTrace: (entry) => port.trace.push(entry),
     visibility: vis.visibility,
+    ...extra,
   });
   if (layer === null) throw new Error("층이 없다");
   const views: DiscardView[] = [];
@@ -1620,5 +1625,165 @@ describe("버림 층 started 미루기 — 범위 안 진짜의 '듣고 있어�
     layer.port.listen(RULE, { started });
     expect(started).toHaveBeenCalledTimes(1);
     expect(port.lastListen().on).toEqual({});
+  });
+});
+
+describe("버림 층 — 첫 인사 앞의 버림(firstDiscard, 13절 C267)", () => {
+  const HELLO = "Hello!";
+  const waitMs = ttsSettingsFrom((key) => values[key]).iosOpenWaitMs;
+  const on = () =>
+    makeLayer(new FakePort(), { firstDiscard: { when: () => true, waitMs } });
+
+  it("버림 층 첫 버림: 잠금 풀기 누름 안에서 소리를 깨운 뒤 버림을 열고, 인사는 죽은 버림이 된 때 그 안에서 읽는다", async () => {
+    const { port, layer } = on();
+    layer.port.unlockFromGesture();
+    expect(port.calls).toEqual(["unlock", "openDiscard:1"]);
+    void layer.port.speak(HELLO);
+    expect(port.utterances).toHaveLength(0);
+    await advance(DEAD_AS);
+    port.lastDiscard().audio();
+    expect(port.calls).toEqual(["unlock", "openDiscard:1", `speak:${HELLO}`]);
+    // 이어진 누름(마이크 안내 · 다시 듣기)은 버림을 또 열지 않는다
+    layer.port.unlockFromGesture();
+    expect(port.discards).toHaveLength(1);
+  });
+
+  it.each([20, 1087, 1934, 2054])(
+    "버림 층 첫 버림: audiostart 가 %ims 에 오면 닫지 않고 그 안에서 인사를 읽는다",
+    async (as) => {
+      const { port, layer } = on();
+      layer.port.unlockFromGesture();
+      void layer.port.speak(HELLO);
+      await advance(as - 1);
+      expect(port.utterances).toHaveLength(0);
+      await advance(1);
+      port.lastDiscard().audio();
+      expect(port.lastUtterance().text).toBe(HELLO);
+      expect(port.discards).toHaveLength(1);
+      expect(port.lastDiscard().calls).toEqual([]);
+    },
+  );
+
+  it("버림 층 첫 버림: 인사 뒤 간격이 지난 누름은 짧은 말 없이 그 누름에서 진짜를 열고, '듣고 있어요'는 진짜의 audiostart 뒤에 알린다. 첫 버림의 결과는 아이 말이 되지 않는다", async () => {
+    const { port, layer } = makeLayer(new FakePort(), {
+      firstDiscard: { when: () => true, waitMs },
+      startedOnAudio: { waitMs },
+    });
+    layer.port.unlockFromGesture();
+    void layer.port.speak(HELLO);
+    await advance(1934);
+    port.lastDiscard().audio();
+    port.lastUtterance().start();
+    await advance(3000);
+    port.lastDiscard().result(1);
+    port.lastUtterance().end();
+    await flush();
+    layer.soundEnd();
+    await advance(discard.afterSoundMs);
+    expect(port.discards[0]?.calls).toEqual(["stop"]);
+    port.discards[0]?.end();
+    await advance(discard.gapMs);
+    const started = vi.fn();
+    const text = vi.fn();
+    layer.port.listen(RULE, { started, text });
+    expect(port.calls.filter((c) => c === "listen")).toHaveLength(1);
+    expect(port.utterances).toHaveLength(1);
+    expect(port.discards).toHaveLength(1);
+    expect(started).not.toHaveBeenCalled();
+    port.lastListen().on?.audio?.();
+    expect(started).toHaveBeenCalledTimes(1);
+    expect(text).not.toHaveBeenCalled();
+    expect(notes(port.trace)[0]).toMatchObject({
+      g: "reopen",
+      rw: "first",
+      sk: "teacher",
+      as: 1934,
+      n: 1,
+      qa: 1934,
+      ql: true,
+    });
+  });
+
+  it("버림 층 첫 버림: 허용 거절(error · end)이면 그때 인사를 읽고, 허용 창에 답하기 전(사건 없음)에는 상한에 stop 한 번만 하고 읽는다", async () => {
+    const denied = on();
+    denied.layer.port.unlockFromGesture();
+    const said = denied.layer.port.speak(HELLO);
+    denied.port.lastDiscard().on.error?.("not-allowed");
+    denied.port.lastDiscard().end();
+    denied.port.lastUtterance().start();
+    denied.port.lastUtterance().end();
+    expect(await said).toEqual({ kind: "ended", heard: "played" });
+    expect(denied.port.discards).toHaveLength(1);
+
+    const asking = on();
+    asking.layer.port.unlockFromGesture();
+    void asking.layer.port.speak(HELLO);
+    // stop 뒤 end 도 오지 않는 가장 늦은 꼴
+    await advance(waitMs + discard.afterSoundMs - 1);
+    expect(asking.port.utterances).toHaveLength(0);
+    await advance(1);
+    expect(asking.port.lastUtterance().text).toBe(HELLO);
+    expect(asking.port.discards.map((d) => d.calls)).toEqual([["stop"]]);
+  });
+
+  it("버림 층 첫 버림: 거짓인 누름은 지금 그대로이고, 첫 읽기 전에 참이 되면 그 누름에서 연다. 첫 읽기 뒤에는 묻지 않는다", async () => {
+    let ready = false;
+    const asked = vi.fn(() => ready);
+    const { port, layer } = makeLayer(new FakePort(), {
+      firstDiscard: { when: asked, waitMs },
+    });
+    layer.port.unlockFromGesture();
+    expect(port.discards).toHaveLength(0);
+    ready = true;
+    layer.port.unlockFromGesture();
+    expect(port.discards).toHaveLength(1);
+
+    const later = vi.fn(() => false);
+    const b = makeLayer(new FakePort(), {
+      firstDiscard: { when: later, waitMs },
+    });
+    b.layer.port.unlockFromGesture();
+    void b.layer.port.speak(HELLO);
+    later.mockReturnValue(true);
+    b.layer.port.unlockFromGesture();
+    expect(later).toHaveBeenCalledTimes(1);
+    expect(b.port.discards).toHaveLength(0);
+  });
+
+  it("버림 층 첫 버림: 첫 누름이 말하기면(잠금 풀기를 층이 부름) 버림을 앞에 열지 않고 곧바로 진짜를 연다", () => {
+    const { port, layer } = on();
+    layer.port.listen(RULE);
+    expect(port.calls).toEqual(["unlock", "listen"]);
+  });
+
+  it("버림 층 첫 버림을 넘기지 않은 층은 접점 호출 · 기록 · view 가 지금과 같다(늘 거짓인 옵션과 견줌, 인사 → 누름 → 다음 버림)", async () => {
+    const run = async (extra: Pick<DiscardLayerOptions, "firstDiscard">) => {
+      const t0 = performance.now();
+      const { port, layer, views } = makeLayer(new FakePort(), extra);
+      layer.port.unlockFromGesture();
+      void layer.port.speak(HELLO);
+      port.lastUtterance().start();
+      await advance(500);
+      port.lastUtterance().end();
+      await flush();
+      layer.soundEnd();
+      await advance(discard.gapMs);
+      await firstTurnThenDeadDiscard(layer, port);
+      const trace = port.trace.map((e) => ({ ...e, at: e.at - t0 }));
+      const calls = [...port.calls];
+      layer.port.dispose();
+      return { calls, trace, views };
+    };
+    const absent = await run({});
+    expect(absent.calls.slice(0, 4)).toEqual([
+      "unlock",
+      `speak:${HELLO}`,
+      "unlock",
+      "listen",
+    ]);
+    expect(notes(absent.trace as SpeechTraceEntry[])[0]).toEqual({ g: "rest" });
+    expect(await run({ firstDiscard: { when: () => false, waitMs } })).toEqual(
+      absent,
+    );
   });
 });

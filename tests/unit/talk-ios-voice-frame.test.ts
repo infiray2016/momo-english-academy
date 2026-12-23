@@ -29,19 +29,33 @@ import {
   talkVoiceStartOf,
 } from "@/components/conversation/talk-frame";
 import { greetOptionsOf } from "@/components/teacher/teacher-choice";
+import { discardSettingsFrom } from "@/core/speech/discard-settings";
 import type { EndRule } from "@/core/speech/listen";
 import type { RecognitionRun } from "@/core/speech/script";
 import type { TtsMode } from "@/core/tts/settings";
+import {
+  MIC_NOTICE_KEY,
+  MIC_STATE_KEY,
+  markMicNoticeSeen,
+  markMicUnavailable,
+  micUsedBefore,
+} from "@/lib/mic-state";
+import {
+  type DiscardSoundLine,
+  discardLayerFor,
+} from "@/lib/speech/discard-layer";
 import type {
   SpeakOutcome,
   SpeechPort,
   SpeechTraceEntry,
 } from "@/lib/speech/types";
+import { ttsGate } from "@/lib/tts/gate";
 import { createIosSwitch } from "@/lib/tts/ios-voice";
 import {
   lessonRestCloseLineOf,
   lessonWrapLinesOf,
 } from "@/server/conversation/lesson-turn";
+import { testSettingValues } from "../fixtures/settings";
 import {
   cleanupDevice,
   fakeAudio,
@@ -64,6 +78,14 @@ const RULE: EndRule = {
 };
 /** 진짜 하나가 끝나기까지 넉넉히(ms, 시험 값 — 결과 뒤 끝 조용함 RULE.endSilenceMs 를 넘김). */
 const LISTEN_MS = 3000;
+/** 소리를 받지 못하는 버림(audiostart 가 speech.discard_live_as_ms 안). */
+const DEAD_DISCARD: RecognitionRun = {
+  events: [
+    { at: 5, type: "start" },
+    { at: 12, type: "audiostart" },
+  ],
+  onStop: [{ at: 20, type: "end" }],
+};
 /** 결과를 내는 진짜(소리 · 결과 — 끝 조용함 뒤 앱이 멈춘다). */
 const SAID: RecognitionRun = {
   events: [
@@ -368,7 +390,15 @@ describe("길 셋의 사슬 꼴(talkVoiceChainOf)", () => {
 
   function chain(
     path: "ai" | "device" | null,
-    { sw = null }: { sw?: "mic" | null } = {},
+    {
+      sw = null,
+      lead = "chat",
+      closed = false,
+    }: {
+      sw?: "mic" | null;
+      lead?: "chat" | "other" | null;
+      closed?: boolean;
+    } = {},
   ) {
     installDevice({ device: IPAD, recognitions: [SAID, SAID] });
     const trace: SpeechTraceEntry[] = [];
@@ -384,6 +414,8 @@ describe("길 셋의 사슬 꼴(talkVoiceChainOf)", () => {
       speech,
       ttsSettings: ttsClient,
       sw,
+      lead,
+      closed,
       onTrace: (e) => trace.push(e),
       switcherOf: (sessionId) =>
         createIosSwitch({
@@ -455,6 +487,90 @@ describe("길 셋의 사슬 꼴(talkVoiceChainOf)", () => {
     expect(scope.synth.cancel).not.toHaveBeenCalled();
   });
 
+  it("AC-31f 첫 인사 앞의 버림(13절 C267)은 길이 ai 이고 방식을 아는 수업에만 켜진다 — 바뀐 수업 · 범위 밖 · 선생님을 고르는 그림은 끔", () => {
+    expect(chain("ai").built.firstDiscard).toEqual({
+      when: micUsedBefore,
+      waitMs: ttsClient.iosOpenWaitMs,
+    });
+    cleanupDevice();
+    for (const [path, lead] of [
+      ["device", "chat"],
+      [null, "chat"],
+      [null, "other"],
+      ["ai", null],
+    ] as const) {
+      expect(
+        chain(path, { lead }).built.firstDiscard,
+        `${path} · ${lead}`,
+      ).toBeUndefined();
+      cleanupDevice();
+    }
+    // 닫힌 수업을 다시 열면 정리만 보이므로 '시작!'에 마이크를 열지 않는다
+    expect(chain("ai", { closed: true }).built.firstDiscard).toBeUndefined();
+  });
+
+  it("AC-31f 첫 인사 앞의 버림을 켜면 범위 안 사슬에서 '시작!' 누름이 인식 start 를 부르고, 그 버림이 소리를 받지 못하면 첫 인사가 그 안에서 Web Audio 로 읽힌다(기기 음성 0)", async () => {
+    installDevice({ device: IPAD, recognitions: [DEAD_DISCARD] });
+    const doc = makeDocument(fakeEndpoint(), { openWake: false });
+    const trace: SpeechTraceEntry[] = [];
+    const onTrace = (e: SpeechTraceEntry) => trace.push(e);
+    const built = talkVoiceChainOf({
+      path: "ai",
+      doc,
+      sessionId: "s-1",
+      speech,
+      ttsSettings: ttsClient,
+      sw: null,
+      lead: "chat",
+      onTrace,
+    });
+    const line: DiscardSoundLine = { text: "Okay.", sound: "short" };
+    const layer = discardLayerFor(built.port, {
+      discard: discardSettingsFrom((key) => testSettingValues()[key]),
+      speech,
+      verdict: built.created.device(),
+      fallbackLines: { again: line, mic: line },
+      onTrace,
+      firstDiscard: { when: () => true, waitMs: ttsClient.iosOpenWaitMs },
+    });
+    if (layer === null) throw new Error("층이 없다");
+    const starts = () =>
+      trace.filter((e) => e.kind === "discard-call" && e.call === "start");
+    layer.port.unlockFromGesture();
+    expect(starts()).toHaveLength(1);
+    const key = greetOptionsOf(
+      {
+        key: "mina",
+        greetingEn: "Hello!",
+        voice: { pitch: 1, prefer: [] },
+      } as never,
+      1,
+      true,
+    );
+    const gate = ttsGate(layer.port, {
+      document: doc,
+      settings: ttsClient,
+      teacherKey: "mina",
+      verdict: built.created.device(),
+      speech,
+      sessionId: "s-1",
+    });
+    const said = gate.speak("Hello!", key);
+    await vi.advanceTimersByTimeAsync(LISTEN_MS);
+    expect((await said).kind).toBe("ended");
+    expect(fakeAudio().starts.length).toBeGreaterThan(0);
+    const audioAt = trace.find(
+      (e) => e.kind === "discard-event" && e.event.type === "audiostart",
+    )?.at;
+    const soundAt = trace.find(
+      (e) => e.kind === "speak-event" && e.type === "start",
+    )?.at;
+    expect(audioAt).toBeDefined();
+    expect(soundAt).toBeGreaterThanOrEqual(audioAt ?? Infinity);
+    expect(fakeSpeech().spoken).toEqual([]);
+    layer.dispose();
+  });
+
   it("AC-N41 길이 없으면(범위 밖) 감싸개 · 바꿈 관리자 없이 음성 접점 그대로이고 voice-note 가 없다", async () => {
     const { built, trace } = chain(null);
     expect(built.switcher).toBeUndefined();
@@ -465,6 +581,28 @@ describe("길 셋의 사슬 꼴(talkVoiceChainOf)", () => {
     await vi.advanceTimersByTimeAsync(LISTEN_MS);
     await handle.outcome;
     expect(notes(trace)).toEqual([]);
+  });
+});
+
+describe("첫 인사 앞의 버림을 켜는 기기(micUsedBefore — 13절 C267)", () => {
+  afterEach(cleanupDevice);
+
+  it("AC-31f 첫 마이크 안내를 아직 보지 않았거나 '쓸 수 없음'이 남은 기기는 거짓, 안내를 지났고 쓸 수 있으면 참이다", () => {
+    const stored = new Map<string, string>();
+    installDevice({ device: IPAD, recognitions: [] });
+    vi.stubGlobal("isSecureContext", true);
+    vi.stubGlobal("localStorage", {
+      getItem: (k: string) => stored.get(k) ?? null,
+      setItem: (k: string, v: string) => stored.set(k, v),
+      removeItem: (k: string) => stored.delete(k),
+    });
+    expect(micUsedBefore()).toBe(false);
+    markMicNoticeSeen();
+    expect([...stored.keys()]).toEqual([MIC_NOTICE_KEY]);
+    expect(micUsedBefore()).toBe(true);
+    markMicUnavailable("not-allowed");
+    expect(stored.has(MIC_STATE_KEY)).toBe(true);
+    expect(micUsedBefore()).toBe(false);
   });
 });
 

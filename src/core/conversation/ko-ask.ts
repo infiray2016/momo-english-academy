@@ -253,7 +253,7 @@ export function koSentencesOf(text: string): string[] {
 }
 
 /**
- * 답 뒤의 영어 소리(순수, spec 설계 2 '답의 소리' · 정한 것 11 · [N-2]): 가르친 표현이 있으면 그 표현이고, 1~3단계(글 없는 단계)만 한국어 답 글이
+ * 답 뒤의 영어 소리(순수, spec 설계 2 '답의 소리' · 정한 것 11 · [N-2]): 가르친 표현이 있으면 그 표현이고, 1~3단계만 한국어 답과 표현 글이
  * 보인 뒤 soundPauseMs 를 쉬고 읽으며 그 소리가 시작한 뒤(또는 들려주지 못한 뒤)에 아이 차례를 연다(waitOpen). 4단계부터의 표현은 쉼 없이 글과
  * 함께 읽는다. 표현이 없으면(뜻 · 불분명 · 그 밖 · 대신 줄) 선생님의 지금 말을 소리 줄까지 한 번 다시 읽고 바로 연다.
  */
@@ -320,6 +320,30 @@ export function koSoundDroppedOf({
 }): boolean {
   if (!waiting || speaking || sound === undefined) return false;
   return !koChildOpenOf(sound);
+}
+
+/** 화면에 글로 두는 가르친 표현(영어)과 그 바로 아래의 한국어 뜻. 보일 것이 없으면 두 칸이 다 없고, 뜻이 비면 영어만 있다. */
+export type KoTaughtText = {
+  shownEn?: string | undefined;
+  shownKo?: string | undefined;
+};
+
+/**
+ * 가르친 표현을 글로 보일 값(순수, 13절 C266): 모든 단계에서 영어 글과 한국어 뜻을 함께 보인다 — 곁 말풍선 · 대화 기록 · 이어 하기 · 이어받은 차례가 이
+ * 하나를 쓴다. 1~3단계의 옛 행(소리로만 준 때 — textShown 거짓)은 그때 아이가 본 대로 글을 두지 않는다. 4단계부터는 늘 글로 보였다.
+ */
+export function koTaughtTextOf(
+  help: {
+    teachEn?: string | undefined;
+    teachKo?: string | undefined;
+    textShown?: boolean | undefined;
+  },
+  { lowBand }: { lowBand: boolean },
+): KoTaughtText {
+  const en = (help.teachEn ?? "").trim();
+  if (en === "" || (lowBand && help.textShown !== true)) return {};
+  const ko = (help.teachKo ?? "").trim();
+  return { shownEn: en, ...(ko === "" ? {} : { shownKo: ko }) };
 }
 
 /** 다음 영어 턴 요청에 싣는 도움 하나(plan 접점 마 — 들었는가 · '알려 준 말 듣기'로 다시 들은 수). */
@@ -441,35 +465,48 @@ export function koAnsweredOf<H extends { sayKo: string | null }>(
 }
 
 /** 이어받은 도움 한 건(회화 턴 끝 줄 lesson.koCarry 의 항목 — 접점 마. 표현 글은 실릴 수도 있고, 없으면 화면이 받아 둔 도움에서 찾는다). */
-export type KoCarryItem = { turnNo: number; seq: number; teachEn?: string };
+export type KoCarryItem = {
+  turnNo: number;
+  seq: number;
+  teachEn?: string | undefined;
+  /** 가르친 표현의 한국어 뜻(C266). */
+  teachKo?: string | undefined;
+  /** 가르친 표현을 글로 보인 도움인가(1~3단계의 옛 행은 거짓 — 소리로만). */
+  textShown?: boolean | undefined;
+};
 
-/** 이어받은 차례에 다시 둘 '알려 준 말 듣기' 하나(열쇠 · 읽을 표현). */
-export type KoCarrySound = { key: string; text: string };
+/** 이어받은 차례에 다시 둘 '알려 준 말 듣기' 하나(열쇠 · 읽을 표현)와 함께 보일 영어 글 · 한국어 뜻. */
+export type KoCarrySound = { key: string; text: string } & KoTaughtText;
 
 /**
  * 되묻는 차례 뒤 이어받은 차례의 '알려 준 말 듣기'(순수, 접점 마 · AC-25o): 1~3단계만, 이어받은 도움 가운데 가르친 표현이 있는 것마다 하나다(끝 줄의
- * 글이 먼저, 없으면 받아 둔 도움의 글). 칸이 없거나 비면 아무것도 두지 않는다(지금과 같다). 4단계부터는 기록에 글로 남아 있으므로 두지 않는다.
+ * 글이 먼저, 없으면 받아 둔 도움의 글). 글로 보인 도움이면 영어 글과 한국어 뜻도 함께 둔다(C266). 칸이 없거나 비면 아무것도 두지 않는다(지금과
+ * 같다). 4단계부터는 기록의 표현을 눌러 다시 들으므로 두지 않는다.
  */
 export function koCarrySoundsOf(
   carry: readonly KoCarryItem[] | undefined,
-  known: readonly {
-    turnNo: number;
-    seq: number;
-    teachEn?: string | undefined;
-  }[],
+  known: readonly KoCarryItem[],
   { lowBand }: { lowBand: boolean },
 ): KoCarrySound[] {
   if (!lowBand || !carry || carry.length === 0) return [];
   const out: KoCarrySound[] = [];
   for (const item of carry) {
     const key = `${item.turnNo}:${item.seq}`;
-    const text = (
-      item.teachEn ??
-      known.find((k) => k.turnNo === item.turnNo && k.seq === item.seq)
-        ?.teachEn ??
-      ""
-    ).trim();
-    if (text !== "" && !out.some((o) => o.key === key)) out.push({ key, text });
+    const kept = known.find(
+      (k) => k.turnNo === item.turnNo && k.seq === item.seq,
+    );
+    const teachEn = item.teachEn ?? kept?.teachEn;
+    const text = (teachEn ?? "").trim();
+    if (text === "" || out.some((o) => o.key === key)) continue;
+    const shown = koTaughtTextOf(
+      {
+        teachEn,
+        teachKo: item.teachKo ?? kept?.teachKo,
+        textShown: item.textShown ?? kept?.textShown,
+      },
+      { lowBand },
+    );
+    out.push({ key, text, ...shown });
   }
   return out;
 }

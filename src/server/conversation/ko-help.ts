@@ -167,6 +167,8 @@ export type KoHelpAnswer = {
   kind: TalkKoHelpOutput["kind"] | null;
   sayKo: string;
   teachEn: string;
+  /** 가르친 표현의 한국어 뜻(없으면 빈 글 — 뜻 줄만 빠진다, C266). */
+  teachKo: string;
   shownEn: string[];
   textShown: boolean;
   outOfRange: number;
@@ -194,6 +196,7 @@ export function koHelpAnswerOf(
       kind: null,
       sayKo: koHelpFallbackLineOf(lines, "call_failed", seq),
       teachEn: "",
+      teachKo: "",
       shownEn: [],
       textShown: false,
       outOfRange: 0,
@@ -205,6 +208,7 @@ export function koHelpAnswerOf(
       kind: result.kind,
       sayKo: koHelpFallbackLineOf(lines, "check_blocked", seq),
       teachEn: "",
+      teachKo: "",
       shownEn: [],
       textShown: false,
       outOfRange: 0,
@@ -214,6 +218,7 @@ export function koHelpAnswerOf(
     kind: result.kind,
     sayKo: result.sayKo,
     teachEn: result.teachEn,
+    teachKo: result.teachKo,
     shownEn: result.shownEn,
     textShown: result.textShown,
     outOfRange: result.outOfRange,
@@ -222,7 +227,7 @@ export function koHelpAnswerOf(
 }
 
 /**
- * 답을 채운 행 → 응답의 도움(그 아이 차례가 읽는 도움이라 가르친 표현 글을 싣는다 — 읽기 재료, 1~3단계 화면은 그리지 않는다). 답이 아직 없는
+ * 답을 채운 행 → 응답의 도움(그 아이 차례가 읽는 도움이라 가르친 표현 글과 한국어 뜻을 싣는다 — 읽기 재료 · 화면 글, C266). 답이 아직 없는
  * 행이면 null(부르는 쪽은 답을 채운 행만 넘긴다).
  */
 function helpOfRow(row: TalkKoHelpRow): TalkKoHelpAnswered | null {
@@ -369,7 +374,7 @@ async function koHelpInputOf(
     ...ctx,
     teacher: lessonTeacherOf(state),
     cardTopic: state.card.topic,
-    teachShown: !isLowBand(state.spec),
+    lowBand: isLowBand(state.spec),
     teacherLine,
     soundLine,
     openedHints,
@@ -439,6 +444,7 @@ export async function runTalkKoHelpRequest(
         kind: answer.kind,
         sayKo: answer.sayKo,
         teachEn: answer.teachEn === "" ? null : answer.teachEn,
+        teachKo: answer.teachKo === "" ? null : answer.teachKo,
         shownEn: answer.shownEn,
         textShown: answer.textShown,
         outOfRange: answer.outOfRange,

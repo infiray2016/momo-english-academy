@@ -52,6 +52,8 @@ const HIGH_LEVEL = 10;
 const QUESTION = "조개는 영어로 뭐야?";
 const SAYS = "I like it.";
 const TAUGHT = FAKE_KO_HELP.expression.teachEn;
+/** 그 표현의 한국어 뜻(영어 글 바로 아래 — 13절 C266). */
+const TAUGHT_KO = FAKE_KO_HELP.expression.teachKo;
 /** 1~3단계 표현 답의 소리 앞 쉼(ms, 시험 설정값 talk.ko_ask_sound_pause_ms). */
 const SOUND_PAUSE_MS = TEST_SETTINGS["talk.ko_ask_sound_pause_ms"].value;
 /** 문장 사이 쉼(ms, 설정 speech.sentence_pause_ms — 다시 읽기가 앞 문장 바로 뒤에 올 때 가장 늦는 만큼). */
@@ -84,6 +86,8 @@ const LAST_ASK = {
 } as const;
 /** '한국어 도움' 딱지 글의 최소 크기(px, 정본 03 4절 아이용 글 · C226 보완 2 (2) — 시험 값). */
 const KO_BADGE_MIN_PX = 20;
+/** 가르친 표현의 영어 글 크기의 아래 끝(px, 정본 03 4절 영어 학습 문장 24px · 13절 C266). */
+const TAUGHT_MIN_PX = 24;
 /** '한국어로 물어보기' ↔ '잘 모르겠어요' 옆 사이(px, 표본 task-samples-report · C226 보완 2 (3) — 시험 값). */
 const KO_SIDE_GAP_PX = 28;
 /** 아이 버튼 글자의 최소 크기(px, AC-25a · 정본 03 '한국어로 물어보기' 행 — 시험 값). */
@@ -522,7 +526,7 @@ test.describe("수업 안 한국어로 묻기 — 단추와 누름(3단계)", ()
 });
 
 test.describe("수업 안 한국어로 묻기 — 답과 소리 · 이어 하기(3단계)", () => {
-  test("AC-25b · AC-25i 1~3단계: 한국어 답은 '한국어 도움' 딱지의 글만, 가르친 표현은 글 없이 쉼 뒤 소리로만 · 소리가 시작한 뒤 아이 차례가 열리고 '알려 준 말 듣기'로 다시 들으며, 쪽을 다시 열면 곁 말풍선이 그 차례에 되살아난다", async ({
+  test("AC-25b · AC-25i · C266 1~3단계: 한국어 답은 '한국어 도움' 딱지의 글만, 가르친 표현은 영어 글과 한국어 뜻으로 보이고 쉼 뒤 소리로 · 소리가 시작한 뒤 아이 차례가 열리고 '알려 준 말 듣기'로 다시 들으며, 쪽을 다시 열면 곁 말풍선이 그 차례에 되살아난다", async ({
     context,
   }) => {
     test.setTimeout(LONG);
@@ -544,9 +548,12 @@ test.describe("수업 안 한국어로 묻기 — 답과 소리 · 이어 하기
     );
     // 쉬는 동안은 아이 차례가 열리지 않는다(누르면 답을 못 듣고 지나간다 — spec 설계 2 '답 뒤 아이 차례')
     await expect(koButton(page)).toBeDisabled();
-    // 가르친 표현은 글로 그리지 않는다(T2) — 소리로만, 쉼 뒤에
-    await expect(exchange.locator("[data-ko-taught]")).toHaveCount(0);
-    await expect(page.locator("body")).not.toContainText(TAUGHT);
+    // 가르친 표현은 영어 글(24px 이상)과 바로 아래 한국어 뜻으로 함께 보이고(C266) 소리는 쉼 뒤에 난다
+    await expect(exchange.locator("[data-ko-taught]")).toHaveText(TAUGHT);
+    await expect(exchange.locator("[data-ko-taught-ko]")).toHaveText(TAUGHT_KO);
+    expect(
+      await fontPx(page, "[data-ko-exchange] [data-ko-taught]"),
+    ).toBeGreaterThanOrEqual(TAUGHT_MIN_PX);
     await expect
       .poll(() => spokenCount(page, TAUGHT), { timeout: STREAM_END_MS })
       .toBe(1);
@@ -567,14 +574,15 @@ test.describe("수업 안 한국어로 묻기 — 답과 소리 · 이어 하기
       .toBe(2);
     expect(await koHelpRequests()).toBe(1);
 
-    // 이어 하기: 같은 아이 차례의 곁 말풍선이 되살아나고(글 없음) '알려 준 말 듣기'로 들을 수 있다. 저절로 다시 읽지 않는다
+    // 이어 하기: 같은 아이 차례의 곁 말풍선이 영어 글 · 한국어 뜻과 함께 되살아나고 '알려 준 말 듣기'로 들을 수 있다. 저절로 다시 읽지 않는다
     await reopen(page);
     const back = page.locator("[data-ko-exchange]");
     await expect(back).toHaveCount(1);
     await expect(back.locator("[data-ko-say]")).toHaveText(
       FAKE_KO_HELP.expression.sayKo,
     );
-    await expect(page.locator("body")).not.toContainText(TAUGHT);
+    await expect(back.locator("[data-ko-taught]")).toHaveText(TAUGHT);
+    await expect(back.locator("[data-ko-taught-ko]")).toHaveText(TAUGHT_KO);
     expect(await spokenCount(page, TAUGHT)).toBe(0);
     await back.locator("[data-ko-replay]").click();
     await expect
@@ -584,7 +592,7 @@ test.describe("수업 안 한국어로 묻기 — 답과 소리 · 이어 하기
     expect(await koHelpRequests()).toBe(1);
   });
 
-  test("AC-25i · AC-N26 · AC-25d 보낸 뒤 대화 기록이 한국어 문답을 그 턴의 자리(선생님 말 뒤 · 아이 말 앞)에 잇고 1~3단계는 가르친 표현 글이 없으며, 다음 영어 턴 요청에만 koHelp 칸이 실린다 — 서버 묶음 4-다 와 함께 CI", async ({
+  test("AC-25i · AC-N26 · AC-25d 보낸 뒤 대화 기록이 한국어 문답을 그 턴의 자리(선생님 말 뒤 · 아이 말 앞)에 잇고 1~3단계도 가르친 표현의 영어 글과 한국어 뜻이 남으며(C266), 다음 영어 턴 요청에만 koHelp 칸이 실린다 — 서버 묶음 4-다 와 함께 CI", async ({
     context,
   }) => {
     test.setTimeout(LONG);
@@ -606,7 +614,7 @@ test.describe("수업 안 한국어로 묻기 — 답과 소리 · 이어 하기
     expect(turnBodies[1]?.koHelp).toEqual([
       { turnNo: help.turnNo, seq: help.seq, heard: true, replays: 0 },
     ]);
-    // 곁 말풍선은 사라지고 기록이 잇는다(질문 · 한국어 답, 가르친 표현 글 없음 — T2)
+    // 곁 말풍선은 사라지고 기록이 잇는다(질문 · 한국어 답 · 가르친 표현 글과 한국어 뜻 — C266)
     await expect(page.locator("[data-ko-exchange]")).toHaveCount(0);
     const past = page.locator("[data-talk-log] [data-ko-log]");
     await expect(past).toHaveCount(1);
@@ -614,7 +622,8 @@ test.describe("수업 안 한국어로 묻기 — 답과 소리 · 이어 하기
     await expect(past.locator("[data-ko-say]")).toHaveText(
       FAKE_KO_HELP.expression.sayKo,
     );
-    await expect(page.locator("body")).not.toContainText(TAUGHT);
+    await expect(past.locator("[data-ko-log-taught]")).toHaveText(TAUGHT);
+    await expect(past.locator("[data-ko-taught-ko]")).toHaveText(TAUGHT_KO);
     // 차례: 한국어 문답은 그 턴의 아이 말(SAYS) 앞
     const order = await page
       .locator("[data-talk-log] [role='log']")
@@ -634,10 +643,11 @@ test.describe("수업 안 한국어로 묻기 — 답과 소리 · 이어 하기
     await reopen(page);
     await expect(page.locator("[data-talk-log] [data-ko-log]")).toHaveCount(1);
     await expect(page.locator("[data-ko-exchange]")).toHaveCount(0);
-    await expect(page.locator("body")).not.toContainText(TAUGHT);
+    await expect(past.locator("[data-ko-log-taught]")).toHaveText(TAUGHT);
+    await expect(past.locator("[data-ko-taught-ko]")).toHaveText(TAUGHT_KO);
   });
 
-  test("AC-25o 되묻는 차례 뒤 이어받은 차례(끝 줄 lesson.koCarry)에서 1~3단계 화면이 '알려 준 말 듣기'를 다시 두고, 칸이 없는 끝 줄에는 두지 않는다 — 서버 묶음 4-다 · 4-라 와 함께 CI", async ({
+  test("AC-25o 되묻는 차례 뒤 이어받은 차례(끝 줄 lesson.koCarry)에서 1~3단계 화면이 영어 글 · 한국어 뜻과 '알려 준 말 듣기'를 다시 두고(C266), 칸이 없는 끝 줄에는 두지 않는다 — 서버 묶음 4-다 · 4-라 와 함께 CI", async ({
     context,
   }) => {
     test.setTimeout(LONG);
@@ -666,7 +676,12 @@ test.describe("수업 안 한국어로 묻기 — 답과 소리 · 이어 하기
     const carried = page.locator("[data-ko-carry] [data-ko-replay]");
     await expect(carried).toHaveCount(1);
     await expect(carried).toHaveText(/알려 준 말 듣기/);
-    await expect(page.locator("body")).not.toContainText(TAUGHT);
+    await expect(page.locator("[data-ko-carry] [data-ko-taught]")).toHaveText(
+      TAUGHT,
+    );
+    await expect(
+      page.locator("[data-ko-carry] [data-ko-taught-ko]"),
+    ).toHaveText(TAUGHT_KO);
     const heard = await spokenCount(page, TAUGHT);
     await carried.click();
     await expect
@@ -703,6 +718,9 @@ test.describe("수업 안 한국어로 묻기 — 글이 보이는 단계(10단�
     await askKorean(page);
     const taught = page.locator("[data-ko-exchange] [data-ko-taught]");
     await expect(taught).toHaveText(TAUGHT);
+    await expect(
+      page.locator("[data-ko-exchange] [data-ko-taught-ko]"),
+    ).toHaveText(TAUGHT_KO);
     await expect(
       page.locator("[data-ko-exchange] [data-ko-replay]"),
     ).toHaveCount(0);
@@ -1055,8 +1073,13 @@ test.describe("수업 안 한국어로 묻기 — 답을 들려주지 못함 · 
       page.locator("[data-ko-exchange] [data-ko-replay]"),
     ).toHaveCount(1);
     expect(await talkTurnRequests()).toBe(turnsBefore);
-    // 가르친 표현 글은 어디에도 없다
-    await expect(page.locator("body")).not.toContainText(TAUGHT);
+    // 소리가 안 나도 가르친 표현의 영어 글과 한국어 뜻은 그대로 보인다(C266)
+    await expect(
+      page.locator("[data-ko-exchange] [data-ko-taught]"),
+    ).toHaveText(TAUGHT);
+    await expect(
+      page.locator("[data-ko-exchange] [data-ko-taught-ko]"),
+    ).toHaveText(TAUGHT_KO);
   });
 
   test("AC-25c · AC-25b 도움 뒤에도 지금 질문의 연 힌트 단과 힌트 문장 듣기 단추가 그대로이고, 소리 앞 쉼 동안에는 힌트 문장 듣기 · 지금 말풍선 · 기록 칸의 지난 말 다시 읽기를 받지 않는다", async ({

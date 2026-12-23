@@ -93,6 +93,14 @@ export function micNoticeSeen(): boolean {
   }
 }
 
+/**
+ * 첫 마이크 안내를 지난 기기이고 마이크를 쓸 수 있는가 — 마이크 허용 창을 처음 띄우지 않을 만한 기기의 표지다. iPad Google 음성 수업은 이때만
+ * '시작!' 누름에서 버리는 듣기를 먼저 연다(13절 C267). 누름 처리 안에서 부른다. 허용 여부 자체는 아니다(사파리는 문서마다 다시 물을 수 있음).
+ */
+export function micUsedBefore(): boolean {
+  return micNoticeSeen() && micUsable();
+}
+
 /** 첫 마이크 안내를 본 것으로 남긴다(말하기 배치 · P11 말하기 세션이 같이 쓴다). */
 export function markMicNoticeSeen(): void {
   try {

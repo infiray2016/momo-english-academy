@@ -20,6 +20,8 @@ import {
 import {
   lessonFitLandscapeOf,
   talkLogKeepSpanOf,
+  talkLogPinTopOf,
+  talkLogSideOf,
 } from "@/components/conversation/talk-log";
 import {
   SOUND_TRACK_START,
@@ -44,6 +46,7 @@ import {
   koSentencesOf,
   koSoundDroppedOf,
   koTaughtOf,
+  koTaughtTextOf,
   koTipShownOf,
 } from "@/core/conversation/ko-ask";
 import { classifyRecognitionError } from "@/core/speech/listen";
@@ -412,6 +415,36 @@ describe("AC-25i 이어 하기 — 화면 자료 koHelps 를 곁 말풍선 · �
   });
 });
 
+describe("C266 가르친 표현을 글로 보일 값(영어 글 · 한국어 뜻)", () => {
+  const help = {
+    teachEn: " I found a shell. ",
+    teachKo: " 나는 조개를 찾았어. ",
+    textShown: true,
+  };
+  it("모든 단계에서 영어 글과 한국어 뜻이 함께 있고, 뜻이 비면 영어 글만 있다", () => {
+    for (const lowBand of [true, false]) {
+      expect(koTaughtTextOf(help, { lowBand })).toEqual({
+        shownEn: "I found a shell.",
+        shownKo: "나는 조개를 찾았어.",
+      });
+      for (const teachKo of [undefined, "  "])
+        expect(koTaughtTextOf({ ...help, teachKo }, { lowBand })).toEqual({
+          shownEn: "I found a shell.",
+        });
+    }
+  });
+  it("1~3단계의 옛 행(textShown 거짓)과 가르친 표현이 없는 답은 글이 없고, 4단계부터는 늘 있다", () => {
+    const old = { teachEn: "I found a shell.", textShown: false };
+    expect(koTaughtTextOf(old, { lowBand: true })).toEqual({});
+    expect(koTaughtTextOf(old, { lowBand: false })).toEqual({
+      shownEn: "I found a shell.",
+    });
+    expect(
+      koTaughtTextOf({ teachKo: "뜻만", textShown: true }, { lowBand: true }),
+    ).toEqual({});
+  });
+});
+
 describe("AC-25o 되묻는 차례 뒤 이어받은 차례의 '알려 준 말 듣기'(끝 줄 lesson.koCarry — 접점 마)", () => {
   const known = [{ turnNo: 4, seq: 1, teachEn: "I found a shell." }];
   it("칸이 없거나 비면 아무것도 두지 않는다(지금과 같다)", () => {
@@ -427,6 +460,31 @@ describe("AC-25o 되묻는 차례 뒤 이어받은 차례의 '알려 준 말 듣
         lowBand: true,
       }),
     ).toEqual([{ key: "4:1", text: "A shell." }]);
+  });
+  it("C266 글로 보인 도움이면 영어 글과 한국어 뜻이 함께 온다 — 끝 줄에 글이 없으면 받아 둔 도움에서 찾는다", () => {
+    const shown = {
+      teachEn: "I found a shell.",
+      teachKo: "나는 조개를 찾았어.",
+      textShown: true,
+    };
+    const expected = [
+      {
+        key: "4:1",
+        text: "I found a shell.",
+        shownEn: "I found a shell.",
+        shownKo: "나는 조개를 찾았어.",
+      },
+    ];
+    expect(
+      koCarrySoundsOf([{ turnNo: 4, seq: 1, ...shown }], [], { lowBand: true }),
+    ).toEqual(expected);
+    expect(
+      koCarrySoundsOf(
+        [{ turnNo: 4, seq: 1 }],
+        [{ turnNo: 4, seq: 1, ...shown }],
+        { lowBand: true },
+      ),
+    ).toEqual(expected);
   });
   it("표현이 없는 도움(뜻 · 대신 줄)과 4단계부터는 두지 않는다", () => {
     expect(
@@ -562,6 +620,16 @@ describe("AC-25a 한국어로 묻는 수업의 가로 화면 — 대화 장면�
   });
 });
 
+describe("C266 고침 2 붙은 질문의 자리(talkLogPinTopOf)", () => {
+  it("붙은 질문과 가장 새 답이 함께 들면 칸 위 끝(0)이고, 넘치면 넘친 만큼만 위로 올려 새 답을 가리지 않는다", () => {
+    const fits = { room: 340, pin: 80, newest: 190 };
+    expect(talkLogPinTopOf(fits)).toBe(0);
+    expect(talkLogPinTopOf({ ...fits, pin: 150 })).toBe(0);
+    expect(talkLogPinTopOf({ ...fits, pin: 170 })).toBe(-20);
+    expect(talkLogPinTopOf({ ...fits, newest: 400 })).toBe(-140);
+  });
+});
+
 describe("C226 보완 2 (1) 기록 칸이 온전히 보여야 할 조각(talkLogKeepSpanOf)", () => {
   it("곁 말풍선이 없으면 지금 턴 전체, 있으면 마지막 곁 말풍선의 위 끝부터 지금 턴의 아래 끝까지", () => {
     expect(talkLogKeepSpanOf({ top: 100, bottom: 500 })).toBe(400);
@@ -573,5 +641,22 @@ describe("C226 보완 2 (1) 기록 칸이 온전히 보여야 할 조각(talkLog
   it("곁 말풍선의 위 끝이 지금 턴 위로 나가 있어도 지금 턴보다 크지 않고, 0 아래로 내려가지 않는다", () => {
     expect(talkLogKeepSpanOf({ top: 100, bottom: 500, sideTop: 40 })).toBe(400);
     expect(talkLogKeepSpanOf({ top: 100, bottom: 500, sideTop: 600 })).toBe(0);
+  });
+
+  it("고침 1 M-3: 문답 · 기다리는 질문이 있으면 그 마지막 것, 없으면 이어받은 도움부터 보인다. 셋 다 없으면 지금 턴 전체다", () => {
+    const now = (found: Record<string, string[]>) => ({
+      querySelectorAll: (selector: string) =>
+        selector.split(", ").flatMap((s) => found[s] ?? []),
+    });
+    const all = {
+      "[data-ko-exchange]": ["q1", "q2"],
+      "[data-ko-carry]": ["carry"],
+    };
+    expect(talkLogSideOf(now(all))).toBe("q2");
+    expect(talkLogSideOf(now({ ...all, "[data-ko-pending]": ["wait"] }))).toBe(
+      "wait",
+    );
+    expect(talkLogSideOf(now({ "[data-ko-carry]": ["carry"] }))).toBe("carry");
+    expect(talkLogSideOf(now({}))).toBeUndefined();
   });
 });

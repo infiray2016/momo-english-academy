@@ -246,7 +246,7 @@ describe("호출 결과 → 채울 값(설계 4 검사와 대신 처리)", () =>
     check_blocked: ["걸림 줄 하나", "걸림 줄 둘"],
   };
   const input = {
-    teachShown: false,
+    lowBand: true,
     teacherLine: "What did you find at the beach?",
     openedHints: [],
     check: {
@@ -275,6 +275,7 @@ describe("호출 결과 → 채울 값(설계 4 검사와 대신 처리)", () =>
         kind: null,
         sayKo: "실패 줄 둘",
         teachEn: "",
+        teachKo: "",
         shownEn: [],
         textShown: false,
         outOfRange: 0,
@@ -291,7 +292,7 @@ describe("호출 결과 → 채울 값(설계 4 검사와 대신 처리)", () =>
 
   it("AC-25g 검사가 답을 비운 값은 검사 걸림 꼴의 대신 줄이고 모델이 낸 갈래는 남긴다", () => {
     const answer = koHelpAnswerOf(
-      ok({ kind: "expression", say_ko: "", teach_en: "" }),
+      ok({ kind: "expression", say_ko: "", teach_en: "", teach_ko: "" }),
       input,
       { lines, seq: 1 },
     );
@@ -303,12 +304,13 @@ describe("호출 결과 → 채울 값(설계 4 검사와 대신 처리)", () =>
     });
   });
 
-  it("AC-25g 지난 답은 검사 뒤 값 그대로다(1~3단계 표현은 글로 보이지 않고 가르친 표현은 읽기 재료로만 남는다)", () => {
+  it("AC-25g 지난 답은 검사 뒤 값 그대로다(1~3단계 표현도 영어 글과 한국어 뜻을 함께 보인다 — C266)", () => {
     const answer = koHelpAnswerOf(
       ok({
         kind: "expression",
         say_ko: "이렇게 말하면 돼. 잘 듣고 따라 해 봐.",
         teach_en: "I found a shell.",
+        teach_ko: "나는 조개를 찾았어.",
       }),
       input,
       { lines, seq: 1 },
@@ -317,8 +319,9 @@ describe("호출 결과 → 채울 값(설계 4 검사와 대신 처리)", () =>
       kind: "expression",
       sayKo: "이렇게 말하면 돼. 잘 듣고 따라 해 봐.",
       teachEn: "I found a shell.",
-      shownEn: [],
-      textShown: false,
+      teachKo: "나는 조개를 찾았어.",
+      shownEn: ["I found a shell."],
+      textShown: true,
       outOfRange: 1,
       fallback: "none",
     });

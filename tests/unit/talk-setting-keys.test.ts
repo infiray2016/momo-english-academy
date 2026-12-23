@@ -348,7 +348,7 @@ describe("AC-25g 한국어 도움 가짜 응답(tests/fixtures/ai/fake-anthropic
       )?.text ?? "") as string,
     ) as unknown;
 
-  it("AC-25g 가짜 응답의 내용은 세 칸 모두 있고(쓰지 않으면 빈 글) 엄격 규격을 지나며, 규칙은 규격 제목 talk_ko_help 로 고른다", () => {
+  it("AC-25g 가짜 응답의 내용은 네 칸 모두 있고(쓰지 않으면 빈 글) 엄격 규격을 지나며, 규칙은 규격 제목 talk_ko_help 로 고른다", () => {
     expect(TALK_KO_HELP_PURPOSE).toBe(talkKoHelpSpec.title);
     const expression = textOf(
       talkKoHelpBody({
@@ -356,12 +356,14 @@ describe("AC-25g 한국어 도움 가짜 응답(tests/fixtures/ai/fake-anthropic
         kind: "expression",
         sayKo: "이렇게 말하면 돼. 잘 듣고 따라 해 봐.",
         teachEn: "I like clams.",
+        teachKo: "나는 조개를 좋아해.",
       }),
     );
     expect(expression).toEqual({
       kind: "expression",
       say_ko: "이렇게 말하면 돼. 잘 듣고 따라 해 봐.",
       teach_en: "I like clams.",
+      teach_ko: "나는 조개를 좋아해.",
     });
     const meaning = textOf(
       talkKoHelpBody({
@@ -370,7 +372,11 @@ describe("AC-25g 한국어 도움 가짜 응답(tests/fixtures/ai/fake-anthropic
         sayKo: "좋아하는 걸 묻는 말이야.",
       }),
     );
-    expect(meaning).toMatchObject({ kind: "meaning", teach_en: "" });
+    expect(meaning).toMatchObject({
+      kind: "meaning",
+      teach_en: "",
+      teach_ko: "",
+    });
     for (const json of [expression, meaning])
       expect(
         talkKoHelpSpec

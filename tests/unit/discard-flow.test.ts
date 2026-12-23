@@ -1625,3 +1625,397 @@ describe("버리는 듣기 차례 기계 — 기록 칸 · 화면 · 시간 묶�
     expect(asNote).toBe(dc);
   });
 });
+
+describe("버리는 듣기 차례 기계 — 첫 인사 앞의 버림(13절 C267)", () => {
+  /** 첫 버림의 audiostart 를 기다리는 상한(tts.ios_open_wait_ms). */
+  const WAIT = discardValue("tts.ios_open_wait_ms");
+  const first = { type: "unlock", first: { waitMs: WAIT } } as const;
+  const START = 100;
+  /** '시작!'(START)으로 첫 버림을 연 기계. */
+  function started() {
+    const f = new Flow();
+    const fx = f.send(first, START);
+    return { f, fx, id: discardIdOf(fx) };
+  }
+  /** 흘린 읽기 하나를 from 에 시작해 to 에 들려주고 '소리 끝'을 알린다. */
+  function heard(f: Flow, id: number, from: number, to: number) {
+    f.send({ type: "speak-start", id }, from);
+    f.send({ type: "speak-end", id, heard: true }, to);
+    f.send({ type: "sound-end" }, to);
+  }
+  /** 열린 둘째 버림(죽은 버림 as 15) 안에서 걸린 누름이 부른 짧은 말을 읽고 진짜까지 돌린다. 진짜 start 시각을 돌려준다. */
+  function shortThenReal(f: Flow, id: number, openAt: number) {
+    const fx = f.send({ type: "discard-audio", discard: id }, openAt + 15);
+    expect(acts(fx)).toEqual(["need-sound"]);
+    f.send({ type: "speak-request", id: 90, sound: "short" }, openAt + 16);
+    const soundEnd = openAt + 2000;
+    heard(f, 90, openAt + 40, soundEnd);
+    f.runUntil(soundEnd + T.afterSoundMs);
+    const end = soundEnd + T.afterSoundMs + 20;
+    f.send({ type: "discard-end", discard: id }, end);
+    f.runUntil(end + T.gapMs);
+    expect(f.find("real-start").map((l) => l.at)).toEqual([end + T.gapMs]);
+  }
+
+  /** audiostart as 에 인사를 버림 안에서 읽고 소리 끝 + after 에 닫아 end 까지 받은 기계. end 시각을 돌려준다. */
+  function greeted(as: number) {
+    const { f, fx, id } = started();
+    expect(acts(fx)).toEqual(["discard-start"]);
+    expect(acts(f.send({ type: "speak-request", id: 1 }, START + 10))).toEqual(
+      [],
+    );
+    expect(f.runUntil(START + as - 1)).toEqual([]);
+    expect(
+      acts(f.send({ type: "discard-audio", discard: id }, START + as)),
+    ).toEqual(["speak-release"]);
+    // 이어지는 여는 말도 같은 버림 안에서 곧바로 흘린다
+    const soundEnd = START + as + 3000;
+    f.send({ type: "speak-start", id: 1 }, START + as + 40);
+    f.send({ type: "speak-end", id: 1, heard: true }, soundEnd - 1000);
+    expect(
+      acts(f.send({ type: "speak-request", id: 2 }, soundEnd - 900)),
+    ).toEqual(["speak-release"]);
+    heard(f, 2, soundEnd - 850, soundEnd);
+    return { f, id, soundEnd };
+  }
+  /** 소리 끝 + after 에 stop, 20 뒤 end. */
+  function closed(f: Flow, id: number, soundEnd: number) {
+    f.runUntil(soundEnd + T.afterSoundMs);
+    expect(f.find("discard-stop").map((l) => l.at)).toEqual([
+      soundEnd + T.afterSoundMs,
+    ]);
+    const end = soundEnd + T.afterSoundMs + 20;
+    f.send({ type: "discard-end", discard: id }, end);
+    return end;
+  }
+
+  it.each([20, 1087, 1934, 2054])(
+    "첫 버림 audiostart 가 %ims 에 오면 닫지 않고 그때 인사를 그 안에서 흘리고, 인사 뒤 첫 누름은 보통 차례처럼 간격 뒤 짧은 말 없이 곧바로 진짜다",
+    (as) => {
+      const { f, id, soundEnd } = greeted(as);
+      const end = closed(f, id, soundEnd);
+      f.runUntil(end + T.gapMs);
+      expect(f.lastView().canListen).toBe(true);
+      expect(acts(f.send({ type: "press" }, soundEnd + 3300))).toEqual([
+        "note",
+        "real-start",
+      ]);
+      expect(f.find("need-sound")).toHaveLength(0);
+      expect(f.find("discard-start")).toHaveLength(1);
+      expect(f.lastNote()).toEqual({
+        g: "reopen",
+        rw: "first",
+        why: "sound",
+        as,
+        d: end - START,
+        s0: as + 40,
+        s1: soundEnd - START,
+        sr: false,
+        sk: "teacher",
+        np: 0,
+        n: 0,
+        qa: as,
+        ql: as > T.liveAsMs,
+      });
+    },
+  );
+
+  it.each([
+    [0, T.afterSoundMs + 20 + T.gapMs],
+    [500, T.afterSoundMs + 20 + T.gapMs - 500],
+    [1000, T.afterSoundMs + 20 + T.gapMs - 1000],
+    [T.afterSoundMs + 20 + T.gapMs, 0],
+    [3300, 0],
+    [8000, 0],
+  ])(
+    "첫 버림 인사 끝에서 %ims 뒤의 누름은 %ims 만 기다린다(보통 선생님 차례 뒤와 같다)",
+    (after, wait) => {
+      const { f, id, soundEnd } = greeted(1934);
+      const pressAt = soundEnd + after;
+      const end = soundEnd + T.afterSoundMs + 20;
+      const steps: [number, DiscardFlowInput][] = [
+        [pressAt, { type: "press" }],
+        [end, { type: "discard-end", discard: id }],
+      ];
+      for (const [at, input] of steps.sort((a, b) => a[0] - b[0])) {
+        f.runUntil(at);
+        f.send(input, at);
+      }
+      f.runUntil(pressAt + wait);
+      expect(f.find("real-start").map((l) => l.at)).toEqual([pressAt + wait]);
+      expect(f.find("need-sound")).toHaveLength(0);
+    },
+  );
+
+  it("첫 버림 결과 사건은 세기만 하고(dc n), 그 뒤 첫 진짜에 남는다", () => {
+    const { f, id, soundEnd } = greeted(1087);
+    f.send({ type: "discard-result", discard: id }, soundEnd);
+    closed(f, id, soundEnd);
+    f.runUntil(soundEnd + 3300);
+    f.send({ type: "press" });
+    expect(f.lastNote()).toMatchObject({ rw: "first", n: 1 });
+  });
+
+  it.each(["no-result", "error", "deaf"] as const)(
+    "첫 진짜가 듣지 못하고 끝나면(%s) 새 버림 안 짧은 말을 거쳐 다시 듣는 안전한 차례로 돌아간다",
+    (kind) => {
+      const { f, id, soundEnd } = greeted(1934);
+      closed(f, id, soundEnd);
+      f.runUntil(soundEnd + 3300);
+      f.send({ type: "press" });
+      const realEnd = soundEnd + 9000;
+      f.send({ type: "real-end", kind }, realEnd);
+      f.send(
+        kind === "deaf" ? { type: "press", auto: true } : { type: "again" },
+        realEnd,
+      );
+      const openAt = kind === "deaf" ? realEnd : realEnd + T.openAfterMs;
+      f.runUntil(openAt);
+      expect(f.find("discard-start").map((l) => l.at)).toEqual([START, openAt]);
+      const second = f.find("discard-start")[1].effect.discard;
+      expect(
+        acts(f.send({ type: "discard-audio", discard: second }, openAt + 15)),
+      ).toEqual(["need-sound"]);
+      f.send({ type: "speak-request", id: 91, sound: "short" }, openAt + 16);
+      heard(f, 91, openAt + 40, openAt + 2000);
+      f.runUntil(openAt + 2000 + T.afterSoundMs);
+      const end = openAt + 2000 + T.afterSoundMs + 20;
+      f.send({ type: "discard-end", discard: second }, end);
+      f.runUntil(end + T.gapMs);
+      if (kind !== "deaf") f.send({ type: "press" });
+      expect(f.find("real-start")).toHaveLength(2);
+    },
+  );
+
+  it("첫 버림 인사 뒤 조용함 차례는 지금 규칙대로 새 버림(rw quiet) 안에서 선생님 말을 읽는다", () => {
+    const { f, id, soundEnd } = greeted(1087);
+    closed(f, id, soundEnd);
+    f.runUntil(soundEnd + 12000);
+    expect(acts(f.send({ type: "quiet" }))).toEqual(["discard-start"]);
+    expect(f.state.discard?.rw).toBe("quiet");
+  });
+
+  it("첫 버림 audiostart 가 오지 않으면 ios_open_wait 에 stop 하고 그 end 에 인사를 세션 없이 흘린다. 다시 열지 않고, 인사 뒤 누름은 새 버림을 거친다", () => {
+    const { f, id } = started();
+    f.send({ type: "speak-request", id: 1 }, START + 10);
+    expect(f.runUntil(START + WAIT - 1)).toEqual([]);
+    f.runUntil(START + WAIT);
+    expect(f.find("discard-stop").map((l) => l.at)).toEqual([START + WAIT]);
+    const end = START + WAIT + 25;
+    expect(acts(f.send({ type: "discard-end", discard: id }, end))).toEqual([
+      "speak-release",
+    ]);
+    // 인사 뒤 이어지는 여는 말도 보류하지 않는다
+    f.send({ type: "speak-start", id: 1 }, end + 40);
+    f.send({ type: "speak-end", id: 1, heard: true }, end + 2000);
+    expect(acts(f.send({ type: "speak-request", id: 2 }, end + 2100))).toEqual([
+      "speak-release",
+    ]);
+    heard(f, 2, end + 2150, end + 4000);
+    f.runUntil(end + 6000);
+    expect(f.find("discard-start")).toHaveLength(1);
+    const fx = f.send({ type: "press" }, end + 6000);
+    shortThenReal(f, discardIdOf(fx), end + 6000);
+    expect(f.lastNote()).toMatchObject({ g: "reopen", rw: "first", ql: true });
+    expect(f.lastNote().qa).toBeUndefined();
+  });
+
+  it("첫 버림 stop 뒤 end 도 오지 않으면 after_sound 만 기다리고 인사를 흘린다(end 상한까지 늦추지 않음)", () => {
+    const { f } = started();
+    f.send({ type: "speak-request", id: 1 }, START + 10);
+    f.runUntil(START + WAIT + T.endWaitMs);
+    expect(f.find("speak-release").map((l) => l.at)).toEqual([
+      START + WAIT + T.afterSoundMs,
+    ]);
+    expect(f.find("discard-start")).toHaveLength(1);
+  });
+
+  it("첫 버림 세션 없이 읽는 인사를 끊은 누름도 새 버림을 거쳐 진짜로 간다", () => {
+    const { f, id } = started();
+    f.send({ type: "speak-request", id: 1 }, START + 10);
+    f.runUntil(START + WAIT);
+    const end = START + WAIT + 25;
+    f.send({ type: "discard-end", discard: id }, end);
+    f.send({ type: "speak-start", id: 1 }, end + 40);
+    expect(acts(f.send({ type: "press" }, end + 3000))).toEqual([
+      "cancel-speaking",
+      "discard-start",
+    ]);
+    expect(f.find("real-start")).toHaveLength(0);
+  });
+
+  it("첫 버림 허용 거절(audiostart 없이 error · end)이면 그 end 에 인사를 흘리고 다시 열지 않는다. 다음 누름은 곧바로 진짜를 열어 거절을 알린다", () => {
+    const { f, id } = started();
+    f.send({ type: "speak-request", id: 1 }, START + 1);
+    f.send(
+      { type: "discard-error", discard: id, code: "not-allowed" },
+      START + 5,
+    );
+    expect(
+      acts(f.send({ type: "discard-end", discard: id }, START + 6)),
+    ).toEqual(["speak-release"]);
+    heard(f, 1, START + 50, 3000);
+    f.runUntil(6000);
+    expect(acts(f.send({ type: "press" }, 6000))).toEqual([
+      "note",
+      "real-start",
+    ]);
+    expect(f.find("discard-start")).toHaveLength(1);
+  });
+
+  it("첫 버림 인사가 오기 전에 안전 상한에 닿으면 stop 하고, 늦게 온 인사는 다시 연 버림(rw cap) 안에서 흘린다. 서버 기다림 동안은 상한을 세지 않는다", () => {
+    const { f, id } = started();
+    f.send({ type: "discard-audio", discard: id }, 112);
+    f.runUntil(100 + T.capMs);
+    expect(f.find("discard-stop").map((l) => l.at)).toEqual([100 + T.capMs]);
+    const end = 100 + T.capMs + 20;
+    f.send({ type: "discard-end", discard: id }, end);
+    expect(f.state.phase).toBe("reopen");
+    // 첫 버림은 소리를 받은 세션이라 다시 여는 버림도 open_after 를 채운다
+    f.send({ type: "speak-request", id: 1 }, end + 100);
+    const again = discardIdOf(f.runUntil(end + T.openAfterMs));
+    expect(f.find("discard-start")[1].at).toBe(end + T.openAfterMs);
+    f.send({ type: "discard-audio", discard: again }, end + T.openAfterMs + 12);
+    expect(f.find("speak-release").map((l) => l.at)).toEqual([
+      end + T.openAfterMs + 12,
+    ]);
+    expect(f.state.discard?.rw).toBe("cap");
+
+    const slow = started();
+    slow.f.send({ type: "server-wait", on: true }, 101);
+    slow.f.send({ type: "discard-audio", discard: slow.id }, 112);
+    slow.f.runUntil(100 + T.capMs * 2);
+    expect(slow.f.find("discard-stop")).toHaveLength(0);
+    expect(
+      acts(slow.f.send({ type: "speak-request", id: 1 }, 100 + T.capMs * 2)),
+    ).toEqual(["speak-release"]);
+  });
+
+  it("첫 버림 소리를 받은 뒤 인사 전에 저절로 끝나면 버림부터(self_end)로 가 인사를 다시 연 버림 안에서 흘리고, 그 버림도 저절로 끝나면 되풀이하지 않는다", () => {
+    const { f, id } = started();
+    f.send({ type: "discard-audio", discard: id }, 2154);
+    f.send({ type: "discard-end", discard: id }, 4000);
+    expect(f.state).toMatchObject({ phase: "reopen", reopenWhy: "self_end" });
+    f.send({ type: "speak-request", id: 1 }, 5000);
+    const again = discardIdOf(f.runUntil(4000 + T.openAfterMs));
+    const at = 4000 + T.openAfterMs;
+    f.send({ type: "discard-audio", discard: again }, at + 20);
+    expect(f.find("speak-release").map((l) => l.at)).toEqual([at + 20]);
+
+    const twice = started();
+    twice.f.send({ type: "discard-audio", discard: twice.id }, 2154);
+    twice.f.send({ type: "discard-end", discard: twice.id }, 4000);
+    const fx = twice.f.send({ type: "press" }, 9000);
+    twice.f.send({ type: "discard-audio", discard: discardIdOf(fx) }, 9015);
+    twice.f.send({ type: "discard-end", discard: discardIdOf(fx) }, 9030);
+    twice.f.runUntil(30000);
+    expect(twice.f.find("discard-start")).toHaveLength(2);
+    expect(twice.f.find("real-start")).toHaveLength(1);
+  });
+
+  it("첫 버림 인사를 읽는 중에 저절로 끝나도 첫 누름은 보통 차례처럼 곧바로 진짜다", () => {
+    const { f, id } = started();
+    f.send({ type: "speak-request", id: 1 }, START);
+    f.send({ type: "discard-audio", discard: id }, START + 1273);
+    f.send({ type: "speak-start", id: 1 }, 1500);
+    f.send({ type: "discard-end", discard: id }, 3000);
+    f.send({ type: "speak-end", id: 1, heard: true }, 5000);
+    f.send({ type: "sound-end" }, 5000);
+    f.runUntil(7000);
+    expect(acts(f.send({ type: "press" }, 7000))).toEqual([
+      "note",
+      "real-start",
+    ]);
+  });
+
+  it("첫 버림 앞에 온 누름(인사를 기다리지 않은 말하기)은 그 버림 안 짧은 말 한 번 뒤 진짜로 간다(새 버림을 열지 않음)", () => {
+    const { f, id } = started();
+    f.send({ type: "press" }, 105);
+    expect(f.lastView().waiting).toBe(true);
+    shortThenReal(f, id, START + 1919);
+    expect(f.find("need-sound")).toHaveLength(1);
+    expect(f.find("discard-start")).toHaveLength(1);
+  });
+
+  it("첫 버림 인사가 시작 알림 전에 누름으로 끊기면 지금 규칙대로 그 버림 안 짧은 말 한 번 뒤 진짜로 간다", () => {
+    const { f, id } = started();
+    f.send({ type: "speak-request", id: 1 }, START);
+    f.send({ type: "discard-audio", discard: id }, START + 1934);
+    expect(acts(f.send({ type: "press" }, START + 1940))).toEqual([
+      "cancel-speaking",
+      "need-sound",
+    ]);
+    expect(f.find("discard-start")).toHaveLength(1);
+  });
+
+  it("첫 버림 뒤 쉼(rest)을 넘긴 누름은 지금 규칙대로 곧바로 진짜다(g rest, 첫 버림의 as 는 qa 로 남음)", () => {
+    const { f, id } = started();
+    f.send({ type: "speak-request", id: 1 }, START);
+    f.send({ type: "discard-audio", discard: id }, START + 1934);
+    heard(f, 1, 2100, 5000);
+    f.runUntil(5000 + T.afterSoundMs);
+    f.send({ type: "discard-end", discard: id }, 5320);
+    f.runUntil(5320 + T.restMs);
+    expect(acts(f.send({ type: "press" }, 5320 + T.restMs))).toEqual([
+      "note",
+      "real-start",
+    ]);
+    expect(f.lastNote()).toEqual({ g: "rest", qa: 1934, ql: true });
+  });
+
+  it("첫 버림이 아닌 버림의 판정은 그대로다: 첫 진짜 뒤에 연 버림의 audiostart 가 live_as 를 넘으면 그때 닫고 한 번 다시 연다", () => {
+    const { f, id, soundEnd } = greeted(1087);
+    closed(f, id, soundEnd);
+    f.runUntil(soundEnd + 3300);
+    f.send({ type: "press" });
+    const realEnd = soundEnd + 6000;
+    f.send({ type: "real-end", kind: "result" }, realEnd);
+    const openAt = realEnd + T.openAfterMs;
+    const second = discardIdOf(f.runUntil(openAt));
+    f.runUntil(openAt + T.liveAsMs);
+    expect(f.find("discard-stop").map((l) => l.at)[1]).toBe(
+      openAt + T.liveAsMs,
+    );
+    f.send({ type: "discard-audio", discard: second }, openAt + 1090);
+    f.send({ type: "discard-end", discard: second }, openAt + 1100);
+    f.runUntil(openAt + 1100 + T.openAfterMs);
+    expect(f.find("discard-start").map((l) => l.at)[2]).toBe(
+      openAt + 1100 + T.openAfterMs,
+    );
+  });
+
+  it("첫 버림 숨김 · 이미 나온 읽기 · 걸린 누름 · 앞 세션이 있으면 켜진 unlock 도 버림을 먼저 열지 않는다", () => {
+    const hidden = new Flow();
+    hidden.send({ type: "hidden" }, 0);
+    hidden.send(first, 10);
+    const reading = new Flow();
+    reading.send({ type: "speak-request", id: 1 }, 0);
+    reading.send(first, 10);
+    const read1 = new Flow();
+    read(read1, 1, 0, 1000);
+    read1.send(first, 1100);
+    const pressed = new Flow();
+    pressed.send({ type: "press" }, 0);
+    pressed.send(first, 10);
+    for (const f of [hidden, reading, read1, pressed])
+      expect(f.find("discard-start")).toHaveLength(0);
+    expect(pressed.find("real-start")).toHaveLength(1);
+    const { f } = started();
+    f.send(first, 120);
+    expect(f.find("discard-start")).toHaveLength(1);
+  });
+
+  it("첫 버림 끔(first 없는 unlock)이면 쪽을 연 뒤의 효과 열이 지금 그대로다: 인사는 세션 없이 곧바로 흘리고 누름에 진짜(g rest)", () => {
+    const f = new Flow();
+    expect(f.send({ type: "unlock" }, 100)).toEqual([]);
+    expect(f.state.phase).toBe("rest");
+    read(f, 1, 110, 2110);
+    f.send({ type: "press" }, 2110 + T.gapMs);
+    expect(acts(f.log.map((l) => l.effect))).toEqual([
+      "speak-release",
+      "note",
+      "real-start",
+    ]);
+    expect(f.lastNote()).toEqual({ g: "rest" });
+  });
+});

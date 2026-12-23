@@ -155,7 +155,24 @@ describe("AC-25j 한국어 도움의 대접(koHelpStandingOf — 세 방식 공�
     expect(s.shownWords).toEqual(["apple"]);
   });
 
-  it("1~3단계 표현을 소리로 들었으면(값이 없으면 들은 것으로) '영어'", () => {
+  it("C266 1~3단계에서 글로 본 표현은 소리를 못 들려줬어도 '영어' · ko_help · 한 줄 taught 이고, 보인 낱말은 '말했다'에서 뺄 낱말에 든다", () => {
+    const s = koHelpStandingOf([row({ heard: false })], {
+      lowBand: true,
+      device: [{ turnNo: 3, seq: 1, heard: false, replays: 0 }],
+    });
+    expect(s).toMatchObject({
+      hintKind: "english",
+      koHelp: true,
+      taught: ["I like gimbap."],
+      line: { kind: "taught", taught: ["I like gimbap."] },
+      shownWords: ["i", "like", "gimbap"],
+    });
+    expect(
+      koHelpUnitWordsOf(["gimbap", "milk"], s.shownWords, () => undefined),
+    ).toEqual({ said: ["milk"], met: ["gimbap", "milk"] });
+  });
+
+  it("1~3단계의 옛 행(소리로만 준 표현)은 소리로 들었으면(값이 없으면 들은 것으로) '영어'", () => {
     const low = row({ textShown: false, shownEn: [] });
     expect(koHelpStandingOf([low], { lowBand: true }).hintKind).toBe("english");
     expect(
@@ -166,7 +183,7 @@ describe("AC-25j 한국어 도움의 대접(koHelpStandingOf — 세 방식 공�
     ).toEqual({ kind: "taught", taught: ["I like gimbap."] });
   });
 
-  it("1~3단계 한 번도 들려주지 못한 표현은 그대로 · ko_help 없음(기기 값이 행 값보다 앞선다) [I-6]", () => {
+  it("1~3단계의 옛 행 가운데 한 번도 들려주지 못한 표현은 그대로 · ko_help 없음(기기 값이 행 값보다 앞선다) [I-6]", () => {
     const low = row({ textShown: false, shownEn: [], heard: true });
     const s = koHelpStandingOf([low], {
       lowBand: true,

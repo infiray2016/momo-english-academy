@@ -148,7 +148,8 @@ export function useLessonStart(
         );
         return;
       }
-      // 거부(잠김 · 범위 밖 · 배치 전 …) — 화면이 낡았다. 서버 판정으로 목록을 다시 그린다
+      // 거부(잠김 · 범위 밖 · 배치 전 …) — 화면이 낡았다. 열지 못했다고 알리고 서버 판정으로 목록을 다시 그린다
+      setStatus(LESSON_START_TEXT.refused);
       router.refresh();
     } catch {
       setStatus(
