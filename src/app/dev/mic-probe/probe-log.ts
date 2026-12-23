@@ -11,6 +11,8 @@
 // 결과의 낱말 표지(apple · banana · 메아리) · 차례 칸(round2RowOf) · 갈래별 '진짜 살아남' 줄(round2LinesOf) · 라운드 끝 로그(round2LogOf).
 // A 라운드(브리프 task-probe 2026-11-10 — 받아 온 소리): '자동 A 라운드'(AR) 계획(aPlanOf) · 소리 내는 길 셋(Web Audio · 오디오 요소 · 지금
 // 읽기) · 형식 측정 표(aFormatRowsOf) · 차례 칸(aRowOf) · 길 · 꼴별 '진짜 살아남'(aLinesOf) · 요약 줄(aLineOf) · 라운드 끝 로그(aLogOf).
+// V 라운드(브리프 2026-12-23 통화 음량): 기록의 v 칸 · 소리 출력 값 사건(audio-out) · 오디오 세션 상태 사건(session-state)만 여기 두고,
+// 차례 · 판정 · 끝 로그는 v-round.ts 에 둔다.
 // DB · React 없는 순수 모듈이고 단위 시험 tests/unit/mic-probe.test.ts 가 덮는다. 시각(at)은 그 쪽을 연 동안의 performance.now() 이고,
 // 표의 ms 는 모두 그 시도의 start 호출 기준이다. 기록은 기기 안(localStorage)에만 두고 복사할 때만 기기 밖(클립보드)으로 나간다.
 // 소리는 저장하지 않는다(7절 — getUserMedia · MediaRecorder 를 쓰지 않음. K 의 WebAudio 는 재생만).
@@ -56,13 +58,50 @@ export const STRATEGIES = [
   "WR",
   "WR2",
   "AR",
+  "VR",
 ] as const;
 export type Strategy = (typeof STRATEGIES)[number];
 
-/** 단추로 보이는 전략(T-next 는 T 뒤 '지금 눌러 말하기'로만, WR · WR2 · AR 는 '자동 W 라운드' · '자동 W 라운드 2' · '자동 A 라운드' 단추로만 연다). */
+/** 단추로 보이는 전략(T-next 는 T 뒤 '지금 눌러 말하기'로만, WR · WR2 · AR · VR 는 '자동 W 라운드' · '자동 W 라운드 2' · '자동 A 라운드' · 'V 라운드' 단추로만 연다). */
 export const BUTTON_STRATEGIES: readonly Strategy[] = STRATEGIES.filter(
-  (s) => s !== "T-next" && s !== "WR" && s !== "WR2" && s !== "AR",
+  (s) =>
+    s !== "T-next" && s !== "WR" && s !== "WR2" && s !== "AR" && s !== "VR",
 );
+
+/**
+ * V 라운드의 차례 이름: ready-low · ready-high 준비 두 걸음(볼륨 내리기 · 올리기) · V1 버림 안 소리 · V2 버림을 닫은 뒤 소리 → 진짜 ·
+ * V3 V2 에서 소리를 끊고 곧바로 진짜 · V4 닫은 뒤 playback 으로 소리 → auto → 진짜 · V5 버림 안 소리(이득 없음 · 있음) ·
+ * V6 쪽을 새로 불러온 뒤 세션 없이 소리(bare) · 버림을 열었다 닫은 뒤 소리(after).
+ */
+export const V_KINDS = [
+  "ready-low",
+  "ready-high",
+  "V1",
+  "V2",
+  "V3",
+  "V4",
+  "V5",
+  "V5-boost",
+  "V6-bare",
+  "V6-after",
+] as const;
+export type VKind = (typeof V_KINDS)[number];
+/** 소리마다 받는 답: 크게(통화 음량) · 작게(미디어 음량) · 안 들림. */
+export const V_ANSWERS = ["loud", "quiet", "none"] as const;
+export type VAnswer = (typeof V_ANSWERS)[number];
+export const V_ANSWER_LABEL: Record<VAnswer, string> = {
+  loud: "크게",
+  quiet: "작게",
+  none: "안 들림",
+};
+/** V5 둘째(이득을 넣은 소리) 뒤에 한 번만 묻는 견줌: 더 컸음 · 비슷함 · 깨짐. */
+export const V_COMPARES = ["louder", "same", "broken"] as const;
+export type VCompare = (typeof V_COMPARES)[number];
+export const V_COMPARE_LABEL: Record<VCompare, string> = {
+  louder: "둘째가 더 컸어요",
+  same: "비슷했어요",
+  broken: "소리가 깨졌어요",
+};
 
 /** A 라운드의 소리 내는 길 셋(도는 순서 그대로 — 지금 읽기 speechSynthesis 는 맨 뒤, 브리프 task-probe 할 일 2). */
 export const A_VIAS = ["webaudio", "element", "synth"] as const;
@@ -212,6 +251,8 @@ export const EVENT_TYPES = [
   "session-restore",
   "prompt",
   "speak-state",
+  "audio-out",
+  "session-state",
 ] as const;
 export type ProbeEventType = (typeof EVENT_TYPES)[number];
 
@@ -259,9 +300,21 @@ const eventSchema = z.object({
    * speak-start: 목소리 이름(message), webaudio-start: AudioContext 상태, session-type · session-restore: 둔 값(code) · 읽은 값(message),
    * prompt(WR): 화면에 크게 보인 낱말(apple · banana). speak-state(WR2): 그때 speaking · pending 을 잰 자리(after-cancel 취소 0.3초 뒤 ·
    * stop 버림 stop 때 · gap 버림 end 뒤 거짓 확인 · real 진짜 start 때), message 는 gap 에서 기다린 ms.
+   * VR: session-type 의 code 는 '앞 값>뒤 값', audio-out 의 code 는 잰 자리(step · sound-call · sound-start · sound-end · real).
    */
   code: z.string().optional(),
   message: z.string().optional(),
+  /** audio-out · session-state(VR): 그때 소리 출력의 상태 · currentTime(초) · outputLatency(ms) · sampleRate 와 오디오 세션 유형 · 상태. */
+  out: z
+    .object({
+      state: z.string().nullable(),
+      time: z.number().nullable(),
+      latencyMs: z.number().nullable(),
+      rate: z.number().nullable(),
+      type: z.string().nullable(),
+      session: z.string().nullable(),
+    })
+    .optional(),
 });
 export type ProbeEvent = z.infer<typeof eventSchema>;
 
@@ -383,6 +436,20 @@ const recordSchema = z.object({
     })
     .nullable()
     .default(null),
+  /**
+   * VR(V 라운드): 차례 이름 · 몇 번째 · 요청자의 답(준비 · 멈춤이면 null) · 진짜 듣기의 결과 유무 · 그 결과에 apple 이 들었는가
+   * (진짜가 없는 차례는 null — 들은 글은 남기지 않는다) · V5 둘째의 견줌 답(그 차례에만 있다). VR 이 아니면 없다.
+   */
+  v: z
+    .object({
+      kind: z.enum(V_KINDS),
+      rep: z.number().int().positive(),
+      answer: z.enum(V_ANSWERS).nullable(),
+      result: z.boolean().nullable(),
+      apple: z.boolean().nullable(),
+      compare: z.enum(V_COMPARES).optional(),
+    })
+    .optional(),
 });
 export type ProbeRecord = z.infer<typeof recordSchema>;
 
@@ -498,6 +565,8 @@ export type ProbeRow = {
   round2: Round2Row | null;
   /** AR(A 라운드)의 차례 칸. AR 이 아니면 null. */
   roundA: ARow | null;
+  /** VR(V 라운드)의 차례 칸. VR 이 아니면 null. */
+  roundV: NonNullable<ProbeRecord["v"]> | null;
   error: { ms: number; code: string; message: string } | null;
   end: number | null;
   /** D · F · H · I: 듣기 앞 마지막 읽기 끝 알림 → 첫 start 호출 ms(F · H · I 는 누르기까지 기다린 시간, I 는 쉼도 포함). */
@@ -641,6 +710,7 @@ export function rowOf(record: ProbeRecord): ProbeRow {
     round: roundRowOf(record),
     round2: round2RowOf(record),
     roundA: aRowOf(record),
+    roundV: record.v ?? null,
     sessionSpeak:
       midAnchor === undefined || !CONTINUOUS_SESSION.includes(record.strategy)
         ? null
@@ -913,14 +983,28 @@ export function rowCells(row: ProbeRow): string[] {
       : `${row.stopReason}${row.stopMethod === null ? "" : `·${row.stopMethod}`}`,
     row.droppedInterims === 0 ? "-" : String(row.droppedInterims),
     row.finalText || (row.heardText ? `(중간) ${row.heardText}` : "-"),
-    row.roundA !== null
-      ? aCellOf(row.roundA)
-      : row.round2 !== null
-        ? round2CellOf(row.round2)
-        : row.round === null
-          ? "-"
-          : roundCellOf(row.round),
+    row.roundV !== null
+      ? vCellOf(row.roundV)
+      : row.roundA !== null
+        ? aCellOf(row.roundA)
+        : row.round2 !== null
+          ? round2CellOf(row.round2)
+          : row.round === null
+            ? "-"
+            : roundCellOf(row.round),
   ];
+}
+
+/** V 차례 칸 글(표 · 복사 글): 차례 · 답 · 진짜 듣기의 결과 유무 · apple. */
+function vCellOf(v: NonNullable<ProbeRow["roundV"]>): string {
+  const answer = v.answer === null ? "답 없음" : V_ANSWER_LABEL[v.answer];
+  const real =
+    v.result === null
+      ? "진짜 없음"
+      : `진짜 결과 ${yesNo(v.result)}(apple ${yesNo(v.apple)})`;
+  const compare =
+    v.compare === undefined ? "" : ` · 견줌 ${V_COMPARE_LABEL[v.compare]}`;
+  return `${v.kind}·${v.rep} · ${answer} · ${real}${compare}`;
 }
 
 /** 요약 한 줄의 칸 글. */
@@ -956,6 +1040,7 @@ export function copyTextOf(
     "- 읽기 끝 뒤: 듣기 앞 마지막 읽기 끝 알림 → 첫 start 호출(D 누름 밖 자동 · F · H · I 누름). 취소 뒤: G 의 speechSynthesis.cancel() → 첫 start 호출(괄호는 그때 읽는 중이었는지)",
     "- W 라운드 2(WR2): 차례 · 갈래 · 소리(short 짧은 말 · normal 보통 말 · long 긴 문장 · beep 띵 · none) / 버림 하한 · as · 실제 길이 · cancel 때 speaking·pending(0.3초 뒤) · 부른 때 · 소리 시작~끝(없으면 '끝 없음') · stop 때 speaking · 거짓 확인 / 진짜 as · sp · 중간 · final · apple · banana · 메아리 · 깨끗함(ms 는 그 시도 start 기준)",
     "- A 라운드(AR): 차례 · 소리 내는 길(Web Audio · 오디오 요소 · 지금 읽기) · 꼴(쉰 뒤 첫 차례 · 버림 안 · 세션 없이 · 재움 둘) · 형식 / 버림 하한 · as · 실제 길이 / 소리 부름 → 첫 소리 ms · 소리 시작~끝 · 재움 뒤 상태 / 진짜 as · sp · 중간 · final · apple · 소리 받음 · 깨끗함 · 그때까지 speechSynthesis 부른 수(ms 는 그 시도 start 기준)",
+    "- V 라운드(VR): 차례 이름 · 몇 번째 · 요청자의 답(크게 통화 음량 · 작게 미디어 음량 · 안 들림) · 진짜 듣기의 결과 유무(apple 이 들었는지). 들은 글은 남기지 않고, 때와 소리 출력 값은 JSON 의 events 에 있다",
     "- W 라운드(WR): 차례 · 탄 길(dead 버림 죽음 · na 살아 있어 두 번째 버림 · na-ga 두 번째도 살아 있어 세션 없이 읽기 · ga 세션 없이 읽기) / 버림마다 길이 · 읽기 켬 끔 · as · 살아 있음 · 실제 길이 · 버림 안 읽기 시작~끝(ms, 버림 start 기준) → 진짜 as · sp · apple · banana(차례 7 만). 진짜 살아남은 apple · banana final 수",
     "",
     tableLine(SUMMARY_COLUMNS),
@@ -1096,7 +1181,7 @@ export function redactLogBody(value: unknown): unknown {
   return out;
 }
 
-function logEnvOf(env: ProbeEnv) {
+export function logEnvOf(env: ProbeEnv) {
   return {
     device: env.device,
     userAgent: env.userAgent,
@@ -1119,6 +1204,19 @@ function compactEvent(record: ProbeRecord, e: ProbeEvent) {
     e.code ?? null,
     e.final ?? null,
     e.length ?? null,
+    // VR 만: 소리 출력 값(상태 · currentTime · outputLatency · sampleRate · 유형 · 오디오 세션 상태)
+    ...(e.out === undefined
+      ? []
+      : [
+          [
+            e.out.state,
+            e.out.time,
+            e.out.latencyMs,
+            e.out.rate,
+            e.out.type,
+            e.out.session,
+          ],
+        ]),
   ];
 }
 

@@ -1,7 +1,14 @@
 // 마이크 점검 쪽(/dev/mic-probe)의 글(브리프 task-mic-probe 2026-11-06, fix 1 · fix 2 · fix 7 '자동 W 라운드' — 진짜 세션을 열 때만 크게
 // '지금 apple 이라고 말해요', 그 밖에는 '기다려요'만, 분석 10.18.3 X-2). 어른(요청자)이 iPad 로 15분 안에 쓰는 관찰
 // 도구라 아이 화면 원칙 밖이다(선생님 관찰 쪽과 같음). e2e 가 같은 글을 읽도록 React 없는 모듈로 둔다. 순수 모듈이다.
-import type { AHeard, AVolume, ResetStep, Strategy } from "./probe-log";
+import {
+  type AHeard,
+  type AVolume,
+  type ResetStep,
+  type Strategy,
+  V_COMPARE_LABEL,
+} from "./probe-log";
+import type { VHold, VSaid, VSilent, VVerdict } from "./v-round";
 
 export const MIC_TEXT = {
   title: "마이크 점검(프리뷰 전용)",
@@ -131,6 +138,7 @@ export const MIC_TEXT = {
     WR: "WR 자동 W 라운드",
     WR2: "WR2 자동 W 라운드 2",
     AR: "AR 자동 A 라운드(받아 온 소리)",
+    VR: "VR V 라운드(소리 크기)",
   } satisfies Record<Strategy, string>,
   newTabListen: "M 새 탭에서 듣기",
   newTabOpened:
@@ -178,3 +186,102 @@ export const MIC_TEXT = {
   saveFailed:
     "기록을 이 기기에 저장하지 못했어요 · 새로 고침 · 탭 닫기 전에 '기록 복사'를 먼저 눌러 주세요",
 } as const;
+
+/** V 라운드(브리프 2026-12-23 통화 음량 — 요청자가 iPad 로 혼자 한다)의 글. 한 화면에 할 일 하나, 쉬운 말로만 쓴다. */
+export const V_TEXT = {
+  start: "소리 크기 점검 시작(V 라운드)",
+  guide:
+    "선생님 목소리가 왜 작아지는지 알아보는 점검이에요. 5분쯤 걸려요. 먼저 iPad 의 무음 모드를 끄고, 이어폰은 빼 주세요. 화면이 시키는 대로 볼륨을 맞춘 다음, 영어 소리가 날 때마다 '크게 · 작게 · 안 들림' 가운데 하나를 눌러요. '지금 apple 이라고 말해요'가 크게 나오면 'apple' 이라고 한 번 말해요. 마이크를 써도 되는지 물으면 '허용'을 눌러요. 볼륨은 준비할 때만 만지고, 그 뒤로는 그대로 두세요.",
+  usedBefore:
+    "이 쪽에서 다른 점검을 먼저 했어요. 쪽을 새로 연 다음에 시작해 주세요.",
+  refresh: "쪽 새로 열기",
+  low: "볼륨을 1 ~ 2칸으로 내려 주세요",
+  lowNote:
+    "영어 소리가 되풀이돼요. iPad 옆의 볼륨 단추로 작게 들릴 때까지 내려요.",
+  lowDone: "내렸어요",
+  high: "볼륨을 끝까지 올려 주세요",
+  highNote:
+    "소리가 되풀이되는 동안 볼륨 단추로 올려요. 소리가 커질 수 있으니 iPad 를 귀에서 조금 떼어 놓아요.",
+  highDone: "올렸어요",
+  listen: "소리를 들어 보세요",
+  ask: "조금 전 영어 소리가 어떻게 들렸나요?",
+  redo: "이번 소리는 크게 들려야 해요. 볼륨을 다시 맞춰 볼까요?",
+  redoNote: "그대로 이어 하면 끝에 판정이 나오지 않아요.",
+  redoAgain: "다시 맞추기",
+  redoSkip: "그대로 이어 하기",
+  compare: "마지막 두 소리를 견주어 보세요. 둘째 소리는 어땠나요?",
+  reload: "거의 다 왔어요. 쪽을 새로 열게요",
+  reloadNote:
+    "단추를 누르면 화면이 한 번 새로 열려요. 볼륨은 만지지 말고 그대로 두세요.",
+  reloadGo: "새로 열기",
+  resume: "이제 소리를 두 번만 더 들어요",
+  resumeGo: "소리 듣기",
+  failed: "소리나 마이크를 열지 못했어요. 쪽을 새로 연 다음 다시 해 주세요.",
+  denied: "마이크를 허용해 주세요",
+  deniedNote:
+    "마이크를 쓸 수 없어서 점검을 멈췄어요. 단추를 눌러 쪽을 새로 연 다음 다시 시작하고, 마이크를 써도 되는지 물으면 '허용'을 눌러요. 묻지 않으면 사파리 주소 칸의 웹사이트 설정에서 마이크를 '허용'으로 바꿔 주세요.",
+  silent: "점검하는 동안 무음 모드가 꺼져 있었나요?",
+  silentAnswer: {
+    off: "예, 꺼져 있었어요",
+    on: "아니요, 켜져 있었어요",
+    unknown: "모르겠어요",
+  } satisfies Record<VSilent, string>,
+  said: "'지금 apple 이라고 말해요'가 나올 때마다 'apple' 이라고 말했나요?",
+  saidAnswer: {
+    yes: "예, 매번 말했어요",
+    no: "아니요, 말하지 않은 때가 있어요",
+    unknown: "모르겠어요",
+  } satisfies Record<VSaid, string>,
+  version: "iPadOS 버전을 적어 주세요",
+  versionNote:
+    "설정 앱의 '일반 → 정보'에 있어요(예: 27.0.1). 모르면 비워 두고 '다음'을 눌러도 돼요.",
+  versionNext: "다음",
+  done: "끝났어요. 고마워요!",
+  noVerdict:
+    "앞에서 누른 답이 이 iPad 에 남아 있지 않아 판정을 보여 드리지 못해요.",
+} as const;
+
+/** 보류의 까닭과 다시 할 일(한 줄). */
+const V_HOLD_TEXT: Record<VHold, string> = {
+  "silent-on":
+    "무음 모드가 켜져 있었어요. 무음 모드를 끄고 처음부터 다시 해 주세요.",
+  "silent-unknown":
+    "무음 모드가 꺼져 있었는지 알 수 없어요. 무음 모드가 꺼졌는지 보고 처음부터 다시 해 주세요.",
+  unmeasured:
+    "마이크나 소리가 제대로 바뀌지 않아 재지 못한 차례가 있어요. 쪽을 새로 열고 처음부터 다시 해 주세요.",
+  "not-ready":
+    "준비 뒤 첫 소리가 '크게'로 확인되지 않았어요. 둘째 준비에서 볼륨을 끝까지 올리고 처음부터 다시 해 주세요.",
+  "no-quiet":
+    "'작게' 들린 소리가 한 번도 없었어요. 첫 준비에서 볼륨을 1 ~ 2칸까지 내리고 처음부터 다시 해 주세요.",
+  mixed:
+    "똑같이 낸 소리 세 번의 답이 서로 달랐어요. 볼륨을 도중에 만지지 말고 처음부터 다시 해 주세요.",
+  "not-said":
+    "'apple' 을 말하지 않은 때가 있어 마이크가 들었는지 알 수 없어요. 말하라고 나올 때마다 말하면서 처음부터 다시 해 주세요.",
+};
+
+/** 끝 화면의 한 줄 판정(요청자가 그대로 읽어 알려 준다). */
+export function vVerdictText(verdict: VVerdict): string {
+  switch (verdict.path) {
+    case "ga": {
+      const cut =
+        verdict.cutTried === 0
+          ? "소리를 도중에 끊은 뒤에 마이크가 듣는지는 재지 못했어요"
+          : `소리를 도중에 끊은 뒤에는 마이크가 ${verdict.cutTried}번 가운데 ${verdict.cutHeard}번 들었어요`;
+      const type =
+        verdict.typeTried === 0
+          ? " 소리가 나가는 길을 바꾸는 점검은 재지 못했지만, 이 판정에는 필요 없어요."
+          : "";
+      return `판정 가: 선생님이 말하는 동안 마이크를 닫으면 돼요(${cut}).${type}`;
+    }
+    case "na":
+      return "판정 나: 마이크를 닫고, 소리가 나가는 길도 함께 바꿔야 해요.";
+    case "da": {
+      const type = verdict.typeRefused
+        ? " 이 iPad 는 소리가 나가는 길을 바꾸는 기능을 받지 않았어요."
+        : "";
+      return `판정 다: 마이크는 지금처럼 두고, 소리를 더 크게 내야 해요(소리를 키워 보니: ${verdict.compare === null ? "재지 못했어요" : V_COMPARE_LABEL[verdict.compare]}).${type}`;
+    }
+    case "hold":
+      return `판정 보류: ${V_HOLD_TEXT[verdict.why]}`;
+  }
+}

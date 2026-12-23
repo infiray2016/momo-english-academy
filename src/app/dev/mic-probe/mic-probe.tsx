@@ -20,8 +20,10 @@
 // A 라운드(브리프 task-probe 2026-11-10): '자동 A 라운드(받아 온 소리)' 단추(맨 위)로 소리 내는 길 셋(Web Audio → 오디오 요소 → 지금 읽기)을
 // 스스로 돈다(러너는 a-round.ts, 두 재생 길은 a-sound.ts). 누름 안에서는 AudioContext 만 열고, 앞 두 길이 도는 동안 speechSynthesis 를
 // 부르지 않는다. 이 쪽에서 speechSynthesis 를 부른 수(synthCalls)를 세어 이미 불렀으면 새로 고침을 안내한다.
+// V 라운드(브리프 2026-12-23 통화 음량): '소리 크기 점검 시작(V 라운드)' 단추(맨 위). 러너는 v-round.ts, 화면은 v-section.tsx 이고, 여기서는
+// 브라우저 몫(AudioContext · 인식 · audioSession)을 잇고 쪽을 새로 불러온 뒤 주소 끝(#v6-회차)으로 V6 을 잇는다.
 // 단추 한 번 = 듣기 한 번 = 표 한 줄. 기록은 localStorage 에만 두어 새로 고침 · 새 탭 · 사파리 종료를 넘어 잇고, 탭끼리는 저장소 알림으로 맞춘다.
-// DB 에 쓰지 않고 녹음하지 않는다(7절 — getUserMedia · MediaRecorder 없음, K 는 0 음량 재생만). audioSession 은 L 만 바꾸고 끝나면 되돌린다.
+// DB 에 쓰지 않고 녹음하지 않는다(7절 — getUserMedia · MediaRecorder 없음, K 는 0 음량 재생만). audioSession 은 L 과 V4 만 바꾸고 끝나면 되돌린다.
 import { useEffect, useRef, useState } from "react";
 import { type ARoundDeps, ARoundRunner, type ARoundView } from "./a-round";
 import { ElementPath, WebAudioPath } from "./a-sound";
@@ -100,8 +102,26 @@ import {
   tabMarkOf,
   UNLOCK_TEXT,
   UNLOCK_VOLUME,
+  type VAnswer,
+  type VCompare,
 } from "./probe-log";
 import { MIC_TEXT } from "./probe-text";
+import {
+  type VPart,
+  type VRoundDeps,
+  VRoundRunner,
+  type VRoundView,
+  type VSaid,
+  type VSilent,
+  vAsksSaid,
+  vHashOf,
+  vLogOf,
+  vPlanOf,
+  vRowsOf,
+  vRunOfHash,
+  vVerdictOf,
+} from "./v-round";
+import { type VScreen, VSection } from "./v-section";
 import { type RoundSpeech, type RoundView, WRoundRunner } from "./w-round";
 import { type Round2Deps, type Round2View, WRound2Runner } from "./w-round2";
 
@@ -174,7 +194,12 @@ type Recognition = {
   onend: (() => void) | null;
 };
 type RecognitionCtor = new () => Recognition;
-type AudioSessionLike = { type: string };
+type AudioSessionLike = {
+  type: string;
+  state?: string;
+  addEventListener?(type: "statechange", listener: () => void): void;
+  removeEventListener?(type: "statechange", listener: () => void): void;
+};
 
 /** webkitSpeechRecognition 을 먼저 쓴다(브리프 — Safari 의 이름). */
 function recognitionCtor(): {
@@ -332,6 +357,15 @@ type RoundAHooks = {
   ) => void;
 };
 
+type RoundVHooks = {
+  view: (view: VRoundView | null) => void;
+  done: (result: {
+    hidden: number;
+    stopped: boolean;
+    failed: string | null;
+  }) => void;
+};
+
 type AutoState = {
   plan: AutoStep[];
   autoRun: string;
@@ -367,9 +401,18 @@ class ProbeRunner {
   private aWeb: WebAudioPath | null = null;
   private aElement: ElementPath | null = null;
 
-  /** 자동 라운드(1 · 2 · A) 가운데 하나가 도는가. */
+  /** 'V 라운드'의 러너와 소리 길(라운드가 끝나면 닫는다). */
+  private roundV: VRoundRunner | null = null;
+  private vWeb: WebAudioPath | null = null;
+
+  /** 라운드(1 · 2 · A · V) 가운데 하나가 도는가. */
   private get rounding() {
-    return this.round !== null || this.round2 !== null || this.roundA !== null;
+    return (
+      this.round !== null ||
+      this.round2 !== null ||
+      this.roundA !== null ||
+      this.roundV !== null
+    );
   }
 
   constructor(
@@ -891,6 +934,88 @@ class ProbeRunner {
     this.roundA?.answerVolume(volume);
   }
 
+  /** 'V 라운드'의 한 몫(main 준비 · V1 ~ V5, again 쪽을 새로 불러온 뒤 V6): 이 누름 안에서 AudioContext 를 연다. */
+  startRoundV(autoRun: string, part: VPart, hooks: RoundVHooks) {
+    if (this.run !== null || this.auto !== null || this.rounding) return;
+    this.followUp = false;
+    // K 의 무음 WebAudio 가 돌고 있으면 소리 통로가 달라지므로 끈다
+    this.stopWebAudio();
+    const web = new WebAudioPath();
+    this.vWeb = web;
+    const deps: VRoundDeps = {
+      now,
+      later: (fn, ms) => window.setTimeout(fn, ms),
+      cancelLater: (id) => window.clearTimeout(id),
+      createRecognition: () => {
+        const { ctor } = recognitionCtor();
+        if (ctor === undefined) return null;
+        const rec = new ctor();
+        this.lastRec = rec;
+        return rec;
+      },
+      visibility: () => document.visibilityState,
+      isoNow: () => new Date().toISOString(),
+      open: (reply) =>
+        web.open(true, (result, detail) => reply(result === "ok", detail)),
+      load: (url, reply) => web.keep(url, reply),
+      sound: web,
+      cut: () => web.cut(),
+      wake: () => web.wake(),
+      output: () => web.output(),
+      session: readAudioSession,
+      setSessionType: setAudioSessionType,
+      watchSession: watchAudioSession,
+    };
+    const round = new VRoundRunner(
+      this.roundContext(),
+      deps,
+      {
+        view: hooks.view,
+        finish: (record, endAt) => {
+          if (endAt !== null) {
+            this.lastEndAt = endAt;
+            this.lastStopReason = record.stopReason;
+            this.lastStopMethod = record.stopMethod;
+            this.spokeSinceEnd = false;
+            this.on.lastEnd(endAt);
+          }
+          this.unlockLog = null;
+          this.on.finish(record);
+        },
+        done: (result) => {
+          if (this.roundV === round) this.roundV = null;
+          web.close();
+          this.vWeb = null;
+          hooks.done(result);
+        },
+      },
+      vPlanOf(part),
+      autoRun,
+    );
+    this.roundV = round;
+    round.start();
+  }
+
+  /** V 라운드의 '내렸어요 · 올렸어요'. */
+  readyRoundV() {
+    this.roundV?.ready();
+  }
+
+  /** V 라운드의 '크게 · 작게 · 안 들림'. */
+  answerRoundV(answer: VAnswer) {
+    this.roundV?.answer(answer);
+  }
+
+  /** V 라운드의 V5 견줌 답. */
+  compareRoundV(value: VCompare) {
+    this.roundV?.compare(value);
+  }
+
+  /** V 라운드의 '다시 맞추기 · 그대로 이어 하기'. */
+  redoRoundV(again: boolean) {
+    this.roundV?.redo(again);
+  }
+
   private runStep(index: number) {
     const auto = this.auto;
     if (auto === null) return;
@@ -961,6 +1086,10 @@ class ProbeRunner {
       this.roundA.stop();
       return;
     }
+    if (this.roundV !== null) {
+      this.roundV.stop();
+      return;
+    }
     this.cancelAuto();
     const run = this.run;
     if (run === null) {
@@ -996,6 +1125,7 @@ class ProbeRunner {
     this.round?.note(type);
     this.round2?.note(type);
     this.roundA?.note(type);
+    this.roundV?.note(type);
     if (type === "hidden" && this.auto !== null) this.auto.hidden += 1;
     const run = this.run;
     if (run !== null) this.push(run, { type, at: now(), attempt: run.attempt });
@@ -1016,6 +1146,10 @@ class ProbeRunner {
     this.aWeb = null;
     this.aElement?.close();
     this.aElement = null;
+    this.roundV?.dispose();
+    this.roundV = null;
+    this.vWeb?.close();
+    this.vWeb = null;
     const auto = this.auto;
     if (auto !== null && auto.timer !== null) window.clearTimeout(auto.timer);
     this.auto = null;
@@ -1773,6 +1907,44 @@ function restoreSessionType(): string | null {
   return session.type;
 }
 
+/** 지금 오디오 세션 유형 · 상태(없으면 null). 아래 셋은 `../speech-probe/probe-browser.ts` 의 것을 옮겨 왔다. */
+function readAudioSession(): { type: string | null; state: string | null } {
+  const session = audioSessionOf();
+  return { type: session?.type ?? null, state: session?.state ?? null };
+}
+
+/** 오디오 세션 유형을 바꾸고 앞뒤 값을 돌려준다. API 가 없으면 undefined. 점검 쪽에서만 바꾼다(아이 화면은 바꾸지 않는다 — C109). */
+function setAudioSessionType(
+  type: string,
+): { before: string; after: string; threw?: string } | undefined {
+  const session = audioSessionOf();
+  if (session === undefined) return undefined;
+  const before = session.type;
+  try {
+    session.type = type;
+  } catch (error) {
+    return { before, after: session.type, threw: errorFields(error).code };
+  }
+  return { before, after: session.type };
+}
+
+/** 오디오 세션의 상태 바뀜(statechange)을 듣는다. 돌려준 함수로 그만 듣는다. */
+function watchAudioSession(onChange: () => void): () => void {
+  const session = audioSessionOf();
+  if (session?.addEventListener === undefined) return () => {};
+  session.addEventListener("statechange", onChange);
+  return () => session.removeEventListener?.("statechange", onChange);
+}
+
+/** 주소 끝(#…)을 바꾼다(쪽은 새로 불러오지 않는다). 빈 글이면 지운다. */
+function setHash(hash: string) {
+  window.history.replaceState(
+    null,
+    "",
+    `${window.location.pathname}${window.location.search}${hash}`,
+  );
+}
+
 /** 자동 W 라운드의 읽기 몫(speechSynthesis 를 잇는다 — 영어 · 고른 목소리 · 높이 · 빠르기 · 음량). */
 function roundSpeechOf(): RoundSpeech | null {
   const synth = synthOf();
@@ -1936,6 +2108,12 @@ export function MicProbe({ teacherLine }: { teacherLine: TeacherLine | null }) {
   const [roundAView, setRoundAView] = useState<ARoundView | null>(null);
   const [aCount, setACount] = useState<number>(A_COUNT_DEFAULT);
   const [synthUsed, setSynthUsed] = useState(0);
+  /** V 라운드가 화면에 보일 것 · 회차 표지(쪽을 새로 불러온 뒤에도 같은 회차) · V6 몫의 숨김 수 · 무음 모드 답 · 'apple' 을 말했는지의 답. */
+  const [vScreen, setVScreen] = useState<VScreen | null>(null);
+  const vRun = useRef("");
+  const vHidden = useRef(0);
+  const vSilent = useRef<VSilent | null>(null);
+  const vSaid = useRef<VSaid | null>(null);
   const envRef = useRef<ProbeEnv | null>(null);
   useEffect(() => {
     envRef.current = env;
@@ -1958,6 +2136,12 @@ export function MicProbe({ teacherLine }: { teacherLine: TeacherLine | null }) {
         "",
         window.location.pathname + window.location.search,
       );
+    }
+    // V 라운드: 쪽을 새로 불러온 뒤 V6 을 잇는다(끝나거나 멈출 때 주소 끝을 지운다)
+    const vResume = vRunOfHash(window.location.hash);
+    if (vResume !== null) {
+      vRun.current = vResume;
+      setVScreen({ kind: "resume" });
     }
     const load = (Number(readStore("local", LOAD_KEY)) || 0) + 1;
     writeStore("local", LOAD_KEY, String(load));
@@ -2082,7 +2266,9 @@ export function MicProbe({ teacherLine }: { teacherLine: TeacherLine | null }) {
   const round1Running = roundView !== null && roundView.kind !== "done";
   const round2Running = round2View !== null && round2View.kind !== "done";
   const roundARunning = roundAView !== null && roundAView.kind !== "done";
-  const roundRunning = round1Running || round2Running || roundARunning;
+  const roundVRunning = vScreen !== null && vScreen.kind !== "done";
+  const roundRunning =
+    round1Running || round2Running || roundARunning || roundVRunning;
   const busy =
     roundRunning ||
     autoProgress !== null ||
@@ -2174,8 +2360,72 @@ export function MicProbe({ teacherLine }: { teacherLine: TeacherLine | null }) {
     });
   }
 
+  /** V 라운드의 로그 몸을 보낸다(몫이 끝날 때 · 끝 물음에 답한 뒤). */
+  function postV(
+    part: VPart,
+    result: { hidden: number; stopped: boolean; failed: string | null },
+    osVersion = "",
+  ) {
+    const logEnv = envRef.current;
+    if (logEnv === null) return;
+    postLog(
+      vLogOf(recordsRef.current, logEnv, {
+        autoRun: vRun.current,
+        part,
+        ...result,
+        silent: vSilent.current,
+        said: vSaid.current,
+        osVersion,
+      }),
+      countLog,
+    );
+  }
+
+  function startRoundV(part: VPart) {
+    setAutoDone(false);
+    setRoundView(null);
+    setRound2View(null);
+    setRoundAView(null);
+    if (part === "main") vRun.current = randomTabId();
+    vSilent.current = null;
+    vSaid.current = null;
+    // 이 누름 안에서 AudioContext 를 연다(러너의 start 가 같은 호출 안에서 부른다)
+    runner.current?.startRoundV(vRun.current, part, {
+      view: setVScreen,
+      done: (result) => {
+        vHidden.current = result.hidden;
+        if (part === "main" || result.stopped) postV(part, result);
+        if (result.stopped) return;
+        setVScreen({ kind: part === "main" ? "reload" : "silent" });
+      },
+    });
+  }
+
+  function stopRoundV() {
+    runner.current?.stopNow();
+    setHash("");
+    setVScreen(null);
+  }
+
+  function finishRoundV(osVersion: string) {
+    postV(
+      "again",
+      { hidden: vHidden.current, stopped: false, failed: null },
+      osVersion,
+    );
+    setHash("");
+    setVScreen({
+      kind: "done",
+      verdict: vVerdictOf(vRowsOf(recordsRef.current, vRun.current), {
+        silent: vSilent.current,
+        said: vSaid.current,
+      }),
+    });
+  }
+
   function startRoundA() {
     setAutoDone(false);
+    setVScreen(null);
     setRoundView(null);
     setRound2View(null);
     setRoundAView({ kind: "wait" });
@@ -2213,6 +2463,7 @@ export function MicProbe({ teacherLine }: { teacherLine: TeacherLine | null }) {
 
   function startRound2() {
     setAutoDone(false);
+    setVScreen(null);
     setRoundView(null);
     setRoundAView(null);
     setRound2View({ kind: "wait" });
@@ -2232,6 +2483,7 @@ export function MicProbe({ teacherLine }: { teacherLine: TeacherLine | null }) {
 
   function startRound() {
     setAutoDone(false);
+    setVScreen(null);
     setRound2View(null);
     setRoundAView(null);
     setRoundView({ kind: "wait" });
@@ -2256,136 +2508,293 @@ export function MicProbe({ teacherLine }: { teacherLine: TeacherLine | null }) {
   }
 
   const startDisabled = !ready || busy || status.kind === "no-recognition";
-  const roundASection = !newTab && !round1Running && !round2Running && (
-    <section className={sectionClass} data-testid="mic-round-a">
-      {!roundARunning && (
-        <>
-          {synthUsed > 0 && (
-            <>
-              <p
-                role="alert"
-                data-testid="mic-round-a-synth-used"
-                className="font-bold text-2xl"
-              >
-                {MIC_TEXT.roundASynthUsed(synthUsed)}
-              </p>
-              <button
-                type="button"
-                className={primaryButton}
-                onClick={() => window.location.reload()}
-              >
-                {MIC_TEXT.roundAReload}
-              </button>
-            </>
-          )}
-          <button
-            type="button"
-            data-testid="mic-round-a-start"
-            className={synthUsed > 0 ? bigButton : primaryButton}
-            disabled={startDisabled}
-            onClick={startRoundA}
-          >
-            {synthUsed > 0 ? MIC_TEXT.roundAStartAnyway : MIC_TEXT.roundAStart}
-          </button>
-          <fieldset className="flex flex-wrap items-center gap-3">
-            <legend className="font-bold text-xl">
-              {MIC_TEXT.roundACountLabel}
+  const roundVSection = !newTab &&
+    !round1Running &&
+    !round2Running &&
+    !roundARunning && (
+      <VSection
+        screen={vScreen}
+        startDisabled={
+          vScreen?.kind === "resume"
+            ? !ready || status.kind === "no-recognition"
+            : startDisabled
+        }
+        synthUsed={synthUsed}
+        onStart={() => startRoundV("main")}
+        onReady={() => runner.current?.readyRoundV()}
+        onAnswer={(answer) => runner.current?.answerRoundV(answer)}
+        onCompare={(value) => runner.current?.compareRoundV(value)}
+        onRedo={(again) => runner.current?.redoRoundV(again)}
+        onReload={() => {
+          setHash(vHashOf(vRun.current));
+          window.location.reload();
+        }}
+        onResume={() => startRoundV("again")}
+        onSilent={(silent) => {
+          vSilent.current = silent;
+          // 진짜에 결과가 없는 차례가 있을 때만, 말했는지를 한 번 묻는다
+          const asks = vAsksSaid(vRowsOf(recordsRef.current, vRun.current));
+          setVScreen({ kind: asks ? "said" : "version" });
+        }}
+        onSaid={(said) => {
+          vSaid.current = said;
+          setVScreen({ kind: "version" });
+        }}
+        onVersion={finishRoundV}
+        onStop={stopRoundV}
+      />
+    );
+  const roundASection = !newTab &&
+    !round1Running &&
+    !round2Running &&
+    !roundVRunning && (
+      <section className={sectionClass} data-testid="mic-round-a">
+        {!roundARunning && (
+          <>
+            {synthUsed > 0 && (
+              <>
+                <p
+                  role="alert"
+                  data-testid="mic-round-a-synth-used"
+                  className="font-bold text-2xl"
+                >
+                  {MIC_TEXT.roundASynthUsed(synthUsed)}
+                </p>
+                <button
+                  type="button"
+                  className={primaryButton}
+                  onClick={() => window.location.reload()}
+                >
+                  {MIC_TEXT.roundAReload}
+                </button>
+              </>
+            )}
+            <button
+              type="button"
+              data-testid="mic-round-a-start"
+              className={synthUsed > 0 ? bigButton : primaryButton}
+              disabled={startDisabled}
+              onClick={startRoundA}
+            >
+              {synthUsed > 0
+                ? MIC_TEXT.roundAStartAnyway
+                : MIC_TEXT.roundAStart}
+            </button>
+            <fieldset className="flex flex-wrap items-center gap-3">
+              <legend className="font-bold text-xl">
+                {MIC_TEXT.roundACountLabel}
+              </legend>
+              {A_COUNTS.map((count) => (
+                <button
+                  key={count}
+                  type="button"
+                  aria-pressed={aCount === count}
+                  data-testid={`mic-round-a-count-${count}`}
+                  className={`min-h-14 rounded-2xl border-2 border-neutral-700 px-4 py-2 font-bold text-xl ${
+                    aCount === count ? "bg-neutral-900 text-white" : "bg-white"
+                  }`}
+                  disabled={startDisabled}
+                  onClick={() => setACount(count)}
+                >
+                  {MIC_TEXT.roundACount(count, aEstimateMinutes(count))}
+                </button>
+              ))}
+            </fieldset>
+            <p className="text-xl">{MIC_TEXT.roundAGuide}</p>
+          </>
+        )}
+        {roundAView?.kind === "ask" && (
+          <fieldset className="space-y-3">
+            <legend className="py-4 text-center font-bold text-5xl">
+              {MIC_TEXT.roundAAsk}
             </legend>
-            {A_COUNTS.map((count) => (
+            {A_HEARD.map((heard) => (
               <button
-                key={count}
+                key={heard}
                 type="button"
-                aria-pressed={aCount === count}
-                data-testid={`mic-round-a-count-${count}`}
-                className={`min-h-14 rounded-2xl border-2 border-neutral-700 px-4 py-2 font-bold text-xl ${
-                  aCount === count ? "bg-neutral-900 text-white" : "bg-white"
-                }`}
-                disabled={startDisabled}
-                onClick={() => setACount(count)}
+                data-testid={`mic-round-a-heard-${heard}`}
+                className={`${primaryButton} min-h-28 text-center text-4xl`}
+                onClick={() => runner.current?.answerRoundA(heard)}
               >
-                {MIC_TEXT.roundACount(count, aEstimateMinutes(count))}
+                {MIC_TEXT.roundAHeard[heard]}
               </button>
             ))}
           </fieldset>
-          <p className="text-xl">{MIC_TEXT.roundAGuide}</p>
-        </>
-      )}
-      {roundAView?.kind === "ask" && (
-        <fieldset className="space-y-3">
-          <legend className="py-4 text-center font-bold text-5xl">
-            {MIC_TEXT.roundAAsk}
-          </legend>
-          {A_HEARD.map((heard) => (
-            <button
-              key={heard}
-              type="button"
-              data-testid={`mic-round-a-heard-${heard}`}
-              className={`${primaryButton} min-h-28 text-center text-4xl`}
-              onClick={() => runner.current?.answerRoundA(heard)}
+        )}
+        {roundAView?.kind === "ask-volume" && (
+          <fieldset className="space-y-3">
+            <legend className="py-4 text-center font-bold text-5xl">
+              {MIC_TEXT.roundAAskVolume}
+            </legend>
+            {A_VOLUME.map((volume) => (
+              <button
+                key={volume}
+                type="button"
+                data-testid={`mic-round-a-volume-${volume}`}
+                className={`${primaryButton} min-h-28 text-center text-4xl`}
+                onClick={() => runner.current?.answerVolumeRoundA(volume)}
+              >
+                {MIC_TEXT.roundAVolume[volume]}
+              </button>
+            ))}
+          </fieldset>
+        )}
+        {roundAView !== null &&
+          roundAView.kind !== "tap" &&
+          roundAView.kind !== "ask" &&
+          roundAView.kind !== "ask-volume" && (
+            <p
+              role="status"
+              data-testid="mic-round-a-view"
+              data-kind={roundAView.kind}
+              className={
+                roundAView.kind === "say"
+                  ? "py-10 text-center font-bold text-7xl leading-tight"
+                  : "py-6 text-center font-bold text-5xl"
+              }
             >
-              {MIC_TEXT.roundAHeard[heard]}
-            </button>
-          ))}
-        </fieldset>
-      )}
-      {roundAView?.kind === "ask-volume" && (
-        <fieldset className="space-y-3">
-          <legend className="py-4 text-center font-bold text-5xl">
-            {MIC_TEXT.roundAAskVolume}
-          </legend>
-          {A_VOLUME.map((volume) => (
+              {roundAText(roundAView, nowMs)}
+            </p>
+          )}
+        {roundAView?.kind === "tap" && (
+          <>
             <button
-              key={volume}
               type="button"
-              data-testid={`mic-round-a-volume-${volume}`}
-              className={`${primaryButton} min-h-28 text-center text-4xl`}
-              onClick={() => runner.current?.answerVolumeRoundA(volume)}
+              data-testid="mic-round-a-tap"
+              className="min-h-48 w-full rounded-2xl border-4 border-neutral-900 bg-neutral-900 px-5 py-8 text-center font-bold text-6xl text-white"
+              onClick={() => runner.current?.resumeRoundA()}
             >
-              {MIC_TEXT.roundAVolume[volume]}
+              {MIC_TEXT.roundATap}
             </button>
-          ))}
-        </fieldset>
-      )}
-      {roundAView !== null &&
-        roundAView.kind !== "tap" &&
-        roundAView.kind !== "ask" &&
-        roundAView.kind !== "ask-volume" && (
+            <p role="status" className="text-center text-2xl">
+              {MIC_TEXT.roundATapNote(A_VIA_LABEL[roundAView.via])}
+            </p>
+          </>
+        )}
+        {roundAView?.kind === "done" && (
+          <>
+            <p
+              data-testid="mic-round-a-line"
+              className="break-words font-bold text-xl"
+            >
+              {roundAView.line}
+            </p>
+            <button
+              type="button"
+              className={bigButton}
+              disabled={env === null}
+              onClick={() => void copy()}
+            >
+              {MIC_TEXT.copy}
+            </button>
+          </>
+        )}
+        {roundARunning && (
+          <button
+            type="button"
+            className={`${bigButton} bg-neutral-200`}
+            onClick={() => runner.current?.stopNow()}
+          >
+            {MIC_TEXT.stop}
+          </button>
+        )}
+      </section>
+    );
+
+  const round2Section = !newTab &&
+    !round1Running &&
+    !roundARunning &&
+    !roundVRunning && (
+      <section className={sectionClass} data-testid="mic-round2">
+        {!round2Running && (
+          <>
+            <button
+              type="button"
+              data-testid="mic-round2-start"
+              className={primaryButton}
+              disabled={!ready || busy || status.kind === "no-recognition"}
+              onClick={startRound2}
+            >
+              {MIC_TEXT.round2Start}
+            </button>
+            <p className="text-xl">{MIC_TEXT.round2Guide}</p>
+          </>
+        )}
+        {round2View !== null && (
           <p
             role="status"
-            data-testid="mic-round-a-view"
-            data-kind={roundAView.kind}
+            data-testid="mic-round2-view"
+            data-kind={round2View.kind}
             className={
-              roundAView.kind === "say"
+              round2View.kind === "say"
                 ? "py-10 text-center font-bold text-7xl leading-tight"
                 : "py-6 text-center font-bold text-5xl"
             }
           >
-            {roundAText(roundAView, nowMs)}
+            {round2Text(round2View, nowMs)}
           </p>
         )}
-      {roundAView?.kind === "tap" && (
-        <>
+        {round2View?.kind === "done" && (
+          <>
+            <p data-testid="mic-round2-line" className="font-bold text-2xl">
+              {round2View.line}
+            </p>
+            <button
+              type="button"
+              className={bigButton}
+              disabled={env === null}
+              onClick={() => void copy()}
+            >
+              {MIC_TEXT.copy}
+            </button>
+          </>
+        )}
+        {round2Running && (
           <button
             type="button"
-            data-testid="mic-round-a-tap"
-            className="min-h-48 w-full rounded-2xl border-4 border-neutral-900 bg-neutral-900 px-5 py-8 text-center font-bold text-6xl text-white"
-            onClick={() => runner.current?.resumeRoundA()}
+            className={`${bigButton} bg-neutral-200`}
+            onClick={() => runner.current?.stopNow()}
           >
-            {MIC_TEXT.roundATap}
+            {MIC_TEXT.stop}
           </button>
-          <p role="status" className="text-center text-2xl">
-            {MIC_TEXT.roundATapNote(A_VIA_LABEL[roundAView.via])}
-          </p>
-        </>
-      )}
-      {roundAView?.kind === "done" && (
-        <>
+        )}
+      </section>
+    );
+
+  const roundSection = !newTab &&
+    !round2Running &&
+    !roundARunning &&
+    !roundVRunning && (
+      <section className={sectionClass} data-testid="mic-round">
+        {!round1Running && (
+          <>
+            <button
+              type="button"
+              data-testid="mic-round-start"
+              className={primaryButton}
+              disabled={!ready || busy || status.kind === "no-recognition"}
+              onClick={startRound}
+            >
+              {MIC_TEXT.roundStart}
+            </button>
+            <p className="text-xl">{MIC_TEXT.roundGuide}</p>
+          </>
+        )}
+        {roundView !== null && (
           <p
-            data-testid="mic-round-a-line"
-            className="break-words font-bold text-xl"
+            role="status"
+            data-testid="mic-round-view"
+            data-kind={roundView.kind}
+            className={
+              roundView.kind === "say"
+                ? "py-10 text-center font-bold text-7xl leading-tight"
+                : "py-6 text-center font-bold text-5xl"
+            }
           >
-            {roundAView.line}
+            {roundText(roundView, nowMs)}
           </p>
+        )}
+        {roundView?.kind === "done" && (
           <button
             type="button"
             className={bigButton}
@@ -2394,128 +2803,18 @@ export function MicProbe({ teacherLine }: { teacherLine: TeacherLine | null }) {
           >
             {MIC_TEXT.copy}
           </button>
-        </>
-      )}
-      {roundARunning && (
-        <button
-          type="button"
-          className={`${bigButton} bg-neutral-200`}
-          onClick={() => runner.current?.stopNow()}
-        >
-          {MIC_TEXT.stop}
-        </button>
-      )}
-    </section>
-  );
-
-  const round2Section = !newTab && !round1Running && !roundARunning && (
-    <section className={sectionClass} data-testid="mic-round2">
-      {!round2Running && (
-        <>
+        )}
+        {round1Running && (
           <button
             type="button"
-            data-testid="mic-round2-start"
-            className={primaryButton}
-            disabled={!ready || busy || status.kind === "no-recognition"}
-            onClick={startRound2}
+            className={`${bigButton} bg-neutral-200`}
+            onClick={() => runner.current?.stopNow()}
           >
-            {MIC_TEXT.round2Start}
+            {MIC_TEXT.stop}
           </button>
-          <p className="text-xl">{MIC_TEXT.round2Guide}</p>
-        </>
-      )}
-      {round2View !== null && (
-        <p
-          role="status"
-          data-testid="mic-round2-view"
-          data-kind={round2View.kind}
-          className={
-            round2View.kind === "say"
-              ? "py-10 text-center font-bold text-7xl leading-tight"
-              : "py-6 text-center font-bold text-5xl"
-          }
-        >
-          {round2Text(round2View, nowMs)}
-        </p>
-      )}
-      {round2View?.kind === "done" && (
-        <>
-          <p data-testid="mic-round2-line" className="font-bold text-2xl">
-            {round2View.line}
-          </p>
-          <button
-            type="button"
-            className={bigButton}
-            disabled={env === null}
-            onClick={() => void copy()}
-          >
-            {MIC_TEXT.copy}
-          </button>
-        </>
-      )}
-      {round2Running && (
-        <button
-          type="button"
-          className={`${bigButton} bg-neutral-200`}
-          onClick={() => runner.current?.stopNow()}
-        >
-          {MIC_TEXT.stop}
-        </button>
-      )}
-    </section>
-  );
-
-  const roundSection = !newTab && !round2Running && !roundARunning && (
-    <section className={sectionClass} data-testid="mic-round">
-      {!round1Running && (
-        <>
-          <button
-            type="button"
-            data-testid="mic-round-start"
-            className={primaryButton}
-            disabled={!ready || busy || status.kind === "no-recognition"}
-            onClick={startRound}
-          >
-            {MIC_TEXT.roundStart}
-          </button>
-          <p className="text-xl">{MIC_TEXT.roundGuide}</p>
-        </>
-      )}
-      {roundView !== null && (
-        <p
-          role="status"
-          data-testid="mic-round-view"
-          data-kind={roundView.kind}
-          className={
-            roundView.kind === "say"
-              ? "py-10 text-center font-bold text-7xl leading-tight"
-              : "py-6 text-center font-bold text-5xl"
-          }
-        >
-          {roundText(roundView, nowMs)}
-        </p>
-      )}
-      {roundView?.kind === "done" && (
-        <button
-          type="button"
-          className={bigButton}
-          disabled={env === null}
-          onClick={() => void copy()}
-        >
-          {MIC_TEXT.copy}
-        </button>
-      )}
-      {round1Running && (
-        <button
-          type="button"
-          className={`${bigButton} bg-neutral-200`}
-          onClick={() => runner.current?.stopNow()}
-        >
-          {MIC_TEXT.stop}
-        </button>
-      )}
-    </section>
-  );
+        )}
+      </section>
+    );
 
   if (roundRunning) {
     // 라운드가 도는 동안은 큰 글씨 한 줄과 '멈추기'만 보인다(X-2 — 그 밖의 안내 글을 없앤다)
@@ -2525,6 +2824,7 @@ export function MicProbe({ teacherLine }: { teacherLine: TeacherLine | null }) {
         data-ready={ready ? "true" : undefined}
         className="mx-auto max-w-4xl space-y-5 bg-neutral-50 p-5 text-lg text-neutral-900"
       >
+        {roundVSection}
         {roundASection}
         {round2Section}
         {roundSection}
@@ -2549,6 +2849,8 @@ export function MicProbe({ teacherLine }: { teacherLine: TeacherLine | null }) {
           </span>
         )}
       </h1>
+
+      {roundVSection}
 
       {roundASection}
 

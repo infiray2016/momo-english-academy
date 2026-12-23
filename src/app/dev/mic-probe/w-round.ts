@@ -73,6 +73,8 @@ export type RoundSpeakOptions = {
   rate?: number;
   pitch?: number;
   prefer?: readonly string[];
+  /** V 라운드의 Web Audio 길만: 소리에 거는 이득(눌림 방지와 함께). 없으면 그대로 낸다. */
+  boost?: number;
 };
 export type RoundSpeakHandlers = {
   /** 시작 알림(고른 목소리 이름, 없으면 '기본'). */
