@@ -136,8 +136,13 @@ const friendLineFails = (r: TtsRequestSeen): TtsAnswer =>
   r.text === FRIEND_LINE ? { kind: "error" } : { kind: "audio" };
 /** 첫 듣기 기다림의 진짜 audiostart(ms — spec AC-4 의 표본 값 2,054ms). */
 const LATE_AUDIOSTART_MS = 2054;
-/** audiostart 전 '준비 중이에요'를 확인하는 때(ms, 진짜 start 뒤 — 시험 값). */
-const BEFORE_AUDIO_MS = 1000;
+/**
+ * audiostart 전 '준비 중이에요'를 확인하는 때(ms, 진짜 start 를 알아챈 뒤 — 시험 값). 알아채는 데 걸리는 시간과 이 값의 합이
+ * LATE_AUDIOSTART_MS 보다 넉넉히 짧아야 한다(CI 51277827006: 알아챔이 늦어 1,000ms 뒤에는 이미 '듣고 있어요'였다).
+ */
+const BEFORE_AUDIO_MS = 500;
+/** 진짜 start 를 알아채는 물음 간격(ms, 시험 값 — 기본 간격은 1초까지 벌어져 위 확인이 audiostart 뒤로 밀린다). */
+const START_POLL_MS = 50;
 /** 합성 시간 넘김 계기: tts.fetch_timeout_ms 를 시험 동안 줄이고 그보다 늦게 답한다(ms, 시험 값). */
 const SHORT_FETCH_TIMEOUT_MS = 1500;
 const LATE_ANSWER_MS = 6000;
@@ -908,7 +913,9 @@ test.describe("iPad 범위 안 수업 — 듣기 · 첫 듣기 기다림", () =>
       const button = speakButton(o.page);
       const label = button.locator("[data-speak-label]");
       await button.click();
-      await expect.poll(() => startsOf(o.page)).toBeGreaterThanOrEqual(3);
+      await expect
+        .poll(() => startsOf(o.page), { intervals: [START_POLL_MS] })
+        .toBeGreaterThanOrEqual(3);
       await o.page.waitForTimeout(BEFORE_AUDIO_MS);
       await expect(button).not.toHaveAttribute("data-listening", "");
       await expect(label).toHaveText(T.preparing);
