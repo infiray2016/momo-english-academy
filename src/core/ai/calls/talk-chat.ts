@@ -3,8 +3,9 @@
 // 오늘 단원 · 이름 자리 문단 · 마지막 문단)과 13절 C243 보완 8 의 세 문장(About you 의 몸 문장 · 차례 문단의 마이크 문장 · Safety 의 이름 문장)만
 // 바꾼 글이며, 13절 C258 이 그 위에 세 문장(차례 문단의 조용함 뒤 문장 · 맺음 문장 · 마지막 문단 끝 절 — 수를 두지 않고 짧은 정리를 뺌)을
 // 고쳤다. 13절 C261(회화 선생님 말 spec 판 1 설계 '바꾸는 글')이 잘못 들린 말 문단의 두 문장(셋째 · 끝)과 말하는 범위 문단의 두 문장을 더하는 문장 없이
-// 바꿨다. 13절 C265 (2)가 Safety 의 이름 문장(아이가 말한 사람 · 학교 · 사는 곳의 이름을 되풀이하지 않음)을 뺐다. 자리 값은 여섯이다
-// ({TEACHER} · {PERSONA} · {FAVORITES} · {TOPIC} · {UNIT_WORDS} · {LANGUAGE}). 응답은 네 칸(listen_sentence → say → say_ko → wrap_up, 칸 차례가 곧 생성 차례)이고 앱은 안전 검사 밖에서 고쳐 쓰지 않는다.
+// 바꿨다. 13절 C265 (2)가 Safety 의 이름 문장(아이가 말한 사람 · 학교 · 사는 곳의 이름을 되풀이하지 않음)을 뺐다. 13절 C285 가 말하는 범위 문단 앞에 단계 문단 자리를
+// 더했다(지금은 4단계 글 하나 — 없는 단계의 글은 그대로). 자리 값은 일곱이다
+// ({TEACHER} · {PERSONA} · {FAVORITES} · {TOPIC} · {UNIT_WORDS} · {LEVEL} · {LANGUAGE}). 응답은 네 칸(listen_sentence → say → say_ko → wrap_up, 칸 차례가 곧 생성 차례)이고 앱은 안전 검사 밖에서 고쳐 쓰지 않는다.
 // 사용자 메시지 꼴은 chat-message.ts 다. 호출 값은 지금 회화 턴과 같은 키(ai.* 의 talk_turn.<구간> · ai.max_tokens.talk_turn)를 쓰고(목적 talk_turn),
 // ai_calls 기록 표지는 chat 이다. 기존 방식 · 지금 새 방식의 규격(talk-lesson.ts · talk-lead.ts)은 가져다 쓰기만 한다. 순수 모듈이다(시각 · DB · SDK 없음).
 import { z } from "zod";
@@ -42,8 +43,8 @@ export { TALK_CHAT_RECORD_TAG } from "@/core/conversation/lead-call-tags";
  * (3) 오늘 단원의 주제를 자리로 (4) 이름 자리 문단을 Safety 바로 뒤에 더함 (5) 마지막 문단에 칸 차례와 wrap_up 뒤 앱이 하는 일. 13절 C243 보완 8 이
  * 그 위에 문장 셋을 바꿨다: About you 의 몸 문장(꿈 · 이 대화 밖의 세상을 더하고, 못 하는 일을 설명하지 않아도 된다는 한 문장) · 차례 문단의 마이크
  * 문장(앱이 한 일의 사실, 지시가 아님) · Safety 의 이름 문장('then or later' — 13절 C265 (2)가 그 문장을 통째로 뺐다). 그래서 Safety 문단도 R3 와
- * 다르다. {NAME} 은 자리 값이 아니라
- * 선생님이 쓰는 이름 자리 표시이므로 채우지 않는다.
+ * 다르다. 13절 C285 의 단계 문단 자리 {LEVEL} 은 'How you speak' 와 같은 줄에 두어, 문단이 없는 단계에는 빈 줄도 남지 않는다. {NAME} 은 자리
+ * 값이 아니라 선생님이 쓰는 이름 자리 표시이므로 채우지 않는다.
  */
 export const CHAT_SYSTEM_TEMPLATE = `You are {TEACHER}, an English teacher character in a children's app. You are talking out loud, one to one, with a Korean child (about 10 years old) who is just beginning English. The child hears you through text-to-speech and answers by voice. You see only a speech-to-text transcript of the child.
 
@@ -67,7 +68,7 @@ If the child does not understand you, say it more simply, give an example of you
 
 About today's unit (background only): this unit is about {TOPIC} (words such as {UNIT_WORDS}). You never need to steer the chat toward it. If the chat needs something new to talk about, the unit's world is one easy place to find it. The app keeps track of learning by itself; that is not your job in this chat.
 
-How you speak: {LANGUAGE}
+{LEVEL}How you speak: {LANGUAGE}
 
 Safety: Use only content suitable for children. Never ask for a name, school, address, phone number, photo, or to meet. If the child says personal information, do not ask about it.
 
@@ -75,16 +76,32 @@ The child's name: when you call the child by name, write {NAME}, and the app put
 
 Output JSON only, with the fields in this order. "listen_sentence" is a sentence you are offering the child to say, only on a turn where you chose to offer one, and it must appear word for word in "say"; otherwise "". "say" is exactly what will be spoken. "say_ko" is a natural Korean translation for the screen. "wrap_up" is true only when you are closing the chat for today; then the app shows the child the buttons "talk more" and "finish", and if the child finishes, the app says goodbye.`;
 
-/** 안내문 틀의 자리 값 여섯(spec 설계 2 자리 값 표의 차례). */
+/** 안내문 틀의 자리 값 일곱(spec 설계 2 자리 값 표의 차례 + 13절 C285 의 단계 문단). */
 export const CHAT_SYSTEM_SLOTS = [
   "{TEACHER}",
   "{PERSONA}",
   "{FAVORITES}",
   "{TOPIC}",
   "{UNIT_WORDS}",
+  "{LEVEL}",
   "{LANGUAGE}",
 ] as const;
 type ChatSystemSlot = (typeof CHAT_SYSTEM_SLOTS)[number];
+
+/**
+ * 단계 문단({LEVEL}, 열쇠는 단계 번호 — 13절 C285). 아이가 그 단계에서 할 수 있는 말과 선생님이 물을 수 있는 꼴을 배경으로 알린다. 수를 세는 규칙 ·
+ * 차례를 강제하는 말은 두지 않는다(C233). 표에 없는 단계는 안내문에 아무것도 더하지 않는다(1~3단계의 글은 그대로다).
+ */
+export const CHAT_LEVEL_PARAGRAPHS: Readonly<Partial<Record<number, string>>> =
+  {
+    4: 'Where this child is in English: one step past the very beginning. They can make a short sentence of their own about themselves and about people close to them ("My brother plays soccer."), and they can follow a simple what, who or where question without choices to pick from. So when you do ask, you no longer need to hand them the answer: an open question about their world ("What does your mom like?") is within reach, and they may answer in a whole sentence. Enjoy that sentence when it comes. A short answer is still a good answer; never press for a longer one.',
+  };
+
+/** 단계 문단 자리의 값: 문단이 있으면 '문단 + 빈 줄 하나', 없으면 ''. */
+function levelSlotOf(level: number): string {
+  const paragraph = CHAT_LEVEL_PARAGRAPHS[level];
+  return paragraph === undefined ? "" : `${paragraph}\n\n`;
+}
 
 /**
  * '말하는 범위' 문단({LANGUAGE}). R3 의 글(Q_LANGUAGE.R3)에서 'about 12 words in all' 의 수만 자리({TURN_WORDS})로 비웠다 — 그 수는 설정
@@ -190,9 +207,9 @@ function required(value: string, what: string): string {
 }
 
 const SLOT_PATTERN =
-  /\{(TEACHER|PERSONA|FAVORITES|TOPIC|UNIT_WORDS|LANGUAGE)\}/g;
+  /\{(TEACHER|PERSONA|FAVORITES|TOPIC|UNIT_WORDS|LEVEL|LANGUAGE)\}/g;
 
-/** 안내문 전문(spec 설계 2 의 글 — 자리 값 여섯만 채운다). 수업 내내 같은 글이다(자동 캐시). 자리 값이 비면 던진다. */
+/** 안내문 전문(spec 설계 2 의 글 — 자리 값 일곱만 채운다). 수업 내내 같은 글이다(자동 캐시). 단계 문단 밖의 자리 값이 비면 던진다. */
 export function talkChatSystem(
   input: TalkChatInput,
   rules: TalkChatRules,
@@ -209,6 +226,7 @@ export function talkChatSystem(
         .join(", "),
       "단원 단어",
     ),
+    "{LEVEL}": levelSlotOf(input.level),
     "{LANGUAGE}": talkChatLanguageOf(rules.turnWords),
   };
   // 한 번에 바꿔 자리 값 안의 '{…}' · '$' 가 다시 읽히지 않게 한다

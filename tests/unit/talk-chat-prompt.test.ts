@@ -1,5 +1,5 @@
 // 회화 이야기 방식(talk.lead_mode 'chat', intent 2026-11-13-회화-대화-구조-R spec 설계 2 · 3 · 11, plan 묶음 P1)의 요청 조립: 안내문 골든과 R3
-// 글과의 줄 대조 · 자리 값 여섯 · 응답 네 칸의 차례 · 호출 규격 · 사용자 메시지 꼴(수업 시작 · 입력 줄 여섯 · 돌아옴 · 사실 줄 넷) · 대화 기록 ·
+// 글과의 줄 대조 · 자리 값 일곱 · 단계 문단(13절 C285) · 응답 네 칸의 차례 · 호출 규격 · 사용자 메시지 꼴(수업 시작 · 입력 줄 여섯 · 돌아옴 · 사실 줄 넷) · 대화 기록 ·
 // 인식기 정보와 알림 줄 · 이름 가림. 실제 API 를 부르지 않는다. 3단계 단원 1 의 값은 시드와 시제품 R3(scripts/exp/arch-arm-q.ts)에서 읽는다.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -8,6 +8,7 @@ import { CallSettingError, prepareAnswer } from "@/core/ai/calls/common";
 import {
   applyTalkChatChecks,
   CHAT_LANGUAGE_TEMPLATE,
+  CHAT_LEVEL_PARAGRAPHS,
   CHAT_SYSTEM_SLOTS,
   CHAT_SYSTEM_TEMPLATE,
   normalizeTalkChat,
@@ -333,6 +334,15 @@ const C268 = {
   },
 } as const;
 
+/** 13절 C285 의 4단계 문단(브리프의 글 그대로). */
+const C285_LEVEL_4 =
+  'Where this child is in English: one step past the very beginning. They can make a short sentence of their own about themselves and about people close to them ("My brother plays soccer."), and they can follow a simple what, who or where question without choices to pick from. So when you do ask, you no longer need to hand them the answer: an open question about their world ("What does your mom like?") is within reach, and they may answer in a whole sentence. Enjoy that sentence when it comes. A short answer is still a good answer; never press for a longer one.';
+
+/** 안내문 틀에서 단계 문단 자리를 비운 글(C285 앞의 틀 — 문단이 없는 단계의 글과 같은 꼴). */
+function beforeC285(template: string): string {
+  return template.replace("{LEVEL}", "");
+}
+
 /** 안내문의 C268 두 글을 옛 글로 되돌린 글(C268 앞의 안내문). */
 function beforeC268(text: string): string {
   return text
@@ -412,11 +422,11 @@ describe("AC-27b 이야기 방식 안내문(spec 설계 2)", () => {
     expect(beforeC268(GOLDEN).length).toBe(7545);
   });
 
-  it("AC-27b 틀은 R3 틀과 줄 단위로 다섯 곳 + C243 보완 8 의 넷 가운데 안내문의 셋 + C258 의 맺음 문장 줄만 다르다(About you 의 자리 둘 · 몸 문장, 차례 문단 · 마이크 문장 · 조용함 뒤 문장, 맺음 문장 줄, 오늘 단원, Safety 의 이름 문장, 이름 자리 문단, 마지막 문단 — C261 의 네 문장은 되돌려 견준다)", () => {
+  it("AC-27b 틀은 R3 틀과 줄 단위로 다섯 곳 + C243 보완 8 의 넷 가운데 안내문의 셋 + C258 의 맺음 문장 줄만 다르다(About you 의 자리 둘 · 몸 문장, 차례 문단 · 마이크 문장 · 조용함 뒤 문장, 맺음 문장 줄, 오늘 단원, Safety 의 이름 문장, 이름 자리 문단, 마지막 문단 — C261 의 네 문장은 되돌려 견주고 C285 의 단계 문단 자리는 비워 견준다)", () => {
     // C265 (2)로 뺀 Safety 의 이름 문장은 알려진 차이로 되돌려 견준다
     const { removed, added } = changedLines(
       R3_SYSTEM_TEMPLATE,
-      beforeC261(beforeC265(beforeC268(CHAT_SYSTEM_TEMPLATE))),
+      beforeC261(beforeC265(beforeC268(beforeC285(CHAT_SYSTEM_TEMPLATE)))),
     );
     // 바뀐 줄 여섯(R3 의 줄 → 이야기 방식의 줄) + 새로 더한 문단 하나(앞의 빈 줄 하나와 함께)
     expect(removed.filter((line) => line !== "")).toHaveLength(6);
@@ -698,7 +708,7 @@ describe("AC-27b 이야기 방식 안내문(spec 설계 2)", () => {
     expect(language).toMatch(/^How you speak: /);
   });
 
-  it("C261 AC-2 4-6 구간(4단계)의 안내문도 같은 글이다(낱말 수 설정만 구간 값)", () => {
+  it("C261 AC-2 4-6 구간(4단계)의 안내문은 같은 글에 단계 문단 하나(13절 C285)를 더한 글이다(그 밖에는 낱말 수 설정만 구간 값)", () => {
     const system4 = talkChatSystem(
       chatInput({ level: 4 }),
       talkChatRulesOf(values, { level: 4 }),
@@ -707,21 +717,62 @@ describe("AC-27b 이야기 방식 안내문(spec 설계 2)", () => {
       expect(system4.split(next)).toHaveLength(2);
       expect(system4).not.toContain(old);
     }
-    expect(
-      system4.replace(
-        `about ${values["talk.chat_turn_words.4-6"]} words in all`,
-        `about ${values["talk.chat_turn_words.1-3"]} words in all`,
+    // 문단과 빈 줄 하나를 '말하는 범위' 바로 앞에서 빼면 C285 앞의 4단계 글이다(3단계 골든에서 낱말 수만 4-6 구간 값)
+    const before = GOLDEN.replace(
+      `about ${values["talk.chat_turn_words.1-3"]} words in all`,
+      `about ${values["talk.chat_turn_words.4-6"]} words in all`,
+    );
+    expect(before).not.toBe(GOLDEN);
+    expect(system4).toBe(
+      before.replace(
+        "\n\nHow you speak: ",
+        () => `\n\n${C285_LEVEL_4}\n\nHow you speak: `,
       ),
-    ).toBe(GOLDEN);
+    );
+    expect(system4).toHaveLength(before.length + C285_LEVEL_4.length + 2);
   });
 
-  it("AC-27b 자리 값 여섯(선생님 · 성격 · 좋아하는 것 · 주제 · 단원 단어 · 말하는 범위)을 채우고 이름 자리 {NAME} 만 남긴다", () => {
+  it("C285 단계 문단은 4단계 하나뿐이고 글자가 브리프의 글과 같으며, 수를 세는 규칙이나 차례를 강제하는 말이 없다", () => {
+    expect(CHAT_LEVEL_PARAGRAPHS).toEqual({ 4: C285_LEVEL_4 });
+    for (const paragraph of Object.values(CHAT_LEVEL_PARAGRAPHS)) {
+      expect(paragraph).not.toMatch(/\d/);
+      expect(paragraph).not.toMatch(/\b(every|always|each turn)\b/i);
+      // 문단 하나(줄바꿈 · 자리 표시 없음)
+      expect(paragraph).not.toMatch(/[\n{}]/);
+    }
+  });
+
+  it("C285 단계 문단이 없는 단계(1 · 2 · 3 · 5 · 6)의 안내문에는 문단도 자리 이름도 남는 빈 줄도 없고, 골든과 낱말 수만 다르다", () => {
+    for (const level of [1, 2, 3, 5, 6]) {
+      const levelRules = talkChatRulesOf(values, { level });
+      const system = talkChatSystem(chatInput({ level }), levelRules);
+      expect(system, `${level}단계`).not.toContain("{LEVEL}");
+      expect(system, `${level}단계`).not.toContain("\n\n\n");
+      expect(system, `${level}단계`).not.toContain("Where this child is");
+      expect(system, `${level}단계`).toBe(
+        GOLDEN.replace(
+          `about ${rules.turnWords} words in all`,
+          `about ${levelRules.turnWords} words in all`,
+        ),
+      );
+    }
+    // 문단이 있는 4단계에도 자리 이름과 빈 줄 둘은 남지 않는다
+    const system4 = talkChatSystem(
+      chatInput({ level: 4 }),
+      talkChatRulesOf(values, { level: 4 }),
+    );
+    expect(system4).not.toContain("{LEVEL}");
+    expect(system4).not.toContain("\n\n\n");
+  });
+
+  it("AC-27b 자리 값 일곱(선생님 · 성격 · 좋아하는 것 · 주제 · 단원 단어 · 단계 문단 · 말하는 범위)을 채우고 이름 자리 {NAME} 만 남긴다", () => {
     expect(CHAT_SYSTEM_SLOTS).toEqual([
       "{TEACHER}",
       "{PERSONA}",
       "{FAVORITES}",
       "{TOPIC}",
       "{UNIT_WORDS}",
+      "{LEVEL}",
       "{LANGUAGE}",
     ]);
     const system = talkChatSystem(
