@@ -570,6 +570,1696 @@
      }
     ]
    }
+  },
+  {
+   "kind": "assigned",
+   "lessonNo": 2,
+   "variant": 1,
+   "revision": 7,
+   "correction": 0,
+   "generation": {
+    "method": "generated",
+    "model": "claude-opus-5-6",
+    "effort": "xhigh",
+    "briefHash": "7175d7f7e6371300f418873d9908d5f2de86d85b65ac9a31df04096f4bf76352",
+    "agentHash": "259027cdfc8e1f71e943b3867e1ef42c9fb6bf9ea7a84e85fac6144b0d0012f9",
+    "createdOn": "2026-12-23"
+   },
+   "title": "농장에 간 날",
+   "newWords": [
+    "time",
+    "hour",
+    "minute",
+    "o'clock"
+   ],
+   "unitWords": [
+    "time",
+    "hour",
+    "minute",
+    "o'clock"
+   ],
+   "preview": [
+    {
+     "word": "time",
+     "meaningKo": "시간, 때",
+     "example": ""
+    },
+    {
+     "word": "hour",
+     "meaningKo": "한 시간, 시간",
+     "example": ""
+    },
+    {
+     "word": "minute",
+     "meaningKo": "분",
+     "example": ""
+    },
+    {
+     "word": "o'clock",
+     "meaningKo": "~시(정각)",
+     "example": ""
+    }
+   ],
+   "teach": {
+    "goals": [
+     "read-4-1-1"
+    ],
+    "shiftKo": {
+     "before": "글에 He 나 She 가 나오면 그 일을 누가 하는지 찾지 못한다",
+     "after": "s 가 붙은 하는 일 말 앞의 누가를 보고, He · She 는 바로 앞 문장에서 누구인지 찾아 처음 보는 글의 누가 · 무엇 · 어디 문제를 스스로 푼다"
+    },
+    "todayKo": "오늘은 글에서 He 와 She 가 누구인지 찾아 읽어요.",
+    "todayEn": "She reads a book for an hour.",
+    "models": [
+     {
+      "en": "I draw a cat for an hour. Dan draws a star for a minute.",
+      "ko": "나는 한 시간 동안 고양이를 그려. 댄은 일 분 동안 별을 그려.",
+      "chips": [
+       {
+        "text": "I",
+        "role": "who"
+       },
+       {
+        "text": "draw",
+        "role": "do"
+       },
+       {
+        "text": "a cat",
+        "role": "what"
+       },
+       {
+        "text": "Dan",
+        "role": "who"
+       },
+       {
+        "text": "draws",
+        "role": "do"
+       },
+       {
+        "text": "a star",
+        "role": "what"
+       }
+      ],
+      "lineKo": "나는 draw, Dan 은 draws 예요. 누가 하는지 보고 가려 읽어요.",
+      "picture": "cat"
+     },
+     {
+      "en": "Tess opens the window. She sees a rabbit.",
+      "ko": "테스가 창문을 열어. 토끼가 보여.",
+      "chips": [
+       {
+        "text": "Tess",
+        "role": "who"
+       },
+       {
+        "text": "opens",
+        "role": "do"
+       },
+       {
+        "text": "the window",
+        "role": "what"
+       },
+       {
+        "text": "She",
+        "role": "who"
+       },
+       {
+        "text": "sees",
+        "role": "do"
+       },
+       {
+        "text": "a rabbit",
+        "role": "what"
+       }
+      ],
+      "lineKo": "She 는 누구일까요? 바로 앞 문장에 나온 Tess 예요.",
+      "picture": "rabbit"
+     }
+    ],
+    "together": [
+     {
+      "kind": "text",
+      "type": "fact",
+      "textEn": "Ben makes a sandwich. Mom comes home. She eats the sandwich.",
+      "prompt": "Who eats the sandwich?",
+      "choices": [
+       "Ben",
+       "Mom"
+      ],
+      "answerNo": 2,
+      "highlight": [
+       "Mom comes home."
+      ],
+      "lineKo": "eats 앞에 She 가 있어요. She 가 누구인지 찾아봐요.",
+      "rightKo": "맞아요! She 는 바로 앞 문장에 나온 Mom 이에요.",
+      "wrongKo": "Ben 은 샌드위치를 만들어요. She 바로 앞 문장을 다시 봐요."
+     }
+    ],
+    "recap": {
+     "frameEn": "She reads a book for an hour.",
+     "chips": [
+      {
+       "text": "She",
+       "role": "who"
+      },
+      {
+       "text": "reads",
+       "role": "do"
+      },
+      {
+       "text": "a book",
+       "role": "what"
+      }
+     ],
+     "closeKo": "이제 글에서 He 와 She 가 하는 일을 찾아 읽을 수 있어요.",
+     "closeKoPracticed": "오늘은 He 와 She 가 하는 일 찾아 읽기를 배우고 연습했어요."
+    }
+   },
+   "content": {
+    "passage": "My brother and I are at a farm. It is ten o'clock. I carry the eggs. My brother carries the milk. Meg comes to the farm with a basket. She picks corn for an hour. It is time for lunch. My brother cooks the corn for ten minutes. I sit on a rock. My brother sits on the grass. The corn is very hot. Oh! There is a frog in the basket!",
+    "targetWords": [
+     "time",
+     "hour",
+     "minute",
+     "o'clock"
+    ],
+    "glossary": [
+     {
+      "surface": "brother",
+      "lemma": "brother",
+      "meaningKo": "형"
+     },
+     {
+      "surface": "farm",
+      "lemma": "farm",
+      "meaningKo": "농장"
+     },
+     {
+      "surface": "ten",
+      "lemma": "ten",
+      "meaningKo": "10, 열"
+     },
+     {
+      "surface": "o'clock",
+      "lemma": "o'clock",
+      "meaningKo": "~시(정각)"
+     },
+     {
+      "surface": "carry",
+      "lemma": "carry",
+      "meaningKo": "나르다"
+     },
+     {
+      "surface": "eggs",
+      "lemma": "egg",
+      "meaningKo": "달걀"
+     },
+     {
+      "surface": "carries",
+      "lemma": "carry",
+      "meaningKo": "나르다"
+     },
+     {
+      "surface": "milk",
+      "lemma": "milk",
+      "meaningKo": "우유"
+     },
+     {
+      "surface": "Meg",
+      "lemma": "Meg",
+      "meaningKo": "메그(사람 이름)",
+      "proper": true
+     },
+     {
+      "surface": "comes",
+      "lemma": "come",
+      "meaningKo": "오다"
+     },
+     {
+      "surface": "basket",
+      "lemma": "basket",
+      "meaningKo": "바구니"
+     },
+     {
+      "surface": "picks",
+      "lemma": "pick",
+      "meaningKo": "따다"
+     },
+     {
+      "surface": "corn",
+      "lemma": "corn",
+      "meaningKo": "옥수수"
+     },
+     {
+      "surface": "hour",
+      "lemma": "hour",
+      "meaningKo": "한 시간"
+     },
+     {
+      "surface": "time",
+      "lemma": "time",
+      "meaningKo": "시간, 때"
+     },
+     {
+      "surface": "lunch",
+      "lemma": "lunch",
+      "meaningKo": "점심"
+     },
+     {
+      "surface": "cooks",
+      "lemma": "cook",
+      "meaningKo": "요리하다"
+     },
+     {
+      "surface": "minutes",
+      "lemma": "minute",
+      "meaningKo": "분"
+     },
+     {
+      "surface": "sit",
+      "lemma": "sit",
+      "meaningKo": "앉다"
+     },
+     {
+      "surface": "rock",
+      "lemma": "rock",
+      "meaningKo": "바위, 돌"
+     },
+     {
+      "surface": "sits",
+      "lemma": "sit",
+      "meaningKo": "앉다"
+     },
+     {
+      "surface": "grass",
+      "lemma": "grass",
+      "meaningKo": "풀, 잔디"
+     },
+     {
+      "surface": "very",
+      "lemma": "very",
+      "meaningKo": "아주"
+     },
+     {
+      "surface": "hot",
+      "lemma": "hot",
+      "meaningKo": "뜨거운"
+     },
+     {
+      "surface": "frog",
+      "lemma": "frog",
+      "meaningKo": "개구리"
+     },
+     {
+      "surface": "Ben",
+      "lemma": "Ben",
+      "meaningKo": "벤(사람 이름)",
+      "proper": true
+     },
+     {
+      "surface": "makes",
+      "lemma": "make",
+      "meaningKo": "만들다"
+     },
+     {
+      "surface": "sandwich",
+      "lemma": "sandwich",
+      "meaningKo": "샌드위치"
+     },
+     {
+      "surface": "Mom",
+      "lemma": "mom",
+      "meaningKo": "엄마"
+     },
+     {
+      "surface": "home",
+      "lemma": "home",
+      "meaningKo": "집"
+     },
+     {
+      "surface": "eats",
+      "lemma": "eat",
+      "meaningKo": "먹다"
+     },
+     {
+      "surface": "four",
+      "lemma": "four",
+      "meaningKo": "4, 넷"
+     },
+     {
+      "surface": "Dad",
+      "lemma": "dad",
+      "meaningKo": "아빠"
+     },
+     {
+      "surface": "finds",
+      "lemma": "find",
+      "meaningKo": "찾다"
+     },
+     {
+      "surface": "shell",
+      "lemma": "shell",
+      "meaningKo": "조개껍데기"
+     },
+     {
+      "surface": "sister",
+      "lemma": "sister",
+      "meaningKo": "누나, 언니, 여동생"
+     },
+     {
+      "surface": "paints",
+      "lemma": "paint",
+      "meaningKo": "칠하다"
+     },
+     {
+      "surface": "zoo",
+      "lemma": "zoo",
+      "meaningKo": "동물원"
+     },
+     {
+      "surface": "watch",
+      "lemma": "watch",
+      "meaningKo": "보다"
+     },
+     {
+      "surface": "bear",
+      "lemma": "bear",
+      "meaningKo": "곰"
+     },
+     {
+      "surface": "watches",
+      "lemma": "watch",
+      "meaningKo": "보다"
+     },
+     {
+      "surface": "zebra",
+      "lemma": "zebra",
+      "meaningKo": "얼룩말"
+     },
+     {
+      "surface": "have",
+      "lemma": "have",
+      "meaningKo": "가지고 있다"
+     },
+     {
+      "surface": "new",
+      "lemma": "new",
+      "meaningKo": "새, 새로운"
+     },
+     {
+      "surface": "books",
+      "lemma": "book",
+      "meaningKo": "책"
+     },
+     {
+      "surface": "read",
+      "lemma": "read",
+      "meaningKo": "읽다"
+     },
+     {
+      "surface": "bedroom",
+      "lemma": "bedroom",
+      "meaningKo": "침실"
+     },
+     {
+      "surface": "reads",
+      "lemma": "read",
+      "meaningKo": "읽다"
+     },
+     {
+      "surface": "garden",
+      "lemma": "garden",
+      "meaningKo": "정원"
+     },
+     {
+      "surface": "Tess",
+      "lemma": "Tess",
+      "meaningKo": "테스(사람 이름)",
+      "proper": true
+     },
+     {
+      "surface": "draws",
+      "lemma": "draw",
+      "meaningKo": "그리다"
+     },
+     {
+      "surface": "map",
+      "lemma": "map",
+      "meaningKo": "지도"
+     },
+     {
+      "surface": "Dan",
+      "lemma": "Dan",
+      "meaningKo": "댄(사람 이름)",
+      "proper": true
+     },
+     {
+      "surface": "looks",
+      "lemma": "look",
+      "meaningKo": "보다"
+     },
+     {
+      "surface": "minute",
+      "lemma": "minute",
+      "meaningKo": "분"
+     },
+     {
+      "surface": "river",
+      "lemma": "river",
+      "meaningKo": "강"
+     }
+    ],
+    "questions": [
+     {
+      "kind": "text",
+      "type": "fact",
+      "prompt": "Who cooks the corn?",
+      "options": [
+       "Meg",
+       "Mom",
+       "My brother",
+       "Dad"
+      ],
+      "answerNo": 3,
+      "goal": "read-4-1-1",
+      "whyKo": "cooks 를 찾아요. 바로 앞에 누가 나오는지 봐요.",
+      "retryHighlight": "My brother cooks the corn for ten minutes.",
+      "spare": {
+       "kind": "text",
+       "type": "fact",
+       "textEn": "It is four o'clock. Dad finds a shell. My sister paints the shell.",
+       "prompt": "Who paints the shell?",
+       "options": [
+        "Dad",
+        "My sister",
+        "Mom",
+        "My brother"
+       ],
+       "answerNo": 2,
+       "whyKo": "paints 를 찾아요. 바로 앞에 My sister 가 있어요."
+      }
+     },
+     {
+      "kind": "text",
+      "type": "fact",
+      "prompt": "My brother carries the ___.",
+      "askRole": "what",
+      "options": [
+       "milk",
+       "eggs",
+       "juice",
+       "bag"
+      ],
+      "answerNo": 1,
+      "goal": "read-4-1-1",
+      "whyKo": "나는 carry, My brother 는 carries 예요. carries 뒤를 봐요.",
+      "retryHighlight": "My brother carries the milk.",
+      "spare": {
+       "kind": "text",
+       "type": "fact",
+       "textEn": "Mom and I are at the zoo. I watch a bear for ten minutes. Mom watches a zebra for an hour.",
+       "prompt": "Mom watches a ___ for an hour.",
+       "askRole": "what",
+       "options": [
+        "lion",
+        "bear",
+        "giraffe",
+        "zebra"
+       ],
+       "answerNo": 4,
+       "whyKo": "나는 watch, Mom 은 watches 예요. watches 뒤를 봐요."
+      }
+     },
+     {
+      "kind": "text",
+      "type": "fact",
+      "prompt": "My brother sits on the ___.",
+      "askRole": "where",
+      "options": [
+       "rock",
+       "grass",
+       "chair",
+       "bed"
+      ],
+      "answerNo": 2,
+      "goal": "read-4-1-1",
+      "whyKo": "나는 sit, My brother 는 sits 예요. sits 뒤를 봐요.",
+      "retryHighlight": "My brother sits on the grass.",
+      "spare": {
+       "kind": "text",
+       "type": "fact",
+       "textEn": "Ben and I have new books. I read in the bedroom. Ben reads in the garden.",
+       "prompt": "Ben reads in the ___.",
+       "askRole": "where",
+       "options": [
+        "bedroom",
+        "bathroom",
+        "garden",
+        "zoo"
+       ],
+       "answerNo": 3,
+       "whyKo": "나는 read, Ben 은 reads 예요. reads 뒤를 봐요."
+      }
+     },
+     {
+      "kind": "text",
+      "type": "fact",
+      "prompt": "Who picks corn for an hour?",
+      "options": [
+       "My brother",
+       "Mom",
+       "Tess",
+       "Meg"
+      ],
+      "answerNo": 4,
+      "goal": "read-4-1-1",
+      "whyKo": "picks 앞에 She 가 있어요. 바로 앞 문장에서 누구인지 찾아봐요.",
+      "retryHighlight": "Meg comes to the farm with a basket. She picks corn for an hour.",
+      "spare": {
+       "kind": "text",
+       "type": "fact",
+       "textEn": "Tess draws a map. Dan looks at the map for a minute. He finds the river.",
+       "prompt": "Who finds the river?",
+       "options": [
+        "Dan",
+        "Tess",
+        "Ben",
+        "Dad"
+       ],
+       "answerNo": 1,
+       "whyKo": "finds 앞에 He 가 있어요. He 는 바로 앞 문장에 나온 Dan 이에요."
+      }
+     }
+    ]
+   }
+  },
+  {
+   "kind": "assigned",
+   "lessonNo": 3,
+   "variant": 1,
+   "revision": 7,
+   "correction": 0,
+   "generation": {
+    "method": "generated",
+    "model": "claude-opus-5-6",
+    "effort": "xhigh",
+    "briefHash": "7175d7f7e6371300f418873d9908d5f2de86d85b65ac9a31df04096f4bf76352",
+    "agentHash": "259027cdfc8e1f71e943b3867e1ef42c9fb6bf9ea7a84e85fac6144b0d0012f9",
+    "createdOn": "2026-12-23",
+    "retries": 1
+   },
+   "title": "형의 그림 숙제",
+   "newWords": [
+    "breakfast",
+    "dinner",
+    "homework",
+    "wake"
+   ],
+   "unitWords": [
+    "morning",
+    "o'clock",
+    "breakfast",
+    "dinner",
+    "homework",
+    "wake"
+   ],
+   "preview": [
+    {
+     "word": "breakfast",
+     "meaningKo": "아침밥",
+     "example": ""
+    },
+    {
+     "word": "dinner",
+     "meaningKo": "저녁밥",
+     "example": ""
+    },
+    {
+     "word": "homework",
+     "meaningKo": "숙제",
+     "example": ""
+    },
+    {
+     "word": "wake",
+     "meaningKo": "잠이 깨다, 깨우다",
+     "example": ""
+    }
+   ],
+   "teach": {
+    "goals": [
+     "read-4-1-1"
+    ],
+    "shiftKo": {
+     "before": "He 와 She 가 이어 나오는 글에서, 누가 아침과 저녁에 무엇을 하는지 가려 읽지 못한다",
+     "after": "He · She 가 누구인지 찾고 breakfast · dinner 를 보고 때를 가려, 처음 보는 글의 누가 · 무엇 · 어디 문제를 스스로 푼다"
+    },
+    "todayKo": "오늘은 He 와 She 가 언제 무엇을 하는지 가려 읽어요.",
+    "todayEn": "Dad washes the dishes after dinner.",
+    "models": [
+     {
+      "en": "My sister goes to the garden. She picks a rose.",
+      "ko": "누나가 정원에 가. 장미를 따.",
+      "chips": [
+       {
+        "text": "My sister",
+        "role": "who"
+       },
+       {
+        "text": "goes",
+        "role": "do"
+       },
+       {
+        "text": "to the garden",
+        "role": "where"
+       },
+       {
+        "text": "She",
+        "role": "who"
+       },
+       {
+        "text": "picks",
+        "role": "do"
+       },
+       {
+        "text": "a rose",
+        "role": "what"
+       }
+      ],
+      "lineKo": "She 는 누구일까요? 바로 앞 문장에 나온 My sister 예요.",
+      "picture": "rose"
+     },
+     {
+      "en": "Mom cooks eggs for breakfast. She cooks chicken for dinner.",
+      "ko": "엄마는 아침밥으로 달걀을 요리해. 저녁밥으로는 닭고기를 요리해.",
+      "chips": [
+       {
+        "text": "Mom",
+        "role": "who"
+       },
+       {
+        "text": "cooks",
+        "role": "do"
+       },
+       {
+        "text": "eggs",
+        "role": "what"
+       },
+       {
+        "text": "She",
+        "role": "who"
+       },
+       {
+        "text": "cooks",
+        "role": "do"
+       },
+       {
+        "text": "chicken",
+        "role": "what"
+       }
+      ],
+      "lineKo": "cooks 가 두 번 나와요. breakfast 인지 dinner 인지 봐요.",
+      "picture": "egg"
+     }
+    ],
+    "together": [
+     {
+      "kind": "text",
+      "type": "fact",
+      "textEn": "Dan paints a star after breakfast. He paints a ship after dinner.",
+      "prompt": "He paints a ___ after dinner.",
+      "askRole": "what",
+      "choices": [
+       "ship",
+       "star"
+      ],
+      "answerNo": 1,
+      "highlight": [
+       "after dinner"
+      ],
+      "lineKo": "after dinner 는 저녁밥 먹은 뒤예요. 언제인지 보고 골라 봐요.",
+      "rightKo": "맞아요! after dinner 가 있는 문장에 ship 이 있어요.",
+      "wrongKo": "star 는 아침밥 문장에 있어요. after dinner 를 찾아봐요."
+     }
+    ],
+    "recap": {
+     "frameEn": "Dad washes the dishes after dinner.",
+     "chips": [
+      {
+       "text": "Dad",
+       "role": "who"
+      },
+      {
+       "text": "washes",
+       "role": "do"
+      },
+      {
+       "text": "the dishes",
+       "role": "what"
+      }
+     ],
+     "closeKo": "이제 때를 보고 한 사람이 하는 일을 찾아 읽을 수 있어요.",
+     "closeKoPracticed": "오늘은 때를 보고 한 사람이 하는 일 찾아 읽기를 배우고 연습했어요."
+    }
+   },
+   "content": {
+    "passage": "It is seven o'clock in the morning. Mom comes to the bedroom. She wakes my brother. He eats rice for breakfast. After breakfast, he draws in the living room. He draws a cow for homework. My puppy Max comes to my brother. Oh, no! Max eats the homework! My brother is very sad. He eats pizza for dinner. He draws in the bedroom after dinner. He draws Max!",
+    "targetWords": [
+     "morning",
+     "o'clock",
+     "breakfast",
+     "dinner",
+     "homework",
+     "wake"
+    ],
+    "glossary": [
+     {
+      "surface": "seven",
+      "lemma": "seven",
+      "meaningKo": "7, 일곱"
+     },
+     {
+      "surface": "o'clock",
+      "lemma": "o'clock",
+      "meaningKo": "~시(정각)"
+     },
+     {
+      "surface": "morning",
+      "lemma": "morning",
+      "meaningKo": "아침, 오전"
+     },
+     {
+      "surface": "Mom",
+      "lemma": "mom",
+      "meaningKo": "엄마"
+     },
+     {
+      "surface": "comes",
+      "lemma": "come",
+      "meaningKo": "오다"
+     },
+     {
+      "surface": "bedroom",
+      "lemma": "bedroom",
+      "meaningKo": "침실"
+     },
+     {
+      "surface": "wakes",
+      "lemma": "wake",
+      "meaningKo": "깨우다"
+     },
+     {
+      "surface": "brother",
+      "lemma": "brother",
+      "meaningKo": "형"
+     },
+     {
+      "surface": "eats",
+      "lemma": "eat",
+      "meaningKo": "먹다"
+     },
+     {
+      "surface": "rice",
+      "lemma": "rice",
+      "meaningKo": "밥, 쌀"
+     },
+     {
+      "surface": "breakfast",
+      "lemma": "breakfast",
+      "meaningKo": "아침밥"
+     },
+     {
+      "surface": "after",
+      "lemma": "after",
+      "meaningKo": "~ 뒤에"
+     },
+     {
+      "surface": "draws",
+      "lemma": "draw",
+      "meaningKo": "그리다"
+     },
+     {
+      "surface": "living room",
+      "lemma": "living room",
+      "meaningKo": "거실"
+     },
+     {
+      "surface": "cow",
+      "lemma": "cow",
+      "meaningKo": "소"
+     },
+     {
+      "surface": "homework",
+      "lemma": "homework",
+      "meaningKo": "숙제"
+     },
+     {
+      "surface": "puppy",
+      "lemma": "puppy",
+      "meaningKo": "강아지"
+     },
+     {
+      "surface": "Max",
+      "lemma": "Max",
+      "meaningKo": "맥스(강아지 이름)",
+      "proper": true
+     },
+     {
+      "surface": "very",
+      "lemma": "very",
+      "meaningKo": "아주"
+     },
+     {
+      "surface": "sad",
+      "lemma": "sad",
+      "meaningKo": "슬픈"
+     },
+     {
+      "surface": "pizza",
+      "lemma": "pizza",
+      "meaningKo": "피자"
+     },
+     {
+      "surface": "dinner",
+      "lemma": "dinner",
+      "meaningKo": "저녁밥"
+     },
+     {
+      "surface": "Dan",
+      "lemma": "Dan",
+      "meaningKo": "댄(사람 이름)",
+      "proper": true
+     },
+     {
+      "surface": "paints",
+      "lemma": "paint",
+      "meaningKo": "칠하다"
+     },
+     {
+      "surface": "star",
+      "lemma": "star",
+      "meaningKo": "별"
+     },
+     {
+      "surface": "ship",
+      "lemma": "ship",
+      "meaningKo": "배"
+     },
+     {
+      "surface": "Meg",
+      "lemma": "Meg",
+      "meaningKo": "메그(사람 이름)",
+      "proper": true
+     },
+     {
+      "surface": "drinks",
+      "lemma": "drink",
+      "meaningKo": "마시다"
+     },
+     {
+      "surface": "juice",
+      "lemma": "juice",
+      "meaningKo": "주스"
+     },
+     {
+      "surface": "Ben",
+      "lemma": "Ben",
+      "meaningKo": "벤(사람 이름)",
+      "proper": true
+     },
+     {
+      "surface": "milk",
+      "lemma": "milk",
+      "meaningKo": "우유"
+     },
+     {
+      "surface": "go",
+      "lemma": "go",
+      "meaningKo": "가다"
+     },
+     {
+      "surface": "school",
+      "lemma": "school",
+      "meaningKo": "학교"
+     },
+     {
+      "surface": "sister",
+      "lemma": "sister",
+      "meaningKo": "누나, 언니, 여동생"
+     },
+     {
+      "surface": "banana",
+      "lemma": "banana",
+      "meaningKo": "바나나"
+     },
+     {
+      "surface": "hamburger",
+      "lemma": "hamburger",
+      "meaningKo": "햄버거"
+     },
+     {
+      "surface": "happy",
+      "lemma": "happy",
+      "meaningKo": "행복한, 기쁜"
+     },
+     {
+      "surface": "Tess",
+      "lemma": "Tess",
+      "meaningKo": "테스(사람 이름)",
+      "proper": true
+     },
+     {
+      "surface": "plays",
+      "lemma": "play",
+      "meaningKo": "놀다"
+     },
+     {
+      "surface": "forest",
+      "lemma": "forest",
+      "meaningKo": "숲"
+     },
+     {
+      "surface": "tent",
+      "lemma": "tent",
+      "meaningKo": "텐트"
+     },
+     {
+      "surface": "likes",
+      "lemma": "like",
+      "meaningKo": "좋아하다"
+     },
+     {
+      "surface": "puts",
+      "lemma": "put",
+      "meaningKo": "놓다"
+     },
+     {
+      "surface": "desk",
+      "lemma": "desk",
+      "meaningKo": "책상"
+     },
+     {
+      "surface": "looks",
+      "lemma": "look",
+      "meaningKo": "보다"
+     }
+    ],
+    "questions": [
+     {
+      "kind": "text",
+      "type": "fact",
+      "prompt": "Who eats the homework?",
+      "options": [
+       "Mom",
+       "My brother",
+       "Dad",
+       "Max"
+      ],
+      "answerNo": 4,
+      "goal": "read-4-1-1",
+      "whyKo": "eats 가 여러 번 나와요. 뒤에 the homework 가 있는 문장을 봐요.",
+      "retryHighlight": "Max eats the homework!",
+      "spare": {
+       "kind": "text",
+       "type": "fact",
+       "textEn": "Meg drinks juice for breakfast. Ben drinks milk. They go to school.",
+       "prompt": "Who drinks milk?",
+       "options": [
+        "Meg",
+        "Dan",
+        "Ben",
+        "Tess"
+       ],
+       "answerNo": 3,
+       "whyKo": "drinks 뒤에 milk 가 있는 문장을 봐요. 바로 앞에 Ben 이 있어요."
+      }
+     },
+     {
+      "kind": "text",
+      "type": "fact",
+      "prompt": "He eats ___ for dinner.",
+      "askRole": "what",
+      "options": [
+       "rice",
+       "pizza",
+       "soup",
+       "corn"
+      ],
+      "answerNo": 2,
+      "goal": "read-4-1-1",
+      "whyKo": "eats 가 여러 번 나와요. for dinner 가 있는 문장을 봐요.",
+      "retryHighlight": "He eats pizza for dinner.",
+      "spare": {
+       "kind": "text",
+       "type": "fact",
+       "textEn": "My sister eats a banana for breakfast. She eats a hamburger for dinner. She is very happy.",
+       "prompt": "She eats a ___ for dinner.",
+       "askRole": "what",
+       "options": [
+        "hamburger",
+        "banana",
+        "sandwich",
+        "cookie"
+       ],
+       "answerNo": 1,
+       "whyKo": "eats 가 두 번 나와요. for dinner 가 있는 문장을 봐요."
+      }
+     },
+     {
+      "kind": "text",
+      "type": "fact",
+      "prompt": "He draws in the ___ after dinner.",
+      "askRole": "where",
+      "options": [
+       "bedroom",
+       "living room",
+       "garden",
+       "classroom"
+      ],
+      "answerNo": 1,
+      "goal": "read-4-1-1",
+      "whyKo": "draws 가 여러 번 나와요. after dinner 가 있는 문장을 봐요.",
+      "retryHighlight": "He draws in the bedroom after dinner.",
+      "spare": {
+       "kind": "text",
+       "type": "fact",
+       "textEn": "Tess plays in the forest after breakfast. She plays in the tent after dinner. She likes the tent.",
+       "prompt": "She plays in the ___ after dinner.",
+       "askRole": "where",
+       "options": [
+        "forest",
+        "classroom",
+        "sea",
+        "tent"
+       ],
+       "answerNo": 4,
+       "whyKo": "plays 가 두 번 나와요. after dinner 가 있는 문장을 봐요."
+      }
+     },
+     {
+      "kind": "text",
+      "type": "fact",
+      "prompt": "Who wakes my brother?",
+      "options": [
+       "My sister",
+       "Dad",
+       "Mom",
+       "Max"
+      ],
+      "answerNo": 3,
+      "goal": "read-4-1-1",
+      "whyKo": "wakes 앞에 She 가 있어요. 바로 앞 문장에서 누구인지 찾아봐요.",
+      "retryHighlight": "Mom comes to the bedroom. She wakes my brother.",
+      "spare": {
+       "kind": "text",
+       "type": "fact",
+       "textEn": "Meg puts the homework on the desk. Dan comes to the desk. He looks at the homework.",
+       "prompt": "Who looks at the homework?",
+       "options": [
+        "Meg",
+        "Dan",
+        "Ben",
+        "Dad"
+       ],
+       "answerNo": 2,
+       "whyKo": "looks 앞에 He 가 있어요. He 는 바로 앞 문장에 나온 Dan 이에요."
+      }
+     }
+    ]
+   }
+  },
+  {
+   "kind": "assigned",
+   "lessonNo": 4,
+   "variant": 1,
+   "revision": 7,
+   "correction": 0,
+   "generation": {
+    "method": "generated",
+    "model": "claude-opus-5-6",
+    "effort": "xhigh",
+    "briefHash": "7175d7f7e6371300f418873d9908d5f2de86d85b65ac9a31df04096f4bf76352",
+    "agentHash": "259027cdfc8e1f71e943b3867e1ef42c9fb6bf9ea7a84e85fac6144b0d0012f9",
+    "createdOn": "2026-12-23"
+   },
+   "title": "호숫가 생일잔치",
+   "newWords": [
+    "arrive",
+    "early",
+    "late",
+    "together"
+   ],
+   "unitWords": [
+    "afternoon",
+    "dinner",
+    "arrive",
+    "early",
+    "late",
+    "together"
+   ],
+   "preview": [
+    {
+     "word": "arrive",
+     "meaningKo": "도착하다",
+     "example": ""
+    },
+    {
+     "word": "early",
+     "meaningKo": "이른, 일찍",
+     "example": ""
+    },
+    {
+     "word": "late",
+     "meaningKo": "늦은, 늦게",
+     "example": ""
+    },
+    {
+     "word": "together",
+     "meaningKo": "함께",
+     "example": ""
+    }
+   ],
+   "teach": {
+    "goals": [
+     "read-4-1-1"
+    ],
+    "shiftKo": {
+     "before": "같은 일을 하는 사람이 둘 나오면, 누가 일찍 하고 누가 늦게 하는지 가려 읽지 못한다",
+     "after": "s 가 붙은 하는 일 말 앞의 누가와 뒤의 early · late 를 보고, 처음 보는 글의 누가 · 무엇 · 어디 문제를 스스로 푼다"
+    },
+    "todayKo": "오늘은 누가 일찍 하고 누가 늦게 하는지 가려 읽어요.",
+    "todayEn": "Ben arrives at school early.",
+    "models": [
+     {
+      "en": "I push a chair. Ben pushes a desk.",
+      "ko": "나는 의자를 밀어. 벤은 책상을 밀어.",
+      "chips": [
+       {
+        "text": "I",
+        "role": "who"
+       },
+       {
+        "text": "push",
+        "role": "do"
+       },
+       {
+        "text": "a chair",
+        "role": "what"
+       },
+       {
+        "text": "Ben",
+        "role": "who"
+       },
+       {
+        "text": "pushes",
+        "role": "do"
+       },
+       {
+        "text": "a desk",
+        "role": "what"
+       }
+      ],
+      "lineKo": "나는 push, Ben 은 pushes 예요. 누가 하는지 보고 가려 읽어요.",
+      "picture": "desk"
+     },
+     {
+      "en": "Dad comes home early. Mom comes home late.",
+      "ko": "아빠는 집에 일찍 와. 엄마는 집에 늦게 와.",
+      "chips": [
+       {
+        "text": "Dad",
+        "role": "who"
+       },
+       {
+        "text": "comes",
+        "role": "do"
+       },
+       {
+        "text": "home",
+        "role": "where"
+       },
+       {
+        "text": "Mom",
+        "role": "who"
+       },
+       {
+        "text": "comes",
+        "role": "do"
+       },
+       {
+        "text": "home",
+        "role": "where"
+       }
+      ],
+      "lineKo": "comes 가 두 번 나와요. early 와 late 를 보고 가려 읽어요."
+     }
+    ],
+    "together": [
+     {
+      "kind": "text",
+      "type": "fact",
+      "textEn": "Tess goes to bed early. Dan goes to bed late.",
+      "prompt": "Who goes to bed late?",
+      "choices": [
+       "Tess",
+       "Dan"
+      ],
+      "answerNo": 2,
+      "highlight": [
+       "late"
+      ],
+      "lineKo": "goes 가 두 번 나와요. early 와 late 를 보고 골라 봐요.",
+      "rightKo": "맞아요! late 가 있는 문장 앞에 Dan 이 있어요.",
+      "wrongKo": "Tess 는 early 가 있는 문장에 있어요. late 를 찾아봐요."
+     }
+    ],
+    "recap": {
+     "frameEn": "Ben arrives at school early.",
+     "chips": [
+      {
+       "text": "Ben",
+       "role": "who"
+      },
+      {
+       "text": "arrives",
+       "role": "do"
+      },
+      {
+       "text": "at school",
+       "role": "where"
+      }
+     ],
+     "closeKo": "이제 일찍 하는 사람과 늦게 하는 사람을 찾아 읽을 수 있어요.",
+     "closeKoPracticed": "오늘은 일찍 하는 사람과 늦게 하는 사람 찾아 읽기를 배우고 연습했어요."
+    }
+   },
+   "content": {
+    "passage": "It is my birthday. Mom and I arrive at the lake early. I bring the cake. Mom brings the cups. Meg arrives early. My brother arrives late. It rains in the afternoon. Meg holds an umbrella. I run to the tent. My brother runs to the car. He has a big box. It is a gift for me! We eat the cake together. I am very happy.",
+    "targetWords": [
+     "afternoon",
+     "arrive",
+     "early",
+     "late",
+     "together"
+    ],
+    "glossary": [
+     {
+      "surface": "birthday",
+      "lemma": "birthday",
+      "meaningKo": "생일"
+     },
+     {
+      "surface": "Mom",
+      "lemma": "mom",
+      "meaningKo": "엄마"
+     },
+     {
+      "surface": "arrive",
+      "lemma": "arrive",
+      "meaningKo": "도착하다"
+     },
+     {
+      "surface": "lake",
+      "lemma": "lake",
+      "meaningKo": "호수"
+     },
+     {
+      "surface": "early",
+      "lemma": "early",
+      "meaningKo": "일찍"
+     },
+     {
+      "surface": "bring",
+      "lemma": "bring",
+      "meaningKo": "가져오다"
+     },
+     {
+      "surface": "cups",
+      "lemma": "cup",
+      "meaningKo": "컵"
+     },
+     {
+      "surface": "brings",
+      "lemma": "bring",
+      "meaningKo": "가져오다"
+     },
+     {
+      "surface": "cake",
+      "lemma": "cake",
+      "meaningKo": "케이크"
+     },
+     {
+      "surface": "Meg",
+      "lemma": "Meg",
+      "meaningKo": "메그(사람 이름)",
+      "proper": true
+     },
+     {
+      "surface": "arrives",
+      "lemma": "arrive",
+      "meaningKo": "도착하다"
+     },
+     {
+      "surface": "brother",
+      "lemma": "brother",
+      "meaningKo": "형"
+     },
+     {
+      "surface": "late",
+      "lemma": "late",
+      "meaningKo": "늦게"
+     },
+     {
+      "surface": "rains",
+      "lemma": "rain",
+      "meaningKo": "비가 오다"
+     },
+     {
+      "surface": "afternoon",
+      "lemma": "afternoon",
+      "meaningKo": "오후"
+     },
+     {
+      "surface": "holds",
+      "lemma": "hold",
+      "meaningKo": "들다"
+     },
+     {
+      "surface": "umbrella",
+      "lemma": "umbrella",
+      "meaningKo": "우산"
+     },
+     {
+      "surface": "run",
+      "lemma": "run",
+      "meaningKo": "달리다"
+     },
+     {
+      "surface": "tent",
+      "lemma": "tent",
+      "meaningKo": "텐트"
+     },
+     {
+      "surface": "runs",
+      "lemma": "run",
+      "meaningKo": "달리다"
+     },
+     {
+      "surface": "car",
+      "lemma": "car",
+      "meaningKo": "자동차"
+     },
+     {
+      "surface": "has",
+      "lemma": "have",
+      "meaningKo": "가지고 있다"
+     },
+     {
+      "surface": "big",
+      "lemma": "big",
+      "meaningKo": "큰"
+     },
+     {
+      "surface": "box",
+      "lemma": "box",
+      "meaningKo": "상자"
+     },
+     {
+      "surface": "gift",
+      "lemma": "gift",
+      "meaningKo": "선물"
+     },
+     {
+      "surface": "eat",
+      "lemma": "eat",
+      "meaningKo": "먹다"
+     },
+     {
+      "surface": "together",
+      "lemma": "together",
+      "meaningKo": "함께"
+     },
+     {
+      "surface": "very",
+      "lemma": "very",
+      "meaningKo": "아주"
+     },
+     {
+      "surface": "happy",
+      "lemma": "happy",
+      "meaningKo": "행복한, 기쁜"
+     },
+     {
+      "surface": "Tess",
+      "lemma": "Tess",
+      "meaningKo": "테스(사람 이름)",
+      "proper": true
+     },
+     {
+      "surface": "goes",
+      "lemma": "go",
+      "meaningKo": "가다"
+     },
+     {
+      "surface": "bed",
+      "lemma": "bed",
+      "meaningKo": "침대"
+     },
+     {
+      "surface": "Dan",
+      "lemma": "Dan",
+      "meaningKo": "댄(사람 이름)",
+      "proper": true
+     },
+     {
+      "surface": "Ben",
+      "lemma": "Ben",
+      "meaningKo": "벤(사람 이름)",
+      "proper": true
+     },
+     {
+      "surface": "library",
+      "lemma": "library",
+      "meaningKo": "도서관"
+     },
+     {
+      "surface": "finds",
+      "lemma": "find",
+      "meaningKo": "찾다"
+     },
+     {
+      "surface": "book",
+      "lemma": "book",
+      "meaningKo": "책"
+     },
+     {
+      "surface": "asks",
+      "lemma": "ask",
+      "meaningKo": "묻다"
+     },
+     {
+      "surface": "question",
+      "lemma": "question",
+      "meaningKo": "질문"
+     },
+     {
+      "surface": "Dad",
+      "lemma": "dad",
+      "meaningKo": "아빠"
+     },
+     {
+      "surface": "cook",
+      "lemma": "cook",
+      "meaningKo": "요리하다"
+     },
+     {
+      "surface": "lunch",
+      "lemma": "lunch",
+      "meaningKo": "점심"
+     },
+     {
+      "surface": "cut",
+      "lemma": "cut",
+      "meaningKo": "자르다"
+     },
+     {
+      "surface": "potato",
+      "lemma": "potato",
+      "meaningKo": "감자"
+     },
+     {
+      "surface": "cuts",
+      "lemma": "cut",
+      "meaningKo": "자르다"
+     },
+     {
+      "surface": "chicken",
+      "lemma": "chicken",
+      "meaningKo": "닭고기"
+     },
+     {
+      "surface": "school",
+      "lemma": "school",
+      "meaningKo": "학교"
+     },
+     {
+      "surface": "stand",
+      "lemma": "stand",
+      "meaningKo": "서다"
+     },
+     {
+      "surface": "window",
+      "lemma": "window",
+      "meaningKo": "창문"
+     },
+     {
+      "surface": "stands",
+      "lemma": "stand",
+      "meaningKo": "서다"
+     },
+     {
+      "surface": "door",
+      "lemma": "door",
+      "meaningKo": "문"
+     },
+     {
+      "surface": "eats",
+      "lemma": "eat",
+      "meaningKo": "먹다"
+     },
+     {
+      "surface": "sister",
+      "lemma": "sister",
+      "meaningKo": "누나, 언니, 여동생"
+     },
+     {
+      "surface": "dinner",
+      "lemma": "dinner",
+      "meaningKo": "저녁밥"
+     }
+    ],
+    "questions": [
+     {
+      "kind": "text",
+      "type": "fact",
+      "prompt": "Who holds an umbrella?",
+      "options": [
+       "Meg",
+       "Mom",
+       "My brother",
+       "My sister"
+      ],
+      "answerNo": 1,
+      "goal": "read-4-1-1",
+      "whyKo": "holds 를 찾아요. 바로 앞에 누가 나오는지 봐요.",
+      "retryHighlight": "Meg holds an umbrella.",
+      "spare": {
+       "kind": "text",
+       "type": "fact",
+       "textEn": "Ben and Tess arrive at the library. Ben finds a big book. Tess asks a question.",
+       "prompt": "Who asks a question?",
+       "options": [
+        "Ben",
+        "Tess",
+        "Dan",
+        "Meg"
+       ],
+       "answerNo": 2,
+       "whyKo": "asks 를 찾아요. 바로 앞에 Tess 가 있어요."
+      }
+     },
+     {
+      "kind": "text",
+      "type": "fact",
+      "prompt": "Mom brings the ___.",
+      "askRole": "what",
+      "options": [
+       "cake",
+       "milk",
+       "cups",
+       "flowers"
+      ],
+      "answerNo": 3,
+      "goal": "read-4-1-1",
+      "whyKo": "나는 bring, Mom 은 brings 예요. brings 뒤를 봐요.",
+      "retryHighlight": "Mom brings the cups.",
+      "spare": {
+       "kind": "text",
+       "type": "fact",
+       "textEn": "Dad and I cook lunch together. I cut the potato. Dad cuts the chicken.",
+       "prompt": "Dad cuts the ___.",
+       "askRole": "what",
+       "options": [
+        "potato",
+        "banana",
+        "cake",
+        "chicken"
+       ],
+       "answerNo": 4,
+       "whyKo": "나는 cut, Dad 는 cuts 예요. cuts 뒤를 봐요."
+      }
+     },
+     {
+      "kind": "text",
+      "type": "fact",
+      "prompt": "My brother runs to the ___.",
+      "askRole": "where",
+      "options": [
+       "house",
+       "tent",
+       "bridge",
+       "car"
+      ],
+      "answerNo": 4,
+      "goal": "read-4-1-1",
+      "whyKo": "나는 run, My brother 는 runs 예요. runs 뒤를 봐요.",
+      "retryHighlight": "My brother runs to the car.",
+      "spare": {
+       "kind": "text",
+       "type": "fact",
+       "textEn": "Dan and I arrive at school early. I stand near the window. Dan stands near the door.",
+       "prompt": "Dan stands near the ___.",
+       "askRole": "where",
+       "options": [
+        "door",
+        "window",
+        "desk",
+        "chair"
+       ],
+       "answerNo": 1,
+       "whyKo": "나는 stand, Dan 은 stands 예요. stands 뒤를 봐요."
+      }
+     },
+     {
+      "kind": "text",
+      "type": "fact",
+      "prompt": "Who arrives late?",
+      "options": [
+       "Mom",
+       "My brother",
+       "Meg",
+       "Dad"
+      ],
+      "answerNo": 2,
+      "goal": "read-4-1-1",
+      "whyKo": "arrives 가 두 번 나와요. late 가 있는 문장을 봐요.",
+      "retryHighlight": "My brother arrives late.",
+      "spare": {
+       "kind": "text",
+       "type": "fact",
+       "textEn": "Dad eats lunch early. My sister eats lunch late. They eat dinner together.",
+       "prompt": "Who eats lunch late?",
+       "options": [
+        "Dad",
+        "Mom",
+        "My sister",
+        "My brother"
+       ],
+       "answerNo": 3,
+       "whyKo": "eats 가 두 번 나와요. late 가 있는 문장에 My sister 가 있어요."
+      }
+     }
+    ]
+   }
   }
  ]
 }
