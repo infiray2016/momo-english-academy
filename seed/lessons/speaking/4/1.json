@@ -397,6 +397,806 @@
      }
     ]
    }
+  },
+  {
+   "kind": "assigned",
+   "lessonNo": 2,
+   "variant": 1,
+   "revision": 8,
+   "correction": 0,
+   "generation": {
+    "method": "generated",
+    "model": "claude-opus-5-6",
+    "effort": "xhigh",
+    "briefHash": "925e6ef968a977b6a3bf60d06554033a45803dababd913b6dfc494ea8230a154",
+    "agentHash": "259027cdfc8e1f71e943b3867e1ef42c9fb6bf9ea7a84e85fac6144b0d0012f9",
+    "createdOn": "2026-12-23",
+    "retries": 1
+   },
+   "title": "농부를 도와주는 날",
+   "newWords": [
+    "scientist",
+    "writer",
+    "pilot",
+    "person"
+   ],
+   "unitWords": [
+    "scientist",
+    "writer",
+    "pilot",
+    "person",
+    "singer",
+    "dancer",
+    "driver",
+    "artist"
+   ],
+   "preview": [
+    {
+     "word": "scientist",
+     "meaningKo": "과학자",
+     "example": ""
+    },
+    {
+     "word": "writer",
+     "meaningKo": "작가",
+     "example": ""
+    },
+    {
+     "word": "pilot",
+     "meaningKo": "조종사",
+     "example": ""
+    },
+    {
+     "word": "person",
+     "meaningKo": "사람",
+     "example": ""
+    }
+   ],
+   "teach": {
+    "goals": [
+     "speak-4-1-3",
+     "speak-4-1-2",
+     "speak-4-1-1"
+    ],
+    "shiftKo": {
+     "before": "누가 하는지 한 문장으로 답하지만, washes · watches · goes 처럼 s 만 붙지 않는 말을 넣어 답해 보지 않았고, He · She 가 나오면 누구인지 찾지 못한다",
+     "after": "washes · watches · goes 를 넣어 한 문장으로 답하고, He · She 가 누구인지 앞 문장에서 찾아 'The writer picks an apple.'처럼 답한다"
+    },
+    "todayKo": "오늘은 washes 와 goes 도 넣어 한 문장으로 답해요.",
+    "todayEn": "The scientist washes the horse.",
+    "models": [
+     {
+      "storyEn": "The scientist washes the horse. Mom and Dad wash the dog.",
+      "questionEn": "Who washes the horse?",
+      "wordAnswerEn": "The scientist.",
+      "en": "The scientist washes the horse.",
+      "ko": "과학자가 말을 씻겨 줘.",
+      "chips": [
+       {
+        "text": "The scientist",
+        "role": "who"
+       },
+       {
+        "text": "washes",
+        "role": "do"
+       },
+       {
+        "text": "the horse",
+        "role": "what"
+       }
+      ],
+      "lineKo": "사람만 말하지 말고 한 문장으로 답해요."
+     },
+     {
+      "storyEn": "The scientist washes the horse. Mom and Dad wash the dog.",
+      "questionEn": "Who washes the dog?",
+      "en": "Mom and Dad wash the dog.",
+      "ko": "엄마랑 아빠가 개를 씻겨 줘.",
+      "chips": [
+       {
+        "text": "Mom and Dad",
+        "role": "who",
+        "from": "Who"
+       },
+       {
+        "text": "wash",
+        "role": "do",
+        "from": "washes"
+       },
+       {
+        "text": "the dog",
+        "role": "what",
+        "from": "the dog"
+       }
+      ],
+      "lineKo": "한 사람이면 washes, 여러 사람이면 wash 라고 해요."
+     }
+    ],
+    "together": [
+     {
+      "type": "question",
+      "storyEn": "The pilot likes animals. She brushes the rabbit.",
+      "en": "Who brushes the rabbit?",
+      "ko": "누가 토끼 털을 빗어 줘?",
+      "filled": "___ brushes the rabbit.",
+      "slot": "who",
+      "choices": [
+       "The pilot",
+       "She"
+      ],
+      "answerNo": 1,
+      "modelAnswer": "The pilot brushes the rabbit.",
+      "accepted": [
+       "The pilot brushes the rabbit.",
+       "A pilot brushes the rabbit.",
+       "The pilot brushes a rabbit."
+      ],
+      "lineKo": "She 가 누구인지 골라 넣고, 문장을 다 말해 봐요.",
+      "rightKo": "맞아요! She 는 앞 문장의 pilot 이에요.",
+      "wrongKo": "She 는 앞 문장의 pilot 이에요. 누구인지 말해 줘야 해요."
+     }
+    ],
+    "recap": {
+     "frameEn": "The scientist washes the horse.",
+     "chips": [
+      {
+       "text": "The scientist",
+       "role": "who"
+      },
+      {
+       "text": "washes",
+       "role": "do"
+      },
+      {
+       "text": "the horse",
+       "role": "what"
+      }
+     ],
+     "closeKo": "이제 이야기를 듣고 누가 하는지 한 문장으로 답할 수 있어요.",
+     "closeKoPracticed": "오늘은 washes 와 goes 도 넣어 답하기를 배우고 연습했어요."
+    }
+   },
+   "content": {
+    "repeat": {
+     "words": [],
+     "sentences": [
+      "The pilot washes the truck.",
+      "The scientist goes to the farm.",
+      "The writer brushes the white horse.",
+      "The tall person watches the baby goats."
+     ],
+     "goal": "speak-4-1-1",
+     "chunks": [
+      "The pilot washes / the truck.",
+      "The scientist goes / to the farm.",
+      "The writer brushes / the white horse.",
+      "The tall person watches / the baby goats."
+     ],
+     "spares": {
+      "words": [],
+      "sentences": [
+       "The pilot catches the ball.",
+       "The writer goes to the lake.",
+       "The scientist washes the big potatoes.",
+       "The young person pushes the green bike."
+      ]
+     }
+    },
+    "listening": [
+     {
+      "kind": "text",
+      "script": "The writer likes the goats. The scientist likes the ducks. The pilot likes the cows.",
+      "prompt": "___ likes the cows.",
+      "askRole": "who",
+      "options": [
+       "The writer",
+       "The scientist",
+       "The pilot",
+       "The artist"
+      ],
+      "answerNo": 3,
+      "goal": "speak-4-1-2",
+      "whyKo": "likes the cows 앞에 The pilot 이 들렸어요.",
+      "retryHighlight": "The pilot likes the cows.",
+      "spare": {
+       "kind": "text",
+       "script": "The pilot needs a brush. The scientist needs an umbrella. The driver needs a chair.",
+       "prompt": "___ needs an umbrella.",
+       "askRole": "who",
+       "options": [
+        "The driver",
+        "The scientist",
+        "The pilot",
+        "The writer"
+       ],
+       "answerNo": 2,
+       "whyKo": "needs an umbrella 앞에 The scientist 가 들렸어요."
+      }
+     },
+     {
+      "kind": "text",
+      "script": "The pilot sees a rabbit. The farmers see a fox. The scientist sees a squirrel.",
+      "prompt": "The scientist sees ___.",
+      "askRole": "what",
+      "options": [
+       "a squirrel",
+       "a rabbit",
+       "a bird",
+       "a fox"
+      ],
+      "answerNo": 1,
+      "goal": "speak-4-1-2",
+      "whyKo": "The scientist 다음에 sees a squirrel 이 들렸어요.",
+      "retryHighlight": "The scientist sees a squirrel.",
+      "spare": {
+       "kind": "text",
+       "script": "My teacher cuts the cake. The boys cut the pizza. The writer cuts the sandwich.",
+       "prompt": "The writer cuts ___.",
+       "askRole": "what",
+       "options": [
+        "the pizza",
+        "the cake",
+        "the potato",
+        "the sandwich"
+       ],
+       "answerNo": 4,
+       "whyKo": "The writer 다음에 cuts the sandwich 가 들렸어요."
+      }
+     },
+     {
+      "kind": "text",
+      "script": "The pilot stands near the door. The tall person stands on the bridge.",
+      "prompt": "The tall person stands ___.",
+      "askRole": "where",
+      "options": [
+       "near the door",
+       "behind the tree",
+       "in the garden",
+       "on the bridge"
+      ],
+      "answerNo": 4,
+      "goal": "speak-4-1-2",
+      "whyKo": "The tall person 다음에 stands on the bridge 가 들렸어요.",
+      "retryHighlight": "The tall person stands on the bridge.",
+      "spare": {
+       "kind": "text",
+       "script": "The writer sits on the grass. The young person sits in the truck.",
+       "prompt": "The writer sits ___.",
+       "askRole": "where",
+       "options": [
+        "on the grass",
+        "in the truck",
+        "on the chair",
+        "near the lake"
+       ],
+       "answerNo": 1,
+       "whyKo": "The writer 다음에 sits on the grass 가 들렸어요."
+      }
+     }
+    ],
+    "questions": [
+     {
+      "storyEn": "The scientist watches the ducks. My teacher watches the sheep.",
+      "en": "Who watches the ducks?",
+      "ko": "누가 오리를 지켜봐?",
+      "accepted": [
+       "The scientist watches the ducks.",
+       "A scientist watches the ducks.",
+       "The scientist watches ducks."
+      ],
+      "goal": "speak-4-1-3",
+      "whyKo": "오리를 보는 사람은 scientist 예요. 한 문장으로 말해요.",
+      "spare": {
+       "storyEn": "The driver fixes the door. The pilot fixes the clock.",
+       "en": "Who fixes the clock?",
+       "ko": "누가 시계를 고쳐?",
+       "modelAnswer": "The pilot fixes the clock.",
+       "accepted": [
+        "The pilot fixes the clock.",
+        "A pilot fixes the clock.",
+        "The pilot fixes a clock."
+       ],
+       "whyKo": "시계를 고치는 사람은 pilot 이에요. 한 문장으로 말해요."
+      }
+     },
+     {
+      "storyEn": "The tall person helps the farmer. The young person helps my teacher.",
+      "en": "Who helps the farmer?",
+      "ko": "누가 농부를 도와줘?",
+      "accepted": [
+       "The tall person helps the farmer.",
+       "A tall person helps the farmer.",
+       "The tall person helps a farmer."
+      ],
+      "goal": "speak-4-1-3",
+      "whyKo": "농부는 tall person 이 도와줘요. helps 를 넣어 한 문장으로 말해요.",
+      "spare": {
+       "storyEn": "The tall person wants water. The young person wants juice.",
+       "en": "Who wants juice?",
+       "ko": "누가 주스를 원해?",
+       "modelAnswer": "The young person wants juice.",
+       "accepted": [
+        "The young person wants juice.",
+        "A young person wants juice.",
+        "The young person wants the juice."
+       ],
+       "whyKo": "주스는 young person 이 원해요. wants 를 넣어 한 문장으로 말해요."
+      }
+     },
+     {
+      "storyEn": "The writer comes to the farm. He picks an apple.",
+      "en": "Who picks an apple?",
+      "ko": "누가 사과를 따?",
+      "accepted": [
+       "The writer picks an apple.",
+       "A writer picks an apple.",
+       "The writer picks the apple."
+      ],
+      "goal": "speak-4-1-3",
+      "whyKo": "He 는 앞 문장의 writer 예요. writer 를 넣어 한 문장으로 말해요.",
+      "spare": {
+       "storyEn": "The driver sits under the tree. She draws a picture.",
+       "en": "Who draws a picture?",
+       "ko": "누가 그림을 그려?",
+       "modelAnswer": "The driver draws a picture.",
+       "accepted": [
+        "The driver draws a picture.",
+        "A driver draws a picture.",
+        "The driver draws the picture."
+       ],
+       "whyKo": "She 는 앞 문장의 driver 예요. driver 를 넣어 한 문장으로 말해요."
+      }
+     },
+     {
+      "storyEn": "The pilot catches a fish. The girls catch a frog.",
+      "en": "Who catches a frog?",
+      "ko": "누가 개구리를 잡아?",
+      "accepted": [
+       "The girls catch a frog.",
+       "Girls catch a frog.",
+       "The girls catch the frog."
+      ],
+      "goal": "speak-4-1-3",
+      "whyKo": "개구리는 girls 가 잡아요. 여러 사람이라 catch 를 넣어 한 문장으로 말해요.",
+      "spare": {
+       "storyEn": "The boys push the swing. The writer pushes the door.",
+       "en": "Who pushes the swing?",
+       "ko": "누가 그네를 밀어?",
+       "modelAnswer": "The boys push the swing.",
+       "accepted": [
+        "The boys push the swing.",
+        "Boys push the swing.",
+        "The boys push a swing."
+       ],
+       "whyKo": "그네는 boys 가 밀어요. 여러 사람이라 push 를 넣어 한 문장으로 말해요."
+      }
+     },
+     {
+      "storyEn": "The singer goes to the river. The pilot goes to the garden.",
+      "en": "Who goes to the garden?",
+      "ko": "누가 정원에 가?",
+      "accepted": [
+       "The pilot goes to the garden.",
+       "A pilot goes to the garden.",
+       "The pilot goes to a garden."
+      ],
+      "goal": "speak-4-1-3",
+      "whyKo": "정원에 가는 사람은 pilot 이에요. goes to 를 넣어 한 문장으로 말해요.",
+      "spare": {
+       "storyEn": "The dancer looks at the goat. The writer looks at the cow.",
+       "en": "Who looks at the cow?",
+       "ko": "누가 소를 바라봐?",
+       "modelAnswer": "The writer looks at the cow.",
+       "accepted": [
+        "The writer looks at the cow.",
+        "A writer looks at the cow.",
+        "The writer looks at a cow."
+       ],
+       "whyKo": "소를 보는 사람은 writer 예요. looks 를 넣어 한 문장으로 말해요."
+      }
+     }
+    ]
+   }
+  },
+  {
+   "kind": "assigned",
+   "lessonNo": 3,
+   "variant": 1,
+   "revision": 8,
+   "correction": 0,
+   "generation": {
+    "method": "generated",
+    "model": "claude-opus-5-6",
+    "effort": "xhigh",
+    "briefHash": "925e6ef968a977b6a3bf60d06554033a45803dababd913b6dfc494ea8230a154",
+    "agentHash": "259027cdfc8e1f71e943b3867e1ef42c9fb6bf9ea7a84e85fac6144b0d0012f9",
+    "createdOn": "2026-12-23"
+   },
+   "title": "강가를 청소하는 날",
+   "newWords": [
+    "kid",
+    "parent",
+    "adult",
+    "team"
+   ],
+   "unitWords": [
+    "kid",
+    "parent",
+    "adult",
+    "team",
+    "pilot",
+    "driver",
+    "artist",
+    "writer",
+    "dancer"
+   ],
+   "preview": [
+    {
+     "word": "kid",
+     "meaningKo": "아이",
+     "example": ""
+    },
+    {
+     "word": "parent",
+     "meaningKo": "부모(한 사람)",
+     "example": ""
+    },
+    {
+     "word": "adult",
+     "meaningKo": "어른",
+     "example": ""
+    },
+    {
+     "word": "team",
+     "meaningKo": "팀",
+     "example": ""
+    }
+   ],
+   "teach": {
+    "goals": [
+     "speak-4-1-3",
+     "speak-4-1-2",
+     "speak-4-1-1"
+    ],
+    "shiftKo": {
+     "before": "has 와 have 를 가려 쓰지 못하고, 질문의 has 를 여러 사람에게도 그대로 말한다",
+     "after": "한 사람이면 has, 여러 사람이면 have 를 넣어 'The students have the bottles.'처럼 한 문장으로 스스로 답한다"
+    },
+    "todayKo": "오늘은 has 도 넣어, 누가 하는지 한 문장으로 답해요.",
+    "todayEn": "The kid has a ball.",
+    "models": [
+     {
+      "storyEn": "The kid has a ball. Mom and Dad have a tent.",
+      "questionEn": "Who has a ball?",
+      "wordAnswerEn": "The kid.",
+      "en": "The kid has a ball.",
+      "ko": "아이가 공을 가지고 있어.",
+      "chips": [
+       {
+        "text": "The kid",
+        "role": "who"
+       },
+       {
+        "text": "has",
+        "role": "do"
+       },
+       {
+        "text": "a ball",
+        "role": "what"
+       }
+      ],
+      "lineKo": "사람만 말하지 말고 has 를 이어 말해요."
+     },
+     {
+      "storyEn": "The kid has a ball. Mom and Dad have a tent.",
+      "questionEn": "Who has a tent?",
+      "en": "Mom and Dad have a tent.",
+      "ko": "엄마랑 아빠가 텐트를 가지고 있어.",
+      "chips": [
+       {
+        "text": "Mom and Dad",
+        "role": "who",
+        "from": "Who"
+       },
+       {
+        "text": "have",
+        "role": "do",
+        "from": "has"
+       },
+       {
+        "text": "a tent",
+        "role": "what",
+        "from": "a tent"
+       }
+      ],
+      "lineKo": "한 사람이면 has, 여러 사람이면 have 라고 해요."
+     }
+    ],
+    "together": [
+     {
+      "type": "question",
+      "storyEn": "The adult has an umbrella. The kids have a basket.",
+      "en": "Who has a basket?",
+      "ko": "누가 바구니를 가지고 있어?",
+      "filled": "The kids ___ a basket.",
+      "slot": "do",
+      "choices": [
+       "has",
+       "have"
+      ],
+      "answerNo": 2,
+      "modelAnswer": "The kids have a basket.",
+      "accepted": [
+       "The kids have a basket.",
+       "Kids have a basket.",
+       "The kids have the basket."
+      ],
+      "lineKo": "빈 자리를 고르고, 문장을 다 말해 봐요.",
+      "rightKo": "맞아요! 여러 사람이라 have 예요.",
+      "wrongKo": "The kids 는 여러 사람이라 have 예요."
+     }
+    ],
+    "recap": {
+     "frameEn": "The kid has a ball.",
+     "chips": [
+      {
+       "text": "The kid",
+       "role": "who"
+      },
+      {
+       "text": "has",
+       "role": "do"
+      },
+      {
+       "text": "a ball",
+       "role": "what"
+      }
+     ],
+     "closeKo": "이제 이야기에서 사람을 찾아 한 문장으로 답할 수 있어요.",
+     "closeKoPracticed": "오늘은 has 와 have 를 넣어 답하기를 배우고 연습했어요."
+    }
+   },
+   "content": {
+    "repeat": {
+     "words": [],
+     "sentences": [
+      "The kid has three rocks.",
+      "The parent has a blue umbrella.",
+      "The team goes to the river.",
+      "The adult puts paper in the bag."
+     ],
+     "goal": "speak-4-1-1",
+     "chunks": [
+      "The kid has / three rocks.",
+      "The parent has / a blue umbrella.",
+      "The team goes / to the river.",
+      "The adult puts / paper in the bag."
+     ],
+     "spares": {
+      "words": [],
+      "sentences": [
+       "The adult has two baskets.",
+       "The kid has a yellow hat.",
+       "The team walks to the bridge.",
+       "The parent puts boxes on the truck."
+      ]
+     }
+    },
+    "listening": [
+     {
+      "kind": "text",
+      "script": "The kid has milk. The adult has juice. The pilot has water.",
+      "prompt": "___ has juice.",
+      "askRole": "who",
+      "options": [
+       "The adult",
+       "The kid",
+       "The pilot",
+       "The parent"
+      ],
+      "answerNo": 1,
+      "goal": "speak-4-1-2",
+      "whyKo": "has juice 앞에 The adult 가 들렸어요.",
+      "retryHighlight": "The adult has juice.",
+      "spare": {
+       "kind": "text",
+       "script": "The driver washes the cups. The parent washes the apples. The kid washes the dishes.",
+       "prompt": "___ washes the apples.",
+       "askRole": "who",
+       "options": [
+        "The driver",
+        "The kid",
+        "The parent",
+        "The adult"
+       ],
+       "answerNo": 3,
+       "whyKo": "washes the apples 앞에 The parent 가 들렸어요."
+      }
+     },
+     {
+      "kind": "text",
+      "script": "The boys draw a ship. The parent draws a bird. The kid draws a fish.",
+      "prompt": "The kid draws ___.",
+      "askRole": "what",
+      "options": [
+       "a bird",
+       "a ship",
+       "a turtle",
+       "a fish"
+      ],
+      "answerNo": 4,
+      "goal": "speak-4-1-2",
+      "whyKo": "The kid 다음에 draws a fish 가 들렸어요.",
+      "retryHighlight": "The kid draws a fish.",
+      "spare": {
+       "kind": "text",
+       "script": "The team cooks soup. The girls cook rice. The adult cooks corn.",
+       "prompt": "The adult cooks ___.",
+       "askRole": "what",
+       "options": [
+        "soup",
+        "corn",
+        "rice",
+        "pizza"
+       ],
+       "answerNo": 2,
+       "whyKo": "The adult 다음에 cooks corn 이 들렸어요."
+      }
+     },
+     {
+      "kind": "text",
+      "script": "The adult eats lunch in the tent. The team eats lunch on the grass.",
+      "prompt": "The team eats lunch ___.",
+      "askRole": "where",
+      "options": [
+       "in the tent",
+       "on the grass",
+       "in the truck",
+       "near the road"
+      ],
+      "answerNo": 2,
+      "goal": "speak-4-1-2",
+      "whyKo": "The team 다음에 eats lunch on the grass 가 들렸어요.",
+      "retryHighlight": "The team eats lunch on the grass.",
+      "spare": {
+       "kind": "text",
+       "script": "The kid runs to the rock. The parent runs to the tree.",
+       "prompt": "The parent runs ___.",
+       "askRole": "where",
+       "options": [
+        "to the rock",
+        "to the river",
+        "to the bridge",
+        "to the tree"
+       ],
+       "answerNo": 4,
+       "whyKo": "The parent 다음에 runs to the tree 가 들렸어요."
+      }
+     }
+    ],
+    "questions": [
+     {
+      "storyEn": "The team cleans the river. My teacher cleans the tent.",
+      "en": "Who cleans the river?",
+      "ko": "누가 강을 청소해?",
+      "accepted": [
+       "The team cleans the river.",
+       "A team cleans the river.",
+       "The team cleans a river."
+      ],
+      "goal": "speak-4-1-3",
+      "whyKo": "강은 team 이 청소해요. 팀 하나라 cleans 를 넣어 한 문장으로 말해요.",
+      "spare": {
+       "storyEn": "The parent paints the bridge. The artist paints the wall.",
+       "en": "Who paints the bridge?",
+       "ko": "누가 다리를 칠해?",
+       "modelAnswer": "The parent paints the bridge.",
+       "accepted": [
+        "The parent paints the bridge.",
+        "A parent paints the bridge.",
+        "The parent paints a bridge."
+       ],
+       "whyKo": "다리는 parent 가 칠해요. paints 를 넣어 한 문장으로 말해요."
+      }
+     },
+     {
+      "storyEn": "The adult has the paper. The students have the bottles.",
+      "en": "Who has the bottles?",
+      "ko": "누가 병을 가지고 있어?",
+      "accepted": [
+       "The students have the bottles.",
+       "Students have the bottles.",
+       "The students have bottles."
+      ],
+      "goal": "speak-4-1-3",
+      "whyKo": "병은 students 가 가지고 있어요. 여러 사람이라 have 를 넣어 한 문장으로 말해요.",
+      "spare": {
+       "storyEn": "The writer has the basket. My friends have the boxes.",
+       "en": "Who has the boxes?",
+       "ko": "누가 상자를 가지고 있어?",
+       "modelAnswer": "My friends have the boxes.",
+       "accepted": [
+        "My friends have the boxes.",
+        "The friends have the boxes.",
+        "Your friends have the boxes."
+       ],
+       "whyKo": "상자는 friends 가 가지고 있어요. 여러 사람이라 have 를 넣어 한 문장으로 말해요."
+      }
+     },
+     {
+      "storyEn": "The kid has a brush. The dancer has a bag.",
+      "en": "Who has a brush?",
+      "ko": "누가 솔을 가지고 있어?",
+      "accepted": [
+       "The kid has a brush.",
+       "A kid has a brush.",
+       "The kid has the brush."
+      ],
+      "goal": "speak-4-1-3",
+      "whyKo": "솔은 kid 가 가지고 있어요. has 를 넣어 한 문장으로 말해요.",
+      "spare": {
+       "storyEn": "The kid has a book. The adult has a map.",
+       "en": "Who has a map?",
+       "ko": "누가 지도를 가지고 있어?",
+       "modelAnswer": "The adult has a map.",
+       "accepted": [
+        "The adult has a map.",
+        "An adult has a map.",
+        "The adult has the map."
+       ],
+       "whyKo": "지도는 adult 가 가지고 있어요. has 를 넣어 한 문장으로 말해요."
+      }
+     },
+     {
+      "storyEn": "The parent has a big basket. He sits on the sand.",
+      "en": "Who sits on the sand?",
+      "ko": "누가 모래 위에 앉아?",
+      "accepted": [
+       "The parent sits on the sand.",
+       "A parent sits on the sand.",
+       "The parent sits on sand."
+      ],
+      "goal": "speak-4-1-3",
+      "whyKo": "He 는 앞 문장의 parent 예요. parent 를 넣어 한 문장으로 말해요.",
+      "spare": {
+       "storyEn": "The adult has a yellow umbrella. She brings the food.",
+       "en": "Who brings the food?",
+       "ko": "누가 음식을 가져와?",
+       "modelAnswer": "The adult brings the food.",
+       "accepted": [
+        "The adult brings the food.",
+        "An adult brings the food.",
+        "The adult brings food."
+       ],
+       "whyKo": "She 는 앞 문장의 adult 예요. adult 를 넣어 한 문장으로 말해요."
+      }
+     },
+     {
+      "storyEn": "The kid moves the table. The adult moves the chairs.",
+      "en": "Who moves the chairs?",
+      "ko": "누가 의자를 옮겨?",
+      "accepted": [
+       "The adult moves the chairs.",
+       "An adult moves the chairs.",
+       "The adult moves chairs."
+      ],
+      "goal": "speak-4-1-3",
+      "whyKo": "의자를 옮기는 사람은 adult 예요. 한 문장으로 말해요.",
+      "spare": {
+       "storyEn": "The writer cuts the cake. The kid cuts the paper.",
+       "en": "Who cuts the paper?",
+       "ko": "누가 종이를 잘라?",
+       "modelAnswer": "The kid cuts the paper.",
+       "accepted": [
+        "The kid cuts the paper.",
+        "A kid cuts the paper.",
+        "The kid cuts paper."
+       ],
+       "whyKo": "종이를 자르는 사람은 kid 예요. 한 문장으로 말해요."
+      }
+     }
+    ]
+   }
   }
  ]
 }
