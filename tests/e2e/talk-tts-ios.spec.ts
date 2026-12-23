@@ -923,6 +923,9 @@ test.describe("iPad 범위 안 수업 — 듣기 · 첫 듣기 기다림", () =>
       await throughGreeting(o);
       const ai = await chatCalls();
       const turns = o.sent.turns.length;
+      // 인사까지의 아이 턴 행 수(보낸 요청 수와 다르다 — 여는 요청은 아이 행을 만들지 않는다)
+      const rows = (await childRowsOf(o.sessionId)).length;
+      expect(rows).toBeGreaterThan(0);
       const button = speakButton(o.page);
       const listening = () =>
         expect(button).toHaveAttribute("data-listening", "", {
@@ -973,7 +976,7 @@ test.describe("iPad 범위 안 수업 — 듣기 · 첫 듣기 기다림", () =>
       // 알아챈 무음은 '모름' 턴도 대화 호출도 만들지 않았다
       expect(o.sent.turns.length).toBe(turns);
       expect(await chatCalls()).toBe(ai);
-      expect((await childRowsOf(o.sessionId)).length).toBe(turns);
+      expect((await childRowsOf(o.sessionId)).length).toBe(rows);
       // 바꿈 · 안내까지의 듣기 요약이 다음 기록을 기다린다(셈 · 단계만, 글 없음)
       const stash = await o.page.evaluate(
         (key) => localStorage.getItem(key),
