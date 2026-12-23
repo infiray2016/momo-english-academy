@@ -2,6 +2,7 @@
 // (chat-hints chatHintRecordOf · chatHintReplyOf)에 넣고, 단 차례는 시드 단계 규격(회화 4단계 hintTiers 뜻 → 영어 틀 → 영어 문장)이다. 4단계:
 // 세 번 누르면 단 셋이 차례대로 글로 보이고(뜻 단은 한국어 글, 틀 · 문장 단은 영어 글 lang="en"), 뜻 단의 영어 문장을 거르지 않으며 문장 단에
 // 듣기 단추(data-hint-listen)가 없다. 3단계(견줌): 뜻 단의 영어 문장이 걸러지고 문장 단에 듣기 단추가 하나 있다.
+// 문장 단은 두 단계 모두 영어 글 바로 아래에 한국어 뜻(뜻 단의 글)이 함께 보인다(13절 C272).
 import {
   run as advance,
   openChat,
@@ -43,6 +44,8 @@ export async function run({ browserType, url, check }) {
           state: li.getAttribute("data-hint-state"),
           text: (li.textContent ?? "").trim(),
           en: li.querySelector('[lang="en"]') !== null,
+          enText: li.querySelector('[lang="en"]')?.textContent ?? null,
+          meaning: li.querySelector("[data-hint-meaning]")?.textContent ?? null,
         })),
       );
       const listen = await p.locator("[data-hint-listen]").count();
@@ -57,13 +60,16 @@ export async function run({ browserType, url, check }) {
             ko.en === false &&
             tiers[1]?.en === true &&
             tiers[1]?.text === FRAME &&
-            tiers[2]?.text === EN &&
-            tiers[2]?.en === true &&
+            tiers[2]?.enText === EN &&
+            tiers[2]?.meaning === ko?.text &&
+            tiers[1]?.meaning === null &&
             listen === 0
           : kinds === "ko → frame → sentence" &&
             allText &&
             ko?.text === KO &&
             tiers[1]?.text === FRAME &&
+            tiers[2]?.enText === EN &&
+            tiers[2]?.meaning === KO &&
             listen === 1;
       check(
         `되풀이 ${i + 1} · ${level}단계`,

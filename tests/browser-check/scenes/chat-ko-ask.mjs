@@ -274,13 +274,53 @@ async function readableOf(p) {
       }),
     ];
     const unread = parts.filter(([, el]) => !clear(el)).map(([k]) => k);
+    // 질문의 뜻(C272 — 재검토 N-1): 질문 · 뜻 · 새 답이 함께 들면 다 읽히고, 안 들면 뜻만 통째로 띠 뒤에 숨는다(반쯤 잘리지 않음)
+    const koBand = now.querySelector("[data-tori-pin-ko]");
+    let meaning = "없음";
+    if (koBand) {
+      const pinBox = now
+        .querySelector("[data-tori-pin]")
+        .getBoundingClientRect();
+      const newest = [
+        ...now.querySelectorAll("[data-ko-help], [data-ko-pending]"),
+      ].at(-1);
+      const need =
+        pinBox.height +
+        koBand.getBoundingClientRect().height +
+        now.getBoundingClientRect().bottom -
+        (newest?.getBoundingClientRect().top ?? 0);
+      const room =
+        log.clientHeight -
+        Number.parseFloat(getComputedStyle(log).paddingBottom);
+      const fits = need <= room;
+      const read = clear(koBand.querySelector("[data-tori-ko]"));
+      const hidden = koBand.getBoundingClientRect().bottom <= pinBox.bottom + 1;
+      meaning = `${read ? "읽힘" : hidden ? "숨음" : "잘림"}(드는 칸 ${fits} · 모자람 ${Math.round(need - room)}px)`;
+      if (fits ? !read : !hidden) unread.push("질문 뜻");
+    }
+    // 띠 아래 경계(재검토 N-2): 띠가 제자리에서 밀려 뒤로 글이 지나갈 때만 점선이 하나 보인다
+    const bands = [
+      ...now.querySelectorAll("[data-tori-pin], [data-tori-pin-ko]"),
+    ];
+    const edges = bands.filter(
+      (el) => getComputedStyle(el, "::after").display !== "none",
+    ).length;
+    const place =
+      now.getBoundingClientRect().top +
+      Number.parseFloat(bands[0] ? getComputedStyle(bands[0]).marginTop : "0");
+    const moved = bands[0]
+      ? bands[0].getBoundingClientRect().top - place > 1
+      : false;
+    if (edges !== (moved ? 1 : 0)) unread.push("띠 경계");
     const pin = now.querySelector("[data-tori-pin]")?.getBoundingClientRect();
     // 붙은 띠 위(칸의 안쪽 여백)로 뒤의 글이 비치지 않는가: 띠가 제자리면 띠 위는 지난 말이고, 붙었으면 칸의 위 끝에 닿는다
-    const stuck = pin !== undefined && pin.top < box.top + 12;
-    if (stuck && pin.top > box.top + 0.5) unread.push("띠 위 틈");
+    // (붙었는지는 제자리에서 밀렸는지로 가른다 — 제자리가 우연히 위 끝 가까이일 수 있다)
+    if (moved && pin.top > box.top + 0.5) unread.push("띠 위 틈");
     return {
       ok: help !== undefined && parts.length > 1 && unread.length === 0,
       seen: parts.map(([k]) => k).join(" · "),
+      meaning,
+      edge: `점선 ${edges} · 밀림 ${moved}`,
       unread,
       pin: pin
         ? `${Math.round(pin.top)}~${Math.round(pin.bottom)}`
@@ -309,13 +349,25 @@ async function scrollBackOf(p) {
     };
     log.scrollTop = 0;
     const past = Math.round(at(pin).top - at(last).bottom);
+    // 재검토 M-3: 첫 아이 질문과 바로 위 줄 사이
+    const exchange = now.querySelector("[data-ko-exchange]");
+    const above = [
+      ...now.querySelectorAll(
+        "[data-tori-pin], [data-tori-pin-ko], [data-tori-under]",
+      ),
+    ].map((el) => at(el).bottom);
+    const gap = Math.round(at(exchange).top - Math.max(...above));
     log.scrollTop = log.scrollHeight;
-    return { first, past };
+    return { first, past, gap };
   });
   await advance(p, 300);
   return {
-    ok: out.first.under >= 0 && out.first.inside && out.past >= 0,
-    detail: `앞 도움의 위 끝 − 붙은 질문 ${out.first.under}px · 칸 안 ${out.first.inside} · 맨 위로 올렸을 때 질문 − 마지막 지난 말 ${out.past}px`,
+    ok:
+      out.first.under >= 0 &&
+      out.first.inside &&
+      out.past >= 0 &&
+      out.gap >= 12,
+    detail: `앞 도움의 위 끝 − 붙은 질문 ${out.first.under}px · 칸 안 ${out.first.inside} · 맨 위로 올렸을 때 질문 − 마지막 지난 말 ${out.past}px · 첫 질문 − 위 말풍선 ${out.gap}px`,
   };
 }
 

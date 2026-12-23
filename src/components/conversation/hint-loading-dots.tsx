@@ -18,11 +18,14 @@ const MS_PER_SECOND = 1000;
 /**
  * 이야기 방식 힌트 받기 줄의 최소 높이(순수 — 클래스): 그 단에 글이 왔을 때 단 안에서 가장 큰 것의 높이와 같게. 듣기 단추가 있는 단은 누르는 곳
  * (CHILD_SIZE.target 56px), 영어 단(frame · sentence)은 영어 글 한 줄(CHILD_SIZE.english 24px 글 · 32px 줄), 뜻 단과 아직 종류를 모르는 단(첫
- * 누름 — 첫 단은 뜻 단)은 안내 글 한 줄(CHILD_SIZE.guide 20px 글 · 28px 줄)이다. 화면 꼴 값.
+ * 누름 — 첫 단은 뜻 단)은 안내 글 한 줄(CHILD_SIZE.guide 20px 글 · 28px 줄)이다. withMeaning 은 영어 아래 뜻이 함께 보일 단(C272 — 영어 한 줄 ·
+ * 사이 4px · 뜻 한 줄, 누르는 곳보다 높음)이다. 화면 꼴 값.
  */
 export function chatHintLoadingMinHOf(
   tier: ChatHintTierView | undefined,
+  withMeaning = false,
 ): string {
+  if (withMeaning) return "min-h-16";
   if (tier?.listen === true) return "min-h-14";
   if (tier === undefined || tier.kind === "ko") return "min-h-7";
   return "min-h-8";

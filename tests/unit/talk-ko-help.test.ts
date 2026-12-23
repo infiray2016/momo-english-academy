@@ -357,7 +357,7 @@ describe("AC-25g 한국어 도움 호출 조각: 사용자 메시지 · 가림",
     expect(talkKoHelpUserMessage(l3())).toBe(
       [
         "Your last words (the child sees this): Rice and fish for lunch! What do you do at the table?",
-        "Sound line the child heard (not shown as text): -",
+        "Sound line (the child heard it and sees it): -",
         "Hints the child opened: (none)",
         "Earlier turns (oldest first):",
         "Teacher: Hello, {NAME}! How are you?",
@@ -377,7 +377,7 @@ describe("AC-25g 한국어 도움 호출 조각: 사용자 메시지 · 가림",
       }),
     );
     expect(message).toContain(
-      "Sound line the child heard (not shown as text): We eat rice and fish.\n",
+      "Sound line (the child heard it and sees it): We eat rice and fish.\n",
     );
     expect(message).toContain(
       "Hints the child opened: 우리는 밥이랑 생선을 먹어.; We ___ rice and fish.\n",
@@ -785,10 +785,25 @@ describe("AC-25g 한국어 도움 호출 조각: 검사와 걸린 칸 처리", (
       soundLine: "We eat rice and fish.",
     });
 
-    it("소리로만 들려준 선생님 말을 옮긴 문장(따옴표 뒤를 띄어 쓴 꼴도 꼬리까지)과 가르치지 않은 영어 문장이 빠지고 나머지는 남는다", () => {
+    it("소리 줄도 화면에 글로 보이므로(C272) 그 영어를 담은 문장은 남고 새로 보인 영어로 세지 않는다", () => {
+      const value = answer(
+        "expression",
+        `선생님은 'We eat rice and fish.'라고 했어. ${INVITE}`,
+        EN,
+        KO,
+      );
+      expect(checked(value, input)).toEqual({
+        value,
+        changed: false,
+        reasons: [],
+      });
+      expect(talkKoHelpResultOf(value, input).shownEn).toEqual([EN]);
+    });
+
+    it("보이지 않은 영어를 옮긴 문장(따옴표 뒤를 띄어 쓴 꼴도 꼬리까지)과 가르치지 않은 영어 문장이 빠지고 나머지는 남는다", () => {
       for (const quoted of [
-        "선생님은 'We eat rice and fish.'라고 했어.",
-        "선생님은 'We eat rice and fish.' 라고 했어.",
+        "선생님은 'We eat corn and soup.'라고 했어.",
+        "선생님은 'We eat corn and soup.' 라고 했어.",
         "'I eat clams.'나 'I like shells.'라고 해도 돼.",
         "조개는 clam 이고 새우는 shrimp 야.",
       ]) {
@@ -827,7 +842,7 @@ describe("AC-25g 한국어 도움 호출 조각: 검사와 걸린 칸 처리", (
 
     it("그 문장을 빼고 남는 것이 없으면 따라 말하기 초대 한 줄로 바꾸고, 영어 문장과 뜻은 그대로 보인다", () => {
       const result = checked(
-        answer("expression", "'We eat rice and fish.'처럼 말해.", EN, KO),
+        answer("expression", "'We eat corn and soup.'처럼 말해.", EN, KO),
         input,
       );
       expect(result.value).toEqual(answer("expression", INVITE, EN, KO));
@@ -846,7 +861,7 @@ describe("AC-25g 한국어 도움 호출 조각: 검사와 걸린 칸 처리", (
       const result = checked(
         answer(
           "expression",
-          "'We eat rice and fish.'처럼 말해. 바보라고 해.",
+          "'We eat corn and soup.'처럼 말해. 바보라고 해.",
           EN,
           KO,
         ),

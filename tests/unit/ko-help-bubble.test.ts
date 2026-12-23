@@ -39,6 +39,10 @@ const bubble = (over: Partial<KoHelpExchange> = {}) =>
   );
 
 describe("C266 한국어 도움 곁 말풍선", () => {
+  it("C272(화면 검토 M-3) 아이 질문이 바로 위 말풍선에 맞닿지 않게 문답 한 짝의 위에 12px 를 비운다", () => {
+    expect(bubble()).toMatch(/^<div data-ko-exchange="" class="mt-3 /);
+  });
+
   it("모든 단계: 한국어 답 → 영어 문장(24px 굵게) → 한국어 뜻 차례이고 이름 자리는 채운다", () => {
     for (const listenButton of [true, false]) {
       const html = bubble({ listenButton });

@@ -618,13 +618,20 @@ describe("따라 할 문장 바로 뒤 'or' 따옴표 답(13절 C243 보완 11)"
 });
 
 describe("say_ko 의 영어 문장 거르기(spec 설계 4 · C204 (4))", () => {
-  it("AC-27d 1~3단계 뜻 줄에서 영어 문장을 거르고, 영어 낱말 하나는 남긴다", () => {
+  it("AC-27d 1~3단계 뜻 줄에서 화면에 없는 영어 문장은 거르고, 이 차례에 보이는 영어(C272)와 영어 낱말 하나는 남긴다", () => {
+    const shown = '나랑 같이 말해 봐. "I like cats." 라고. cat 은 고양이야.';
     const r = reply({
       say: "Say it with me: I like cats.",
       listen_sentence: "I like cats.",
-      say_ko: '나랑 같이 말해 봐. "I like cats." 라고. cat 은 고양이야.',
+      say_ko: shown,
     });
-    expect(r.sayKo).toBe("나랑 같이 말해 봐. cat 은 고양이야.");
+    expect(r.sayKo).toBe(shown);
+    const other = reply({
+      say: "Say it with me: I like cats.",
+      listen_sentence: "I like cats.",
+      say_ko: '나랑 같이 말해 봐. "I like dogs." 라고. cat 은 고양이야.',
+    });
+    expect(other.sayKo).toBe("나랑 같이 말해 봐. cat 은 고양이야.");
   });
 });
 

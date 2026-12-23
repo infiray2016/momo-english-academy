@@ -287,7 +287,7 @@ export function chatSoundAnswerOf(
  *   차례 · 따라 할 문장을 빼지 못한 차례는 보지 않는다(앱이 짐작해 빼지 않음).
  * - 고르기 물음: 바로 앞 아이 차례가 앱이 아는 막힘이면 or 물음 문장을 글에서 빼 소리 줄 answer 로(마무리 차례 · wrap_up 차례는 빼지 않음 —
  *   lead-record leadChoicesOf 와 lead-low-band leadLowBandShownOf 를 그대로 부른다).
- * - 뜻 줄: 1~3단계 영어 문장 거르개(leadKoLineOf).
+ * - 뜻 줄: 1~3단계 영어 문장 거르개(leadKoLineOf). 이 차례에 글로 보이는 영어를 담은 뜻은 남긴다(C272).
  * - wrap_up: 거짓으로 다룰 자리면 거짓이고 참이었으면 그 자리를 기록한다.
  * - 수준 검사 · 지어낸 경험 꼴: say 전체에 걸어 기록만 한다.
  */
@@ -358,7 +358,11 @@ export function chatReplyOf(input: ChatReplyInput): ChatReply {
   };
   return {
     text,
-    sayKo: leadKoLineOf(level, output.say_ko),
+    sayKo: leadKoLineOf(level, output.say_ko, [
+      text,
+      model ?? "",
+      answer ?? "",
+    ]),
     sound: {
       ...(model === undefined ? {} : { model }),
       ...(answer === undefined ? {} : { answer }),

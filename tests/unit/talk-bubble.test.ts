@@ -1,5 +1,5 @@
 // 선생님 말풍선의 보이는 영어 · 읽어 줄 차례(plan-p13b 파일별 값 8 · 회화 plan 묶음 10 · 12, 4절 회화 세션 '선생님 차례' 행 · 3.3 · T2 · 검토 I-3).
-// 1~3단계 아이가 말할 영어(따라 할 말 · 선택지 · 받침의 답 — 소리 줄)는 읽어 주기만 하고 말풍선 글에 넣지 않는다. 옛 말풍선 시험은 묶음 12 가
+// 1~3단계 소리 줄(따라 할 말 · 받침의 답 · 고르기 물음 · 선택지)도 글과 듣기 단추를 함께 보인다(13절 C272 — 앞 규칙 T2 를 바꿈). 옛 말풍선 시험은 묶음 12 가
 // 새 꼴 말풍선(LessonToriBubble)으로 옮겼다.
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -127,6 +127,19 @@ describe("차례 5 fix 1 — 말풍선 렌더 · 아이 차례 · 틀 셈", () =
         }),
       );
     const on = render(true);
+    // 뜻 줄도 함께 붙는다(화면 재검토 N-1): 말풍선 띠 바로 뒤의 제 띠이고, 붙지 않을 때는 듣기 단추 줄에 있다
+    const withKo = renderToStaticMarkup(
+      createElement(LessonToriBubble, {
+        ...base,
+        content: { ...textContent([]), ko: "봐!" },
+        waiting: null,
+        pinned: true,
+      }),
+    );
+    expect(withKo).toMatch(
+      /data-tori-pin-ko="" class="sticky [^"]*bg-paper[^"]*"><p data-tori-ko=""[^>]*>봐!/,
+    );
+    expect(withKo).not.toContain("data-tori-under");
     expect(on).toMatch(
       /<div data-tori-pin="" class="sticky [^"]*bg-paper[^"]*"><button[^>]*data-tori-bubble=""/,
     );
@@ -285,7 +298,7 @@ describe("차례 5 fix 2 — 그림 깨짐 · 말풍선 폭 · 뜻 자리", () =
 });
 
 describe("답 두 개 듣기 단추 꼴(전체 디자인 리뷰 M-5)", () => {
-  it("회화 화면: 답 두 개(선택지) 듣기 단추는 보드 글꼴(Fredoka) 숫자 1 · 2 를 원 테 안에 그리고 대체 글꼴로 떨어지는 동그라미 숫자 글자가 없으며 이름은 그대로다", () => {
+  it("회화 화면: 답 두 개(선택지) 듣기 단추는 보드 글꼴(Fredoka) 숫자 1 · 2 를 원 테 안에 그리고 대체 글꼴로 떨어지는 동그라미 숫자 글자가 없으며 이름에 보이는 답이 든다(13절 C272)", () => {
     const html = renderToStaticMarkup(
       createElement(LessonToriBubble, {
         content: lessonContent([
@@ -305,8 +318,8 @@ describe("답 두 개 듣기 단추 꼴(전체 디자인 리뷰 M-5)", () => {
       }),
     );
     expect(html).not.toMatch(/[①②]/);
-    expect(html).toContain('aria-label="첫째 답 듣기"');
-    expect(html).toContain('aria-label="둘째 답 듣기"');
+    expect(html).toContain('aria-label="첫째 답 듣기: I&#x27;m good."');
+    expect(html).toContain('aria-label="둘째 답 듣기: I&#x27;m fine."');
     const marks = [...html.matchAll(/data-answer-mark="(\d)"[^>]*>(\d)</g)];
     expect(marks.map((m) => [m[1], m[2]])).toEqual([
       ["1", "1"],
@@ -319,7 +332,7 @@ describe("답 두 개 듣기 단추 꼴(전체 디자인 리뷰 M-5)", () => {
 
 // ── 회화 plan 묶음 10: 새 꼴 줄(s · ko · add · sound)의 말풍선 · 소리 줄 단추 · 맞장구 · 아이 말풍선 · sp 모으기 ──
 
-describe("묶음 10 — 새 꼴 말풍선(소리 줄은 글로 보이지 않음, T2)", () => {
+describe("묶음 10 — 새 꼴 말풍선(소리 줄도 글로 보임, 13절 C272)", () => {
   it("AC-15q 받은 줄을 차례대로 쌓고 끝 줄 · 쉬는 줄 같은 화면 밖 줄은 쌓지 않는다", () => {
     const c = lessonContent([
       ...LESSON_LINES,
@@ -329,58 +342,89 @@ describe("묶음 10 — 새 꼴 말풍선(소리 줄은 글로 보이지 않음,
     expect(c.ko).toBe("좋아! 듣고 말해 봐!");
   });
 
-  it("AC-15q 1~3단계 말풍선 글은 선생님 문장과 붙인 카드 줄뿐이고 따라 할 말 · 선택지 · 받침의 답은 없다", () => {
-    const c = lessonContent([
-      ...LESSON_LINES,
-      { t: "sound", kind: "choices", answers: ["I play games.", "I swim."] },
-      { t: "sound", kind: "answer", say: "I go to the park." },
-    ]);
-    const shown = lessonShownEnglishOf(c);
-    expect(shown).toEqual([
-      "Nice!",
-      "Listen and say!",
-      "What do you do on Sunday?",
-    ]);
-    const html = renderToStaticMarkup(
+  const drawn = (content: LessonBubbleContent, over = {}) =>
+    renderToStaticMarkup(
       createElement(LessonToriBubble, {
-        content: c,
+        content,
         level: 3,
         englishName: "Momo",
         waiting: null,
         waitSeconds: [1, 5],
         onReplay: () => {},
         onSound: () => {},
+        ...over,
       }),
     );
-    for (const said of [
-      "I play soccer.",
-      "I play games.",
-      "I swim.",
-      "I go to the park.",
-    ])
-      expect(html).not.toContain(said);
-  });
 
-  it("AC-15q 글 없는 듣기 단추: 따라 할 말 · 받침의 답은 '따라 할 말 듣기' 하나씩, 선택지는 ①② 둘이다", () => {
+  it("C272 1~3단계 따라 할 말 · 받침의 답도 받은 차례 그대로 말풍선 글에 들고, 선택지는 말풍선이 아니라 제 듣기 단추에 글이 있다", () => {
     const c = lessonContent([
       ...LESSON_LINES,
       { t: "sound", kind: "choices", answers: ["I play games.", "I swim."] },
+      { t: "sound", kind: "answer", say: "I go to the park." },
     ]);
-    const html = renderToStaticMarkup(
-      createElement(LessonToriBubble, {
-        content: c,
-        level: 1,
-        englishName: "Momo",
-        waiting: null,
-        waitSeconds: [1, 5],
-        onReplay: () => {},
-        onSound: () => {},
-      }),
+    expect(lessonShownEnglishOf(c)).toEqual([
+      "Nice!",
+      "Listen and say!",
+      "I play soccer.",
+      "What do you do on Sunday?",
+      "I go to the park.",
+    ]);
+    const html = drawn(c);
+    for (const [n, said] of [
+      [1, "I play games."],
+      [2, "I swim."],
+    ])
+      expect(html).toMatch(
+        new RegExp(
+          `<button[^>]*data-answer-listen="${n}"((?!</button>).)*<span lang="en"[^>]*>${said}</span>`,
+        ),
+      );
+  });
+
+  it("C272 '잘 모르겠어요' 뒤 고르기 물음은 소리와 함께 말풍선 글로 보이고, 이미 받은 뜻이 그 아래 있다", () => {
+    const c = lessonContent([
+      { t: "s", en: "That's okay!" },
+      { t: "ko", ko: "괜찮아! 고양이가 좋아, 강아지가 좋아?" },
+      { t: "sound", kind: "answer", say: "Do you like cats or dogs?" },
+    ]);
+    expect(lessonShownEnglishOf(c)).toEqual([
+      "That's okay!",
+      "Do you like cats or dogs?",
+    ]);
+    // 듣기 단추는 그대로 하나, 글은 말풍선에만(단추에 겹쳐 적지 않는다)
+    const html = drawn(c);
+    expect(html.match(/data-sound-listen="answer"/g)).toHaveLength(1);
+    expect(html.match(/data-sound-text/g)).toBeNull();
+  });
+
+  it("C272 되묻는 차례에 그대로 둔 앞 차례의 말은 이 차례의 말이 아니라 말풍선에 넣지 않고 그 듣기 단추에 글을 둔다", () => {
+    const c = lessonContent([
+      { t: "s", en: "Sorry?" },
+      {
+        t: "sound",
+        kind: "model",
+        say: "I like it, {NAME}.",
+        lead: { kept: true },
+      },
+    ]);
+    expect(lessonShownEnglishOf(c)).toEqual(["Sorry?"]);
+    expect(drawn(c)).toMatch(
+      /<button[^>]*data-sound-listen="model"((?!<\/button>).)*data-sound-text=""[^>]*>I like it, Momo\.<\/span>/,
+    );
+  });
+
+  it("C272 듣기 단추: 따라 할 말 · 받침의 답은 '따라 할 말 듣기' 하나씩, 선택지는 ①② 둘이고 접근 이름에 보이는 글이 든다", () => {
+    const html = drawn(
+      lessonContent([
+        ...LESSON_LINES,
+        { t: "sound", kind: "choices", answers: ["I play games.", "I swim."] },
+      ]),
+      { level: 1 },
     );
     expect(html).toContain(`aria-label="${BUBBLE_TEXT.model}"`);
     expect(html).toContain('data-sound-listen="model"');
-    expect(html).toContain('aria-label="첫째 답 듣기"');
-    expect(html).toContain('aria-label="둘째 답 듣기"');
+    expect(html).toContain('aria-label="첫째 답 듣기: I play games."');
+    expect(html).toContain('aria-label="둘째 답 듣기: I swim."');
     expect(html.match(/data-answer-listen=/g)).toHaveLength(2);
   });
 

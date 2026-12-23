@@ -492,7 +492,7 @@ describe("새 흐름 틀(네 토막 · 위 띠 · 고르기)", () => {
     ).toMatchObject({ segment: undefined, countShown: false });
   });
 
-  it("AC-15q · AC-15f 이어 하기 말풍선: 마지막 선생님 행을 AI 글 → 뜻 → 소리 줄 → 받침의 답 → 붙인 카드 줄 차례로 다시 만들고, 1~3단계 소리 줄은 글로 보이지 않는다(T2)", () => {
+  it("AC-15q · AC-15f 이어 하기 말풍선: 마지막 선생님 행을 AI 글 → 뜻 → 소리 줄 → 받침의 답 → 붙인 카드 줄 차례로 다시 만들고, 1~3단계 소리 줄도 글로 보인다(13절 C272)", () => {
     const bubble = lessonBubbleOf({
       turnNo: 4,
       kind: "card_slot",
@@ -519,12 +519,11 @@ describe("새 흐름 틀(네 토막 · 위 띠 · 고르기)", () => {
     ]);
     expect(lessonShownEnglishOf(bubble)).toEqual([
       "That's okay! Let's say it together.",
+      "I like the beach.",
+      "Yes, I do.",
       "Do you like the sea?",
     ]);
     expect(lessonSoundsOf(bubble)).toHaveLength(2);
-    expect(JSON.stringify(lessonShownEnglishOf(bubble))).not.toContain(
-      "I like the beach.",
-    );
     // 선택지는 소리 줄 하나(①②)
     const choices = lessonBubbleOf({
       turnNo: 2,

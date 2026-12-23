@@ -683,7 +683,7 @@ describe("대화 기록 자료(묶음 10 talkLogOf 의 재료, T2)", () => {
       ...over,
     }) as TalkTurnRow;
 
-  it("선생님 행은 화면 글 줄(AI 글 · 앱이 붙인 카드 줄)과 뜻, 아이 행은 말 · '잘 모르겠어요' · 들리지 않음이고 소리 줄은 없다", () => {
+  it("선생님 행은 화면 글 줄(AI 글 · 앱이 붙인 카드 줄)과 뜻, 아이 행은 말 · '잘 모르겠어요' · 들리지 않음이고 소리 줄도 글로 남는다(13절 C272)", () => {
     const log = lessonLogOf(
       [
         base({
@@ -748,7 +748,8 @@ describe("대화 기록 자료(묶음 10 talkLogOf 의 재료, T2)", () => {
         segment: "talk",
         kind: "card_slot",
         lines: [
-          { en: "Great!", ko: "좋아!", app: false },
+          // 소리 줄(답 예시)도 글로 남는다(13절 C272)
+          { en: "Great! I'm good.", ko: "좋아!", app: false },
           { en: "What do you do on the weekend?", ko: "뜻 1", app: true },
         ],
       },

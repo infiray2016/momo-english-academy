@@ -273,14 +273,13 @@ describe("새 엔진 차례의 줄을 지금 말풍선이 받는다(tori.tsx 그
     );
   }
 
-  it("AC-26m 1~3단계 따라 할 문장은 글에 없고 소리 줄 하나로 받아 눌러 들을 수 있다(글 뒤 자리)", () => {
+  it("AC-26m 1~3단계 따라 할 문장은 소리 줄 하나로 받아 글로도 보이고 눌러 들을 수 있다(글 뒤 자리 — 13절 C272)", () => {
     const b = bubbleOf([
       { t: "s", en: "Grass, yes!" },
       { t: "ko", ko: "그래, 풀!" },
       { t: "sound", kind: "model", say: "I see grass." },
     ]);
-    expect(lessonShownEnglishOf(b)).toEqual(["Grass, yes!"]);
-    expect(lessonShownEnglishOf(b).join(" ")).not.toContain("I see grass");
+    expect(lessonShownEnglishOf(b)).toEqual(["Grass, yes!", "I see grass."]);
     expect(lessonSoundsOf(b)).toEqual([
       { t: "sound", kind: "model", say: "I see grass." },
     ]);
@@ -291,12 +290,15 @@ describe("새 엔진 차례의 줄을 지금 말풍선이 받는다(tori.tsx 그
     ]);
   });
 
-  it("AC-26m 막힌 뒤 고르기 물음은 소리 줄(answer) 하나로 받아 듣기 단추 하나가 된다", () => {
+  it("AC-26m 막힌 뒤 고르기 물음은 소리 줄(answer) 하나로 받아 글과 듣기 단추 하나가 된다(13절 C272)", () => {
     const b = bubbleOf([
       { t: "s", en: "Okay!" },
       { t: "sound", kind: "answer", say: "Watch TV, or go outside?" },
     ]);
-    expect(lessonShownEnglishOf(b)).toEqual(["Okay!"]);
+    expect(lessonShownEnglishOf(b)).toEqual([
+      "Okay!",
+      "Watch TV, or go outside?",
+    ]);
     expect(lessonSoundsOf(b)).toHaveLength(1);
     expect(lessonSpeakItemsOf(b.lines[1] as never, 2, 1)).toEqual([
       { text: "Watch TV, or go outside?", w: "sound", line: 1 },

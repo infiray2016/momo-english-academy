@@ -2,7 +2,7 @@
 
 // 선생님 말풍선(plan-p13b 파일별 값 8, 4절 회화 세션 '선생님 차례' 행 · 3.3 · 7절 · C32 · C96 · C103 · 검토 I-3). 선생님 그림은 회화 틀의
 // 선생님 창(src/components/teacher/teacher-window.tsx — 선생님 화면 plan 값 13)이 맡는다. ToriBubble: 받은 차례대로 문장이 흘러나오듯 보이고(TYPE_MS_PER_CHAR,
-// 움직임 줄이기면 바로), 1~4단계 뜻은 영어가 다 흐른 뒤 아래에 한 번에(20px), 붙인 카드 질문은 같은 말풍선 끝에. 1~3단계 아이가 말할
+// 움직임 줄이기면 바로), 1~4단계 뜻은 영어가 다 흐른 뒤 아래에 한 번에(20px), 붙인 카드 질문은 같은 말풍선 끝에. 옛 꼴의 1~3단계 아이가 말할
 // 영어(답 예시 say · 답 두 개 answers)는 읽어 주기만 하고 글로 보이지 않는다 — 1단계 처음 묻는 턴 · 인사 턴은 글 없는 듣기 단추 둘(원 안 1 · 2).
 // 말풍선을 누르면 그 말을 다시 읽는다(답 두 개까지, AC-15l). 기다리는 동안 점 셋(data-wait-hint) → ui.wait_hint_seconds 둘째 값 뒤
 // '[이름](이/가) 생각하고 있어요'(data-wait-line). 설명(explanation)은 말풍선 아래 글로만(읽지 않음). 녹음 없음.
@@ -10,8 +10,8 @@
 // 불편 1차 묶음(13절 C166 · UX 검토 3판 U5-11): ①② 듣기 단추가 처음 뜰 때 '번호를 누르면 답을 들려줘요' 한 줄. 프로필마다 한 번이고 처음 회화
 // 안내 · '막히면 눌러요'와 같이 profiles.notices_seen(talk_answer_tip)에 남긴다(UI · UX 묶음 0-다 · R-29 — 틀이 보일지를 넘기고 본 뒤 기록).
 // 회화 plan 묶음 10(정본 03 4절 '선생님 차례' 행 · 3.3 소리 줄 · 7절 읽어 주기 · '들려주지 못함' 행 · C125 · C166 R1 · 정한 것 10 · 20): 새 꼴 줄
-// (s · ko · add · sound)을 받은 차례대로 쌓는 LessonToriBubble. 1~3단계 소리 줄(따라 할 말 · 선택지 · 받침의 답)은 글로 보이지 않고 말풍선 아래
-// 글 없는 듣기 단추(따라 할 말 하나 · 선택지 ①②)로 그 줄만 다시 읽는다. 1단계 선택지 둘 사이에는 'Or'. 말풍선을 누르면 지금 턴을 소리 줄까지
+// (s · ko · add · sound)을 받은 차례대로 쌓는 LessonToriBubble. 1~3단계 소리 줄도 글로 보인다(13절 C272 — 앞 규칙 T2 를 바꿈):
+// 따라 할 말 · 받침의 답 · 고르기 물음은 받은 자리의 말풍선 글과 말풍선 아래 듣기 단추, 선택지는 글이 든 듣기 단추 ①②로 그 줄만 다시 읽는다. 1단계 선택지 둘 사이에는 'Or'. 말풍선을 누르면 지금 턴을 소리 줄까지
 // 다시 읽는다. 보낸 뒤 talk.wait_line_seconds 안에 첫 문장이 없으면 맞장구 한 줄을 선생님 목소리로 읽고(useWaitLine — 읽기 줄에 먼저 넣으니
 // 첫 문장은 그 뒤), 맞장구는 말풍선 글 · 기록에 넣지 않는다. 읽기 줄은 줄마다 무엇을 읽었는지(w)를 받아 감시가 끝낸 발화를 알린다(onSpoken).
 // AI 음성(읽어 주기 AI 음성 plan 정한 것 12 · 14 · '이야기 방식과 만나는 자리' 4 · 5, 묶음 마): 회화 틀이 tts 몫을 넘긴 때만(켠 기기) 읽기 줄이
@@ -56,9 +56,9 @@ import { cn } from "@/lib/utils";
 /** 이름 자리 없는 말풍선 글(이름 자리 글은 TEACHER_TEXT). */
 export const BUBBLE_TEXT = {
   answer: (n: number) => `${n === 1 ? "첫째" : "둘째"} 답 듣기`,
-  /** 따라 할 말 · 받침의 답 글 없는 듣기 단추(plan 문구 표 — 정본 밖 문구). */
+  /** 따라 할 말 · 받침의 답 듣기 단추(plan 문구 표 — 정본 밖 문구). */
   model: "따라 할 말 듣기",
-  /** 새 엔진 1~3단계 막힌 뒤 고르기 물음의 글 없는 듣기 단추(정본 밖 문구 — 화면 검토 M-1, 묶음 S5). */
+  /** 새 엔진 1~3단계 막힌 뒤 고르기 물음의 듣기 단추(정본 밖 문구 — 화면 검토 M-1, 묶음 S5). */
   ask: "물어본 말 듣기",
   /** ①② 한 번 안내(U5-11 — 정본 밖 문구). */
   answerTip: "번호를 누르면 답을 들려줘요",
@@ -154,6 +154,17 @@ export const BUBBLE_CLASS =
  */
 const PIN_CLASS =
   "sticky top-[calc(var(--talk-log-pin-top,0px)-0.5rem)] z-10 -mx-1 -mt-2 -mb-1 bg-paper px-1 pt-2 pb-1";
+
+/**
+ * 붙은 질문의 뜻 줄 띠(C272 — 화면 재검토 N-1): 말풍선 띠 바로 아래에 붙는다. 질문 · 뜻 · 새 답이 함께 들지 않으면 기록 칸이 이 띠의 자리를 올려
+ * 말풍선 띠 뒤로 숨긴다(talk-log placeTalkLogPin — 뜻부터 뺀다). 배치 크기는 그대로라 칸 높이가 흔들리지 않는다.
+ */
+const PIN_KO_CLASS =
+  "sticky top-[calc(var(--talk-log-pin-ko-top,0px)-0.5rem)] z-[9] -mx-1 !mt-0 bg-paper px-3 pt-1 pb-2";
+
+/** 붙은 띠 뒤로 글이 지나가는 동안만 그 아래 끝에 두는 점선(화면 재검토 N-2 — 아래 단추 묶음 위의 점선과 같은 꼴, 켜는 것은 talk-log). */
+const PIN_EDGE_CLASS =
+  "after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:hidden after:border-ink/30 after:border-b-2 after:border-dashed";
 
 /** 답 두 개 단추 표(글 없는 번호). */
 /** 답 두 개 듣기 단추의 차례 숫자(보드 글꼴 Fredoka 숫자를 원 테 안에 — 동그라미 숫자 글자는 Jua 에 없어 대체 글꼴로 떨어짐, 전체 디자인 리뷰 M-5). */
@@ -455,13 +466,17 @@ export function lessonBubbleStep(
   }
 }
 
-/** 말풍선에 글로 보일 영어(순수): 선생님 문장과 붙인 화면 글 줄. 소리 줄은 넣지 않는다(T2). */
+/**
+ * 말풍선에 글로 보일 영어(순수, 받은 차례): 선생님 문장 · 붙인 화면 글 줄 · 소리 줄(따라 할 말 · 받침의 답 · 고르기 물음 — 13절 C272). 되묻는
+ * 차례에 그대로 둔 앞 차례의 소리 줄과 선택지 둘은 제 듣기 단추에 글이 있어 넣지 않는다.
+ */
 export function lessonShownEnglishOf(
   content: Pick<LessonBubbleContent, "lines">,
 ): string[] {
-  return content.lines.flatMap((l) =>
-    l.t === "s" || l.t === "add" ? [l.en] : [],
-  );
+  return content.lines.flatMap((l) => {
+    if (l.t !== "sound") return [l.en];
+    return l.kind === "choices" || isKeptSoundLine(l) ? [] : [l.say];
+  });
 }
 
 /** 말풍선 아래에 보일 뜻(순수): 선생님 문장 뜻 + 붙인 줄 뜻. */
@@ -470,6 +485,11 @@ function lessonShownKoOf(content: LessonBubbleContent): string[] {
     ...(content.ko ? [content.ko] : []),
     ...content.lines.flatMap((l) => (l.t === "add" && l.ko ? [l.ko] : [])),
   ];
+}
+
+/** 글이 든 듣기 단추의 접근 이름(순수): 하는 일과 보이는 글. */
+function listenTextLabelOf(label: string, text: string): string {
+  return `${label}: ${text}`;
 }
 
 /** 이 턴의 소리 줄(순수). */
@@ -597,6 +617,19 @@ const SOUND_BUTTON_CLASS =
   "inline-flex items-center gap-2 rounded-full border-2 border-ink bg-paper px-5 font-heading text-[26px]";
 const SOUND_BUTTON_BIG_CLASS = "min-h-16 px-7";
 
+/** 듣기 단추 안의 영어 글(선택지 · 되묻는 차례에 그대로 둔 말 — 13절 C272). */
+function SoundText({ text }: { text: string }) {
+  return (
+    <span
+      lang="en"
+      data-sound-text=""
+      className={cn(CHILD_SIZE.english, "py-1 text-left font-en font-bold")}
+    >
+      {text}
+    </span>
+  );
+}
+
 /**
  * 말풍선 자리의 기다림 칸(순수): 말풍선이 비어 있고 소리 줄도 없으면 그 자리에(in-place — 보통 선생님 차례), 이야기 방식 조용함 요청 뒤
  * (quietWait)에 지금 말풍선이 있으면 그 아래에(below — 13절 C243 보완 7 (3)), 그 밖에는 없다. 제자리 칸이 있으면 아래 칸은 더 그리지 않는다.
@@ -617,8 +650,8 @@ export function lessonBubbleWaitOf({
 }
 
 /**
- * 새 꼴 선생님 말풍선(회화 plan 묶음 10). 글은 선생님 문장과 붙인 화면 글 줄(받은 차례대로 앞 줄이 다 흐른 뒤 다음 줄), 1~4단계 뜻은 끝 줄을
- * 받고 영어가 다 흐른 뒤 한 번에. 소리 줄은 글 없는 듣기 단추(onSound 로 그 줄만 다시 읽음). 들려주지 못한 소리 줄이 있으면(soundRetry —
+ * 새 꼴 선생님 말풍선(회화 plan 묶음 10). 글은 선생님 문장 · 붙인 화면 글 줄 · 소리 줄(받은 차례대로 앞 줄이 다 흐른 뒤 다음 줄 — C272), 1~4단계 뜻은
+ * 끝 줄을 받고 영어가 다 흐른 뒤 한 번에. 소리 줄에는 듣기 단추도 있다(onSound 로 그 줄만 다시 읽음). 들려주지 못한 소리 줄이 있으면(soundRetry —
  * sound-retry soundRetryStepOf) 안내 한 줄과 큰 다시 듣기, 다시도 못 들려주면 아이패드 사파리 무음 모드 줄을 더한다(저절로 건너뛰지 않음 —
  * 아이 차례 말하기 단추는 그대로 열려 있다).
  */
@@ -683,8 +716,8 @@ export function LessonToriBubble({
    */
   soundWait?: boolean;
   /**
-   * 지금 차례에 한국어 도움이 떠 있다: 영어 말풍선을 기록 칸 맨 위에 붙여 두고(칸을 내려도 지금 질문이 보임 — C266 고침 2), 그 아래 줄들(뜻 · 듣기
-   * 단추 …)은 곁 말풍선과 함께 그 뒤로 지나간다. 붙는 자리는 기록 칸이 잰다(talk-log talkLogPinTopOf). 없으면 지금 그대로다.
+   * 지금 차례에 한국어 도움이 떠 있다: 영어 말풍선과 그 뜻 줄을 기록 칸 맨 위에 붙여 두고(칸을 내려도 지금 질문이 보임 — C266 고침 2 · C272), 그 아래
+   * 줄들(듣기 단추 …)은 곁 말풍선과 함께 그 뒤로 지나간다. 붙는 자리는 기록 칸이 잰다(talk-log talkLogPinTopOf). 없으면 지금 그대로다.
    */
   pinned?: boolean;
 }) {
@@ -748,6 +781,12 @@ export function LessonToriBubble({
   const sizeMark = retrying ? { "data-size": "big" } : {};
   // 소리 줄은 선생님 문장 뒤에 오므로(3.3 · 묶음 8 lessonAfterLinesOf) 받은 때 단추를 둔다 — 자리를 먼저 잡아 뜻이 늦게 들어도 뛰지 않는다
   const soundShown = sounds.length > 0;
+  const koLine =
+    content.done && allTyped && ko.length > 0 ? (
+      <p data-tori-ko="" className={CHILD_SIZE.guide}>
+        {ko.map((line) => fillName(line, englishName)).join(" ")}
+      </p>
+    ) : null;
   const wait = lessonBubbleWaitOf({
     waiting,
     quietWait,
@@ -766,7 +805,15 @@ export function LessonToriBubble({
       >
         <div
           {...(pinned ? { "data-tori-pin": "" } : {})}
-          className={pinned ? PIN_CLASS : undefined}
+          className={
+            pinned
+              ? cn(
+                  PIN_CLASS,
+                  PIN_EDGE_CLASS,
+                  "group-data-[pin-over=en]/now:after:block",
+                )
+              : undefined
+          }
         >
           {wait === "in-place" && waiting !== null ? (
             <div
@@ -812,60 +859,87 @@ export function LessonToriBubble({
             </button>
           )}
         </div>
-        {sounds.length > 0 || ko.length > 0 ? (
+        {pinned && koLine ? (
+          <div
+            data-tori-pin-ko=""
+            className={cn(
+              PIN_KO_CLASS,
+              PIN_EDGE_CLASS,
+              "group-data-[pin-over=ko]/now:after:block",
+            )}
+          >
+            {koLine}
+          </div>
+        ) : null}
+        {soundShown || (!pinned && ko.length > 0) ? (
           <div
             data-tori-under=""
             className="flex min-h-14 flex-wrap items-center gap-x-4 gap-y-2 px-2"
           >
             {soundShown ? (
               <div data-sound-lines="" className="flex flex-wrap gap-4">
-                {models.map((line, i) => (
-                  <button
-                    // biome-ignore lint/suspicious/noArrayIndexKey: 받은 차례가 곧 열쇠다
-                    key={i}
-                    type="button"
-                    data-sound-listen={line.kind}
-                    {...(isKeptSoundLine(line)
-                      ? { "data-sound-kept": "" }
-                      : {})}
-                    {...sizeMark}
-                    aria-label={soundListenLabelOf(line)}
-                    disabled={listening}
-                    onClick={() => onSound(lessonSpeakItemsOf(line, level))}
-                    className={sized(SOUND_BUTTON_CLASS)}
-                  >
-                    <Volume2 aria-hidden className="size-7" />
-                  </button>
-                ))}
+                {models.map((line, i) => {
+                  // 그대로 둔 앞 차례의 말은 말풍선에 없어 단추에 글을 둔다(C272)
+                  const text = isKeptSoundLine(line)
+                    ? fillName(line.say, englishName)
+                    : undefined;
+                  const label = soundListenLabelOf(line);
+                  return (
+                    <button
+                      // biome-ignore lint/suspicious/noArrayIndexKey: 받은 차례가 곧 열쇠다
+                      key={i}
+                      type="button"
+                      data-sound-listen={line.kind}
+                      {...(isKeptSoundLine(line)
+                        ? { "data-sound-kept": "" }
+                        : {})}
+                      {...sizeMark}
+                      aria-label={
+                        text === undefined
+                          ? label
+                          : listenTextLabelOf(label, text)
+                      }
+                      disabled={listening}
+                      onClick={() => onSound(lessonSpeakItemsOf(line, level))}
+                      className={sized(SOUND_BUTTON_CLASS)}
+                    >
+                      <Volume2 aria-hidden className="size-7 shrink-0" />
+                      {text === undefined ? null : <SoundText text={text} />}
+                    </button>
+                  );
+                })}
                 {choices
-                  ? ANSWER_MARKS.map((mark, i) => (
-                      <button
-                        key={mark}
-                        type="button"
-                        data-answer-listen={i + 1}
-                        {...sizeMark}
-                        aria-label={BUBBLE_TEXT.answer(i + 1)}
-                        disabled={listening}
-                        onClick={() =>
-                          onSound([
-                            {
-                              text: choices.answers[i] as string,
-                              w: "sound",
-                            },
-                          ])
-                        }
-                        className={sized(SOUND_BUTTON_CLASS)}
-                      >
-                        <span
-                          aria-hidden
-                          data-answer-mark={mark}
-                          className="inline-flex size-8 items-center justify-center rounded-full border-2 border-ink font-en text-[20px] font-bold leading-none"
+                  ? ANSWER_MARKS.map((mark, i) => {
+                      const answer = choices.answers[i] as string;
+                      const text = fillName(answer, englishName);
+                      return (
+                        <button
+                          key={mark}
+                          type="button"
+                          data-answer-listen={i + 1}
+                          {...sizeMark}
+                          aria-label={listenTextLabelOf(
+                            BUBBLE_TEXT.answer(i + 1),
+                            text,
+                          )}
+                          disabled={listening}
+                          onClick={() =>
+                            onSound([{ text: answer, w: "sound" }])
+                          }
+                          className={sized(SOUND_BUTTON_CLASS)}
                         >
-                          {mark}
-                        </span>
-                        <Volume2 aria-hidden className="size-6" />
-                      </button>
-                    ))
+                          <span
+                            aria-hidden
+                            data-answer-mark={mark}
+                            className="inline-flex size-8 shrink-0 items-center justify-center rounded-full border-2 border-ink font-en text-[20px] font-bold leading-none"
+                          >
+                            {mark}
+                          </span>
+                          <SoundText text={text} />
+                          <Volume2 aria-hidden className="size-6 shrink-0" />
+                        </button>
+                      );
+                    })
                   : null}
               </div>
             ) : null}
@@ -874,11 +948,7 @@ export function LessonToriBubble({
                 {BUBBLE_TEXT.answerTip}
               </p>
             ) : null}
-            {content.done && allTyped && ko.length > 0 ? (
-              <p data-tori-ko="" className={CHILD_SIZE.guide}>
-                {ko.map((line) => fillName(line, englishName)).join(" ")}
-              </p>
-            ) : null}
+            {pinned ? null : koLine}
           </div>
         ) : null}
         {retrying && sounds.length > 0 ? (

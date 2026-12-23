@@ -20,6 +20,7 @@ import {
 import {
   lessonFitLandscapeOf,
   talkLogKeepSpanOf,
+  talkLogPinKoShownOf,
   talkLogPinTopOf,
   talkLogSideOf,
 } from "@/components/conversation/talk-log";
@@ -627,6 +628,14 @@ describe("C266 고침 2 붙은 질문의 자리(talkLogPinTopOf)", () => {
     expect(talkLogPinTopOf({ ...fits, pin: 150 })).toBe(0);
     expect(talkLogPinTopOf({ ...fits, pin: 170 })).toBe(-20);
     expect(talkLogPinTopOf({ ...fits, newest: 400 })).toBe(-140);
+  });
+
+  it("C272(화면 재검토 N-1) 뜻 줄은 질문 · 뜻 · 새 답이 함께 들 때만 붙고, 넘치면 뜻부터 뺀다", () => {
+    const fits = { room: 340, pin: 100, ko: 40, newest: 200 };
+    expect(talkLogPinKoShownOf(fits)).toBe(true);
+    expect(talkLogPinKoShownOf({ ...fits, newest: 201 })).toBe(false);
+    // 뜻만 빼면 질문은 그대로 다 보인다
+    expect(talkLogPinTopOf({ ...fits, newest: 201 })).toBe(0);
   });
 });
 

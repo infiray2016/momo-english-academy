@@ -131,6 +131,8 @@ type ChatConfig = {
    * (core chat-reply chatListenLiteralOf, 단계로 가름)으로 정한다: 빼는 단계(1~3단계)면 뺀 글 + 소리 줄, 아니면(4단계부터) 글 한 줄 그대로.
    */
   follow: { say: string; listen: string } | null;
+  /** 있으면 막힌 뒤 고르기 물음 차례 꼴로 답한다(1~3단계 — 물음은 글에서 빼 소리 줄 answer 로, 뜻은 물음까지 담은 전체 뜻. 13절 C272). */
+  choice: { say: string; ask: string; ko: string } | null;
   /**
    * 있으면 힌트 응답을 이 힌트 호출 출력(검사를 지난 세 칸)으로 core 의 단 만들기(chat-hints chatHintRecordOf · chatHintReplyOf)에 넣어 만든다 — 단
    * 차례 · 뜻 단의 영어 문장 거르기 · 문장 단의 듣기 단추가 단계 규격(시드 level-specs 의 회화 그 단계)대로다. 없으면 손으로 쓴 보통 힌트(hintTiers).
@@ -186,6 +188,7 @@ const cfg: ChatConfig = {
   level: 3,
   koHelps: [],
   follow: null,
+  choice: null,
   hintOutput: null,
   unitWords: [],
   resumeKoHelps: [],
@@ -416,6 +419,11 @@ function streamOf(
 
 /** 선생님 말 줄: follow 가 있으면 서버와 같은 판단으로 따라 할 문장을 글에 두거나 소리 줄로 뺀다, 없으면 차례의 문장 하나. */
 function sayLines(sentence: string): object[] {
+  if (cfg.choice)
+    return [
+      { t: "s", en: cfg.choice.say },
+      { t: "sound", kind: "answer", say: cfg.choice.ask, lead: { ask: true } },
+    ];
   if (!cfg.follow) return [{ t: "s", en: sentence }];
   const { say, listen } = cfg.follow;
   const literal = chatListenLiteralOf(say, listen, cfg.level);
@@ -434,7 +442,7 @@ function turnLines(reply: Extract<Reply, { kind: "turn" }>): object[] {
   const signal = reply.chat === undefined ? cfg.signal : reply.chat;
   return [
     ...sayLines(sentence),
-    ...(koMeaning ? [{ t: "ko", ko: "재미있겠다!" }] : []),
+    ...(koMeaning ? [{ t: "ko", ko: cfg.choice?.ko ?? "재미있겠다!" }] : []),
     ...(cfg.sound ? [{ t: "sound", kind: "model", say: cfg.sound }] : []),
     {
       t: "end",

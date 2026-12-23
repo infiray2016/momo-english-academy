@@ -1,6 +1,7 @@
 // 새 회화 엔진(Claude 가 이끄는 대화, talk.lead_mode claude)의 1~3단계 화면 글(spec '회화 Claude 주도' 설계 8 · FR-9 · AC-9, plan 묶음 R5).
-// 1~3단계 대화에서는 영어 답 문장과 선택지를 글로 미리 보이지 않는다(정본 02-2 소리 줄 · 듣기 단추 문단, 13절 C204 · T2). 이 모듈은 화면 글과
-// 소리 줄(글 없는 듣기 단추, 문장 하나에 단추 하나)의 가름만 맡는다 — 소리로는 말 칸이 그대로 모두 나간다. 순수 모듈이다(시각 · DB 없음).
+// 1~3단계 대화의 영어 답 문장과 선택지는 듣기 단추가 붙는 소리 줄로 가른다(정본 02-2 소리 줄 · 듣기 단추 문단). 화면은 그 줄도 글로 함께
+// 보인다(13절 C272 — 소리로만 준다던 C204 · T2 를 이 자리에서 바꿈). 이 모듈은 행 글과
+// 소리 줄(문장 하나에 듣기 단추 하나)의 가름만 맡는다 — 소리로는 말 칸이 그대로 모두 나간다. 순수 모듈이다(시각 · DB 없음).
 import { isLowBandLevel } from "@/core/ai/calls/talk-lesson";
 import {
   hasLeadChoiceQuestion,
@@ -460,6 +461,30 @@ export function lowBandPlacedLinesOf(
 }
 
 /**
+ * 행 글 + 소리 줄 → 대화 기록에 남길 글 하나(13절 C272): 제자리(at)가 있는 소리 줄은 그 자리에, 없는 것은 글 뒤에(model 다음 answer) 잇는다 —
+ * 실시간 길이 읽은 차례와 같다.
+ */
+export function lowBandLogTextOf(
+  text: string,
+  sound: { model?: string | undefined; answer?: string | undefined },
+  at: LowBandSoundAt = {},
+): string {
+  const left = { ...sound };
+  const out: string[] = [];
+  const push = (kind: LowBandSoundKind) => {
+    const say = left[kind]?.trim() ?? "";
+    delete left[kind];
+    if (say !== "") out.push(say);
+  };
+  for (const line of lowBandPlacedLinesOf(text, at)) {
+    if (line.t === "s") out.push(line.en);
+    else push(line.kind);
+  }
+  for (const kind of ["model", "answer"] as const) push(kind);
+  return out.join(" ");
+}
+
+/**
  * 줄 차례에서 행에 남길 소리 줄 자리(move.lead · move.chat 의 soundAt): slot 마다 앞서 나간 글 줄(prefix)과 그 앞 글 줄을 빈칸으로 이은 글의 글자
  * 수. 행 글이 그 글 줄을 이은 글이므로 다시 흘림 · 이어 하기가 같은 자리에서 나눈다. slot 이 없으면 빈 값.
  */
@@ -576,8 +601,12 @@ export function leadLowBandShownOf(input: LeadLowBandInput): LeadLowBandShown {
 
 /**
  * 1~3단계 뜻 줄(say_ko) · 막힌 뒤 뜻(hint_ko)의 화면 글(설계 8 · C204 (4)): 지금 길의 영어 문장 거르개(withoutEnglishSentencesOf)를
- * 그대로 건다. 4단계부터는 받은 글 그대로다.
+ * 그대로 건다. 4단계부터는 받은 글 그대로다. shown 은 그 차례에 글로 보이는 선생님 영어(C272)이고, 그 영어를 담은 뜻은 남긴다.
  */
-export function leadKoLineOf(level: number, ko: string): string {
-  return isLowBandLevel(level) ? withoutEnglishSentencesOf(ko) : ko;
+export function leadKoLineOf(
+  level: number,
+  ko: string,
+  shown: readonly string[] = [],
+): string {
+  return isLowBandLevel(level) ? withoutEnglishSentencesOf(ko, shown) : ko;
 }

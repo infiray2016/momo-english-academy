@@ -308,7 +308,7 @@ test.describe("회화 새 엔진 수업(3단계 단원 1)", () => {
       await expectInView(speakButton(page));
       await shot(PHOTO.first);
 
-      // 아이 답 → 1~3단계 따라 할 문장: 말풍선 글에 없고 글 뒤 듣기 단추(소리 줄)로만 있다
+      // 아이 답 → 1~3단계 따라 할 문장: 말풍선 글과 글 뒤 듣기 단추(소리 줄)로 함께 있다(13절 C272)
       const model = LEAD_SCRIPT_MODEL;
       await pushFakeAi([leadReply(LEAD_SCRIPT.model.reply)]);
       await speak(page);
@@ -316,7 +316,7 @@ test.describe("회화 새 엔진 수업(3단계 단원 1)", () => {
       await expect(listen).toBeVisible({ timeout: STREAM_END_MS });
       await expect(listen).toHaveAttribute("aria-label", LISTEN_LABEL.model);
       await expect(bubble(page)).toContainText("Great!");
-      await expect(bubble(page)).not.toContainText(model);
+      await expect(bubble(page)).toContainText(model);
       expect(await leadRequests()).toHaveLength(2);
       await untilChildTurn(page);
       await expectNowInLog(page);
@@ -325,7 +325,7 @@ test.describe("회화 새 엔진 수업(3단계 단원 1)", () => {
       if (way === "portrait") await expectLessonInView(page, { stop: true });
       await shot(PHOTO.model);
 
-      // 아이 말 → 되묻는 차례(ask_again): 선생님 말만 글이고, 앞 차례의 따라 할 문장 듣기 단추를 그대로 둔다 — 저절로 다시 읽지 않고 누르면 들린다
+      // 아이 말 → 되묻는 차례(ask_again): 선생님 말만 말풍선 글이고, 앞 차례의 따라 할 문장은 글이 든 듣기 단추로 그대로 둔다(C272) — 저절로 다시 읽지 않고 누르면 들린다
       const modelSpoken = await spokenCount(page, model);
       await pushFakeAi([leadReply(LEAD_SCRIPT.askAgain.reply)]);
       await speak(page);
@@ -334,7 +334,11 @@ test.describe("회화 새 엔진 수업(3단계 단원 1)", () => {
       });
       const kept = page.locator('[data-sound-listen="model"][data-sound-kept]');
       await expect(kept).toBeVisible({ timeout: STREAM_END_MS });
-      await expect(kept).toHaveAttribute("aria-label", LISTEN_LABEL.model);
+      await expect(kept).toHaveAttribute(
+        "aria-label",
+        `${LISTEN_LABEL.model}: ${model}`,
+      );
+      await expect(kept).toContainText(model);
       await expect(bubble(page)).not.toContainText(model);
       expect(await leadRequests()).toHaveLength(3);
       await untilChildTurn(page);
@@ -357,14 +361,14 @@ test.describe("회화 새 엔진 수업(3단계 단원 1)", () => {
       await expect(ownListen).toBeVisible({ timeout: STREAM_END_MS });
       for (const line of LEAD_SCRIPT_SAY_COMMA_SHOWN)
         await expect(bubble(page)).toContainText(line);
-      await expect(bubble(page)).not.toContainText(model);
+      await expect(bubble(page)).toContainText(model);
       expect(await leadRequests()).toHaveLength(4);
       await untilChildTurn(page);
       await expectNowInLog(page);
       await expectInView(speakButton(page));
       await shot(PHOTO.sayComma);
 
-      // '잘 모르겠어요' → 막힌 뒤 고르기 물음은 글에 없고 소리 줄 하나(듣기 단추 — 접근 이름 '물어본 말 듣기')로만 있다(hint_ko 가 비어 한국어 뜻은 없음)
+      // '잘 모르겠어요' → 막힌 뒤 고르기 물음은 말풍선 글과 소리 줄 하나(듣기 단추 — 접근 이름 '물어본 말 듣기')로 함께 있다(13절 C272, hint_ko 가 비어 한국어 뜻은 없음)
       const choices = LEAD_SCRIPT_CHOICES;
       await pushFakeAi([leadReply(LEAD_SCRIPT.choices.reply)]);
       await dontKnow(page);
@@ -375,7 +379,7 @@ test.describe("회화 새 엔진 수업(3단계 단원 1)", () => {
         LISTEN_LABEL.ask,
       );
       await expect(bubble(page)).toContainText("That's okay!");
-      await expect(bubble(page)).not.toContainText(choices);
+      await expect(bubble(page)).toContainText(choices);
       await expect(page.locator("[data-tori-explanation]")).toHaveCount(0);
       expect(await leadRequests()).toHaveLength(5);
       await untilChildTurn(page);

@@ -3,8 +3,8 @@
 // 회화 대화 기록 칸(회화 plan 묶음 10 · 정본 03 4절 '대화 기록' 행 · C119 · C164 · T2). 인사 · 대화 토막(더 이야기하기 포함)의 말풍선 칸이다.
 // 지난 턴이 위로 쌓이고 지금 턴(틀이 children 으로 넘기는 선생님 말풍선 · 아이 차례)은 맨 아래에 있으며, 위로 넘겨 다시 본다. 줄은
 // core/conversation/log 의 talkLogOf(이어 하기 — talk_turns) · liveTeacherEntryOf · childLogEntryOf(살아 있는 턴)가 고른다. 지난 선생님 말을
-// 누르면 그 말만 다시 읽는다(onReplay — 틀의 읽기 줄이 선생님 목소리 · 단계 빠르기 · 문장 사이 쉼으로 읽는다, 7절 · C125. 소리 줄은 기록에
-// 없으므로 다시 들려주지 않는다). 짧은 준비 · 바닥선 듣기 활동 화면에는 이 칸이 없다. 자유 대화 (나)가 같은 조각을 다시 쓴다(C120).
+// 누르면 그 말만 다시 읽는다(onReplay — 틀의 읽기 줄이 선생님 목소리 · 단계 빠르기 · 문장 사이 쉼으로 읽는다, 7절 · C125. 소리 줄도 글로
+// 남아 함께 읽는다 — 13절 C272). 짧은 준비 · 바닥선 듣기 활동 화면에는 이 칸이 없다. 자유 대화 (나)가 같은 조각을 다시 쓴다(C120).
 import { type ReactNode, useEffect, useRef } from "react";
 import { CHILD_SIZE } from "@/components/activities/common";
 import { FOCUS_RING } from "@/components/board/board";
@@ -536,6 +536,47 @@ export function talkLogPinTopOf({
   return Math.min(0, Math.floor(room - pin - newest));
 }
 
+/** 붙은 질문의 뜻 줄 자리(CSS 변수 — tori.tsx 의 뜻 줄 띠가 top 으로 읽는다). */
+export const TALK_LOG_PIN_KO_TOP_VAR = "--talk-log-pin-ko-top";
+
+/** 뜻 줄까지 붙여 둘 수 있는가(순수, C272 — 화면 재검토 N-1): 질문 · 뜻 · 가장 새 답이 칸에 함께 들 때만. 넘치면 뜻부터 뺀다. */
+export function talkLogPinKoShownOf({
+  room,
+  pin,
+  ko,
+  newest,
+}: Parameters<typeof talkLogPinTopOf>[0] & {
+  /** 뜻 줄 띠의 높이(px). */
+  ko: number;
+}): boolean {
+  return pin + ko + newest <= room;
+}
+
+/** 붙은 띠가 제자리에서 이만큼(px) 넘게 내려와 있으면 뒤로 글이 지나가는 것으로 본다(소수 화소 반올림만큼 — 화면 꼴 값). */
+const TALK_LOG_PIN_MOVED_PX = 1;
+
+/** 붙은 띠 뒤로 글이 지나가는 동안만 띠 아래 끝에 점선을 켠다(C272 — 화면 재검토 N-2). 값은 점선을 둘 띠다(뜻 줄이 보이면 ko, 아니면 en). */
+function markTalkLogPinOver(now: HTMLElement): void {
+  const pin = now.querySelector<HTMLElement>("[data-tori-pin]");
+  const moved =
+    pin !== null &&
+    pin.getBoundingClientRect().top -
+      now.getBoundingClientRect().top -
+      Number.parseFloat(window.getComputedStyle(pin).marginTop) >
+      TALK_LOG_PIN_MOVED_PX;
+  if (!moved) {
+    delete now.dataset.pinOver;
+    return;
+  }
+  const ko = now.querySelector("[data-tori-pin-ko]");
+  const over =
+    ko !== null &&
+    ko.getBoundingClientRect().bottom > pin.getBoundingClientRect().bottom + 1
+      ? "ko"
+      : "en";
+  if (now.dataset.pinOver !== over) now.dataset.pinOver = over;
+}
+
 /** 가장 새 답: 마지막 선생님 답이나 기다리는 질문, 없으면(답이 빈 행 · 이어받은 도움) 곁 말풍선. */
 const TALK_LOG_NEWEST_SELECTOR = "[data-ko-help], [data-ko-pending]";
 
@@ -547,17 +588,29 @@ function placeTalkLogPin(log: HTMLElement, now: HTMLElement): void {
     talkLogSideOf<Element>(now);
   if (!pin || !newest) {
     now.style.removeProperty(TALK_LOG_PIN_TOP_VAR);
+    now.style.removeProperty(TALK_LOG_PIN_KO_TOP_VAR);
+    markTalkLogPinOver(now);
     return;
   }
-  const top = talkLogPinTopOf({
+  const size = {
     room:
       log.clientHeight -
       Number.parseFloat(window.getComputedStyle(log).paddingBottom),
     pin: pin.getBoundingClientRect().height,
     newest:
       now.getBoundingClientRect().bottom - newest.getBoundingClientRect().top,
-  });
+  };
+  const top = talkLogPinTopOf(size);
   now.style.setProperty(TALK_LOG_PIN_TOP_VAR, `${top}px`);
+  const koBand = now.querySelector("[data-tori-pin-ko]");
+  if (koBand) {
+    const ko = koBand.getBoundingClientRect().height;
+    // 함께 들면 말풍선 띠 바로 아래, 아니면 그 띠 뒤(아래 끝을 맞춤)
+    const koTop =
+      top + size.pin - (talkLogPinKoShownOf({ ...size, ko }) ? 0 : ko);
+    now.style.setProperty(TALK_LOG_PIN_KO_TOP_VAR, `${koTop}px`);
+  }
+  markTalkLogPinOver(now);
 }
 
 /** keepLessonInView 의 갈래(S5 fix 8). 모두 없으면 fix 7 그대로(세로만 맞춤 · 아래로만 넘김). */
@@ -786,6 +839,7 @@ export function TalkLog({
     // 맨 아래면 붙인다. 넘기려는 입력은 지우지 않고(부드럽게 시작하는 넘김의 첫 사건은 아직 맨 아래에 있다 · rev-s5-4 N-1 (가)), 엿본 뒤 같은
     // 손으로 맨 아래까지 돌아온 때만 지운다(rev-s5-5 M-1)
     const onScroll = () => {
+      if (now.current) markTalkLogPinOver(now.current);
       const atBottom = talkLogPinnedOf({
         scrollTop: el.scrollTop,
         scrollHeight: el.scrollHeight,
@@ -869,7 +923,12 @@ export function TalkLog({
         )}
       </div>
       {hasNow ? (
-        <div ref={now} data-talk-log-now="" aria-live="off">
+        <div
+          ref={now}
+          data-talk-log-now=""
+          aria-live="off"
+          className="group/now"
+        >
           {children}
         </div>
       ) : null}

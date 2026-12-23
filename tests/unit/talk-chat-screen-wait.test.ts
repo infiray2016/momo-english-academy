@@ -6,6 +6,10 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import {
+  type ChatHintTiers,
+  chatHintMeaningOf,
+} from "@/components/conversation/child-turn";
+import {
   chatHintLoadingMinHOf,
   HintLoadingDots,
 } from "@/components/conversation/hint-loading-dots";
@@ -198,6 +202,11 @@ describe("AC-27g 이야기 방식 힌트 받기 단(C243 보완 7 (5) · 정본 
     expect(chatHintLoadingMinHOf({ kind: "sentence", listen: true })).toBe(
       "min-h-14",
     );
+    // 뜻이 영어 아래 함께 보이는 단(13절 C272): 영어 한 줄 32 + 사이 4 + 뜻 한 줄 28 = 64px
+    for (const listen of [{}, { listen: true as const }])
+      expect(chatHintLoadingMinHOf({ kind: "sentence", ...listen }, true)).toBe(
+        "min-h-16",
+      );
   });
 
   it("AC-27g 기존 방식의 점 셋 조각(속성 없음)은 그대로다", () => {
@@ -216,6 +225,47 @@ describe("AC-27g 이야기 방식 힌트 받기 단(C243 보완 7 (5) · 정본 
     expect(html).not.toContain("min-h-9");
     expect(html).toContain("data-hint-loading");
     expect(html).not.toContain(WAIT_TEXT.checking);
+  });
+});
+
+describe("13절 C272 힌트의 영어 문장은 뜻과 함께", () => {
+  const TIERS: ChatHintTiers = {
+    tiers: [{ kind: "ko" }, { kind: "frame" }, { kind: "sentence" }],
+    slots: [
+      { state: "text", text: "나는 오리를 좋아해." },
+      { state: "text", text: "I like ___." },
+      { state: "loading" },
+    ],
+    retries: 0,
+    auto: false,
+  };
+
+  it("C272 영어 문장 단에만 앞서 연 뜻 단의 글을 붙인다(빈칸 틀 단은 뜻 단 바로 아래라 겹쳐 적지 않는다)", () => {
+    expect([0, 1, 2].map((i) => chatHintMeaningOf(TIERS, i))).toEqual([
+      undefined,
+      undefined,
+      "나는 오리를 좋아해.",
+    ]);
+  });
+
+  it("C272 뜻 단이 없거나 아직 글이 아니면 뜻을 지어내지 않는다", () => {
+    expect(
+      chatHintMeaningOf(
+        {
+          ...TIERS,
+          tiers: [{ kind: "sentence" }],
+          slots: [{ state: "text", text: "I like ducks." }],
+        },
+        0,
+      ),
+    ).toBeUndefined();
+    expect(
+      chatHintMeaningOf(
+        { ...TIERS, slots: [{ state: "loading" }, ...TIERS.slots.slice(1)] },
+        2,
+      ),
+    ).toBeUndefined();
+    expect(chatHintMeaningOf({ ...TIERS, tiers: null }, 0)).toBeUndefined();
   });
 });
 

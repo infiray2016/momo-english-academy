@@ -202,7 +202,11 @@ export function KoHelpBubble({
     );
   return (
     // 가로는 기록 칸이 낮아 위아래 사이 · 여백을 줄인다(선생님의 지금 질문이 칸 위로 밀리지 않게 — C266 고침 1)
-    <div data-ko-exchange="" className="flex flex-col gap-3 landscape:gap-1">
+    // 위 여백은 아이 질문이 바로 위 말풍선에 맞닿지 않게 한다(화면 검토 M-3)
+    <div
+      data-ko-exchange=""
+      className="mt-3 flex flex-col gap-3 landscape:gap-1"
+    >
       <p
         lang="ko"
         data-ko-question=""

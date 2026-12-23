@@ -1,7 +1,7 @@
 // 회화 대화 기록 고르기(회화 plan 묶음 10 · 정본 03 4절 '대화 기록' · '인식 확인 · 아이 말풍선' 행 · 3.3 소리 줄 · 요청자 결정 T2 · C119 · C164).
 // 인사 · 대화 토막(더 이야기하기 포함)의 말풍선 칸이 대화 기록 칸이다. 남기는 것: 화면에 글로 나온 선생님 말(영어와 1~4단계 한국어 뜻, 앱이 붙인
-// 카드 질문 · 받침 줄 · 마무리 물음 · 쉼 · 닫기 대사)과 아이가 보낸 말 · '잘 모르겠어요' · 회색 '못 들었어요'. 남기지 않는 것: 1~3단계 소리 줄
-// (따라 할 말 · 선택지 · 받침의 답) · 소리로만 준 답 예시 · 연 힌트 글 · 앱 맞장구 · '다시 말하기'로 버린 글 · 그림. 짧은 준비 · 정리 토막에는
+// 카드 질문 · 받침 줄 · 마무리 물음 · 쉼 · 닫기 대사, 1~3단계 소리 줄 — 13절 C272)과 아이가 보낸 말 · '잘 모르겠어요' · 회색 '못 들었어요'.
+// 남기지 않는 것: 되묻는 차례에 그대로 둔 앞 차례의 소리 줄(앞 줄에 이미 있음) · 연 힌트 글 · 앱 맞장구 · '다시 말하기'로 버린 글 · 그림. 짧은 준비 · 정리 토막에는
 // 기록 칸이 없다. 입력은 서버 화면 자료(TalkLessonView.log — 묶음 9 lessonLogOf)와 같은 꼴이고, 살아 있는 턴은 지금 말풍선 줄에서 만든다.
 // 자유 대화 (나)가 같은 고르기를 다시 쓴다(C120). 화면 · 서버가 함께 쓰는 순수 모듈이다(서버 모듈을 가져오지 않는다).
 // fix 1(검토 M-1): 기록 줄은 앱이 붙인 줄인지(app)를 남기고, 지난 말 다시 읽기(talkLogReplayOf)는 문장마다 나눠 읽기 줄에 넣는다(C125 문장 사이
@@ -100,7 +100,7 @@ function lineOf(
 
 /**
  * 화면 자료 → 기록 칸 줄(이어 하기 때 talk_turns 로 다시 그리기, AI 없음). 기록 칸 토막의 행만, 글이 빈 선생님 줄 · 빈 인식 글은 빼고,
- * 뜻은 koMeaning(1~4단계)일 때만 둔다. 선생님 행 text 에는 화면 글 줄만 있으므로(plan 정한 것 5) 소리 줄은 이 입력에 없다(T2).
+ * 뜻은 koMeaning(1~4단계)일 때만 둔다. 소리 줄은 서버(lessonLogOf)가 행의 자리에 넣어 준다(C272).
  */
 export function talkLogOf(
   rows: readonly TalkLogSourceRow[],
@@ -149,13 +149,19 @@ export function talkLogOf(
 export type LiveBubbleLine =
   | { t: "s"; en: string }
   | { t: "add"; kind: string; en: string; ko?: string }
-  | { t: "sound"; kind: "model" | "answer"; say: string }
+  | {
+      t: "sound";
+      kind: "model" | "answer";
+      say: string;
+      lead?: { kept?: true };
+    }
   | { t: "sound"; kind: "choices"; answers: readonly [string, string] };
 
 /**
- * 지금 선생님 말풍선 → 기록 줄(다음 턴으로 넘어갈 때 틀이 기록에 더한다). 선생님 문장은 한 줄로 잇고 뜻(ko)을 붙이며, 붙인 화면 글 줄은 줄마다
- * 뜻과 함께 둔다. 소리 줄과 1~3단계 신호 말(add · kind cue — 지금 턴 말풍선에만, 'AI 몫 넓힘' spec 설계 6 기록 행 · AC-6 (가))은 넣지 않는다
- * (T2 · 지난 턴 다시 읽기에서 소리 줄 없이 신호 말만 읽히지 않게). 글 줄이 하나도 없으면 null.
+ * 지금 선생님 말풍선 → 기록 줄(다음 턴으로 넘어갈 때 틀이 기록에 더한다). 선생님 문장은 소리 줄(따라 할 말 · 받침의 답 · 고르기 물음 — 13절 C272)까지
+ * 받은 차례의 한 줄로 잇고 뜻(ko)을 붙이며, 선택지 둘은 그 아래 한 줄씩, 붙인 화면 글 줄은 줄마다 뜻과 함께 둔다. 이어 하기의 줄(서버 lessonLogOf)과
+ * 같은 꼴이다. 되묻는 차례에 그대로 둔 앞 차례의 소리 줄(kept)과 1~3단계 신호 말(add · kind cue — 지금 턴 말풍선에만, 'AI 몫 넓힘' spec 설계 6 기록
+ * 행 · AC-6 (가))은 넣지 않는다. 글 줄이 하나도 없으면 null.
  */
 export function liveTeacherEntryOf({
   turnNo,
@@ -172,11 +178,20 @@ export function liveTeacherEntryOf({
   koMeaning: boolean;
 }): TalkLogEntry | null {
   const sentences = content.lines
-    .flatMap((l) => (l.t === "s" ? [l.en.trim()] : []))
+    .flatMap((l) => {
+      if (l.t === "s") return [l.en.trim()];
+      return l.t === "sound" && l.kind !== "choices" && l.lead?.kept !== true
+        ? [l.say.trim()]
+        : [];
+    })
     .filter((en) => en !== "");
   const lines: TalkLogLine[] = [];
   if (sentences.length > 0)
     lines.push(lineOf(sentences.join(" "), content.ko, koMeaning, false));
+  for (const l of content.lines)
+    if (l.t === "sound" && l.kind === "choices")
+      for (const answer of l.answers)
+        if (answer.trim() !== "") lines.push({ en: answer.trim(), app: false });
   for (const l of content.lines)
     if (l.t === "add" && l.kind !== TALK_CUE_LINE_KIND && l.en.trim() !== "")
       lines.push(lineOf(l.en.trim(), l.ko, koMeaning, true));
@@ -209,7 +224,7 @@ export type TalkLogReplayItem = { text: string; w: "tori" | "card" };
 
 /**
  * 지난 선생님 말을 누를 때 읽을 차례(순수, 정본 03 4절 '지난 턴은 그 말만' · C125 · 정한 것 10): 줄마다 문장으로 나눠 읽기 줄의 항목으로
- * 넣어 문장 사이 쉼(speech.sentence_pause_ms)이 들게 하고, 앱이 붙인 줄은 card 로 적는다. 소리 줄은 기록에 없으므로 다시 들려주지 않는다.
+ * 넣어 문장 사이 쉼(speech.sentence_pause_ms)이 들게 하고, 앱이 붙인 줄은 card 로 적는다. 글로 남은 소리 줄도 읽는다(C272).
  */
 export function talkLogReplayOf(
   entry: Extract<TalkLogEntry, { who: "teacher" }>,

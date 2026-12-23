@@ -206,7 +206,7 @@ export type TalkLessonStreamHandlers = {
   onKo(ko: string): void;
   /** 앱이 붙인 화면 글(카드 질문 · 마무리 물음 · 4단계부터 답 글). */
   onAdd(line: Extract<TalkLessonLine, { t: "add" }>): void;
-  /** 1~3단계 소리 줄(따라 할 말 · 선택지 · 받침의 답 — 읽어 주기 재료이고 글로 보이지 않는다, T2). */
+  /** 1~3단계 소리 줄(따라 할 말 · 선택지 · 받침의 답 — 듣기 단추가 붙는 줄이고 글로도 보인다, 13절 C272). */
   onSound(line: Extract<TalkLessonLine, { t: "sound" }>): void;
   /**
    * 끝 줄. chat 은 이야기 방식 선생님 차례의 끝 줄 신호(chatEndSignalOfLine — 칸이 없으면 undefined, 화면은 방식을 읽지 않고 이 값만 따른다).

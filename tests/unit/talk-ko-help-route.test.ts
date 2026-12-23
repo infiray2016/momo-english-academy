@@ -226,7 +226,7 @@ describe("선생님의 지금 말 · 소리 줄(세 방식 공통 — lessonCurr
     ).toBe("Cool, me too.");
   });
 
-  it("한국어 도움 입력: 화면 글이 빈 차례에는 선생님의 지금 말도 비우고 소리 줄은 소리 줄로만 싣는다(이미 보인 글로 치지 않는다 — 설계 4 [N-4], 검토 rev-b4b M-2)", () => {
+  it("한국어 도움 입력: 화면 글이 빈 차례에는 선생님의 지금 말도 비우고 소리 줄은 소리 줄로만 싣는다(두 칸을 섞지 않는다 — 설계 4 [N-4])", () => {
     expect(
       koHelpTeacherWordsOf({ lines: [], sound: { model: "I like it." } }),
     ).toEqual({ teacherLine: "", soundLine: "I like it." });
@@ -248,6 +248,7 @@ describe("호출 결과 → 채울 값(설계 4 검사와 대신 처리)", () =>
   const input = {
     lowBand: true,
     teacherLine: "What did you find at the beach?",
+    soundLine: "",
     openedHints: [],
     check: {
       allowedWords: new Set(["i", "found", "a"]),

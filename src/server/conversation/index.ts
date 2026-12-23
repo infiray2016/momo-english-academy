@@ -65,6 +65,7 @@ import {
   koHelpViewsOf,
   type TalkKoHelpItem,
 } from "@/core/conversation/ko-help";
+import { lowBandLogTextOf } from "@/core/conversation/lead-low-band";
 import {
   isChatSession,
   isLeadSession,
@@ -1103,9 +1104,41 @@ function teacherLinesOf(
 }
 
 /**
+ * 지난 선생님 차례의 화면 글: 선생님 말에 소리 줄(따라 할 말 · 받침의 답 · 고르기 물음)을 읽은 자리에 넣고 선택지 둘을 그 아래 한 줄씩 둔다 — 살아
+ * 있는 턴의 기록 줄(core log liveTeacherEntryOf)과 같은 꼴이다(13절 C272). 소리 줄이 없는 행은 화면 글 줄 그대로다.
+ */
+function teacherLogLinesOf(
+  row: Pick<TalkTurnRow, "text" | "toriKo" | "move">,
+  ctx: Parameters<typeof teacherLinesOf>[1],
+): TalkLessonLogLine[] {
+  const move = readTalkMove(row.move);
+  const lines = teacherLinesOf(row, ctx);
+  const sound = move?.sound;
+  if (!sound) return lines;
+  const own = lowBandLogTextOf(
+    toriLinesOf(row.text).aiPart,
+    sound,
+    move.chat?.soundAt ?? move.lead?.soundAt,
+  );
+  return [
+    ...(own === ""
+      ? []
+      : [
+          {
+            en: own,
+            ...(ctx.koMeaning && row.toriKo ? { ko: row.toriKo } : {}),
+            app: false,
+          },
+        ]),
+    ...(sound.choices ?? []).map((en) => ({ en, app: false })),
+    ...lines.filter((l) => l.app),
+  ];
+}
+
+/**
  * 대화 기록 자료(정본 03 4절 '대화 기록', FR-7): 선생님 행은 화면 글 줄과 뜻(1~4단계), 아이 행은 인식 글 · 입력 방식 · 들리지 않음 · 막힘.
- * 선생님 행 text 에는 화면에 글로 나온 줄만 있으므로(정한 것 5) 1~3단계 소리 줄(move.sound) · 소리로만 준 답은 들지 않는다(T2). 힌트 글 ·
- * 맞장구는 talk_turns 에 없다. 무엇을 그릴지(잘 모르겠어요 · 못 들었어요 글)는 묶음 10 의 talkLogOf 가 고른다.
+ * 선생님 행 text 에 없는 1~3단계 소리 줄(move.sound)도 읽은 자리의 글로 넣는다(teacherLogLinesOf — 13절 C272). 힌트 글 · 맞장구는
+ * talk_turns 에 없다. 무엇을 그릴지(잘 모르겠어요 · 못 들었어요 글)는 묶음 10 의 talkLogOf 가 고른다.
  * 이야기 방식의 조용함 행(input_mode quiet — 아이의 답이 아님)은 기록에 넣지 않는다(chatFlowRowsOf, 묶음 S2): 그 차례 뒤에는 선생님 말풍선이 잇달아
  * 쌓인다. 기존 두 방식에는 그 행이 없어 이 거름이 아무것도 바꾸지 않는다.
  */
@@ -1134,7 +1167,7 @@ export function lessonLogOf(
       turnNo: row.turnNo,
       segment: talkSegmentOf(row.segment),
       kind: readTalkMove(row.move)?.kind ?? null,
-      lines: teacherLinesOf(row, ctx),
+      lines: teacherLogLinesOf(row, ctx),
     };
   });
 }
@@ -1578,7 +1611,7 @@ export type TalkLessonCurrent = {
   turnNo: number;
   kind: TalkMoveKind | null;
   lines: TalkLessonLogLine[];
-  /** 1~3단계 소리 줄(글 없는 듣기 단추로 읽음 — 화면에 글로 보이지 않는다, T2). */
+  /** 1~3단계 소리 줄(화면이 글과 듣기 단추로 함께 보인다 — 13절 C272). */
   sound: NonNullable<TalkMove["sound"]> | null;
   /** 서버가 붙인 도움(move.app). */
   app: TalkMove["app"];

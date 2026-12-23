@@ -18,7 +18,7 @@ import {
   talkLogReplayOf,
   talkLogWithKoOf,
 } from "@/core/conversation/log";
-import { talkMoveOf } from "@/core/conversation/move";
+import { type TalkChat, talkMoveOf } from "@/core/conversation/move";
 import { lessonLogOf, type TalkLessonLogRow } from "@/server/conversation";
 import type { TalkTurnRow } from "@/server/conversation/state";
 import { CARD3 } from "../fixtures/talk-lesson";
@@ -141,7 +141,7 @@ describe("대화 기록 고르기 talkLogOf", () => {
     expect(new Set(log.map((e) => e.key)).size).toBe(log.length);
   });
 
-  it("AC-15q 이어 하기: talk_turns → 화면 자료(lessonLogOf) → 기록에 1~3단계 소리 줄(따라 할 말 · 선택지 · 받침의 답)이 글로 없다(T2)", () => {
+  it("AC-15q 이어 하기: talk_turns → 화면 자료(lessonLogOf) → 기록에 1~3단계 소리 줄(따라 할 말 · 받침의 답 · 선택지)도 글로 남는다(13절 C272)", () => {
     const row = (over: Partial<TalkTurnRow>): TalkTurnRow =>
       ({
         sessionId: "s",
@@ -181,12 +181,19 @@ describe("대화 기록 고르기 talkLogOf", () => {
       { card: CARD3, koMeaning: true },
     );
     const log = talkLogOf(rows, { koMeaning: true });
-    const words = JSON.stringify(log);
-    expect(words).not.toContain("I play games.");
-    expect(words).not.toContain("I go to the park.");
-    // 아이가 스스로 한 말(인식 글)은 남는다 — 선생님 쪽 줄에는 따라 할 말이 없다
-    const teacher = log.filter((e) => e.who === "teacher");
-    expect(JSON.stringify(teacher)).not.toContain("I play soccer.");
+    expect(log[0]).toMatchObject({
+      who: "teacher",
+      lines: [
+        {
+          en: "Good job! Listen and say! I play soccer. I go to the park.",
+          ko: "잘했어! 듣고 말해 봐!",
+          app: false,
+        },
+        { en: "I play soccer.", app: false },
+        { en: "I play games.", app: false },
+        { en: "What do you do on Sunday?", app: true },
+      ],
+    });
     expect(log.at(-1)).toMatchObject({
       who: "child",
       said: { kind: "speech", text: "I play soccer." },
@@ -194,8 +201,102 @@ describe("대화 기록 고르기 talkLogOf", () => {
   });
 });
 
+describe("13절 C272 이야기 방식 지난 차례의 글: 이어 하기와 살아 있는 턴이 같다", () => {
+  const rowOf = (over: Partial<TalkTurnRow>): TalkTurnRow =>
+    ({
+      sessionId: "s",
+      turnNo: 5,
+      segment: "talk",
+      speaker: "tori",
+      inputMode: null,
+      clientListen: null,
+      ...over,
+    }) as TalkTurnRow;
+  const chat = (soundAt?: { model?: number; answer?: number }) =>
+    ({
+      level: {},
+      madeUp: [],
+      facts: [],
+      run: 1,
+      ...(soundAt ? { soundAt } : {}),
+    }) as TalkChat;
+  const resumed = (row: TalkTurnRow) =>
+    talkLogOf(lessonLogOf([row], { card: CARD3, koMeaning: true }), {
+      koMeaning: true,
+    });
+
+  it("C272 막힌 뒤 고르기 물음은 글 뒤에, 받은 뜻과 함께 남는다", () => {
+    const ko = "괜찮아! 고양이가 좋아, 강아지가 좋아?";
+    const log = resumed(
+      rowOf({
+        text: "That's okay!",
+        toriKo: ko,
+        move: talkMoveOf({
+          kind: "ai",
+          sound: { answer: "Do you like cats or dogs?" },
+          chat: chat(),
+        }),
+      }),
+    );
+    expect(log).toEqual([
+      {
+        who: "teacher",
+        key: "teacher:5",
+        turnNo: 5,
+        lines: [
+          { en: "That's okay! Do you like cats or dogs?", ko, app: false },
+        ],
+      },
+    ]);
+    expect(
+      liveTeacherEntryOf({
+        turnNo: 5,
+        koMeaning: true,
+        content: {
+          lines: [
+            { t: "s", en: "That's okay!" },
+            { t: "sound", kind: "answer", say: "Do you like cats or dogs?" },
+          ],
+          ko,
+        },
+      }),
+    ).toEqual(log[0]);
+  });
+
+  it("C272 글 사이에서 읽은 따라 할 말은 그 자리에 남는다", () => {
+    const text = "Soccer is fun! Say: What else do you do?";
+    const log = resumed(
+      rowOf({
+        text,
+        toriKo: null,
+        move: talkMoveOf({
+          kind: "ai",
+          sound: { model: "I play soccer." },
+          chat: chat({ model: "Soccer is fun! Say:".length }),
+        }),
+      }),
+    );
+    const en = "Soccer is fun! Say: I play soccer. What else do you do?";
+    expect(log[0]).toMatchObject({ lines: [{ en, app: false }] });
+    expect(
+      liveTeacherEntryOf({
+        turnNo: 5,
+        koMeaning: true,
+        content: {
+          lines: [
+            { t: "s", en: "Soccer is fun!" },
+            { t: "s", en: "Say:" },
+            { t: "sound", kind: "model", say: "I play soccer." },
+            { t: "s", en: "What else do you do?" },
+          ],
+        },
+      }),
+    ).toEqual(log[0]);
+  });
+});
+
 describe("살아 있는 턴을 기록에 더하기", () => {
-  it("AC-15q 지금 선생님 말풍선을 기록 줄로 바꿀 때 소리 줄은 빼고 화면 글 줄과 뜻만 남긴다(T2)", () => {
+  it("AC-15q 지금 선생님 말풍선을 기록 줄로 바꿀 때 소리 줄도 글로 남고 뜻이 붙는다(13절 C272)", () => {
     const entry = liveTeacherEntryOf({
       turnNo: 4,
       koMeaning: true,
@@ -225,20 +326,42 @@ describe("살아 있는 턴을 기록에 더하기", () => {
       key: "teacher:4",
       turnNo: 4,
       lines: [
-        { en: "Nice! Listen and say!", ko: "좋아! 듣고 말해 봐!", app: false },
+        {
+          en: "Nice! Listen and say! I play soccer.",
+          ko: "좋아! 듣고 말해 봐!",
+          app: false,
+        },
+        { en: "I play soccer.", app: false },
+        { en: "I play games.", app: false },
         { en: "What do you do on Sunday?", ko: "일요일에 뭐 해?", app: true },
       ],
     });
-    expect(JSON.stringify(entry)).not.toContain("I play");
   });
 
-  it("AC-15q 소리 줄뿐인 말풍선은 기록 줄이 없고 5단계부터는 뜻을 남기지 않는다", () => {
+  it("AC-15q 소리 줄뿐인 말풍선도 기록에 남고(C272), 되묻는 차례에 그대로 둔 앞 차례의 말은 겹쳐 남기지 않으며, 5단계부터는 뜻을 남기지 않는다", () => {
     expect(
       liveTeacherEntryOf({
         turnNo: 1,
         koMeaning: true,
         content: {
           lines: [{ t: "sound", kind: "answer", say: "I'm fine." }],
+          done: true,
+        },
+      }),
+    ).toMatchObject({ lines: [{ en: "I'm fine.", app: false }] });
+    expect(
+      liveTeacherEntryOf({
+        turnNo: 1,
+        koMeaning: true,
+        content: {
+          lines: [
+            {
+              t: "sound",
+              kind: "model",
+              say: "I'm fine.",
+              lead: { kept: true },
+            },
+          ],
           done: true,
         },
       }),
@@ -320,7 +443,7 @@ describe("지난 선생님 말 다시 읽기(fix 1 M-1 — C125 · 정한 것 10
     ]);
   });
 
-  it("AC-15q 다시 읽기에는 소리 줄이 없다 — 기록 줄에 소리 줄 글이 없기 때문이다(T2)", () => {
+  it("AC-15q 지난 말을 누르면 글로 남은 소리 줄까지 읽는다(13절 C272)", () => {
     const entry = liveTeacherEntryOf({
       turnNo: 2,
       koMeaning: true,
@@ -335,7 +458,7 @@ describe("지난 선생님 말 다시 읽기(fix 1 M-1 — C125 · 정한 것 10
     const texts = talkLogReplayOf(
       entry as Extract<TalkLogEntry, { who: "teacher" }>,
     ).map((i) => i.text);
-    expect(texts).toEqual(["Listen and say!"]);
+    expect(texts).toEqual(["Listen and say!", "I play soccer."]);
   });
 });
 

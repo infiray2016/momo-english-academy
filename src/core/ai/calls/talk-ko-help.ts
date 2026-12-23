@@ -117,7 +117,7 @@ export type TalkKoHelpInput = LevelContext & {
   lowBand: boolean;
   /** 선생님의 지금 말(화면 글). */
   teacherLine: string;
-  /** 1~3단계 소리 줄 글(화면에 글로 보이지 않는다). 없으면 빈 값. */
+  /** 1~3단계 소리 줄 글(들려주고 화면에도 글로 보인다 — C272). 없으면 빈 값. */
   soundLine: string;
   /** 아이가 그 턴에 연 힌트 글. */
   openedHints: readonly string[];
@@ -236,7 +236,7 @@ export function talkKoHelpUserMessage(input: TalkKoHelpInput): string {
     `Your last words (the child sees this): ${input.teacherLine}`,
     ...(input.lowBand
       ? [
-          `Sound line the child heard (not shown as text): ${input.soundLine || NO_SOUND_LINE}`,
+          `Sound line (the child heard it and sees it): ${input.soundLine || NO_SOUND_LINE}`,
         ]
       : []),
     `Hints the child opened: ${input.openedHints.join("; ") || NONE}`,
@@ -455,20 +455,25 @@ function hasMetaPhrase(text: string, check: TalkKoHelpCheckMaterial): boolean {
 
 /**
  * 한국어 답 한 문장의 앱 검사(출력 검사 밖의 것): 깨진 글자(모든 단계) · {NAME} · 메타 문장 · 1~3단계의 영어. 걸린 까닭 이름이나 null.
- * 1~3단계의 영어: 표현 갈래는 글로 보이는 가르친 영어(teach_en)나 선생님의 지금 화면 글 안에 이어서 든 영어만 둔다 — 소리로만 들려준 선생님 말(소리 줄)과
+ * 1~3단계의 영어: 표현 갈래는 글로 보이는 가르친 영어(teach_en)나 선생님의 지금 화면 글 · 소리 줄(C272 로 글로도 보임) 안에 이어서 든 영어만 둔다 —
  * 가르치지 않은 영어 문장이 글로 나가지 않게(C266 고침 1). 그 밖의 갈래는 한 문장에 영어 낱말 하나까지다.
  */
 function sentenceIssue(
   sentence: string,
   value: Pick<TalkKoHelpOutput, "kind" | "teach_en">,
-  input: Pick<TalkKoHelpInput, "lowBand" | "check" | "teacherLine">,
+  input: Pick<
+    TalkKoHelpInput,
+    "lowBand" | "check" | "teacherLine" | "soundLine"
+  >,
 ): "broken" | "name" | "meta" | "english" | null {
   if (BROKEN_IN_KO.test(sentence)) return "broken";
   if (placeholdersIn(sentence).length > 0) return "name";
   if (hasMetaPhrase(sentence, input.check)) return "meta";
   if (!input.lowBand) return null;
   if (value.kind === "expression") {
-    const shown = [value.teach_en, input.teacherLine].map(lowerTokens);
+    const shown = [value.teach_en, input.teacherLine, input.soundLine].map(
+      lowerTokens,
+    );
     return englishPiecesOf(sentence).every((piece) =>
       shown.some((tokens) => hasSequence(tokens, piece.lower)),
     )
@@ -543,7 +548,10 @@ export type TalkKoHelpChecked = {
 export function applyTalkKoHelpChecks(
   value: TalkKoHelpOutput,
   hits: ReadonlyMap<string, readonly FieldHit[]>,
-  input: Pick<TalkKoHelpInput, "lowBand" | "check" | "teacherLine">,
+  input: Pick<
+    TalkKoHelpInput,
+    "lowBand" | "check" | "teacherLine" | "soundLine"
+  >,
 ): TalkKoHelpChecked {
   const blocked = (reasons: string[]): TalkKoHelpChecked => ({
     value: { kind: value.kind, say_ko: "", teach_en: "", teach_ko: "" },
@@ -687,6 +695,7 @@ export function talkKoHelpResultOf(
   input: Pick<
     TalkKoHelpInput,
     | "teacherLine"
+    | "soundLine"
     | "openedHints"
     | "check"
     | "unitWords"
@@ -707,8 +716,12 @@ export function talkKoHelpResultOf(
     };
   }
   const teachAsText = value.teach_en !== "";
-  // 이미 보이는 글: 선생님의 지금 말(화면 글) · 그 턴에 연 힌트 글. 가르친 표현을 글로 보이므로 그 글과 겹치는 토막도 새로 세지 않는다
-  const visible = [input.teacherLine, ...input.openedHints].map(lowerTokens);
+  // 이미 보이는 글: 선생님의 지금 말(화면 글) · 소리 줄(C272) · 그 턴에 연 힌트 글. 가르친 표현을 글로 보이므로 그 글과 겹치는 토막도 새로 세지 않는다
+  const visible = [
+    input.teacherLine,
+    input.soundLine,
+    ...input.openedHints,
+  ].map(lowerTokens);
   const known = teachAsText
     ? [...visible, lowerTokens(value.teach_en)]
     : visible;

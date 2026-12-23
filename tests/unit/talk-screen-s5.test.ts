@@ -686,7 +686,7 @@ describe("I-1 · M-1 화면: 그대로 둔 소리 줄은 단추만 있고 읽지
     );
     expect(html).toContain('data-sound-listen="model"');
     expect(html).toContain("data-sound-kept");
-    expect(html).toContain(`aria-label="${BUBBLE_TEXT.model}"`);
+    expect(html).toContain(`aria-label="${BUBBLE_TEXT.model}: I like it."`);
   });
 
   it("AC-26m 새 엔진의 막힌 뒤 고르기 물음(ask) 듣기 단추는 '물어본 말 듣기' 이고, 표지 없는 줄(지금 길의 따라 할 말 · 받침의 답)은 그대로 '따라 할 말 듣기' 다(M-1)", () => {
@@ -795,7 +795,7 @@ describe("13절 C241 보완 7 소리 줄은 선생님 말 칸의 제자리에서
       "I play soccer.",
       "What else do you do?",
     ]);
-    // 단추 자리는 그대로: 말풍선 글은 흐르는 글 줄만, 듣기 단추는 말풍선 아래 줄(data-tori-under)에 하나
+    // 단추 자리는 그대로: 글은 말풍선에(C272), 듣기 단추는 말풍선 아래 줄(data-tori-under)에 하나
     const html = renderToStaticMarkup(
       createElement(LessonToriBubble, {
         content: { lines: live, done: true },

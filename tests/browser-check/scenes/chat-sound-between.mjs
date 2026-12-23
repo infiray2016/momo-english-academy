@@ -1,5 +1,5 @@
 // L2 장면(13절 C241 보완 7): 두 새 방식의 1~3단계 소리 줄(따라 할 문장)은 서버가 선생님 말 칸의 제자리에서 내보낸다 — 뺀 자리 앞 글 줄 → 소리 줄 →
-// 뒤 글 줄. 화면 조각은 그대로라 (가) 듣기 단추는 말풍선 아래 줄(data-tori-under)에 하나로 뜨고 말풍선 글은 글 줄만이며, (나) 읽기 기록이 받은
+// 뒤 글 줄. 화면 조각은 그대로라 (가) 듣기 단추는 말풍선 아래 줄(data-tori-under)에 하나로 뜨고 말풍선 글은 소리 줄까지 받은 차례의 네 줄이며(13절 C272), (나) 읽기 기록이 받은
 // 차례 그대로 s → sound → s 이고, (다) 말풍선을 누르면 같은 차례로 다시 읽는지 본다. 쪽의 가짜 서버는 소리 줄을 글 뒤에 두므로, 아이 차례의
 // 응답만 이 장면이 줄 차례를 바꿔 흘린다(끝 줄 · 뜻 줄은 쪽의 것 그대로). 이야기 방식(mode chat)과 기존 방식 쪽 틀(mode old) 둘 다 본다.
 import {
@@ -128,10 +128,10 @@ export async function run({ browserType, url, check }) {
           shape.under &&
           shape.below &&
           !shape.bubbleHasButton &&
-          shape.lines.length === TEXT.length &&
+          shape.lines.length === ORDER.length &&
           // 흐르는 글 조각은 자리 잡기용 사본을 함께 그려 textContent 가 같은 글을 두 번 담을 수 있다
           shape.lines.every(
-            (t, k) => t === TEXT[k] || t === `${TEXT[k]}${TEXT[k]}`,
+            (t, k) => t === ORDER[k] || t === `${ORDER[k]}${ORDER[k]}`,
           ) &&
           same(again) &&
           first.pageErrors.length === 0,

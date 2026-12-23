@@ -495,7 +495,7 @@ export function lessonBandOf({
 /**
  * 마지막 선생님 행 → 말풍선(순수 함수, 이어 하기 · 토막 넘김 · '더 이야기하기' 뒤 — AI 없음, AC-15f). 차례는 턴 길과 같다(묶음 8 '붙일 줄
  * 규칙'): AI 글 → 뜻 → 소리 줄(따라 할 말 · 선택지) → 받침의 답 소리 → 앱이 붙인 화면 글(카드 질문 · 마무리 물음 · 4단계부터 답 글). 소리 줄은
- * move.sound 에만 있어 글로 보이지 않는다(T2 — 듣기 단추만).
+ * move.sound 에만 있고, 말풍선이 글과 듣기 단추로 함께 보인다(13절 C272).
  */
 export function lessonBubbleOf(
   current: TalkLessonCurrent | null,
@@ -4162,7 +4162,7 @@ function TalkLessonFrameBody({
               ))}
               {/* 되묻는 차례 뒤 이어받은 차례: 앞에서 알려 준 표현 글 · 한국어 뜻과 '알려 준 말 듣기'를 다시 둔다(1~3단계 — 접점 마 · C266) */}
               {koCarried.length > 0 ? (
-                <div data-ko-carry="" className="flex flex-col gap-2">
+                <div data-ko-carry="" className="mt-3 flex flex-col gap-2">
                   {koCarried.map((sound) => (
                     <KoCarryHelp
                       key={sound.key}
@@ -4175,7 +4175,7 @@ function TalkLessonFrameBody({
                 </div>
               ) : null}
               {koPending !== null ? (
-                <div data-ko-pending="" className="flex flex-col gap-3">
+                <div data-ko-pending="" className="mt-3 flex flex-col gap-3">
                   <p
                     lang="ko"
                     className="self-end rounded-[18px_4px_18px_18px] border-[3px] border-ink bg-postit-reading px-5 py-3 font-heading text-2xl"

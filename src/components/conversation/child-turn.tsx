@@ -573,6 +573,19 @@ export function chatHintOpenedOf(s: ChatHintTiers): number {
 }
 
 /**
+ * 영어 문장 단에 함께 보일 한국어 뜻(순수, 13절 C272): 앞서 연 뜻 단의 글이다(힌트 호출은 두 글을 같은 말로 쓴다 — talk-chat-hint 안내문). 다른
+ * 단이거나(빈칸 틀 단은 뜻 단 바로 아래라 겹쳐 적지 않는다) 뜻 단의 글이 없으면 undefined.
+ */
+export function chatHintMeaningOf(
+  s: ChatHintTiers,
+  index: number,
+): string | undefined {
+  if (s.tiers?.[index]?.kind !== "sentence") return undefined;
+  const slot = s.slots[s.tiers.findIndex((tier) => tier.kind === "ko")];
+  return slot?.state === "text" ? slot.text : undefined;
+}
+
+/**
  * 힌트 문장 듣기(검토 A I-1): 틀의 읽기 줄을 먼저 멈추고(stopReading — 줄이 끊긴 발화 뒤 다음 문장을 이어 읽어 힌트를 덮지 않게) 힌트를
  * 단계 구간 빠르기로 읽는다. 누름 처리 안에서 부른다.
  */
@@ -1304,6 +1317,7 @@ export function ChildTurn(props: ChildTurnProps) {
       <ol data-hint-tiers="" className="flex min-w-0 flex-1 flex-col gap-2">
         {chatTiers.slots.map((slot, i) => {
           const tier = chatTiers.tiers?.[i];
+          const meaning = chatHintMeaningOf(chatTiers, i);
           return (
             <li
               // biome-ignore lint/suspicious/noArrayIndexKey: 단 차례가 곧 열쇠다
@@ -1316,7 +1330,7 @@ export function ChildTurn(props: ChildTurnProps) {
                 // 글 단과 같은 높이 · 둘째 값 뒤 5초 줄(C243 보완 7 (5))
                 <HintLoadingDots
                   chat={{
-                    minH: chatHintLoadingMinHOf(tier),
+                    minH: chatHintLoadingMinHOf(tier, meaning !== undefined),
                     ...(props.waitSeconds
                       ? { waitSeconds: props.waitSeconds }
                       : {}),
@@ -1347,11 +1361,22 @@ export function ChildTurn(props: ChildTurnProps) {
                   {fillName(slot.text, props.englishName)}
                 </span>
               ) : (
-                <span
-                  lang="en"
-                  className={cn(CHILD_SIZE.english, "font-en font-bold")}
-                >
-                  {fillName(slot.text, props.englishName)}
+                <span className="flex min-w-0 flex-col gap-1">
+                  <span
+                    lang="en"
+                    className={cn(CHILD_SIZE.english, "font-en font-bold")}
+                  >
+                    {fillName(slot.text, props.englishName)}
+                  </span>
+                  {meaning === undefined ? null : (
+                    <span
+                      lang="ko"
+                      data-hint-meaning=""
+                      className={CHILD_SIZE.guide}
+                    >
+                      {fillName(meaning, props.englishName)}
+                    </span>
+                  )}
                 </span>
               )}
               {tier?.listen && slot.state === "text"

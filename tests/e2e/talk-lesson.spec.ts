@@ -642,7 +642,7 @@ test.describe("새 꼴 회화 수업 — 네 토막(3단계)", () => {
 });
 
 test.describe("새 꼴 회화 수업 — 대화 토막 화면(3단계)", () => {
-  test("AC-15q · AC-15p · AC-15l 1~3단계 소리 줄은 글 없이 듣기 단추로만 있고, '힌트'는 한 단씩(뜻 → 틀 → 문장과 듣기) 열리며 '막히면 눌러요'는 한 번", async ({
+  test("AC-15q · AC-15p · AC-15l 1~3단계 소리 줄은 글과 듣기 단추로 함께 있고(13절 C272), '힌트'는 한 단씩(뜻 → 틀 → 문장과 듣기) 열리며 '막히면 눌러요'는 한 번", async ({
     context,
   }) => {
     test.setTimeout(LONG);
@@ -667,8 +667,8 @@ test.describe("새 꼴 회화 수업 — 대화 토막 화면(3단계)", () => {
     await hint.click();
     await expect(o.page.locator('[data-hint-tier="sentence"]')).toBeVisible();
     await expect(o.page.locator("[data-hint-listen]")).toBeVisible();
-    // 같이 말하기: 1~3단계 첫 막힘은 카드 자리라 앱이 카드 답 예시를 소리 줄(answer — 글 없는 듣기 단추)로 붙이고 AI 의 model_line 은
-    // 쓰지 않는다(lesson-flow stuckPlan · talk-lesson-flow.test 294줄). 그 답은 말풍선 글 · 기록 글에는 없고 읽은 글에는 있다(T2)
+    // 같이 말하기: 1~3단계 첫 막힘은 카드 자리라 앱이 카드 답 예시를 소리 줄(answer — 글과 듣기 단추)로 붙이고 AI 의 model_line 은
+    // 쓰지 않는다(lesson-flow stuckPlan · talk-lesson-flow.test 294줄). 그 답은 말풍선 글에도 읽은 글에도 있다(C272)
     const answer = o.card.required[0]?.answerExample;
     if (!answer) throw new Error("견본 꼴 — 첫 필수 질문 답 예시");
     await pushFakeAi([
@@ -682,8 +682,7 @@ test.describe("새 꼴 회화 수업 — 대화 토막 화면(3단계)", () => {
     await expect(o.page.locator('[data-sound-listen="answer"]')).toBeVisible({
       timeout: STREAM_END_MS,
     });
-    await expect(bubble(o.page)).not.toContainText(answer);
-    await expect(o.page.locator("[data-talk-log]")).not.toContainText(answer);
+    await expect(bubble(o.page)).toContainText(answer);
     await untilChildTurn(o.page);
     const spoken = await speechRecord(o.page);
     expect(spoken.spoken).toContain(answer);
@@ -1017,7 +1016,7 @@ test.describe("회화 묶음 10 — 대화 기록 · 말풍선 · 소리 줄 단
     expect(added).not.toContain("Cool!");
   });
 
-  test("AC-15q 2~3단계 선택지는 글 없는 ①② 단추이고 둘을 'Or' 없이 차례로 읽으며, ①을 누르면 그 답만 다시 읽는다", async ({
+  test("AC-15q 2~3단계 선택지는 답 글이 든 ①② 단추이고(13절 C272) 둘을 'Or' 없이 차례로 읽으며, ①을 누르면 그 답만 다시 읽는다", async ({
     context,
   }) => {
     test.setTimeout(LONG);
@@ -1035,13 +1034,9 @@ test.describe("회화 묶음 10 — 대화 기록 · 말풍선 · 소리 줄 단
     const marks = o.page.locator("[data-answer-listen]");
     await expect(marks).toHaveCount(2, { timeout: STREAM_END_MS });
     await untilChildTurn(o.page);
-    // T2(검토 I-1): 표본의 소리 줄 글(선택지 둘)은 선생님 쪽 화면 글(지금 말풍선 · 지난 선생님 말 · 뜻 줄)에 없다. 아이 말풍선은 견주지
-    // 않는다(아이가 따라 말한 글은 기록에 정당하게 남는다)
-    const teacherSide = o.page.locator(
-      "[data-tori-bubble], [data-tori-under], [data-talk-log-teacher], [data-talk-log-ko]",
-    );
-    for (const said of [a, b])
-      await expect(teacherSide.filter({ hasText: said })).toHaveCount(0);
+    // 13절 C272: 선택지 둘은 저마다의 듣기 단추에 글로도 보인다
+    await expect(marks.nth(0)).toContainText(a);
+    await expect(marks.nth(1)).toContainText(b);
     const spoken = (await speechRecord(o.page)).spoken;
     expect(spoken).toContain(a);
     expect(spoken).toContain(b);

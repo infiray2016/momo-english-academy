@@ -615,6 +615,6 @@ describe("끝 처리 · 흘림 줄 · 다시 흘림 · 기록(AC-15zf (가) 서�
     expect(JSON.stringify(entry)).not.toContain("Listen and say");
     expect(
       entry?.who === "teacher" ? entry.lines.map((l) => l.en) : [],
-    ).toEqual(["That's okay!", "What sport is fun?"]);
+    ).toEqual(["That's okay! I play soccer.", "What sport is fun?"]);
   });
 });
