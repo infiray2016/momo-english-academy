@@ -15,7 +15,27 @@ import { ACCESS_COOKIE_NAME, issueAccessToken } from "@/core/access-token";
 import { proxy, config as proxyConfig } from "@/proxy";
 import { requireAccess, requireCron } from "@/server/access/guard";
 import { now as clockNow } from "@/server/clock";
+import type { Db } from "@/server/db";
+import {
+  issueParentToken,
+  PARENT_COOKIE_NAME,
+  PARENT_PATH,
+  parentCookieOptions,
+  parentSessionOf,
+  requireParent,
+} from "@/server/parent/session";
 import { TEST_SETTINGS } from "../fixtures/settings";
+
+/** requireParent 가 읽는 PIN 해시(시험마다 바꾼다). null 이면 첫 실행 전이다. */
+const pinRow = vi.hoisted(() => ({ hash: null as string | null }));
+const fakeDb = vi.hoisted(() => ({
+  select: () => ({
+    from: () => ({
+      where: async () => (pinRow.hash ? [{ pinHash: pinRow.hash }] : []),
+    }),
+  }),
+}));
+vi.mock("@/server/db", () => ({ getDb: () => fakeDb }));
 
 const cookieJar = new Map<string, string>();
 vi.mock("next/headers", () => ({
@@ -30,8 +50,12 @@ class UnauthorizedSignal extends Error {}
 const unauthorizedSpy = vi.fn(() => {
   throw new UnauthorizedSignal("unauthorized");
 });
+class RedirectSignal extends Error {}
 vi.mock("next/navigation", () => ({
   unauthorized: () => unauthorizedSpy(),
+  redirect: (path: string) => {
+    throw new RedirectSignal(path);
+  },
 }));
 
 const SECONDS_PER_DAY = 86_400;
@@ -42,6 +66,7 @@ const randomSecret = () => randomBytes(24).toString("base64url");
 afterEach(() => {
   cookieJar.clear();
   unauthorizedSpy.mockClear();
+  pinRow.hash = null;
   vi.unstubAllEnvs();
 });
 
@@ -104,10 +129,17 @@ function firstStatement(fn: FunctionLike): ts.Statement | undefined {
   );
 }
 
-/** `await requireAccess()` 또는 `requireCron(…)` / `await requireCron(…)` 인지. */
+/** 지시문을 건너뛴 둘째 문장. */
+function secondStatement(fn: FunctionLike): ts.Statement | undefined {
+  const first = firstStatement(fn);
+  if (!first || !fn.body || !ts.isBlock(fn.body)) return undefined;
+  return fn.body.statements[fn.body.statements.indexOf(first) + 1];
+}
+
+/** `await requireAccess()` · `await requireParent()` 또는 `requireCron(…)` / `await requireCron(…)` 인지. */
 function isGuardCall(
   statement: ts.Statement | undefined,
-  name: "requireAccess" | "requireCron",
+  name: "requireAccess" | "requireCron" | "requireParent",
 ): boolean {
   if (!statement || !ts.isExpressionStatement(statement)) return false;
   let expr: ts.Expression = statement.expression;
@@ -117,7 +149,7 @@ function isGuardCall(
   if (!ts.isIdentifier(expr.expression) || expr.expression.text !== name) {
     return false;
   }
-  return name === "requireAccess" ? awaited : true;
+  return name === "requireCron" ? true : awaited;
 }
 
 function isExported(node: ts.Node): boolean {
@@ -600,6 +632,394 @@ export default Layout;`;
     expect(
       findPageGuardViolations("src/app/(child)/layout.tsx", goodArrow),
     ).toEqual([]);
+  });
+});
+
+// ── 부모 쪽 · 부모 서버 액션의 PIN 세션 확인(AC-12a, 부모 화면 1차 묶음 0) ──
+// 첫 문장 requireAccess() 는 위 훑기가 보고, 여기서는 둘째 문장이 `await requireParent()` 인지 본다.
+
+const PARENT_ACTION_FILE = /^src\/server\/actions\/parent-[^/]+\.ts$/;
+const PARENT_APP_DIR = "src/app/(parent)/";
+const PARENT_PAGE_FILE = /^src\/app\/\(parent\)\/(.*\/)?page\.tsx?$/;
+const PARENT_ROUTE_FILE = /^src\/app\/\(parent\)\/(.*\/)?route\.tsx?$/;
+/** 부모 쪽 파일에서 서버가 따로 부르는 함수. */
+const PARENT_PAGE_FUNCTIONS = new Set(["default", "generateMetadata"]);
+const PARENT_SESSION_MODULE = "@/server/parent/session";
+const PARENT_SERVER_IMPORT = /^@\/server\/parent(\/|$)/;
+/** 둘째 문장 requireParent() 를 두지 않는 함수와 그 까닭. */
+const PARENT_ALLOWLIST: Record<string, string> = {
+  "src/server/actions/parent-door.ts openParentDoor":
+    "PIN 을 확인해 세션을 여는 함수다",
+  "src/server/actions/parent-door.ts resetParentPin":
+    "PIN 을 잊어 세션을 열 수 없을 때 복구 코드로 PIN 을 다시 정하는 함수다",
+  "src/server/actions/parent-door.ts closeParentDoor":
+    "세션을 닫는 함수다. 이미 닫힌 세션도 홈으로 보낸다",
+  "src/app/(parent)/parent/page.tsx default":
+    "PIN 화면이다. readParentSession() 이 open 일 때만 탭을 그린다",
+};
+
+function parseSource(path: string, text: string): ts.SourceFile {
+  return ts.createSourceFile(
+    path,
+    text,
+    ts.ScriptTarget.Latest,
+    true,
+    path.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+  );
+}
+
+/** 가져오기 줄에서 name 이 오는 모듈(없으면 undefined). */
+function importSourceOf(
+  source: ts.SourceFile,
+  name: string,
+): string | undefined {
+  for (const statement of source.statements) {
+    if (
+      !ts.isImportDeclaration(statement) ||
+      !ts.isStringLiteral(statement.moduleSpecifier)
+    )
+      continue;
+    const bindings = statement.importClause?.namedBindings;
+    if (
+      bindings &&
+      ts.isNamedImports(bindings) &&
+      bindings.elements.some((e) => e.name.text === name)
+    )
+      return statement.moduleSpecifier.text;
+  }
+  return undefined;
+}
+
+/** 부모 서버 모듈(@/server/parent)을 가져오는 파일인가. */
+function importsParentServer(source: ts.SourceFile): boolean {
+  return source.statements.some(
+    (s) =>
+      ts.isImportDeclaration(s) &&
+      ts.isStringLiteral(s.moduleSpecifier) &&
+      PARENT_SERVER_IMPORT.test(s.moduleSpecifier.text),
+  );
+}
+
+/**
+ * 부모 액션 파일인가: 이름이 parent-*.ts 이거나, 부모 서버 모듈(@/server/parent)을 가져오는 'use server' 파일이거나, 부모 화면 폴더 안의
+ * 'use server' 파일이다(이름을 다르게 지어도 훑기에서 빠지지 않게).
+ */
+function isParentActionFile(path: string, source: ts.SourceFile): boolean {
+  if (PARENT_ACTION_FILE.test(path)) return true;
+  if (!hasUseServer(source.statements)) return false;
+  return path.startsWith(PARENT_APP_DIR) || importsParentServer(source);
+}
+
+/**
+ * 파일 하나에서 둘째 문장 requireParent() 를 빠뜨린 부모 쪽 · 부모 액션 · 부모 처리기.
+ * 쪽의 generateMetadata 는 쪽 함수와 따로 돌아 쪽의 확인이 지켜 주지 않으므로 함께 본다(자료를 읽지 않는 제목은 metadata 상수로 둔다).
+ * route.ts 는 부모 화면 폴더 밖이라도 부모 서버 모듈을 가져오면 본다.
+ */
+function findParentGuardViolations(path: string, text: string): string[] {
+  const source = parseSource(path, text);
+  const targets: { name: string; fn: FunctionLike | null }[] = [];
+  if (isParentActionFile(path, source)) {
+    targets.push(...exportedFunctions(source));
+  } else if (PARENT_PAGE_FILE.test(path)) {
+    targets.push(
+      ...exportedFunctions(source).filter((e) =>
+        PARENT_PAGE_FUNCTIONS.has(e.name),
+      ),
+    );
+  } else if (
+    PARENT_ROUTE_FILE.test(path) ||
+    (ROUTE_FILE.test(path) && importsParentServer(source))
+  ) {
+    targets.push(
+      ...exportedFunctions(source).filter((e) => ROUTE_METHODS.has(e.name)),
+    );
+  }
+  // 부모 화면 폴더의 함수 안 지시 'use server'
+  if (path.startsWith(PARENT_APP_DIR)) {
+    const visit = (node: ts.Node) => {
+      if (
+        (ts.isFunctionDeclaration(node) ||
+          ts.isFunctionExpression(node) ||
+          ts.isArrowFunction(node) ||
+          ts.isMethodDeclaration(node)) &&
+        node.body &&
+        ts.isBlock(node.body) &&
+        hasUseServer(node.body.statements)
+      )
+        targets.push({ name: "(함수 안 지시)", fn: node });
+      ts.forEachChild(node, visit);
+    };
+    ts.forEachChild(source, visit);
+  }
+  const checked = targets.filter(
+    ({ name }) => !(`${path} ${name}` in PARENT_ALLOWLIST),
+  );
+  const violations = checked
+    .filter(
+      ({ fn }) =>
+        !fn ||
+        !isGuardCall(firstStatement(fn), "requireAccess") ||
+        !isGuardCall(secondStatement(fn), "requireParent"),
+    )
+    .map(({ name }) => `${path} ${name} 둘째 문장 requireParent() 없음`);
+  if (
+    checked.length > 0 &&
+    violations.length === 0 &&
+    importSourceOf(source, "requireParent") !== PARENT_SESSION_MODULE
+  )
+    violations.push(
+      `${path} requireParent 가 ${PARENT_SESSION_MODULE} 에서 오지 않음`,
+    );
+  return violations;
+}
+
+describe("부모 쪽 · 부모 서버 액션의 PIN 세션 확인", () => {
+  it("AC-12a 부모 액션 훑기: 모든 부모 쪽 · 부모 서버 액션의 첫 문장이 requireAccess(), 둘째 문장이 requireParent() 다(허용 목록 밖)", () => {
+    const files = sourceFiles(SCAN_ROOT).map((p) =>
+      relative(REPO_ROOT, join(REPO_ROOT, p)).split(sep).join("/"),
+    );
+    // 빈 목록으로 통과하지 않게 탭 쪽 여섯과 문 액션이 훑는 파일에 든다
+    expect(files.filter((p) => PARENT_PAGE_FILE.test(p)).sort()).toEqual(
+      expect.arrayContaining(
+        ["analysis/", "progress/", "usage/", "records/", "settings/", ""].map(
+          (dir) => `src/app/(parent)/parent/${dir}page.tsx`,
+        ),
+      ),
+    );
+    expect(files).toContain("src/server/actions/parent-door.ts");
+    expect(
+      files.flatMap((path) =>
+        findParentGuardViolations(
+          path,
+          readFileSync(join(REPO_ROOT, path), "utf8"),
+        ),
+      ),
+    ).toEqual([]);
+    // 허용 목록의 함수는 실제로 있다
+    for (const entry of Object.keys(PARENT_ALLOWLIST)) {
+      const [path, name] = [
+        entry.slice(0, entry.lastIndexOf(" ")),
+        entry.slice(entry.lastIndexOf(" ") + 1),
+      ];
+      const source = parseSource(
+        path,
+        readFileSync(join(REPO_ROOT, path), "utf8"),
+      );
+      expect(
+        exportedFunctions(source).map((e) => e.name),
+        entry,
+      ).toContain(name);
+    }
+  });
+
+  it("AC-12a 부모 액션 훑기: requireParent 가 빠지거나 뒤에 있거나 다른 곳에서 온 견본을 잡는다", () => {
+    const imports = `import { requireAccess } from "@/server/access/guard";
+import { requireParent } from "@/server/parent/session";
+`;
+    const actions = `"use server";
+${imports}
+export async function good() { await requireAccess(); await requireParent(); return 1; }
+export async function missing() { await requireAccess(); return 1; }
+export async function late() { await requireAccess(); await save(); await requireParent(); }
+export async function reversed() { await requireParent(); await requireAccess(); }
+export async function notAwaited() { await requireAccess(); requireParent(); }
+`;
+    const bad = ["missing", "late", "reversed", "notAwaited"];
+    expect(
+      findParentGuardViolations("src/server/actions/parent-level.ts", actions),
+    ).toEqual(
+      bad.map(
+        (name) =>
+          `src/server/actions/parent-level.ts ${name} 둘째 문장 requireParent() 없음`,
+      ),
+    );
+    // 이름이 parent-* 가 아니어도 부모 서버 모듈을 쓰는 액션 파일이면 본다
+    expect(
+      findParentGuardViolations(
+        "src/server/actions/talk-erase.ts",
+        `"use server";
+import { requireAccess } from "@/server/access/guard";
+import { eraseTalk } from "@/server/parent/talk-log";
+export async function erase() { await requireAccess(); return eraseTalk(); }
+`,
+      ),
+    ).toEqual([
+      "src/server/actions/talk-erase.ts erase 둘째 문장 requireParent() 없음",
+    ]);
+    // 아이 액션은 보지 않는다
+    expect(
+      findParentGuardViolations(
+        "src/server/actions/session.ts",
+        `"use server";
+import { requireAccess } from "@/server/access/guard";
+export async function start() { await requireAccess(); return 1; }
+`,
+      ),
+    ).toEqual([]);
+    const page = "src/app/(parent)/parent/records/talk/[sessionId]/page.tsx";
+    expect(
+      findParentGuardViolations(
+        page,
+        `${imports}export default async function Page() { await requireAccess(); return null; }`,
+      ),
+    ).toEqual([`${page} default 둘째 문장 requireParent() 없음`]);
+    expect(
+      findParentGuardViolations(
+        page,
+        `${imports}export default async function Page() {
+  await requireAccess();
+  await requireParent();
+  async function save() { "use server"; await requireAccess(); await write(); }
+  return save;
+}`,
+      ),
+    ).toEqual([`${page} (함수 안 지시) 둘째 문장 requireParent() 없음`]);
+    expect(
+      findParentGuardViolations(
+        page,
+        `import { requireAccess } from "@/server/access/guard";
+import { requireParent } from "./fake";
+export default async function Page() { await requireAccess(); await requireParent(); }`,
+      ),
+    ).toEqual([
+      `${page} requireParent 가 ${PARENT_SESSION_MODULE} 에서 오지 않음`,
+    ]);
+  });
+
+  it("AC-12a 부모 액션 훑기: 부모 화면 폴더 밖의 route.ts 와 부모 쪽의 generateMetadata 에서 requireParent 가 빠진 견본을 잡는다", () => {
+    const imports = `import { requireAccess } from "@/server/access/guard";
+import { requireParent } from "@/server/parent/session";
+`;
+    const route = "src/app/api/talks/route.ts";
+    expect(
+      findParentGuardViolations(
+        route,
+        `import { requireAccess } from "@/server/access/guard";
+import { readTalks } from "@/server/parent/talk-log";
+export const dynamic = "force-dynamic";
+export async function GET() { await requireAccess(); return readTalks(); }
+`,
+      ),
+    ).toEqual([`${route} GET 둘째 문장 requireParent() 없음`]);
+    expect(
+      findParentGuardViolations(
+        route,
+        `${imports}export async function GET() { await requireAccess(); await requireParent(); return new Response(null); }`,
+      ),
+    ).toEqual([]);
+    // 부모 서버 모듈을 쓰지 않는 아이 쪽 처리기는 보지 않는다
+    expect(
+      findParentGuardViolations(
+        "src/app/api/speech/route.ts",
+        `import { requireAccess } from "@/server/access/guard";
+export async function GET() { await requireAccess(); return new Response(null); }
+`,
+      ),
+    ).toEqual([]);
+
+    const page = "src/app/(parent)/parent/records/talk/[sessionId]/page.tsx";
+    const body = `export default async function Page() { await requireAccess(); await requireParent(); return null; }
+`;
+    expect(
+      findParentGuardViolations(
+        page,
+        `${imports}${body}export async function generateMetadata() { await requireAccess(); return { title: await readTitle() }; }`,
+      ),
+    ).toEqual([`${page} generateMetadata 둘째 문장 requireParent() 없음`]);
+    expect(
+      findParentGuardViolations(
+        page,
+        `${imports}${body}export const generateMetadata = async () => { await requireAccess(); await requireParent(); return { title: await readTitle() }; };`,
+      ),
+    ).toEqual([]);
+  });
+});
+
+describe("requireParent", () => {
+  const SESSION_MINUTES = TEST_SETTINGS["parent.session_minutes"].value;
+  const MS_PER_MINUTE = 60_000;
+  const minutesBefore = (minutes: number) =>
+    new Date(clockNow().getTime() - minutes * MS_PER_MINUTE);
+
+  async function openSession({
+    accessHash = randomSecret(),
+    pinHash = randomSecret(),
+    now = clockNow(),
+  } = {}) {
+    vi.stubEnv("ACCESS_CODE_HASH", accessHash);
+    pinRow.hash = pinHash;
+    const token = await issueParentToken({
+      pinHash,
+      sessionMinutes: SESSION_MINUTES,
+      now,
+    });
+    if (!token) throw new Error("부모 세션 토큰을 만들지 못했습니다");
+    return { accessHash, pinHash, token };
+  }
+
+  it("AC-12a 부모 세션이 있으면 지나가고, 없거나 시간이 지났거나 PIN 이 바뀌었으면 PIN 화면으로 보내 뒤 문장이 돌지 않는다", async () => {
+    const { token } = await openSession();
+    cookieJar.set(PARENT_COOKIE_NAME, token);
+    await expect(requireParent()).resolves.toBeUndefined();
+
+    cookieJar.clear();
+    await expect(requireParent()).rejects.toThrow(
+      new RedirectSignal(PARENT_PATH),
+    );
+
+    const old = await openSession({ now: minutesBefore(SESSION_MINUTES + 1) });
+    cookieJar.set(PARENT_COOKIE_NAME, old.token);
+    await expect(requireParent()).rejects.toBeInstanceOf(RedirectSignal);
+
+    const fresh = await openSession();
+    cookieJar.set(PARENT_COOKIE_NAME, fresh.token);
+    pinRow.hash = randomSecret();
+    await expect(requireParent()).rejects.toBeInstanceOf(RedirectSignal);
+  });
+
+  it("AC-12a 가족 접근 쿠키 토큰을 부모 세션 쿠키 이름으로 보내도 거부한다", async () => {
+    const { accessHash } = await openSession();
+    cookieJar.set(PARENT_COOKIE_NAME, await validCookie(accessHash));
+    await expect(requireParent()).rejects.toBeInstanceOf(RedirectSignal);
+  });
+
+  it("부모 세션 판정(AC-P1): 시간이 지난 것과 PIN 이 바뀐 것을 가르고, 접근 코드가 바뀌면 닫힌다", async () => {
+    const { token, pinHash, accessHash } = await openSession();
+    const db = fakeDb as unknown as Db;
+    const at = (minutes: number) =>
+      new Date(clockNow().getTime() + minutes * MS_PER_MINUTE);
+    const env = { ACCESS_CODE_HASH: accessHash };
+    const stateAt = (now: Date, over = env) =>
+      parentSessionOf(token, { now, db, env: over });
+    expect(await stateAt(at(SESSION_MINUTES - 1))).toBe("open");
+    expect(await stateAt(at(SESSION_MINUTES + 1))).toBe("expired");
+    expect(await stateAt(at(0), { ACCESS_CODE_HASH: randomSecret() })).toBe(
+      "closed",
+    );
+    expect(await parentSessionOf(token, { now: at(0), db, env: {} })).toBe(
+      "closed",
+    );
+    pinRow.hash = randomSecret();
+    expect(await stateAt(at(0))).toBe("closed");
+    pinRow.hash = null;
+    expect(await stateAt(at(0))).toBe("no_pin");
+    expect(
+      await issueParentToken({
+        pinHash,
+        sessionMinutes: SESSION_MINUTES,
+        now: at(0),
+        env: {},
+      }),
+    ).toBeNull();
+  });
+
+  it("AC-12a 부모 쿠키는 httpOnly 이고 /parent 경로에만 붙는다", () => {
+    expect(parentCookieOptions({ secure: true })).toEqual({
+      httpOnly: true,
+      sameSite: "strict",
+      path: "/parent",
+      secure: true,
+    });
   });
 });
 

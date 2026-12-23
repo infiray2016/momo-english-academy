@@ -311,9 +311,26 @@
     {"key": "parent.lock_minutes", "scope": "household", "value": 15, "changeVia": "advanced"},
     {"key": "parent.session_minutes", "scope": "household", "value": 30, "changeVia": "advanced"},
     {"key": "parent.today_phrases", "scope": "household", "value": 2, "changeVia": "advanced"},
+    {"key": "parent.activity_gap_cap_minutes", "scope": "household", "value": 5, "changeVia": "advanced"},
+    {"key": "parent.growth_weeks", "scope": "household", "value": 8, "changeVia": "advanced"},
+    {"key": "parent.analysis_window_days", "scope": "household", "value": 28, "changeVia": "advanced"},
+    {"key": "parent.skill_min_items", "scope": "household", "value": 10, "changeVia": "advanced"},
+    {"key": "parent.skill_levels", "scope": "household", "value": [0.65, 0.85], "changeVia": "advanced"},
+    {"key": "parent.skill_change_min", "scope": "household", "value": 0.1, "changeVia": "advanced"},
+    {"key": "parent.sentence_label_from_level", "scope": "household", "value": 3, "changeVia": "advanced"},
+    {"key": "parent.weak_word_min_misses", "scope": "household", "value": 2, "changeVia": "advanced"},
+    {"key": "parent.weak_words_max", "scope": "household", "value": 5, "changeVia": "advanced"},
+    {"key": "parent.weak_sentences_max", "scope": "household", "value": 5, "changeVia": "advanced"},
+    {"key": "parent.recent_items", "scope": "household", "value": 10, "changeVia": "advanced"},
+    {"key": "parent.forecast_min_days", "scope": "household", "value": 7, "changeVia": "advanced"},
+    {"key": "parent.weekly_min_lessons", "scope": "household", "value": 3, "changeVia": "advanced"},
+    {"key": "parent.weekly_area_min_lessons", "scope": "household", "value": 2, "changeVia": "advanced"},
+    {"key": "parent.weekly_samples_per_area", "scope": "household", "value": 6, "changeVia": "advanced"},
+    {"key": "parent.weekly_review_max_attempts", "scope": "household", "value": 3, "changeVia": "advanced"},
     {"key": "access.cookie_days", "scope": "household", "value": 365, "changeVia": "advanced"},
     {"key": "data.text_retention_months", "scope": "household", "value": 12, "changeVia": "advanced"},
     {"key": "backup.keep_weeks", "scope": "household", "value": 4, "changeVia": "seed"},
-    {"key": "db.size_alert_mb", "scope": "household", "value": 400, "changeVia": "advanced"}
+    {"key": "db.size_alert_mb", "scope": "household", "value": 400, "changeVia": "advanced"},
+    {"key": "db.size_limit_mb", "scope": "household", "value": 500, "changeVia": "advanced"}
   ]
 }

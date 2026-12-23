@@ -5,6 +5,7 @@ export const TEST_SETTINGS = {
   "access.cookie_days": { scope: "household", value: 365 },
   "parent.pin_max_attempts": { scope: "household", value: 5 },
   "parent.lock_minutes": { scope: "household", value: 15 },
+  "parent.session_minutes": { scope: "household", value: 30 },
   "session.length_factor": { scope: "profile", value: 1.0 },
 
   // ── AI 호출(12절 ai.*, plan-p09a 값 2). '끔' → "off", '적응' → "adaptive"(plan-p06a 정할 것 마) ──
@@ -296,6 +297,24 @@ export const TEST_SETTINGS = {
   // 되짚기 마무리 줄 문턱(가르치고 묶음 사 · AC-6g, seed 값 그대로)
   "lesson.recap_min_evidence": { scope: "household", value: 2 },
   "lesson.recap_can_ratio": { scope: "household", value: 0.8 },
+  // ── 부모 화면(부모 화면 1차 spec 설계 8 — seed/settings.json 과 같은 값, 묶음 0) ──
+  "parent.activity_gap_cap_minutes": { scope: "household", value: 5 },
+  "parent.growth_weeks": { scope: "household", value: 8 },
+  "parent.analysis_window_days": { scope: "household", value: 28 },
+  "parent.skill_min_items": { scope: "household", value: 10 },
+  "parent.skill_levels": { scope: "household", value: [0.65, 0.85] },
+  "parent.skill_change_min": { scope: "household", value: 0.1 },
+  "parent.sentence_label_from_level": { scope: "household", value: 3 },
+  "parent.weak_word_min_misses": { scope: "household", value: 2 },
+  "parent.weak_words_max": { scope: "household", value: 5 },
+  "parent.weak_sentences_max": { scope: "household", value: 5 },
+  "parent.recent_items": { scope: "household", value: 10 },
+  "parent.forecast_min_days": { scope: "household", value: 7 },
+  "parent.weekly_min_lessons": { scope: "household", value: 3 },
+  "parent.weekly_area_min_lessons": { scope: "household", value: 2 },
+  "parent.weekly_samples_per_area": { scope: "household", value: 6 },
+  "parent.weekly_review_max_attempts": { scope: "household", value: 3 },
+  "db.size_limit_mb": { scope: "household", value: 500 },
 } as const;
 
 export type TestSettingKey = keyof typeof TEST_SETTINGS;

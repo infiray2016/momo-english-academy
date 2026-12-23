@@ -9,6 +9,7 @@ import {
   encodeAccessCodeHash,
   hashIp,
   issueAccessToken,
+  PARENT_SESSION_KEY_INFO,
   verifyAccessToken,
 } from "@/core/access-token";
 import {
@@ -178,6 +179,23 @@ describe("접근 쿠키 토큰", () => {
     expect(
       await verifyAccessToken(token, { keyMaterial: null, now: NOW }),
     ).toBe(false);
+  });
+
+  it("AC-N5 토큰의 쓰임 이름: 같은 열쇠라도 접근 쿠키는 부모 세션으로, 부모 세션은 접근 쿠키로 쓸 수 없다", async () => {
+    const keyMaterial = randomKeyMaterial();
+    const base = { keyMaterial, now: NOW, ttlSeconds: TTL_SECONDS };
+    const access = await issueAccessToken({ ...base, nonce: nonce() });
+    const parent = await issueAccessToken({
+      ...base,
+      nonce: nonce(),
+      info: PARENT_SESSION_KEY_INFO,
+    });
+    const at = { keyMaterial, now: NOW };
+    const asParent = { ...at, info: PARENT_SESSION_KEY_INFO };
+    expect(await verifyAccessToken(access, at)).toBe(true);
+    expect(await verifyAccessToken(parent, asParent)).toBe(true);
+    expect(await verifyAccessToken(access, asParent)).toBe(false);
+    expect(await verifyAccessToken(parent, at)).toBe(false);
   });
 
   it("접근 쿠키 토큰: 열쇠 재료는 ACCESS_CODE_HASH 를 다듬은 값이고 없거나 비면 null", () => {

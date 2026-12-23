@@ -7,6 +7,8 @@ export const ACCESS_TOKEN_VERSION = "v1";
 /** HKDF info. 쿠키 서명 열쇠와 IP 해시 열쇠가 서로 다르게 한다. */
 export const COOKIE_KEY_INFO = "momo/access-cookie/v1";
 export const IP_KEY_INFO = "momo/access-ip/v1";
+/** 부모 세션 쿠키의 쓰임 이름(부모 화면 1차 spec 설계 1). 접근 쿠키를 부모 세션으로, 부모 세션을 접근 쿠키로 쓸 수 없다. */
+export const PARENT_SESSION_KEY_INFO = "momo/parent-session/v1";
 /** 접근 코드 입력의 길이 상한(기술 값, 해시 계산을 지나치게 길게 하지 않게). */
 export const ACCESS_CODE_MAX_LENGTH = 128;
 /**
@@ -134,11 +136,14 @@ export async function issueAccessToken({
   now,
   ttlSeconds,
   nonce,
+  info = COOKIE_KEY_INFO,
 }: {
   keyMaterial: string;
   now: Date;
   ttlSeconds: number;
   nonce: Uint8Array;
+  /** 쓰임 이름(HKDF info). 넘기지 않으면 가족 접근 쿠키다. */
+  info?: string;
 }): Promise<string> {
   const expiresAt = Math.floor(now.getTime() / MS_PER_SECOND) + ttlSeconds;
   const body = [
@@ -146,14 +151,18 @@ export async function issueAccessToken({
     String(expiresAt),
     toBase64Url(nonce),
   ].join(".");
-  const key = await hmacKey(keyMaterial, COOKIE_KEY_INFO);
+  const key = await hmacKey(keyMaterial, info);
   return `${body}.${await sign(key, body)}`;
 }
 
-/** 토큰이 이 열쇠로 서명됐고 아직 만료되지 않았으면 true. 서명 비교는 crypto.subtle.verify(상수 시간). */
+/** 토큰이 이 열쇠와 쓰임 이름으로 서명됐고 아직 만료되지 않았으면 true. 서명 비교는 crypto.subtle.verify(상수 시간). */
 export async function verifyAccessToken(
   token: string | null | undefined,
-  { keyMaterial, now }: { keyMaterial: string | null; now: Date },
+  {
+    keyMaterial,
+    now,
+    info = COOKIE_KEY_INFO,
+  }: { keyMaterial: string | null; now: Date; info?: string },
 ): Promise<boolean> {
   if (!token || !keyMaterial) return false;
   const parts = token.split(".");
@@ -166,7 +175,7 @@ export async function verifyAccessToken(
   }
   const signature = fromBase64Url(signatureText);
   if (!signature) return false;
-  const key = await hmacKey(keyMaterial, COOKIE_KEY_INFO);
+  const key = await hmacKey(keyMaterial, info);
   return crypto.subtle.verify(
     "HMAC",
     key,
