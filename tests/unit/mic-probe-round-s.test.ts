@@ -24,6 +24,7 @@ import {
   sStatusText,
   sSummaryText,
 } from "../../src/app/dev/mic-probe/probe-text";
+import { SKeeper, sKeepOptionsOf } from "../../src/app/dev/mic-probe/s-keep";
 import {
   chatPort,
   lessonPort,
@@ -476,6 +477,76 @@ describe("S 라운드 — 한 번 누른 뒤 혼자 돈다", () => {
     expect(world.awake).toEqual([true, false]);
   });
 
+  it("앞 판의 기록이 남아 있어도 같은 누름 안에서 시작하고, 그것을 보내든 못 보내든 새 판은 똑같이 돈다", async () => {
+    const start = async (old: boolean, ok: boolean) => {
+      const world = new World();
+      const oldBody = (seq: number, part: string) =>
+        JSON.stringify({ kind: "roundS", part, run: "old", seq });
+      let stored: string | null = null;
+      const deps = world.deps();
+      const post = deps.send;
+      const send: SRunnerDeps["send"] = (body, reply) =>
+        post(body, (sent) => reply(body.includes("resent") ? ok : sent));
+      const keeper = new SKeeper({
+        ...deps,
+        options: () => sKeepOptionsOf("?keepn=0"),
+        store: {
+          read: () => stored,
+          write: (raw) => {
+            stored = raw;
+            return true;
+          },
+          clear: () => {
+            stored = null;
+          },
+        },
+        send,
+        awake: () => expect.unreachable("화면 켜 두기에 닿음"),
+        shown: () => undefined,
+        together: () => undefined,
+      });
+      keeper.open(true);
+      if (old) {
+        for (const [i, part] of ["begin", "lines", "end"].entries()) {
+          keeper.record(oldBody(i + 1, part));
+        }
+      }
+      const runner = new SRunner(
+        {
+          ...deps,
+          send: (body, reply) => {
+            keeper.record(body);
+            send(body, reply);
+          },
+        },
+        (view) => world.views.push(view),
+        { ...sOptionsOf(""), ...ONLY_GA, minutes: 3 },
+      );
+      runner.start();
+      expect([world.unlocks, world.starts]).toEqual([1, 1]);
+      expect(world.bodies.map((b) => b.part)).toEqual(["begin"]);
+      await world.run(10 * MINUTE, () => world.view?.step === "done");
+      return {
+        resent: world.bodies.filter((b) => "resent" in b),
+        own: world.bodies.filter((b) => !("resent" in b)),
+        ...{ awake: world.awake, starts: world.starts, views: world.views },
+      };
+    };
+    const alone = await start(false, true);
+    expect(alone.resent).toEqual([]);
+    for (const ok of [true, false]) {
+      const both = await start(true, ok);
+      expect(both.resent.map((b) => [b.run, b.part])).toEqual([
+        ["old", "resent"],
+        ["old", "begin"],
+        ["old", "lines"],
+        ["old", "end"],
+        ["old", "resent"],
+      ]);
+      expect({ ...both, resent: [] }).toEqual(alone);
+    }
+  });
+
   it("줄은 열 번쯤마다 묶어 상한 안으로 보내고, 줄마다 갈래 · 번째 · 시간 · 알림 · 끝난 꼴 · 길이가 있다", async () => {
     const world = new World();
     world.runner({ ...ONLY_GA, minutes: 3 }).start();
@@ -616,6 +687,34 @@ describe("S 라운드 — 소리가 들리는지 먼저 잰다", () => {
     ]);
   });
 
+  it("마이크 직접 입력이 거절되면 소리를 틀어 달라는 글 대신 마이크 허용이 필요하다고 보이고, 허용되면 되돌린다", async () => {
+    for (const code of ["NotAllowedError", "SecurityError"]) {
+      const world = new World();
+      world.mode = () => "silent";
+      let refused = true;
+      const deps = world.deps();
+      const open = deps.direct;
+      deps.direct = (echo, on) =>
+        open(echo, {
+          ...on,
+          done: (m) =>
+            on.done(refused ? { ...measureOf(null), error: code } : m),
+        });
+      world.peak = () => 0;
+      new SRunner(deps, (view) => world.views.push(view), {
+        ...sOptionsOf(""),
+        ...ONLY_GA,
+      }).start();
+      await world.run(MINUTE);
+      const text = () => sStatusText(world.view as SView);
+      expect(world.view?.step).toBe("gate");
+      expect(text()).toBe(S_TEXT.allowMic);
+      refused = false;
+      await world.run(MINUTE);
+      expect(text()).toBe(S_TEXT.playOutside);
+    }
+  });
+
   it("끝내 소리가 없으면 30분 뒤 까닭을 적고 끝내며 마이크를 놓는다", async () => {
     const world = new World();
     world.mode = () => "silent";
@@ -679,6 +778,28 @@ describe("S 라운드 — 무음 상태를 알아채고 되살린다", () => {
       on: { level: "silent" },
       off: { level: "silent" },
     });
+  });
+
+  it("도는 판의 줄에는 resent · resentAt 칸이 없다(다시 보낸 줄의 표지라 겹치면 원래 값을 덮는다)", async () => {
+    const world = new World();
+    deadFrom(world, 6, () => false);
+    world.runner({ ...ONLY_GA, minutes: 20 }).start();
+    await world.run(60 * MINUTE, () => world.view?.step === "done");
+    expect(new Set(world.bodies.map((b) => b.part))).toEqual(
+      new Set([
+        "begin",
+        "gate",
+        "lines",
+        "state",
+        "rung",
+        "dead",
+        "watch",
+        "end",
+      ]),
+    );
+    expect(
+      world.bodies.filter((b) => "resent" in b || "resentAt" in b),
+    ).toEqual([]);
   });
 
   it("한 번 못 들은 것은 무음 상태로 보지 않는다", async () => {
@@ -1520,7 +1641,7 @@ describe("S 라운드 — 모든 길에서 마이크를 놓는다", () => {
   });
 
   it("소스에 녹음(MediaRecorder)이 없다", () => {
-    for (const file of ["s-round.ts", "s-section.tsx"]) {
+    for (const file of ["s-round.ts", "s-section.tsx", "s-keep.ts"]) {
       const text = readFileSync(`src/app/dev/mic-probe/${file}`, "utf8");
       expect(text).not.toMatch(/new\s+MediaRecorder/);
     }
@@ -1875,17 +1996,20 @@ describe("S 라운드 — 브라우저 잇기", () => {
 describe("S 라운드 — 화면", () => {
   const idle = {
     view: null,
+    again: null as number | null,
+    together: false,
     holds: false,
     start: () => undefined,
     stop: () => undefined,
     press: () => undefined,
   };
-  const markup = (view: SView | null) =>
+  const markup = (view: SView | null, again: number | null = null) =>
     renderToStaticMarkup(
       createElement(SSection, {
         round: {
           ...idle,
           view,
+          again,
           holds: view !== null && view.step !== "done",
         },
         ready: true,
@@ -1922,6 +2046,35 @@ describe("S 라운드 — 화면", () => {
     expect(text).toContain("무음 상태 1번");
     expect(text).toContain("오디오 맥락 다시 만들기 1번");
     expect(markup(world.view as SView)).toContain(text);
+  });
+
+  it("지난 기록을 다시 보냈으면 쉬는 동안 몇 줄인지 한 줄로 보이고, 도는 동안은 보이지 않는다", async () => {
+    expect(markup(null)).not.toContain("mic-round-s-again");
+    const html = markup(null, 12);
+    expect(html).toContain('data-testid="mic-round-s-again"');
+    expect(html).toContain("지난 점검 기록을 다시 보냈어요(12줄)");
+    const world = new World();
+    world.runner(ONLY_GA).start();
+    await world.run(30_000);
+    expect(markup(world.view as SView, 12)).not.toContain("mic-round-s-again");
+  });
+
+  it("앞 판의 기록을 뒤에서 보내는 동안은 상태 한 줄 아래에 그 한 줄이 더 있다", async () => {
+    const world = new World();
+    world.runner(ONLY_GA).start();
+    await world.run(30_000);
+    const view = world.view as SView;
+    const html = (holds: boolean, together: boolean) =>
+      renderToStaticMarkup(
+        createElement(SSection, {
+          round: { ...idle, view, holds, together },
+          ready: true,
+          canListen: true,
+        }),
+      );
+    expect(html(true, true)).toContain(S_TEXT.sendTogether);
+    expect(html(true, true)).toContain(sStatusText(view));
+    expect(html(true, false)).not.toContain(S_TEXT.sendTogether);
   });
 
   it("화면 글은 해요체이고 엠대시 · 한자가 없다", () => {

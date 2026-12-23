@@ -15,7 +15,8 @@ import { createBrowserSpeech } from "@/lib/speech/browser";
 import settingsSeed from "../../../../seed/settings.json";
 import { type DMeterDeps, openDirect } from "./d-round";
 import { type ProbeEnv, UNLOCK_TEXT, UNLOCK_VOLUME } from "./probe-log";
-import { S_TEXT, sStatusText } from "./probe-text";
+import { S_TEXT, sAgainText, sStatusText } from "./probe-text";
+import { SKeeper, type SKeeperDeps, sKeepOptionsOf } from "./s-keep";
 import {
   chatPort,
   lessonPort,
@@ -30,6 +31,8 @@ import {
 import { tryCall } from "./w-round";
 
 const SAVE_KEY = "momo.mic-probe.s-round";
+/** 마지막 판의 기록(localStorage — 탭 · 사파리 종료를 넘어 남음). */
+const KEPT_KEY = "momo.mic-probe.s-kept";
 /** 새로 불러온 뒤 쪽의 환경을 읽고 자리를 잡을 때까지. */
 const RESUME_AFTER_MS = 500;
 /** 새 오디오 맥락이 도는지 보는 시간. */
@@ -88,30 +91,40 @@ function soundKeeper() {
   return { open, close };
 }
 
-/** 화면 꺼짐 막기(되는 브라우저만). 가려지면 브라우저가 스스로 풀므로 다시 보일 때 다시 건다. */
-function wakeKeeper() {
+/**
+ * 화면 꺼짐 막기(되는 브라우저만). 도는 점검(run)과 기록 다시 보내기(keep) 가운데 하나라도 바라면 켜 둔다. 가려지면 브라우저가 스스로 풀므로 다시 보일
+ * 때 같은 쪽이 다시 부르면 다시 건다.
+ */
+export function wakeKeeper() {
   type Sentinel = { release(): Promise<void> };
   const lock = (
     navigator as {
       wakeLock?: { request(type: "screen"): Promise<Sentinel> };
     }
   ).wakeLock;
-  let wanted = false;
+  const wanted = new Set<"run" | "keep">();
   let held: Sentinel | null = null;
   const free = () => {
     void held?.release().catch(() => undefined);
     held = null;
   };
-  return (on: boolean) => {
-    wanted = on;
+  return (who: "run" | "keep", on: boolean) => {
+    if (!on) {
+      wanted.delete(who);
+      if (wanted.size === 0) free();
+      return;
+    }
+    const joins = wanted.size > 0 && !wanted.has(who);
+    wanted.add(who);
+    // 다시 보내기는 이미 잡힌 것에 얹히기만 한다. 점검(run)은 시작 누름 안에서 부르므로 늘 새로 건다(앞서 건 것이 거절됐거나 풀렸을 수 있다)
+    if (who === "keep" && joins) return;
     free();
-    if (!on) return;
     lock
       ?.request("screen")
       .then((sentinel) => {
         free();
         held = sentinel;
-        if (!wanted) free();
+        if (wanted.size === 0) free();
       })
       .catch(() => undefined);
   };
@@ -126,9 +139,38 @@ export type SRoundHost = Pick<SRunnerDeps, "createRecognition" | "speech"> & {
 const forgetSaved = () =>
   tryCall(() => window.sessionStorage.removeItem(SAVE_KEY));
 
+/** 기기 저장소(마지막 판의 기록). 쓸 수 없으면(개인 정보 보호 모드 · 한도 넘음) 던지지 않고 null · 거짓이다. */
+export function keepStore(): SKeeperDeps["store"] {
+  return {
+    read: () => {
+      try {
+        return window.localStorage.getItem(KEPT_KEY);
+      } catch {
+        return null;
+      }
+    },
+    write: (raw) => {
+      try {
+        window.localStorage.setItem(KEPT_KEY, raw);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    clear: () => tryCall(() => window.localStorage.removeItem(KEPT_KEY)),
+  };
+}
+
+/** 러너가 쪽과 함께 쓰는 것: 화면 켜 두기 · 보내는 줄을 기기에 남기기. */
+type SShared = {
+  wake: ReturnType<typeof wakeKeeper>;
+  record(body: string): void;
+};
+
 /** 러너 한 판의 몫. '시작'마다 새로 만든다. */
 export function runnerDeps(
   host: () => SRoundHost,
+  shared: SShared = { wake: wakeKeeper(), record: () => undefined },
 ): SRunnerDeps & { close(): void } {
   const speech = speechSettingsFrom(setting);
   const discard = discardSettingsFrom(setting);
@@ -177,7 +219,7 @@ export function runnerDeps(
           },
         );
     },
-    awake: wakeKeeper(),
+    awake: (on) => shared.wake("run", on),
     reload: (state) => {
       try {
         window.sessionStorage.setItem(
@@ -204,7 +246,10 @@ export function runnerDeps(
             navigationType: env.navigationType,
           };
     },
-    send: (body, reply) => host().send(body, reply),
+    send: (body, reply) => {
+      tryCall(() => shared.record(body));
+      host().send(body, reply);
+    },
     close: sound.close,
   };
 }
@@ -227,13 +272,34 @@ function takeSaved(): ReturnType<typeof sSavedOf> {
 /** S 라운드의 상태. 다른 라운드가 도는 동안 화면에서 빠져도 이어지게 쪽 본체가 든다. */
 export function useSRound(host: SRoundHost) {
   const [view, setView] = useState<SView | null>(null);
+  /** 지난 판에서 다시 보낸 줄 수. */
+  const [again, setAgain] = useState<number | null>(null);
   const hostRef = useRef(host);
   hostRef.current = host;
   const live = useRef<{ runner: SRunner; close(): void } | null>(null);
   /** 개발 모드는 효과를 두 번 돌리므로 꺼낸 상태를 들고 있는다. */
   const saved = useRef<ReturnType<typeof sSavedOf> | undefined>(undefined);
+  const keep = useRef<(SShared & { keeper: SKeeper }) | null>(null);
+  const keepOf = useRef(() => {
+    if (keep.current !== null) return keep.current;
+    const wake = wakeKeeper();
+    const keeper = new SKeeper({
+      ...timers,
+      wall: () => Date.now(),
+      options: () => sKeepOptionsOf(window.location.search),
+      store: keepStore(),
+      send: (body, reply) => hostRef.current.send(body, reply),
+      awake: (on) => wake("keep", on),
+      shown: setAgain,
+      together: setTogether,
+    });
+    keep.current = { wake, keeper, record: (body) => keeper.record(body) };
+    return keep.current;
+  });
+  /** 새 판 뒤에서 앞 판의 기록을 보내는 중인가. */
+  const [together, setTogether] = useState(false);
   const make = useRef((from: ConstructorParameters<typeof SRunner>[2]) => {
-    const deps = runnerDeps(() => hostRef.current);
+    const deps = runnerDeps(() => hostRef.current, keepOf.current());
     const runner = new SRunner(
       deps,
       (next) => {
@@ -256,9 +322,15 @@ export function useSRound(host: SRoundHost) {
             saved.current = null;
             make.current(from).resume();
           }, RESUME_AFTER_MS);
+    const { keeper } = keepOf.current();
+    // 이어 갈 판이 있으면 그 판이 끝난 뒤에 다시 보낸다
+    keeper.open(from === null);
     const onVisibility = () => {
       if (document.hidden) live.current?.runner.hide();
-      else live.current?.runner.show();
+      else {
+        live.current?.runner.show();
+        keeper.show();
+      }
     };
     const onLeave = () => live.current?.runner.leave();
     document.addEventListener("visibilitychange", onVisibility);
@@ -270,11 +342,14 @@ export function useSRound(host: SRoundHost) {
       live.current?.runner.leave();
       tryCall(() => live.current?.close());
       live.current = null;
+      keeper.close();
     };
   }, []);
 
   return {
     view,
+    again,
+    together,
     /** 다른 라운드를 막는가. */
     holds: view !== null && view.step !== "done",
     start: () => make.current(sOptionsOf(window.location.search)).start(),
@@ -298,7 +373,7 @@ export function SSection({
   ready: boolean;
   canListen: boolean;
 }) {
-  const { view, holds } = round;
+  const { view, holds, again, together } = round;
   const needsPress =
     holds && view !== null && (view.step === "press" || view.readBlocked);
   return (
@@ -317,6 +392,23 @@ export function SSection({
           className="font-bold text-2xl leading-relaxed"
         >
           {sStatusText(view)}
+        </p>
+      )}
+      {holds && together && (
+        <p
+          data-testid="mic-round-s-together"
+          className="text-xl leading-relaxed"
+        >
+          {S_TEXT.sendTogether}
+        </p>
+      )}
+      {!holds && again !== null && (
+        <p
+          role="status"
+          data-testid="mic-round-s-again"
+          className="text-xl leading-relaxed"
+        >
+          {sAgainText(again)}
         </p>
       )}
       {needsPress && (

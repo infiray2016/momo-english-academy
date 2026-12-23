@@ -856,6 +856,8 @@ export type SView = {
   total: number;
   /** 스스로 내는 소리는 안 들려 쓰지 않는다. */
   selfOff: boolean;
+  /** 직접 입력을 허락받지 못해 소리를 잴 수 없다(소리 재기에서 마지막으로 잰 것 기준). */
+  micRefused: boolean;
   /** 읽기가 막혀 누름이 필요하다(되풀이는 읽기 없이 이어진다). */
   readBlocked: boolean;
   failed: number;
@@ -900,6 +902,9 @@ class SHalt extends Error {
 const DENIED = ["not-allowed", "service-not-allowed", "NotAllowedError"];
 const isDenied = (error: string | null) =>
   error !== null && DENIED.includes(error);
+/** 직접 입력(getUserMedia)을 허락받지 못했다. permission-wait 는 허용 창에 답이 없던 것이다. */
+const isRefused = (error: string | null) =>
+  isDenied(error) || error === "SecurityError" || error === "permission-wait";
 
 export class SRunner {
   private readonly s: SState;
@@ -922,6 +927,7 @@ export class SRunner {
   /** 마이크가 거절되기 시작한 때. 한 번이라도 열리면 null. */
   private deniedSince: number | null = null;
   private readBlocked = false;
+  private micRefused = false;
   private lines: SRow[] = [];
   private step: SView["step"] = "gate";
   private rung: SRung | null = null;
@@ -1165,6 +1171,8 @@ export class SRunner {
         if (!this.firstListen) await this.quiet();
         const first = await this.listen("gate", k * 2 + 1);
         const direct = await this.direct("on");
+        this.micRefused = isRefused(direct.error);
+        this.render();
         const second = await this.listen("gate", k * 2 + 2);
         const heard = [first, second].map((l) => l.heard === "heard");
         // 직접 입력의 기준값이 없으면 나중에 무음 상태와 끊긴 소리를 가를 수 없다. 허락을 늦게 눌렀을 수 있어 몇 번 더 재 본다
@@ -1855,6 +1863,7 @@ export class SRunner {
       minutes: Math.floor(this.ranMs() / S_MINUTE_MS),
       total: s.options.minutes,
       selfOff: s.self !== null && s.self[0] < S_SELF_NEED,
+      micRefused: this.micRefused,
       readBlocked: this.readBlocked,
       failed: s.failed,
       summary: this.summary,

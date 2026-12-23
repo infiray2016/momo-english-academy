@@ -507,8 +507,11 @@ export const S_TEXT = {
     "한 번만 누르면 30분쯤 혼자 듣기를 되풀이해요. 먼저 옆에 있는 다른 기기로 영어 말소리를 계속 틀어 주세요. '시작'을 누르고, 마이크를 써도 되는지 물으면 '허용'을 눌러요. 그다음에는 화면을 켜 둔 채 그대로 두면 돼요. 녹음하지 않고, 들은 말도 남기지 않아요.",
   start: "시작",
   stop: "멈춤",
+  sendTogether: "지난 기록도 함께 보내고 있어요.",
   playOutside:
     "옆에서 영어 말소리를 틀어 주세요. 소리가 들리면 저절로 시작해요.",
+  allowMic:
+    "마이크를 쓰려면 허용이 필요해요. 이 사이트의 마이크를 '허용'으로 바꿔 주세요.",
   selfOff: "이 기기가 스스로 내는 소리는 안 들려서 쓰지 않아요.",
   self: "이 기기가 스스로 내는 소리가 들리는지 재고 있어요.",
   check: "소리를 못 듣는 것 같아서 확인하고 있어요.",
@@ -551,6 +554,7 @@ export function sStatusText(view: SView): string {
   const count = `듣기 ${view.listens}번 · 못 들음 ${view.missed}번 · 무음 상태 ${view.states}번 · ${view.minutes}/${view.total}분`;
   switch (view.step) {
     case "gate":
+      if (view.micRefused) return S_TEXT.allowMic;
       return view.selfOff
         ? `${S_TEXT.playOutside} ${S_TEXT.selfOff}`
         : S_TEXT.playOutside;
@@ -576,6 +580,10 @@ export function sStatusText(view: SView): string {
       return view.summary === null ? count : sSummaryText(view.summary);
   }
 }
+
+/** 지난 판의 기록을 스스로 다시 보냈다는 한 줄. */
+export const sAgainText = (count: number) =>
+  `지난 점검 기록을 다시 보냈어요(${count}줄)`;
 
 /** 끝 요약 한 줄. */
 export function sSummaryText(summary: SSummary): string {
