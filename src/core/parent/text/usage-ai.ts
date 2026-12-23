@@ -157,8 +157,11 @@ export const times = (n: number) => `${n.toLocaleString("en-US")}번`;
 export const kinds = (n: number) => `${n}개`;
 export const amount = (n: number) => n.toLocaleString("en-US");
 export const chars = (n: number) => `${amount(n)}자`;
-export const seconds = (ms: number) => `${(ms / 1000).toFixed(1)}초`;
-export const percent = (ratio: number) => `${Math.round(ratio * 100)}%`;
+/** 단위 바꿈(설정값이 아니다): 밀리초 → 초, 비율 → 퍼센트. */
+const MS_PER_SECOND = 1000;
+const PERCENT = 100;
+export const seconds = (ms: number) => `${(ms / MS_PER_SECOND).toFixed(1)}초`;
+export const percent = (ratio: number) => `${Math.round(ratio * PERCENT)}%`;
 
 /** 학습일('YYYY-MM-DD') → '12월 3일'. */
 export function dayText(learningDay: string): string {

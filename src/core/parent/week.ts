@@ -12,11 +12,14 @@ const DAYS_PER_WEEK = 7;
 /** 하루에 한 영역 수의 표시 기준(2절 S-1 '하루 두 영역 이상' — 정본의 정의라 설정값이 아니다). */
 const MULTI_AREAS = 2;
 
+/** 'YYYY-MM-DD' 의 글자 수(설정값이 아니다). */
+const DAY_TEXT_LENGTH = 10;
+
 /** 학습일('YYYY-MM-DD')에 날 수를 더한다. */
 export function addDays(day: string, days: number): string {
   const at = new Date(`${day}T00:00:00Z`);
   at.setUTCDate(at.getUTCDate() + days);
-  return at.toISOString().slice(0, 10);
+  return at.toISOString().slice(0, DAY_TEXT_LENGTH);
 }
 
 /** 그 날이 든 주의 첫날(월)과 끝날(일). */

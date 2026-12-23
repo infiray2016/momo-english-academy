@@ -127,6 +127,9 @@ export function rangeText(fromDay: string, toDay: string): string {
 
 const rightText = ({ right, total }: RightOf) => `정답 ${right}/${total}`;
 
+/** 비율 → 퍼센트(단위 바꿈, 설정값이 아니다). */
+const PERCENT = 100;
+
 /** 결과 한 줄. 셀 수 없으면 빈 글. */
 export function resultText(result: ActivityResult | null): string {
   switch (result?.type) {
@@ -144,7 +147,7 @@ export function resultText(result: ActivityResult | null): string {
       return [
         ...(result.score === null
           ? []
-          : [`점수 ${Math.round(result.score * 100)}%`]),
+          : [`점수 ${Math.round(result.score * PERCENT)}%`]),
         ...(result.listening === null
           ? []
           : [`듣기 ${rightText(result.listening)}`]),
