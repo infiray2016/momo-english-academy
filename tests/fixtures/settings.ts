@@ -65,6 +65,8 @@ export const TEST_SETTINGS = {
   "ai.safety_daily_calls": { scope: "profile", value: 1000 },
   "ai.safety_daily_cost_usd": { scope: "household", value: 15 },
   "ai.down_after_failures": { scope: "household", value: 3 },
+  "ai.down_failure_gap_seconds": { scope: "household", value: 20 },
+  "ai.down_failure_window_minutes": { scope: "household", value: 30 },
   "ai.down_retry_minutes": { scope: "household", value: [5, 15, 30] },
   "ai.probe_interval_minutes": { scope: "household", value: 60 },
   "talk.safety_max_turns": { scope: "household", value: 80 },
@@ -298,6 +300,7 @@ export const TEST_SETTINGS = {
   "lesson.recap_min_evidence": { scope: "household", value: 2 },
   "lesson.recap_can_ratio": { scope: "household", value: 0.8 },
   // ── 부모 화면(부모 화면 1차 spec 설계 8 — seed/settings.json 과 같은 값, 묶음 0) ──
+  "parent.today_phrases": { scope: "household", value: 2 },
   "parent.activity_gap_cap_minutes": { scope: "household", value: 5 },
   "parent.growth_weeks": { scope: "household", value: 8 },
   "parent.analysis_window_days": { scope: "household", value: 28 },
