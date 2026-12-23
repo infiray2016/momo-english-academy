@@ -20,6 +20,7 @@ import {
   type Strategy,
   V_COMPARE_LABEL,
 } from "./probe-log";
+import type { SArm, SEnd, SRung, SSummary, SView } from "./s-round";
 import type { VHold, VSaid, VSilent, VVerdict } from "./v-round";
 
 export const MIC_TEXT = {
@@ -497,4 +498,105 @@ export function dEntryText(entry: DEntry): string {
   return entry.heard === "silent" && entry.said !== "yes"
     ? `${line} · 말하지 않아서 세지 않아요`
     : line;
+}
+
+/** S 라운드(혼자 도는 점검, 브리프 2026-12-23 밤 수업 마이크)의 글. 요청자는 한 번만 누르므로 상태는 한 줄이다. */
+export const S_TEXT = {
+  title: "혼자 도는 점검",
+  guide:
+    "한 번만 누르면 30분쯤 혼자 듣기를 되풀이해요. 먼저 옆에 있는 다른 기기로 영어 말소리를 계속 틀어 주세요. '시작'을 누르고, 마이크를 써도 되는지 물으면 '허용'을 눌러요. 그다음에는 화면을 켜 둔 채 그대로 두면 돼요. 녹음하지 않고, 들은 말도 남기지 않아요.",
+  start: "시작",
+  stop: "멈춤",
+  playOutside:
+    "옆에서 영어 말소리를 틀어 주세요. 소리가 들리면 저절로 시작해요.",
+  selfOff: "이 기기가 스스로 내는 소리는 안 들려서 쓰지 않아요.",
+  self: "이 기기가 스스로 내는 소리가 들리는지 재고 있어요.",
+  check: "소리를 못 듣는 것 같아서 확인하고 있어요.",
+  dead: "마이크 인식이 살아나지 않았어요.",
+  deadWatch: "저절로 살아나는지 2분마다 한 번씩 들어 보고 있어요.",
+  sent: "기록은 보냈어요.",
+  pressHere: "여기를 한 번 눌러 주세요",
+  paused: "화면이 가려져서 쉬고 있어요. 이 화면을 다시 보면 이어서 해요.",
+} as const;
+
+export const S_ARM_TEXT: Record<SArm, string> = {
+  ga: "보호 없는 수업",
+  na: "고친 수업",
+  da: "회화",
+  ra: "끊지 않는 듣기",
+};
+const S_RUNG_TEXT: Record<SRung, string> = {
+  same: "그냥 다시 열기",
+  new: "인식 새로 만들기",
+  direct: "직접 입력 열었다 닫기",
+  hold: "직접 입력을 연 채 듣기",
+  natural: "읽기 뒤 끊지 않는 듣기",
+  audio: "오디오 맥락 다시 만들기",
+  rest45: "45초 쉬기",
+  rest90: "90초 쉬기",
+  reload: "쪽 새로 불러오기",
+};
+const S_END_TEXT: Record<SEnd, string> = {
+  done: "끝났어요.",
+  stop: "멈췄어요.",
+  left: "쪽을 떠나서 멈췄어요.",
+  dead: S_TEXT.dead,
+  "no-sound": "영어 말소리가 끝내 안 들려서 멈췄어요.",
+  "no-mic": "마이크를 쓸 수 없어서 멈췄어요. 마이크를 허용해 주세요.",
+  error: "점검 도구에 문제가 생겨서 멈췄어요.",
+};
+
+/** 지금 상태 한 줄. */
+export function sStatusText(view: SView): string {
+  const count = `듣기 ${view.listens}번 · 못 들음 ${view.missed}번 · 무음 상태 ${view.states}번 · ${view.minutes}/${view.total}분`;
+  switch (view.step) {
+    case "gate":
+      return view.selfOff
+        ? `${S_TEXT.playOutside} ${S_TEXT.selfOff}`
+        : S_TEXT.playOutside;
+    case "self":
+      return S_TEXT.self;
+    case "loop":
+      return `${view.arm === null ? "" : `${S_ARM_TEXT[view.arm]} · `}${count}`;
+    case "check":
+      return `${S_TEXT.check} ${count}`;
+    case "recover":
+      return `되살리는 중${view.rung === null ? "" : `(${S_RUNG_TEXT[view.rung]})`} · ${count}`;
+    case "dead":
+      return [
+        S_TEXT.dead,
+        ...(view.failed > 0 ? [] : [S_TEXT.sent]),
+        `${S_TEXT.deadWatch} ${count}`,
+      ].join(" ");
+    case "press":
+      return S_TEXT.pressHere;
+    case "paused":
+      return S_TEXT.paused;
+    case "done":
+      return view.summary === null ? count : sSummaryText(view.summary);
+  }
+}
+
+/** 끝 요약 한 줄. */
+export function sSummaryText(summary: SSummary): string {
+  const arms = Object.entries(summary.arms).map(
+    ([arm, [tried, silent]]) =>
+      `${S_ARM_TEXT[arm as SArm]} ${tried}번 중 못 들음 ${silent}번`,
+  );
+  const unread = Object.entries(summary.unread).map(
+    ([arm, [tried, silent]]) =>
+      `${S_ARM_TEXT[arm as SArm]}(읽기 없이 ${tried}번 중 못 들음 ${silent}번)`,
+  );
+  const alive = Object.entries(summary.rungs)
+    .filter(([, [, lived]]) => lived > 0)
+    .map(([rung, [, lived]]) => `${S_RUNG_TEXT[rung as SRung]} ${lived}번`);
+  return [
+    `${S_END_TEXT[summary.end]}${summary.end === "dead" && summary.failed === 0 ? ` ${S_TEXT.sent}` : ""} ${summary.minutes}분 동안 듣기 ${summary.listens}번`,
+    ...arms,
+    ...unread,
+    `무음 상태 ${summary.states}번`,
+    ...(summary.falses > 0 ? [`잘못 본 무음 ${summary.falses}번`] : []),
+    ...(alive.length > 0 ? [`살린 방법: ${alive.join(", ")}`] : []),
+    ...(summary.failed > 0 ? [`기록 보내기 실패 ${summary.failed}번`] : []),
+  ].join(" · ");
 }
