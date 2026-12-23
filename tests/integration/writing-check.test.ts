@@ -1,8 +1,10 @@
 // 쓰기 4~5 확인 서버(3.3 · 6.2 쓰기 확인 · 3.7 쓰기 4~5 행 · 8절 'AI 호출 하나의 실패', plan-p11b 파일별 값 1 · 3 · 증명 표 쓰기 4~5 행).
-// 시험 DB 에 시험용 시드(작은 틀, 규격은 12단계 전부)를 넣고, 견본 빌더 쓰기 4단계 수업(문장 틀 셋)을 lessons 행으로 더한 뒤
-// 쓰기 4단계에서 시작한 집으로 본다. AI 는 P9a 가짜 Anthropic(fetch 자리)이고 응답은 이 수업의 문장 수로 시험 안에서 만든다.
+// 시험 DB 에 시험용 시드(작은 틀, 규격은 12단계 전부)를 넣고, 견본 빌더의 문장 틀 수업을 쓰기 4단계(단어 상자 — 앱이 판정, 13절 C273) · 5단계
+// (자판 — AI 가 판정) lessons 행으로 더한 뒤 그 단계에서 시작한 집으로 본다. AI 는 P9a 가짜 Anthropic(fetch 자리)이고 응답은 이 수업의 문장 수로 시험 안에서 만든다.
 // 설계 숫자는 시험용 설정(TEST_SETTINGS)에서 읽는다.
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { and, eq, isNull, max } from "drizzle-orm";
 import {
   afterAll,
@@ -13,13 +15,17 @@ import {
   expect,
   it,
 } from "vitest";
+import { SAFE_LINE_KO } from "@/core/ai/calls/common";
+import { WRITING_SPARE_TASK } from "@/core/ai/calls/writing";
 import { AVATARS, TOPIC_BUNDLES } from "@/core/profile/start";
+import { WritingLessonSchema } from "@/core/seed/schema/lesson";
 import {
   LEVEL_MAX,
   PLACEHOLDER_NAME,
   UNITS_PER_LEVEL,
 } from "@/core/seed/structure";
 import { INPUT_VERSION } from "@/core/session/attempt";
+import { FIX_LEFT_LINE_KO } from "@/core/writing/boxed";
 import { lessons, unitSpecs } from "@/db/schema/content";
 import { attempts, profiles, sessions } from "@/db/schema/learning";
 import {
@@ -74,9 +80,23 @@ const REASON = "이 자리에는 다른 낱말이 알맞아요.";
 /** 이 시험 집의 영어 이름(첫 실행 저장 값 — 견본 문장 틀의 등장인물 이름과 같다). */
 const ENGLISH_NAME = "Momo";
 
-const sample = writingLesson(referenceSet(defaultSettings()), 4);
-if (sample.lesson.content.shape !== "guided") throw new Error("견본 꼴");
-const guided = sample.lesson.content;
+/** 4단계 견본(단어 상자 — 앱이 판정). */
+const boxedSample = writingLesson(referenceSet(defaultSettings()), 4);
+if (boxedSample.lesson.content.shape !== "guided") throw new Error("견본 꼴");
+/** 시험이 틀릴 말을 고르는 데 쓰는 4단계 틀(단어 상자가 있다). */
+const guided = boxedSample.lesson.content;
+/** 5단계 견본(자판 — AI 가 판정): 4단계 견본의 틀에서 단어 상자 · 칸별 맞는 말을 뺀 것. */
+const sample = {
+  ...boxedSample,
+  level: 5,
+  lesson: {
+    ...boxedSample.lesson,
+    content: {
+      ...guided,
+      sentences: guided.sentences.map(({ frame, model }) => ({ frame, model })),
+    },
+  },
+};
 const models = guided.sentences.map((s) => s.model);
 
 let testDb: TestDatabase;
@@ -108,34 +128,35 @@ beforeAll(async () => {
     .set({ value: LEVEL_MAX })
     .where(and(eq(settings.key, THROUGH_KEY), isNull(settings.profileId)));
   const revision = await latestRevision();
-  await db.insert(lessons).values({
-    area: "writing",
-    level: sample.level,
-    unit: sample.unit,
-    kind: "assigned",
-    lessonNo: 1,
-    topicVariant: 1,
-    listTitle: sample.lesson.title,
-    content: {
-      ...sample.lesson,
+  for (const { area, level, unit, lesson } of [boxedSample, sample])
+    await db.insert(lessons).values({
+      area,
+      level,
+      unit,
       kind: "assigned",
       lessonNo: 1,
-      variant: 1,
+      topicVariant: 1,
+      listTitle: lesson.title,
+      content: {
+        ...lesson,
+        kind: "assigned",
+        lessonNo: 1,
+        variant: 1,
+        revision,
+        correction: 0,
+      },
+      newWords: [...lesson.newWords],
+      unitWords: [...lesson.unitWords],
+      generation: lesson.generation,
       revision,
       correction: 0,
-    },
-    newWords: [...sample.lesson.newWords],
-    unitWords: [...sample.lesson.unitWords],
-    generation: sample.lesson.generation,
-    revision,
-    correction: 0,
-  });
+    });
 });
 afterAll(async () => {
   await testDb.drop();
 });
-/** 집을 비우고 쓰기 4단계에서 시작한 집을 새로 넣는다. */
-async function freshHousehold() {
+/** 집을 비우고 쓰기 그 단계(없으면 5단계)에서 시작한 집을 새로 넣는다. */
+async function freshHousehold(level: number = sample.level) {
   await db.delete(profiles);
   await db.delete(parentAuth);
   await db.delete(parentAlerts);
@@ -147,14 +168,14 @@ async function freshHousehold() {
       avatar: AVATARS[0].id,
       topicBundle: TOPIC_BUNDLES[0].id,
       alphabetUnknown: false,
-      startLevels: { writing: sample.level },
+      startLevels: { writing: level },
       mic: { result: "not_checked" },
     },
     { db, now: () => SAVED_AT },
   );
   if (!saved.ok) throw new Error("첫 실행 저장 실패");
 }
-beforeEach(freshHousehold);
+beforeEach(() => freshHousehold());
 afterEach(async () => {
   await db.delete(aiCalls);
 });
@@ -204,12 +225,18 @@ function harness(rules: { reply: FakeReply }[]): {
   };
 }
 
-/** 쓰기 4단계 수업을 연다. 화면 자료(활동 차례)를 돌려준다. */
-async function openGuided() {
+/** 쓰기 그 단계(없으면 5단계)의 견본 수업을 연다. 화면 자료(활동 차례)를 돌려준다. */
+async function openGuided(level: number = sample.level) {
   const [row] = await db
     .select()
     .from(lessons)
-    .where(and(eq(lessons.area, "writing"), eq(lessons.level, sample.level)));
+    .where(
+      and(
+        eq(lessons.area, "writing"),
+        eq(lessons.level, level),
+        eq(lessons.lessonNo, 1),
+      ),
+    );
   if (!row) throw new Error("견본 수업 없음");
   const started = await startLessonSession(
     { lessonId: row.id, confirmAbort: false },
@@ -273,8 +300,8 @@ describe("쓰기 4~5 확인", () => {
       "writing-guided",
       "writing-own-repeat",
     ]);
-    // 4단계는 단어 상자(단계 규격 amount.input)
-    expect(view.guided).toEqual({ input: "word-box", sentences: null });
+    // 5단계는 자판(단계 규격 amount.input)
+    expect(view.guided).toEqual({ input: "slot", sentences: null });
     const wrong = guided.sentences[1]?.wordBox?.at(-1) ?? "";
     const right = guided.sentences[1]?.wordBox?.[0] ?? "";
     const sentences = models.map((m, i) =>
@@ -350,8 +377,9 @@ describe("쓰기 4~5 확인", () => {
       sessionDeps(),
     );
     expect(reopened?.area === "writing" && reopened.guided).toEqual({
-      input: "word-box",
+      input: "slot",
       sentences: models,
+      correct,
     });
     expect(await finishAround(view.sessionId, guidedNo)).toEqual({
       ok: true,
@@ -463,6 +491,332 @@ describe("쓰기 4~5 확인", () => {
       deps,
     );
     expect(out.ok).toBe(true);
+  });
+
+  /** 쓰기 4단계 정규 시드 첫 수업(여섯 자리)으로 세션을 연다. lessonNo 는 시험마다 다르게. */
+  async function openSixPart(lessonNo: number) {
+    const seed = WritingLessonSchema.parse(
+      JSON.parse(
+        readFileSync(
+          join(process.cwd(), "seed", "lessons", "writing", "4", "1.json"),
+          "utf8",
+        ),
+      ).lessons[0],
+    );
+    if (seed.content.shape !== "guided" || !seed.teach)
+      throw new Error("4단계 수업 꼴");
+    const { sentences } = seed.content;
+    await freshHousehold(boxedSample.level);
+    const opened = await openGuided(boxedSample.level);
+    const [row] = await db
+      .select()
+      .from(lessons)
+      .where(
+        and(
+          eq(lessons.area, "writing"),
+          eq(lessons.level, boxedSample.level),
+          eq(lessons.lessonNo, 1),
+        ),
+      );
+    if (!row) throw new Error("견본 수업 없음");
+    const { id: _id, ...base } = row;
+    const [clone] = await db
+      .insert(lessons)
+      .values({
+        ...base,
+        lessonNo,
+        content: {
+          ...(base.content as object),
+          teach: seed.teach,
+          content: seed.content,
+        },
+      })
+      .returning({ id: lessons.id });
+    if (!clone) throw new Error("수업 행 없음");
+    await db
+      .update(sessions)
+      .set({ lessonId: clone.id })
+      .where(eq(sessions.id, opened.sessionId));
+    const load = async () => {
+      const view = await loadSessionView(
+        { sessionId: opened.sessionId },
+        sessionDeps(),
+      );
+      if (view?.area !== "writing") throw new Error("세션 화면 자료 없음");
+      return view;
+    };
+    const view = await load();
+    const { activities } = view;
+    const soloNo = activities.findIndex((a) => a.kind === "writing-guided") + 1;
+    const spareNo = activities.findIndex((a) => a.kind === "spare") + 1;
+    expect(spareNo).toBe(soloNo + 1);
+    const send = (activityNo: number, texts: string[], deps: WritingDeps) =>
+      checkGuided(
+        {
+          sessionId: opened.sessionId,
+          clientAttemptId: randomUUID(),
+          activityNo,
+          sentences: texts,
+        },
+        deps,
+      );
+    /** 쓰기 확인(혼자 · 짝) 밖 활동의 끝 시도를 모두 넣는다. */
+    const finishRest = async () => {
+      const out = await saveSessionAttempts(
+        activities.flatMap((a, i) => {
+          const base = { v: INPUT_VERSION, step: "final" };
+          const input =
+            a.kind === "writing-guided" || a.kind === "spare"
+              ? undefined
+              : a.kind === "preview"
+                ? { ...base, kind: a.kind, shownWords: [] }
+                : a.kind === "together"
+                  ? {
+                      ...base,
+                      kind: a.kind,
+                      index: a.index,
+                      tries: [{ choice: 1 }],
+                    }
+                  : a.kind === "model"
+                    ? { ...base, kind: a.kind, index: a.index }
+                    : { ...base, kind: a.kind };
+          return input
+            ? [
+                {
+                  clientAttemptId: randomUUID(),
+                  sessionId: opened.sessionId,
+                  activityNo: i + 1,
+                  input,
+                },
+              ]
+            : [];
+        }),
+        sessionDeps(),
+      );
+      expect(out).toMatchObject({ ok: true, rejected: [] });
+    };
+    const [owner] = await db
+      .select({ profileId: sessions.profileId })
+      .from(sessions)
+      .where(eq(sessions.id, opened.sessionId));
+    if (!owner) throw new Error("세션 행 없음");
+    return {
+      sessionId: opened.sessionId,
+      profileId: owner.profileId,
+      task: seed.content.task,
+      sentences,
+      soloNo,
+      spareNo,
+      load,
+      send,
+      finishRest,
+    };
+  }
+
+  it("쓰기 4단계 여섯 자리: 틀린 문장의 짝만 한 번 더 확인하고, 이유가 비면 그 문장의 시드 '왜'를 보인다(13절 C270)", async () => {
+    const {
+      sessionId,
+      task,
+      sentences,
+      soloNo,
+      spareNo,
+      load,
+      send,
+      finishRest,
+    } = await openSixPart(91);
+    const pairModel = sentences[1]?.spare?.model ?? "";
+    const right = harness([{ reply: checkReply([true]) }]);
+    // 혼자 확인 전에는 낼 짝이 없다
+    expect(await send(spareNo, [pairModel], right.deps)).toEqual({
+      ok: false,
+      reason: "not_found",
+    });
+    const wrong = harness([
+      {
+        reply: checkReply([true, false, true], {
+          sentenceIndex: 1,
+          original: "am",
+          corrected: "is",
+          distractors: ["am"],
+          reason: "",
+        }),
+      },
+    ]);
+    const solo = await send(
+      soloNo,
+      sentences.map((s, i) =>
+        i === 1 ? s.model.replace("is", "am") : s.model,
+      ),
+      wrong.deps,
+    );
+    expect(solo).toMatchObject({
+      ok: true,
+      correct: [true, false, true],
+      fix: { sentenceIndex: 1, correct: "is", reason: sentences[1]?.whyKo },
+    });
+    // 틀과 단어 상자가 확인 호출에 실린다
+    expect(JSON.stringify(wrong.fake.requests.at(-1))).toContain(
+      sentences[1]?.frame ?? "없음",
+    );
+    const view = await load();
+    expect(view.spares?.show).toEqual([spareNo]);
+    expect(view.guided?.correct).toEqual([true, false, true]);
+    // 고치지 않은 틀린 문장은 '내 문장 듣고 따라 말하기'에 내지 않는다
+    expect(view.guided?.sentences).toEqual([
+      sentences[0]?.model,
+      sentences[2]?.model,
+    ]);
+    // 짝은 틀린 문장 하나뿐이다
+    expect(await send(spareNo, [pairModel, pairModel], right.deps)).toEqual({
+      ok: false,
+      reason: "invalid",
+    });
+    expect(await send(spareNo, [pairModel], right.deps)).toMatchObject({
+      ok: true,
+      correct: [true],
+    });
+    expect(right.fake.requests).toHaveLength(1);
+    // 짝 확인에는 혼자 과제 글이 아니라 짝의 과제 글이 간다
+    const pairSystem = JSON.stringify(right.fake.requests[0]);
+    expect(pairSystem).toContain(WRITING_SPARE_TASK);
+    expect(pairSystem).not.toContain(task);
+    expect(JSON.stringify(wrong.fake.requests[0])).toContain(task);
+    const [saved] = await db
+      .select({ input: attempts.input, score: attempts.score })
+      .from(attempts)
+      .where(
+        and(
+          eq(attempts.sessionId, sessionId),
+          eq(attempts.activityNo, spareNo),
+        ),
+      );
+    expect(saved?.score).toBeNull();
+    expect(saved?.input).toMatchObject({
+      kind: "writing-guided",
+      slot: "spare",
+      items: [1],
+      correct: [true],
+    });
+    await finishRest();
+    expect((await finishLessonSession({ sessionId }, sessionDeps())).ok).toBe(
+      true,
+    );
+    // 짝이 맞아도 세션 점수는 혼자 첫 확인 그대로다
+    expect(await sessionScore(sessionId)).toEqual({
+      status: "completed",
+      score: 2 / 3,
+    });
+  });
+
+  it("쓰기 4단계 여섯 자리: 맞고 틀림 · 고칠 곳은 앱이 정한다 — AI 가 바른 문장을 틀렸다고 하거나 한 칸만 고쳐도 따르지 않는다(13절 C273)", async () => {
+    const { sentences, soloNo, spareNo, load, send } = await openSixPart(92);
+    const swapped = "My is mom a good driver.";
+    const { fake, deps } = harness([
+      {
+        reply: checkReply([false, true, true], {
+          sentenceIndex: 2,
+          original: "is",
+          corrected: "mom",
+          distractors: ["dad"],
+        }),
+      },
+    ]);
+    const out = await send(
+      soloNo,
+      sentences.map((s, i) => (i === 2 ? swapped : s.model)),
+      deps,
+    );
+    expect(out).toMatchObject({
+      ok: true,
+      praise: FIX_LEFT_LINE_KO,
+      correct: [true, true, false],
+      fix: {
+        sentenceIndex: 2,
+        original: "is mom",
+        correct: "mom is",
+        reason: sentences[2]?.whyKo,
+      },
+    });
+    expect(fake.requests).toHaveLength(1);
+    // 앱의 판정을 AI 에게 알린다
+    expect(JSON.stringify(fake.requests[0])).toContain(
+      "0 correct, 1 correct, 2 wrong",
+    );
+    const view = await load();
+    expect(view.spares?.show).toEqual([spareNo]);
+    expect(view.guided?.sentences).toEqual(
+      sentences.slice(0, 2).map((s) => s.model),
+    );
+  });
+
+  it("쓰기 4단계 여섯 자리: AI 가 실패하거나 하루 상한에 닿아도 앱 판정과 시드 '왜'로 짝까지 하고 끝난다(13절 C273)", async () => {
+    const { sessionId, profileId, sentences, soloNo, spareNo, ...run } =
+      await openSixPart(93);
+    const { fake, deps } = harness([
+      {
+        reply: {
+          kind: "error",
+          status: 500,
+          body: { type: "error", error: { type: "api_error", message: "x" } },
+        },
+      },
+    ]);
+    expect(
+      await run.send(
+        soloNo,
+        sentences.map((s, i) =>
+          i === 1 ? s.model.replace("is", "am") : s.model,
+        ),
+        deps,
+      ),
+    ).toMatchObject({
+      ok: true,
+      praise: FIX_LEFT_LINE_KO,
+      correct: [true, false, true],
+      fix: { original: "am", correct: "is", reason: sentences[1]?.whyKo },
+    });
+    await run.finishRest();
+    // 짝을 하기 전에는 끝낼 수 없다
+    expect(await finishLessonSession({ sessionId }, sessionDeps())).toEqual({
+      ok: false,
+      reason: "incomplete",
+      missing: [spareNo],
+    });
+    // 오늘 부른 것이 이미 상한이다
+    const [version] = await db
+      .select({ v: max(settings.version) })
+      .from(settings);
+    await db.insert(settings).values({
+      key: "ai.safety_daily_calls",
+      scope: "profile",
+      profileId,
+      value: 1,
+      version: Number(version?.v ?? 0) + 1,
+    });
+    const asked = fake.requests.length;
+    expect((await run.load()).aiResting).toBe(false);
+    expect(
+      await run.send(spareNo, [sentences[1]?.spare?.model ?? ""], deps),
+    ).toEqual({ ok: true, praise: SAFE_LINE_KO, correct: [true] });
+    expect(fake.requests).toHaveLength(asked);
+    const [saved] = await db
+      .select({ input: attempts.input, score: attempts.score })
+      .from(attempts)
+      .where(
+        and(
+          eq(attempts.sessionId, sessionId),
+          eq(attempts.activityNo, spareNo),
+        ),
+      );
+    expect(saved?.score).toBeNull();
+    expect(saved?.input).toMatchObject({ slot: "spare", correct: [true] });
+    expect((await finishLessonSession({ sessionId }, sessionDeps())).ok).toBe(
+      true,
+    );
+    expect(await sessionScore(sessionId)).toEqual({
+      status: "completed",
+      score: 2 / 3,
+    });
   });
 
   it("쓰기 4~5: 같은 시도 id 로 다시 내면 AI 를 다시 부르지 않고 저장한 결과를 돌려준다", async () => {
@@ -673,15 +1027,21 @@ describe("쓰기 4~5 확인", () => {
         },
         deps,
       ),
-    ).toEqual({ ok: true, praise: PRAISE });
+    ).toEqual({
+      ok: true,
+      praise: PRAISE,
+      correct: models.map(() => true),
+    });
     const [request] = fake.requests;
     if (!request) throw new Error("요청이 없다");
     const system = JSON.stringify(
       (request.body as { system?: unknown }).system,
     );
     expect(system).toContain(
-      `Learning elements of earlier units: ${earlierElements(4, 1).join("; ")}`,
+      `Learning elements of earlier units: ${earlierElements(sample.level, 1).join("; ")}`,
     );
-    expect(system).toContain(`Learning element of this unit: ${element(4, 1)}`);
+    expect(system).toContain(
+      `Learning element of this unit: ${element(sample.level, 1)}`,
+    );
   });
 });

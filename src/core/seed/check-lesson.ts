@@ -10,6 +10,7 @@ import type {
   SeedIssue,
 } from "@/core/seed/reference-index";
 import {
+  type GuidedSentence,
   type LessonOf,
   type ReadingLesson,
   type SpeakingLesson,
@@ -28,6 +29,7 @@ import {
   type Area,
   approxLe,
   cellKey,
+  FRAME_TASK,
   isAlphabetUnit,
   type LessonKind,
   type TextFragment,
@@ -44,6 +46,7 @@ import {
   splitSentences,
   wordIdsIn,
 } from "@/core/seed/text";
+import { frameBlanks, frameFits, isBoxedRight } from "@/core/writing/guided";
 
 export type { SeedIssue } from "@/core/seed/reference-index";
 
@@ -805,7 +808,9 @@ function checkWriting(
   }
   if (content.shape === "items") {
     lesson.teach?.together.forEach((t, i) => {
-      checkWritingItem(t, `teach.together.${i}`, report, ctx.index);
+      // 틀 문장 한 칸 고르기는 이 단계 꼴이 아니다 — checkTogetherTypes 가 막는다
+      if (t.type !== FRAME_TASK)
+        checkWritingItem(t, `teach.together.${i}`, report, ctx.index);
     });
     content.items.forEach((item, i) => {
       checkWritingItem(item, `content.items.${i}`, report, ctx.index);
@@ -871,17 +876,74 @@ function checkWriting(
         `문장 틀 ${content.sentences.length}개가 ${rangeText(amount.sentences)}개 밖이다`,
       );
     }
-    if (amount.input === "word-box") {
-      content.sentences.forEach((s, i) => {
-        if ((s.wordBox?.length ?? 0) < WORD_BOX_MIN) {
-          report(
-            "amount",
-            `content.sentences.${i}.wordBox`,
-            `단어 상자 낱말이 ${WORD_BOX_MIN}개보다 적다`,
-          );
-        }
+    /** 칸별 맞는 말(13절 C273): 단어 상자가 있으면 꼭 있고, 칸 수 · 상자와 맞으며, 모범 문장이 바른 답이다(바른 답이 하나 이상). */
+    const checkAnswers = (at: string, s: Omit<GuidedSentence, "spare">) => {
+      const { wordBox, answers } = s;
+      const path = `${at}.answers`;
+      if ((wordBox === undefined) !== (answers === undefined)) {
+        report(
+          "answer",
+          path,
+          wordBox
+            ? "단어 상자가 있는 틀에 칸별 맞는 말(answers)이 없다"
+            : "단어 상자가 없는 틀에 칸별 맞는 말(answers)이 있다",
+        );
+        return;
+      }
+      if (!wordBox || !answers) return;
+      const blanks = frameBlanks(s.frame);
+      if (answers.length !== blanks) {
+        report(
+          "answer",
+          path,
+          `칸별 맞는 말 ${answers.length}칸이 틀의 빈칸 ${blanks}개와 다르다`,
+        );
+        return;
+      }
+      let inBox = true;
+      answers.forEach((words, i) => {
+        const outside = words.filter((w) => !wordBox.includes(w));
+        if (outside.length === 0) return;
+        inBox = false;
+        report(
+          "answer",
+          `${path}.${i}`,
+          `맞는 말 ${outside.join(", ")} 이 단어 상자 [${wordBox.join(", ")}] 에 없다`,
+        );
       });
-    }
+      if (
+        inBox &&
+        frameFits(s.frame, wordBox, s.model) &&
+        !isBoxedRight({ frame: s.frame, wordBox, answers }, s.model)
+      )
+        report(
+          "answer",
+          path,
+          `모범 문장 '${s.model}' 이 칸별 맞는 말로 바른 답이 아니다`,
+        );
+    };
+    const checkFrame = (at: string, s: Omit<GuidedSentence, "spare">) => {
+      if (
+        amount.input === "word-box" &&
+        (s.wordBox?.length ?? 0) < WORD_BOX_MIN
+      )
+        report(
+          "amount",
+          `${at}.wordBox`,
+          `단어 상자 낱말이 ${WORD_BOX_MIN}개보다 적다`,
+        );
+      if (!frameFits(s.frame, s.wordBox, s.model))
+        report(
+          "answer",
+          `${at}.model`,
+          `모범 문장 '${s.model}' 을 틀 '${s.frame}'${s.wordBox ? ` 과 단어 상자 [${s.wordBox.join(", ")}]` : ""} 로 만들 수 없다`,
+        );
+      checkAnswers(at, s);
+    };
+    content.sentences.forEach((s, i) => {
+      checkFrame(`content.sentences.${i}`, s);
+      if (s.spare) checkFrame(`content.sentences.${i}.spare`, s.spare);
+    });
     return;
   }
   if (spec.amount.kind !== "composition") return;

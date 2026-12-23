@@ -20,6 +20,7 @@ import { TalkCardSchema, textsOfTalkCard } from "@/core/seed/schema/talk";
 import {
   type Area,
   ASK_ROLES,
+  FRAME_TASK,
   fragmentSink,
   joinPath,
   LESSON_KINDS,
@@ -152,11 +153,30 @@ export const TeachChipSchema = z.strictObject({
   role: z.enum(TEACH_CHIP_ROLES),
   from: Text.optional(),
 });
+/** 낱말 그대로인 칩 이름표. */
+const WORD_CHIPS: ReadonlySet<string> = new Set(["am", "is", "are"]);
+/** 칩 줄. am · is · are 이름표는 그 낱말에만, '이에요'(be)는 뒤 칩이 '무엇'일 때만 붙인다(13절 C273 — '무서워요 · 같아요' 앞에는 틀린 이름표다). */
+const TeachChipsSchema = z.array(TeachChipSchema).superRefine((chips, ctx) => {
+  chips.forEach((chip, i) => {
+    if (WORD_CHIPS.has(chip.role) && chip.text.toLowerCase() !== chip.role)
+      ctx.addIssue({
+        code: "custom",
+        path: [i, "role"],
+        message: `이름표 '${chip.role}' 는 낱말 ${chip.role} 에만 붙인다`,
+      });
+    if (chip.role === "be" && chips[i + 1]?.role !== "what")
+      ctx.addIssue({
+        code: "custom",
+        path: [i, "role"],
+        message: "이름표 '이에요'(be)는 뒤 칩이 '무엇'(what)일 때만 붙인다",
+      });
+  });
+});
 /** 본보기 하나(보여 주기). 쓰기는 fromEn, 말하기는 storyEn · questionEn · wordAnswerEn. */
 export const TeachModelSchema = z.strictObject({
   en: Text,
   ko: Text,
-  chips: z.array(TeachChipSchema),
+  chips: TeachChipsSchema,
   lineKo: Text,
   picture: ImageKeySchema.optional(),
   fromEn: Text.optional(),
@@ -167,7 +187,7 @@ export const TeachModelSchema = z.strictObject({
 /** 되짚기: 문장 틀 · 칩 · 마무리 줄 둘(closeKo '할 수 있어요' · closeKoPracticed 배우고 연습한 것, C174 (5)). */
 export const TeachRecapSchema = z.strictObject({
   frameEn: Text,
-  chips: z.array(TeachChipSchema),
+  chips: TeachChipsSchema,
   closeKo: Text,
   closeKoPracticed: Text,
 });
@@ -310,6 +330,23 @@ export const WritingItemSchema = z.discriminatedUnion(
 );
 export type WritingItem = z.infer<typeof WritingItemSchema>;
 
+/** 문장 틀 하나(4단계는 단어 상자, 5단계는 자판). */
+const guidedFrame = {
+  frame: Text,
+  wordBox: z.array(Text).optional(),
+  /** 빈칸마다 맞는 말 모두(단어 상자가 있는 틀 — 앱이 맞고 틀림 · 고칠 곳을 정한다, 13절 C273). */
+  answers: z.array(z.array(Text).min(1)).optional(),
+  model: Text,
+};
+/** 문장 틀(혼자 해 보기). goal · whyKo · spare 는 여섯 자리 수업의 칸이다. */
+export const GuidedSentenceSchema = z.strictObject({
+  ...guidedFrame,
+  ...soloExtra,
+  /** 짝: 다른 예시의 문장 틀 + '왜'. */
+  spare: z.strictObject({ ...guidedFrame, whyKo: Text.optional() }).optional(),
+});
+export type GuidedSentence = z.infer<typeof GuidedSentenceSchema>;
+
 export const WritingContentSchema = z.discriminatedUnion("shape", [
   z.strictObject({
     shape: z.literal("items"),
@@ -321,15 +358,7 @@ export const WritingContentSchema = z.discriminatedUnion("shape", [
     example: Text,
     hints: z.array(Text),
     rubric: z.array(Text),
-    sentences: z
-      .array(
-        z.strictObject({
-          frame: Text,
-          wordBox: z.array(Text).optional(),
-          model: Text,
-        }),
-      )
-      .min(1),
+    sentences: z.array(GuidedSentenceSchema).min(1),
   }),
   z.strictObject({
     shape: z.literal("composition"),
@@ -341,10 +370,12 @@ export const WritingContentSchema = z.discriminatedUnion("shape", [
 ]);
 export type WritingContent = z.infer<typeof WritingContentSchema>;
 
-/** 쓰기 같이 해 보기: 쓰기 문항 꼴 + 앱이 채운 것(filled) · 아이 자리(slot: 칸 번호 목록이나 'capital' 같은 자리 이름) · 남은 카드. */
-export const WritingTogetherSchema = z.discriminatedUnion(
-  "type",
-  writingItemVariants({
+/**
+ * 쓰기 같이 해 보기. 1~3단계는 쓰기 문항 꼴 + 앱이 채운 것(filled) · 아이 자리(slot: 칸 번호 목록이나 'capital' 같은 자리 이름) · 남은 카드,
+ * 4~5단계는 틀 문장 한 칸 고르기(정본 02-2 '4~12단계' 표 — 빈칸 하나를 보기로 고르고 앱이 채점)다.
+ */
+export const WritingTogetherSchema = z.discriminatedUnion("type", [
+  ...writingItemVariants({
     filled: z
       .strictObject({
         cards: z.array(Text.nullable()),
@@ -355,7 +386,15 @@ export const WritingTogetherSchema = z.discriminatedUnion(
     choices: z.array(Text).optional(),
     ...togetherCommon,
   }),
-);
+  z.strictObject({
+    type: z.literal(FRAME_TASK),
+    frame: Text,
+    meaningKo: Text.optional(),
+    choices: z.array(Text).min(2),
+    answerNo: PositiveInt,
+    ...togetherCommon,
+  }),
+]);
 export const WritingTeachSchema = teachSchema(WritingTogetherSchema);
 export type WritingTeach = z.infer<typeof WritingTeachSchema>;
 
@@ -750,6 +789,13 @@ function writingTexts(sink: Sink, lesson: WritingLesson, prefix: string): void {
   previewTexts(sink, prefix, lesson.preview);
   if (lesson.teach)
     teachTexts(sink, prefix, lesson.teach, (at, item) => {
+      if (item.type === FRAME_TASK) {
+        sink.one(joinPath(at, "frame"), "answer", item.frame);
+        sink.one(joinPath(at, "meaningKo"), "ko", item.meaningKo);
+        sink.all(joinPath(at, "choices"), "option", item.choices);
+        togetherCommonTexts(sink, at, item);
+        return;
+      }
       writingItemTexts(sink, at, item);
       sink.all(
         joinPath(at, "filled.cards"),
@@ -778,11 +824,17 @@ function writingTexts(sink: Sink, lesson: WritingLesson, prefix: string): void {
       sink.one(joinPath(c, "example"), "example", content.example);
       sink.all(joinPath(c, "hints"), "hint", content.hints);
       sink.all(joinPath(c, "rubric"), "ko", content.rubric);
-      content.sentences.forEach((s, i) => {
+      content.sentences.forEach((sentence, i) => {
+        const one = (at: string, s: Omit<GuidedSentence, "spare" | "goal">) => {
+          sink.one(joinPath(at, "frame"), "answer", s.frame);
+          // 칸별 맞는 말(answers)은 상자의 말을 다시 가리키는 것이라 글 조각으로 두 번 세지 않는다
+          sink.all(joinPath(at, "wordBox"), "option", s.wordBox);
+          sink.one(joinPath(at, "model"), "answer", s.model);
+          sink.one(joinPath(at, "whyKo"), "ko", s.whyKo);
+        };
         const at = joinPath(c, `sentences.${i}`);
-        sink.one(joinPath(at, "frame"), "answer", s.frame);
-        sink.all(joinPath(at, "wordBox"), "option", s.wordBox);
-        sink.one(joinPath(at, "model"), "answer", s.model);
+        one(at, sentence);
+        if (sentence.spare) one(joinPath(at, "spare"), sentence.spare);
       });
       return;
     case "composition":

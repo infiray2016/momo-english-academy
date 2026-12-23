@@ -5,8 +5,8 @@
 // 과제(과제 · 예시, 4단계는 단어 상자) → 문장 쓰기(문장 전부 한 화면 — 4단계 빈칸은 누르는 칸 · 단어 상자 칩, 5단계 빈칸은 기기 자판
 // 입력란 · 자동 수정 · 자동 대문자 · 맞춤법 검사 · 단어 추천 끔) → '다 썼어요' → 같은 화면에 확인(칭찬 한 줄 · 고칠 곳 하나 색칠 →
 // '알맞은 말을 골라요' 보기 → 고침) → 내 문장 듣고 따라 말하기(선택 · '건너뛰기' · 마이크 없으면 건너뜀). 시드 hints · rubric 은
-// 보이지 않는다. 확인 기다림은 WaitHint(ui.wait_hint_seconds). 확인이 실패하면 확인 없이 넘어가고(점수 없는 세션), 하루 안전 상한이면
-// 틀이 안내를 보인다. 서버에 닿지 못하면 7절 끊김 안내를 보이고 online 때 같은 시도 id 로 다시 낸다(서버가 같은 결과를 돌려줌).
+// 보이지 않는다. 확인 기다림은 WaitHint(ui.wait_hint_seconds). 단어 상자로 쓰는 4단계는 앱이 판정해 AI 가
+// 실패하거나 하루 안전 상한이어도 확인 결과가 나온다(13절 C273). 5단계는 확인이 실패하면 확인 없이 넘어가고(점수 없는 세션), 상한이면 틀이 안내를 보인다. 서버에 닿지 못하면 7절 끊김 안내를 보이고 online 때 같은 시도 id 로 다시 낸다(서버가 같은 결과를 돌려줌).
 import { X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -153,6 +153,7 @@ export function GuidedWritingActivity({
   sentences,
   input,
   waitHintSeconds,
+  allRightKo,
   initial,
   onChange,
   check,
@@ -160,13 +161,16 @@ export function GuidedWritingActivity({
   onLeave,
   onDone,
 }: {
-  task: string;
+  /** 과제 글(짝에는 없다 — 다른 문장이라 과제 글과 맞지 않는다). */
+  task?: string;
   /** 예시문(5단계는 문장 쓰기 화면에도 — 4절 '예시문 아래 바꿀 칸만'). */
   example: string;
   sentences: readonly GuidedSentence[];
   /** 단계 규격 amount.input — 4단계 단어 상자 누르기 · 5단계 기기 자판. */
   input: "word-box" | "slot";
   waitHintSeconds: readonly [number, number];
+  /** 짝: 모든 문장이 맞았을 때 칭찬 아래 한 줄('혼자 해냈어요!'). */
+  allRightKo?: string;
   initial?: GuidedInput;
   onChange: (value: GuidedInput) => void;
   /** 쓰기 확인 서버 액션(틀이 세션 · 활동 번호를 붙임). 닿지 못하면 던진다. */
@@ -178,8 +182,12 @@ export function GuidedWritingActivity({
   onResting: () => void;
   /** 진행 세션이 아님(다른 기기에서 닫힘) — 틀이 수업 목록으로. */
   onLeave: () => void;
-  /** 끝: 낸 문장(고쳤으면 고친 문장) — 틀이 다음 활동으로. */
-  onDone: (sentences: string[], fixed: boolean) => void;
+  /** 끝: 낸 문장(고쳤으면 고친 문장)과 확인 자료(낸 그대로의 문장 · 문장마다 판정) — 틀이 다음 활동으로. */
+  onDone: (
+    sentences: string[],
+    fixed: boolean,
+    checked?: { sentences: string[]; correct: boolean[] },
+  ) => void;
 }) {
   const [filled, setFilled] = useState<string[][]>(() =>
     sentences.map((s, i) =>
@@ -194,7 +202,11 @@ export function GuidedWritingActivity({
   const [startedAt, setStartedAt] = useState(0);
   const [status, setStatus] = useState("");
   const [waitingOnline, setWaitingOnline] = useState(false);
-  const [result, setResult] = useState<{ praise: string; fix?: GuidedFix }>();
+  const [result, setResult] = useState<{
+    praise: string;
+    fix?: GuidedFix;
+    correct?: boolean[];
+  }>();
   const [fixOpen, setFixOpen] = useState(false);
   const [wrongPicks, setWrongPicks] = useState<string[]>([]);
   const [fixDone, setFixDone] = useState(false);
@@ -255,7 +267,11 @@ export function GuidedWritingActivity({
     }
     busy.current = false;
     if (out.ok) {
-      setResult({ praise: out.praise, ...(out.fix ? { fix: out.fix } : {}) });
+      setResult({
+        praise: out.praise,
+        ...(out.fix ? { fix: out.fix } : {}),
+        ...(out.correct ? { correct: out.correct } : {}),
+      });
       setPhase("result");
       return;
     }
@@ -339,7 +355,7 @@ export function GuidedWritingActivity({
     >
       {/* 과제 줄 · 예시문은 쓰기 · 기다림 동안만. 결과 단계(칭찬 · 고칠 곳 · 보기 · 이유)는 한 화면에 들게 숨기고 문장 줄 간격을
           좁힌다(글자 20 · 24px · 누르는 곳 56px 은 그대로 — CI 12차 가로 820 넘침, 컨트롤러 fix 5c, 실시드 4문장 여유) */}
-      {phase === "result" ? null : <GuideLine>{task}</GuideLine>}
+      {phase === "result" || !task ? null : <GuideLine>{task}</GuideLine>}
       {input === "slot" && phase !== "result" ? (
         // 5단계: 예시문을 보며 바꿀 칸만 쓴다(4절 쓰기 세션 행 · 3.3 5단계, 화면 검토 review-p11-5-design I-1)
         <div data-guided-example="" className="flex flex-col gap-1">
@@ -474,6 +490,9 @@ export function GuidedWritingActivity({
       {phase === "result" && result ? (
         <div data-guided-result="" className="flex flex-col gap-4">
           <StatusLine tone="ok">{result.praise}</StatusLine>
+          {allRightKo && !fix && result.correct?.every(Boolean) ? (
+            <StatusLine tone="ok">{allRightKo}</StatusLine>
+          ) : null}
           {fix && !fixDone && !fixOpen ? (
             <GuideLine>{WRITING_GUIDED_TEXT.fixHint}</GuideLine>
           ) : null}
@@ -533,7 +552,15 @@ export function GuidedWritingActivity({
           {!fix || fixDone ? (
             <BigButton
               className="self-end"
-              onClick={() => onDone(finalTexts, Boolean(fix && fixDone))}
+              onClick={() =>
+                onDone(
+                  finalTexts,
+                  Boolean(fix && fixDone),
+                  result.correct
+                    ? { sentences: texts, correct: result.correct }
+                    : undefined,
+                )
+              }
             >
               {WRITING_GUIDED_TEXT.next}
             </BigButton>

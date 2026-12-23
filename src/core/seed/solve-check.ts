@@ -9,6 +9,7 @@ import {
   type Area,
   bandInfo,
   type Effort,
+  FRAME_TASK,
   parseCellKey,
   parseSeedPath,
   READING_QUESTION_TYPES,
@@ -197,6 +198,22 @@ function writingView(
   }
 }
 
+/** 문장 틀 수업의 같이 해 보기(한 칸 고르기)의 보기: 아이가 보는 틀 문장과 뜻, 보기 낱말. */
+function frameTogetherView(
+  no: number,
+  item: Record<string, unknown>,
+): SolveChoiceView {
+  const shown = [text(item.frame), text(item.meaningKo)].filter(
+    (t): t is string => t !== undefined,
+  );
+  return {
+    no,
+    answer: "choice",
+    ...maybe("prompt", shown.length > 0 ? shown.join("\n") : undefined),
+    options: texts(item.choices),
+  };
+}
+
 /** 듣기 문항(말하기 수업 · 평가 · 배치)의 보기: 읽어 줄 글 · 질문(있으면) · 보기. */
 function listeningView(
   no: number,
@@ -293,7 +310,11 @@ export function buildSolveRequest(
           view = path.startsWith("teach.together.")
             ? speakingTogetherView(no, item)
             : listeningView(no, item, index);
-        else if (cell.area === "writing") view = writingView(no, item, index);
+        else if (cell.area === "writing")
+          view =
+            item.type === FRAME_TASK && path.startsWith("teach.together.")
+              ? frameTogetherView(no, item)
+              : writingView(no, item, index);
         break;
       case "test-item":
       case "placement": {

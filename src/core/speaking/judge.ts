@@ -100,6 +100,8 @@ export type SpeakingQuestionJudge = {
 /** 판정할 질문 문항(혼자 질문 · 질문 짝 · 말하기 같이 해 보기의 공통 칸). */
 export type JudgeableQuestion = {
   en: string;
+  /** 질문 직전에 들려준 이야기(의미 검사가 덧붙인 꾸밈말을 견준다). */
+  storyEn?: string | undefined;
   modelAnswer?: string;
   accepted?: readonly string[];
   acceptedMeaning?: readonly string[];
@@ -143,6 +145,7 @@ export function judgeSpeakingQuestion(
     question: item.en,
     modelAnswer,
     answer: heard,
+    storyEn: item.storyEn,
     words: ctx.words,
     homophones: ctx.homophones,
   });
@@ -191,7 +194,7 @@ export function judgeSpeakingQuestion(
 
 /** 질문 문항 하나의 판정 재료 글(질문 · 이야기 · 바른 답 · 허용 답 · 고를 말). */
 function questionItemTexts(
-  item: JudgeableQuestion & { storyEn?: string; choices?: readonly string[] },
+  item: JudgeableQuestion & { choices?: readonly string[] },
 ): string[] {
   return [
     item.en,
@@ -216,8 +219,7 @@ export function questionTextsOf(lesson: QuestionLesson): string[] {
   const content = lesson.content as {
     repeat?: unknown;
     questions?: readonly (JudgeableQuestion & {
-      storyEn?: string;
-      spare?: JudgeableQuestion & { storyEn?: string };
+      spare?: JudgeableQuestion;
     })[];
   };
   if (content.repeat === undefined || content.questions === undefined)
@@ -230,7 +232,6 @@ export function questionTextsOf(lesson: QuestionLesson): string[] {
   for (const raw of lesson.teach?.together ?? []) {
     const t = raw as JudgeableQuestion & {
       type?: string;
-      storyEn?: string;
       choices?: readonly string[];
     };
     if (t.type === "question") texts.push(...questionItemTexts(t));

@@ -1,0 +1,52 @@
+{
+  "records": [
+    {
+      "cell": "lesson:speaking:4:1:assigned:1:1",
+      "contentHash": "74d139bec5190a3ffd0c41eb4233c80a3843cb6383e9dd7f814add54108cd5e7",
+      "solve": {
+        "at": "2026-12-23T03:28:21.492Z",
+        "model": "claude-sonnet-5-5",
+        "inputTokens": 2107,
+        "outputTokens": 225,
+        "costUsd": 0.006464,
+        "items": [
+          {
+            "no": 5,
+            "verdict": "same",
+            "solverAnswer": 2
+          },
+          {
+            "no": 6,
+            "verdict": "same",
+            "solverAnswer": 3
+          },
+          {
+            "no": 7,
+            "verdict": "same",
+            "solverAnswer": 1
+          },
+          {
+            "no": 13,
+            "verdict": "same",
+            "solverAnswer": 2
+          },
+          {
+            "no": 14,
+            "verdict": "same",
+            "solverAnswer": 4
+          },
+          {
+            "no": 15,
+            "verdict": "same",
+            "solverAnswer": 1
+          },
+          {
+            "no": 16,
+            "verdict": "same",
+            "solverAnswer": 3
+          }
+        ]
+      }
+    }
+  ]
+}

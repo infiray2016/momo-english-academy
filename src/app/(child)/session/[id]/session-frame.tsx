@@ -100,7 +100,10 @@ import {
   NewWordsScreen,
 } from "@/components/session/teach/show";
 import { FirstLine } from "@/components/session/teach/spare-intro";
-import type { TeachLineEnd } from "@/components/session/teach/teacher-line";
+import {
+  TEACH_TEXT,
+  type TeachLineEnd,
+} from "@/components/session/teach/teacher-line";
 import { TodayScreen } from "@/components/session/teach/today";
 import {
   TogetherFrame,
@@ -172,6 +175,7 @@ import {
 } from "@/core/speaking/judge";
 import { speakRateOf } from "@/core/speech/pace";
 import type { TeacherView } from "@/core/teacher/roster";
+import { afterGuidedCheck, guidedSpareItemsOf } from "@/core/writing/guided";
 import { type AttemptQueue, createAttemptQueue } from "@/lib/attempt-queue";
 import {
   markMicNoticeSeen,
@@ -446,15 +450,19 @@ function TogetherSlot({
     setLineDone(false);
     setTries([...tries, attempt]);
   };
+  /** 고른 보기마다 맞음 · 틀림 표지. */
+  const choiceMarks = () => {
+    const marks: Record<number, TogetherMark> = {};
+    for (const attempt of tries)
+      if (attempt.choice !== undefined)
+        marks[attempt.choice] = rightOf(attempt) ? "right" : "wrong";
+    return marks;
+  };
   let input: React.ReactNode = null;
   let data: Parameters<typeof TogetherFrame>[0]["data"] = {};
   if (view.area === "reading") {
     const t = view.lesson.teach?.together[activity.index];
     if (t) {
-      const marks: Record<number, TogetherMark> = {};
-      for (const attempt of tries)
-        if (attempt.choice !== undefined)
-          marks[attempt.choice] = rightOf(attempt) ? "right" : "wrong";
       data = {
         lineKo: t.lineKo,
         textEn: t.textEn,
@@ -465,7 +473,7 @@ function TogetherSlot({
       input = (
         <ReadingTogetherChoices
           choices={t.choices}
-          marks={marks}
+          marks={choiceMarks()}
           disabled={lastRight}
           onPick={(no) => add({ choice: no })}
         />
@@ -477,20 +485,30 @@ function TogetherSlot({
       data = {
         lineKo: t.lineKo,
         meaningKo: "meaningKo" in t ? t.meaningKo : undefined,
+        prompt: "frame" in t ? t.frame : undefined,
       };
-      input = t.filled ? (
-        // 틀리면 카드가 돌아오고 다시 놓는다(틀이 새로 그림), 맞으면 놓인 채 남는다
-        <TogetherCards
-          cards={t.filled.cards}
-          choices={t.choices ?? []}
-          capital={t.filled.capital}
-          capitalOnly={t.slot === "capital"}
-          disabled={lastRight}
-          onTry={(attempt) =>
-            add(attempt.pieces ? { pieces: attempt.pieces } : {})
-          }
-        />
-      ) : null;
+      // 4~5단계는 틀 문장 한 칸 고르기(읽기와 같은 보기 단추), 1~3단계는 빈칸 카드
+      input =
+        "frame" in t ? (
+          <ReadingTogetherChoices
+            choices={t.choices}
+            marks={choiceMarks()}
+            disabled={lastRight}
+            onPick={(no) => add({ choice: no })}
+          />
+        ) : t.filled ? (
+          // 틀리면 카드가 돌아오고 다시 놓는다(틀이 새로 그림), 맞으면 놓인 채 남는다
+          <TogetherCards
+            cards={t.filled.cards}
+            choices={t.choices ?? []}
+            capital={t.filled.capital}
+            capitalOnly={t.slot === "capital"}
+            disabled={lastRight}
+            onTry={(attempt) =>
+              add(attempt.pieces ? { pieces: attempt.pieces } : {})
+            }
+          />
+        ) : null;
     }
   } else if (view.area === "speaking" && env) {
     const t = view.lesson.teach?.together[activity.index];
@@ -638,10 +656,12 @@ export function SessionFrame({ view }: { view: SessionView }) {
       router.refresh();
     },
   });
-  /** 내 문장 듣고 따라 말하기의 문장(확인을 낸 뒤 — 고쳤으면 고친 문장). */
+  /** 내 문장 듣고 따라 말하기의 문장(확인을 낸 뒤 — 맞은 문장과 고친 문장, 판정이 없으면 낸 문장). */
   const [ownSentences, setOwnSentences] = useState<string[] | null>(
     view.guided?.sentences ?? null,
   );
+  /** 문장 틀 수업: 혼자 확인의 문장마다 판정(서버 화면 자료 또는 방금 받은 것 — 짝에 낼 문장을 고른다). */
+  const [guidedCorrect, setGuidedCorrect] = useState(view.guided?.correct);
   const [noticeSeen, setNoticeSeen] = useState(true);
   /** 쓰기 6~12: 생각 꺼내기 결과(초고 화면이 씀 — 서버 화면 자료 또는 방금 끝낸 턴). */
   const [thinkoutResult, setThinkoutResult] = useState(
@@ -1303,15 +1323,30 @@ export function SessionFrame({ view }: { view: SessionView }) {
     view.area === "writing" &&
     view.lesson.content.shape === "guided" &&
     view.guided &&
-    activity?.kind === "writing-guided"
+    (activity?.kind === "writing-guided" ||
+      (activity?.kind === "spare" && activity.base === "writing-guided"))
   ) {
     const activityNo = current;
+    const content = view.lesson.content;
+    const spare = activity.kind === "spare";
     ownButtons = true;
     body = (
       <GuidedWritingActivity
-        task={view.lesson.content.task}
-        example={view.lesson.content.example}
-        sentences={view.lesson.content.sentences}
+        // 혼자와 짝은 같은 조각이라 활동마다 새로 만든다(앞 활동의 확인 결과가 남지 않게)
+        key={activityNo}
+        {...(spare
+          ? { allRightKo: TEACH_TEXT.spareRight }
+          : { task: content.task })}
+        example={content.example}
+        // 짝: 혼자 확인에서 틀린 문장의 짝 틀만(서버가 같은 함수로 다시 고른다)
+        sentences={
+          spare
+            ? guidedSpareItemsOf(
+                guidedCorrect ?? [],
+                view.spares?.cap ?? 0,
+              ).flatMap((i) => content.sentences[i]?.spare ?? [])
+            : content.sentences
+        }
         input={view.guided.input}
         waitHintSeconds={view.config.ui.waitHintSeconds}
         initial={restored as GuidedInput | undefined}
@@ -1328,7 +1363,25 @@ export function SessionFrame({ view }: { view: SessionView }) {
           inputs.clear(view.sessionId);
           router.push(`/${view.area}/lessons`);
         }}
-        onDone={(sentences, fixed) => {
+        onDone={(sentences, fixed, checked) => {
+          // 짝의 끝 시도도 서버 액션이 저장했다(내 문장 듣기는 혼자 쓴 문장 그대로)
+          if (spare) {
+            advance();
+            return;
+          }
+          // 짝 고르기의 기기 몫 사본(보내지 않음 — 확인이 없으면 U 라 짝을 내지 않는다)
+          if (checked) {
+            setGuidedCorrect(checked.correct);
+            localAttempts.current.push({
+              activityNo,
+              input: {
+                v: INPUT_VERSION,
+                kind: "writing-guided",
+                step: "final",
+                ...checked,
+              },
+            });
+          }
           // 끝 시도는 서버 액션이 저장했다. 고친 문장은 진행 시도로(내 문장 듣기 · 다시 열 때)
           if (fixed)
             void queue.current?.add({
@@ -1342,8 +1395,27 @@ export function SessionFrame({ view }: { view: SessionView }) {
                 fixed: sentences,
               },
             });
-          setOwnSentences(sentences);
-          advance();
+          // 맞은 문장과 고친 문장만 들려준다. 하나도 없으면 내 문장 듣고 따라 말하기를 빈 끝 시도로 함께 끝낸다(빈 화면을 거치지 않게)
+          const { spoken, silent } = afterGuidedCheck({
+            activities: view.activities,
+            submitted: checked?.sentences ?? sentences,
+            now: sentences,
+            correct: checked?.correct,
+            frames: content.sentences,
+          });
+          setOwnSentences(spoken);
+          for (const no of silent)
+            void queue.current?.add({
+              clientAttemptId: crypto.randomUUID(),
+              sessionId: view.sessionId,
+              activityNo: no,
+              input: {
+                v: INPUT_VERSION,
+                kind: "writing-own-repeat",
+                step: "final",
+              },
+            });
+          advance(silent);
         }}
       />
     );

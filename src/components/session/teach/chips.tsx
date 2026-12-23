@@ -7,7 +7,7 @@ import type { TeachChipRole } from "@/core/seed/structure";
 import { chipSegmentsOf } from "@/core/session/teach-line";
 import { cn } from "@/lib/utils";
 
-/** 칩 이름(정본 밖 문구 표 '칩 이름' 그대로 — 읽기 · 말하기 who · do · what · where, 쓰기 thing · is · how · end). */
+/** 칩 이름(정본 밖 문구 표 '칩 이름' 그대로 — 읽기 · 말하기 who · do · what · where, 쓰기 thing · is · how · end, 4단계부터 am · are · be). */
 export const CHIP_NAME = {
   who: "누가",
   do: "하는 일",
@@ -15,6 +15,9 @@ export const CHIP_NAME = {
   where: "어디",
   thing: "무엇",
   is: "is",
+  am: "am",
+  are: "are",
+  be: "이에요",
   how: "어때요",
   end: "마침표",
 } as const satisfies Record<TeachChipRole, string>;
@@ -31,7 +34,7 @@ export const CHIP_TOKENS = [
   "chip-spare",
 ] as const;
 
-/** role → 칩 색 클래스(Tailwind 는 소스 글을 훑으므로 클래스 글자 그대로 둔다). 쓰기 '무엇'(thing)은 '무엇'과 같은 색. */
+/** role → 칩 색 클래스(Tailwind 는 소스 글을 훑으므로 클래스 글자 그대로 둔다). 쓰기 '무엇'(thing)은 '무엇'과, am · are · be 는 is 와 같은 색. */
 export const CHIP_TONE = {
   who: "bg-chip-who",
   do: "bg-chip-do",
@@ -39,6 +42,9 @@ export const CHIP_TONE = {
   where: "bg-chip-where",
   thing: "bg-chip-what",
   is: "bg-chip-is",
+  am: "bg-chip-is",
+  are: "bg-chip-is",
+  be: "bg-chip-is",
   how: "bg-chip-how",
   end: "bg-chip-end",
 } as const satisfies Record<TeachChipRole, string>;

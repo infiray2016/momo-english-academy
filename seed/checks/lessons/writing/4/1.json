@@ -1,0 +1,22 @@
+{
+  "records": [
+    {
+      "cell": "lesson:writing:4:1:assigned:1:1",
+      "contentHash": "0f96893905da35ec6c72d86aa27d08d2957f5cd54ffaf8b4d62ce0f8f7084cf5",
+      "solve": {
+        "at": "2026-12-23T04:21:40.336Z",
+        "model": "claude-sonnet-5-5",
+        "inputTokens": 1613,
+        "outputTokens": 39,
+        "costUsd": 0.003616,
+        "items": [
+          {
+            "no": 4,
+            "verdict": "same",
+            "solverAnswer": 2
+          }
+        ]
+      }
+    }
+  ]
+}

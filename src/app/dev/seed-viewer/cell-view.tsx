@@ -339,7 +339,19 @@ function writingScreens(lesson: WritingLesson, ctx: Context): Screen[] {
               wordBox={sentence.wordBox}
             />
           ),
-          extras: [{ label: "모범 문장", value: sentence.model }],
+          extras: [
+            { label: "모범 문장", value: sentence.model },
+            ...(sentence.answers
+              ? [
+                  {
+                    label: "칸별 맞는 말",
+                    value: sentence.answers
+                      .map((words) => words.join(" · "))
+                      .join(" / "),
+                  },
+                ]
+              : []),
+          ],
         })),
       ];
     case "composition":

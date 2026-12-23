@@ -1807,16 +1807,19 @@ function writingLessonDraft(
           {
             frame: "I like the ___ and the ___.",
             wordBox: [w(0), w(3), w(6)],
+            answers: [[w(0)], [w(3)]],
             model: `I like the ${w(0)} and the ${w(3)}.`,
           },
           {
             frame: "We can ___ with Momo.",
             wordBox: [w(1), w(4)],
+            answers: [[w(1)]],
             model: `We can ${w(1)} with Momo.`,
           },
           {
             frame: "It is very ___.",
             wordBox: [w(2), w(5)],
+            answers: [[w(2)]],
             model: `It is very ${w(2)}.`,
           },
         ],

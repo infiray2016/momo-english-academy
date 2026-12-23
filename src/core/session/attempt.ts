@@ -26,6 +26,7 @@ import {
   matchedTargetWords,
   normalizeForMatch,
 } from "@/core/speech/match-rate";
+import { type GuidedFrame, isBoxed } from "@/core/writing/guided";
 
 // 시도 입력 상한(기술 값 — 서버 · 기기 대기열이 함께 가져온다)
 /** 한 번에 보내고 받는 시도 수. */
@@ -53,7 +54,15 @@ const headV2 = <K extends string>(kind: K) => ({
   step,
 });
 /** 판 2 에 생긴 옛 종류의 선택 칸(판 1 시도에 있으면 거부). */
-const V2_FIELDS = ["slot", "aid", "story", "judge", "techError"] as const;
+const V2_FIELDS = [
+  "slot",
+  "aid",
+  "story",
+  "judge",
+  "techError",
+  "correct",
+  "items",
+] as const;
 /** 짝 시도 표시(정한 것 2 — 짝을 둔 혼자 문항과 같은 꼴에 단다). 없으면 혼자 문항 시도. */
 const spareSlot = { slot: z.literal("spare").optional() };
 /**
@@ -177,7 +186,15 @@ export const AttemptInputSchema = z
     // ── b: 쓰기 4~5(과제 → 문장 → 내 문장 듣고 따라 말하기) ──
     z.strictObject({ ...head("writing-task") }),
     /** 진행: 쓰던 글(대기열 — 되살리기), 끝: 낸 문장(서버 액션 — 확인 결과와 함께). */
-    z.strictObject({ ...head("writing-guided"), sentences: sentenceList }),
+    z.strictObject({
+      ...head("writing-guided"),
+      sentences: sentenceList,
+      ...spareSlot,
+      /** 끝 시도: 문장마다 쓰기 확인의 판정(확인이 실패했으면 없음 — 서버 액션이 씀). */
+      correct: z.array(z.boolean()).min(1).optional(),
+      /** 짝 시도: 낸 문장이 어느 혼자 문장의 짝인가(문장 번호, 0부터). */
+      items: z.array(z.int().min(0)).min(1).optional(),
+    }),
     /** 진행: 고칠 곳을 고친 문장(내 문장 듣기에 씀). 쓰기 문장 활동의 시도다. */
     z.strictObject({ ...head("writing-guided-fix"), fixed: sentenceList }),
     z.strictObject({ ...head("writing-own-repeat"), ...ownSpoken }),
@@ -328,8 +345,8 @@ export function serverActionOnly(input: AttemptInput): boolean {
 }
 
 /**
- * AI 가 필요한 수업인가(13절 C80 · 8절 '동안' — 1-가 하루 안전 상한에 닿은 학습일에 시작하지 않는 수업): 쓰기 4~5 와
- * 6~12 첫 세션, 발표가 있는 말하기(9~12). 쓰기 둘째 세션(고쳐 쓰기)은 AI 를 부르지 않고, 말하기 3~8 은 막지 않고 질문 답만
+ * AI 가 필요한 수업인가(13절 C80 · 8절 '동안' — 1-가 하루 안전 상한에 닿은 학습일에 시작하지 않는 수업): AI 가
+ * 판정하는 문장 틀 쓰기(5단계)와 6~12 첫 세션, 발표가 있는 말하기(9~12). 단어 상자로 쓰는 4단계는 앱이 판정해 막지 않는다(13절 C273). 쓰기 둘째 세션(고쳐 쓰기)은 AI 를 부르지 않고, 말하기 3~8 은 막지 않고 질문 답만
  * 건너뛴다(8절 예외 — c). 시드 내용 꼴로 가른다(단계 숫자를 박지 않는다).
  */
 export function aiNeededLesson(input: {
@@ -337,11 +354,15 @@ export function aiNeededLesson(input: {
   content: object;
   part?: "draft" | "rewrite";
 }): boolean {
-  const c = input.content as { shape?: unknown; presentation?: unknown };
+  const c = input.content as {
+    shape?: unknown;
+    presentation?: unknown;
+    sentences?: readonly GuidedFrame[];
+  };
   switch (input.area) {
     case "writing":
       return (
-        c.shape === "guided" ||
+        (c.shape === "guided" && !c.sentences?.every(isBoxed)) ||
         (c.shape === "composition" && input.part !== "rewrite")
       );
     case "speaking":
@@ -712,6 +733,9 @@ function spareResult(
       const q = at(speakingContent(lesson).questions, index, "질문");
       return spareQuestionResult(spareOf(q, "질문"), input, ctx);
     }
+    // 문장 틀 짝은 서버 액션이 확인 결과와 함께 저장한다(이 길로 오지 않음). 쓰기 4~12 는 단어별 정오를 내지 않는다(13절 C76)
+    case "writing-guided":
+      return NO_RESULT;
   }
 }
 
@@ -899,6 +923,16 @@ export type OutcomeContext = AppScoringContext & {
   repeatGoodRate: number;
 };
 
+/** 쓰기 확인의 문장 판정으로 본 제출 하나의 결과: 모두 맞음 · 하나라도 틀림 · 판정 없음(U). */
+export const checkedOutcomeOf = (
+  correct: readonly boolean[] | undefined,
+): SoloOutcome =>
+  correct === undefined
+    ? "unscored"
+    : correct.every(Boolean)
+      ? "correct"
+      : "wrong";
+
 /**
  * 혼자 문항 첫 시도의 결과(기기와 서버가 같은 함수 — 서버 값이 정본). 읽기 · 듣기 · 쓰기 · 1~2단계 질문은 첫 시도 점수(앱 채점),
  * 따라 말하기는 첫 인식 글의 결과 말이 '잘 말했어요'인가, AI 로 판정하는 질문은 시도 꼴 judge 의 합친 판정(맞음 밖은 틀림)이다.
@@ -933,6 +967,8 @@ export function soloOutcomeOf(
     });
     return rate >= ctx.repeatGoodRate ? "correct" : "wrong";
   }
+  // 문장 틀: 쓰기 확인의 문장 판정이 모두 맞음인가(확인이 없으면 U). 문장마다의 결과는 되짚기 · 지표가 correct 칸을 바로 본다
+  if (input.kind === "writing-guided") return checkedOutcomeOf(input.correct);
   if (input.kind === "question" && !ctx.appJudgedQuestions) {
     if (input.judge === undefined) return "unscored";
     return input.judge.final === "correct" ? "correct" : "wrong";

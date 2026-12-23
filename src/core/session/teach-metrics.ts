@@ -59,7 +59,7 @@ export function slotOfActivity(activity: Activity): TeachSlot {
   }
 }
 
-/** 첫 시도를 세는 혼자 문항 종류(짝을 둘 수 있는 종류와 같다). */
+/** 첫 시도를 활동마다 하나로 세는 혼자 문항 종류. 문장 틀(writing-guided)은 활동 하나에 문장이 여럿이라 teachMetricsOf 가 문장마다 따로 센다. */
 const SOLO_ITEM_KINDS: ReadonlySet<Activity["kind"]> = new Set<SpareBase>([
   "reading-question",
   "writing-item",
@@ -264,10 +264,28 @@ export function teachMetricsOf(
     counted += 1;
     const finals = firstFinals(session);
     const soloOutcomes = new Map<number, SoloOutcome>();
+    /** 첫 확인에 틀렸는데 짝을 내지 않은 문장 수(문장 틀 — 상한 · 아직 안 함). */
+    let guidedWrong = 0;
     session.activities.forEach((activity, i) => {
       const no = i + 1;
       const input = finals.get(no);
       if (!input) return;
+      if (input.kind === "writing-guided") {
+        // 문장 틀은 활동 하나에 문장 여럿이라 문장마다 센다(혼자는 문장 번호, 짝은 그 짝이 딸린 혼자 문장 번호)
+        const slot = activity.kind === "spare" ? "spare" : "solo";
+        input.sentences.forEach((_, at) => {
+          const right = input.correct?.[at];
+          const outcome: SoloOutcome =
+            right === undefined ? "unscored" : right ? "correct" : "wrong";
+          const index = input.items?.[at] ?? at;
+          if (slot === "solo") add(solo, outcome);
+          else add(selfDone, outcome);
+          add(itemTally(session, slot, input.kind, index, no), outcome);
+          if (slot === "solo" && outcome === "wrong") guidedWrong += 1;
+        });
+        if (slot === "spare") guidedWrong -= input.sentences.length;
+        return;
+      }
       if (activity.kind === "together") {
         const outcome = togetherOutcomeOf(
           activity,
@@ -325,6 +343,7 @@ export function teachMetricsOf(
         spareOutcomeOf(spareActivity, session.lesson, input, session.ctx),
       );
     }
+    missing += Math.max(0, guidedWrong);
     const seconds = slotSecondsOf(session);
     for (const slot of TEACH_SLOTS) {
       const value = seconds[slot];

@@ -763,10 +763,23 @@ describe("쓰기 AI 시도(plan-p11b 값 4)", () => {
     }
   });
 
-  it("AI 가 필요한 수업: 쓰기 4~5 · 6~12 첫 세션 · 발표가 있는 말하기는 참이고 둘째 세션 · 쓰기 1~3 · 읽기 · 말하기 1~8 은 거짓이다", () => {
+  it("AI 가 필요한 수업: 쓰기 5 · 6~12 첫 세션 · 발표가 있는 말하기는 참이고 둘째 세션 · 쓰기 1~4 · 읽기 · 말하기 1~8 은 거짓이다", () => {
+    // 단어 상자로 쓰는 4단계는 앱이 판정해 AI 가 쉬어도 끝까지 한다(13절 C273). 칸별 맞는 말이 없는 틀(5단계 자판)은 AI 가 판정한다
     expect(aiNeededLesson({ area: "writing", content: writing4.content })).toBe(
-      true,
+      false,
     );
+    if (writing4.content.shape !== "guided") throw new Error("틀 아님");
+    expect(
+      aiNeededLesson({
+        area: "writing",
+        content: {
+          ...writing4.content,
+          sentences: writing4.content.sentences.map(
+            ({ answers: _, ...s }) => s,
+          ),
+        },
+      }),
+    ).toBe(true);
     expect(aiNeededLesson({ area: "writing", content: writing6.content })).toBe(
       true,
     );

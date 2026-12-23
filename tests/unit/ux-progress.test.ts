@@ -291,8 +291,12 @@ describe("가르치는 수업의 진행 막대 · 위 띠 자리 이름(가르�
       "question",
     ] as const)
       expect(TEACH_SLOT_OF[kind]).toBe("solo");
-    for (const kind of ALL_KINDS)
-      expect(CANON_NAMES.has(TEACH_SLOT_NAME[TEACH_SLOT_OF[kind]])).toBe(true);
+    for (const kind of ALL_KINDS) {
+      const slot = TEACH_SLOT_OF[kind];
+      // 내 문장 듣고 따라 말하기만 자리 밖이다(짝 뒤의 선택 활동 — 정본 쓰기 4단계 행)
+      if (slot === undefined) expect(kind).toBe("writing-own-repeat");
+      else expect(CANON_NAMES.has(TEACH_SLOT_NAME[slot])).toBe(true);
+    }
   });
 
   it("AC-22c 내지 않을 짝(hidden)은 막대에서 빠져 '스스로 해 보기'는 낸 짝만 센다(정한 것 3 · 위험 9)", () => {

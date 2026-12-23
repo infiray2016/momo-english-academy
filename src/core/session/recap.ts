@@ -187,21 +187,62 @@ function recapItemOutcomeOf(
     : "independent";
 }
 
-/** teach.goals 첫 목표에 이어진 혼자 문항마다의 결과(활동 차례). teach 가 없는 수업은 빈 목록. */
+/** 문장 틀 시도에서 그 문장(혼자 문장 번호)의 판정. 내지 않은 문장 · 확인이 없는 시도는 undefined. */
+function sentenceCheckOf(
+  input: AttemptInput | undefined,
+  sentence: number,
+): boolean | undefined {
+  if (input?.kind !== "writing-guided") return undefined;
+  const at = input.items ? input.items.indexOf(sentence) : sentence;
+  return input.correct?.[at];
+}
+
+/**
+ * 문장 틀 쓰기(활동 하나에 문장 여럿)는 문장마다 하나로 센다: 첫 확인에 맞음 → 독립 해냄, 틀림 → 그 문장 짝의 확인이 맞으면 독립 해냄 ·
+ * 아니면 해내지 못함, 확인이 없음(AI 실패) → U.
+ */
+function guidedItemsOf(
+  input: RecapInput,
+  goal: string,
+  activityNo: number,
+): RecapItem[] {
+  const { content } = input.lesson;
+  if (!("shape" in content) || content.shape !== "guided") return [];
+  const first = input.finals.get(activityNo);
+  const pairNo =
+    input.activities.findIndex(
+      (a) => a.kind === "spare" && a.base === "writing-guided",
+    ) + 1;
+  return content.sentences.flatMap((s, i): RecapItem[] => {
+    if (!goalIncludes(s.goal, goal)) return [];
+    const solo = sentenceCheckOf(first, i);
+    const outcome: RecapItemOutcome =
+      solo === undefined
+        ? "unscored"
+        : solo || sentenceCheckOf(input.finals.get(pairNo), i)
+          ? "independent"
+          : "not_done";
+    return [{ activityNo, outcome }];
+  });
+}
+
+/** teach.goals 첫 목표에 이어진 혼자 문항마다의 결과(활동 차례 — 문장 틀은 문장마다). teach 가 없는 수업은 빈 목록. */
 export function recapItemsOf(input: RecapInput): RecapItem[] {
   const goal = input.lesson.teach?.goals[0];
   if (goal === undefined) return [];
-  return input.activities.flatMap((activity, i) =>
-    SOLO_KINDS.has(activity.kind) &&
-    goalIncludes(goalOf(activity, input.lesson), goal)
+  return input.activities.flatMap((activity, i) => {
+    if (activity.kind === "writing-guided")
+      return guidedItemsOf(input, goal, i + 1);
+    return SOLO_KINDS.has(activity.kind) &&
+      goalIncludes(goalOf(activity, input.lesson), goal)
       ? [
           {
             activityNo: i + 1,
             outcome: recapItemOutcomeOf(input, activity, i + 1),
           },
         ]
-      : [],
-  );
+      : [];
+  });
 }
 
 /**

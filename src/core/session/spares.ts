@@ -25,8 +25,10 @@ export function soloActivityNoOf(
   activities: readonly Activity[],
   spare: Extract<Activity, { kind: "spare" }>,
 ): number | undefined {
+  // 차례 번호가 없는 혼자 활동(문장 틀 — 문장 전부가 활동 하나)은 종류로 찾는다
   const index = activities.findIndex(
-    (a) => a.kind === spare.base && "index" in a && a.index === spare.index,
+    (a) =>
+      a.kind === spare.base && (!("index" in a) || a.index === spare.index),
   );
   return index < 0 ? undefined : index + 1;
 }

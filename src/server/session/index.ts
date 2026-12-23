@@ -67,6 +67,7 @@ import {
   speechSettingsFrom,
 } from "@/core/speech/listen";
 import type { TeacherView } from "@/core/teacher/roster";
+import { spokenSentencesOf } from "@/core/writing/guided";
 import { images, lessons, vocab } from "@/db/schema/content";
 import {
   attempts,
@@ -1213,7 +1214,10 @@ export type SessionView = {
     /** 쓰기 4~5: 넣는 꼴(단계 규격 amount.input)과 낸 문장(확인을 낸 뒤 — 고친 문장이 있으면 그것, 내 문장 듣기에 씀). 그 밖 null. */
     guided: {
       input: "word-box" | "slot";
+      /** 내 문장 듣고 따라 말하기에 들려줄 문장(확인 전이면 null, 들려줄 것이 없으면 빈 목록). */
       sentences: string[] | null;
+      /** 혼자 확인의 문장마다 판정(다시 열 때 짝 틀을 고름). 확인 전 · 확인 실패면 없음. */
+      correct?: boolean[];
     } | null;
     /** 쓰기 6~12 첫 세션 자료(plan-p11b 값 7 · 9). 그 밖 null. AI 글의 {NAME} 은 호칭(callNameOf)으로 채움. */
     composition: CompositionView | null;
@@ -1323,7 +1327,7 @@ const toPicture = (meaningKo: string, path: string | null): PictureInfo => ({
 
 /**
  * 쓰기 4~5 화면 자료: 넣는 꼴(단계 규격 amount.input — 없으면 던짐, 조용한 기본값 금지)과 낸 문장(쓰기 확인 끝 시도의 문장,
- * 그 뒤 고친 문장 진행 시도가 있으면 가장 늦은 것).
+ * 그 뒤 고친 문장 진행 시도가 있으면 가장 늦은 것 — 틀린 채 남은 문장은 뺌, spokenSentencesOf).
  */
 function guidedViewOf(
   ctx: SessionContext,
@@ -1344,15 +1348,27 @@ function guidedViewOf(
       input: parseAttemptInput(r.input),
     }))
     .sort((a, b) => a.at - b.at);
-  let sentences: string[] | null = null;
+  let submitted: string[] | null = null;
+  let correct: boolean[] | undefined;
   for (const { input: parsed } of rows) {
-    if (parsed?.kind === "writing-guided" && parsed.step === "final")
-      sentences ??= parsed.sentences;
+    if (parsed?.kind === "writing-guided" && parsed.step === "final") {
+      submitted ??= parsed.sentences;
+      correct ??= parsed.correct;
+    }
   }
+  let fixed = submitted;
   for (const { input: parsed } of rows) {
-    if (parsed?.kind === "writing-guided-fix") sentences = parsed.fixed;
+    if (parsed?.kind === "writing-guided-fix") fixed = parsed.fixed;
   }
-  return { input, sentences };
+  const sentences =
+    fixed &&
+    spokenSentencesOf(
+      submitted ?? fixed,
+      fixed,
+      correct,
+      ctx.lesson.content.sentences,
+    );
+  return { input, sentences, ...(correct ? { correct } : {}) };
 }
 
 /** 쓰기 6~12 둘째 세션 화면 자료(plan-p11b 값 9 · 11): 첫 세션 첨삭의 칭찬 · 교정 · 초고 글, 고쳐 쓰기 끝 시도가 있으면 그 글과 모범 답안. */

@@ -4,16 +4,26 @@ import "server-only";
 // (차례 6)은 composition.ts 에서 다시 내보낸다. 고쳐 쓰기 · 밀린 첨삭은 차례 7 이 더한다. AI 는 P9c 공개 함수(@/server/ai)로만 부르고 그 자리에서 시도를 저장한다.
 // 같은 시도 id(또는 같은 활동의 끝 시도)가 있으면 저장한 결과를 그대로 돌려준다(AI 를 두 번 부르지 않음). 아이 글 · AI 글은
 // 로그 · 오류 · 알림 값에 넣지 않는다(오류는 이름 · 코드만, safe-error). 시각은 deps 에서 읽는다.
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { z } from "zod";
-import type { WritingCheckOutput } from "@/core/ai/calls/writing";
+import {
+  WRITING_SPARE_TASK,
+  type WritingCheckOutput,
+} from "@/core/ai/calls/writing";
 import { fillNameDeep } from "@/core/ai/mask";
 import { callNameOf } from "@/core/profile/call-name";
 import { cleanSentenceRate } from "@/core/scoring/score";
 import { LESSON_SCHEMAS } from "@/core/seed/schema/lesson";
 import { INPUT_VERSION, parseAttemptInput } from "@/core/session/attempt";
 import { activitiesOf } from "@/core/session/preview";
-import { fixSpotOf } from "@/core/writing/guided";
+import { boxedCheckOf, boxedVerdictOf } from "@/core/writing/boxed";
+import {
+  fixSpotOf,
+  fixWithWhy,
+  guidedSpareItemsOf,
+  isBoxed,
+  settleFixes,
+} from "@/core/writing/guided";
 import { lessons } from "@/db/schema/content";
 import { attempts, sessions } from "@/db/schema/learning";
 import { type AiDeps, type AiOutcome, checkWriting } from "@/server/ai";
@@ -22,6 +32,7 @@ import { type Db, getDb } from "@/server/db";
 import { dbErrorTag } from "@/server/db/safe-error";
 import { readHouseholdProfile } from "@/server/profile";
 import { levelContextOf } from "@/server/session/ai-context";
+import { getSettings } from "@/server/settings";
 
 export {
   type CompositionDeps,
@@ -43,6 +54,9 @@ export {
 const ACTIVITY_NO_MAX = 200;
 /** AI 를 부르다 서버에서 던진 때의 실패 까닭(호출부 결함 · 가변부 재료 없음 — 8절 표의 '서버 오류' 갈래). */
 const SERVER_ERROR_REASON = "error";
+/** 쓰기 짝 상한(세션 서버와 같은 키). */
+const SPARE_CAP_KEY = "lesson.spares_per_session.writing";
+const SPARE_CAP_SCHEMA = { [SPARE_CAP_KEY]: z.int().min(0) } as const;
 
 export type WritingDeps = AiDeps & {
   /** 시도 저장 시각(없으면 deps.clock, 그것도 없으면 앱 시계). */
@@ -70,7 +84,13 @@ export type GuidedFix = {
 };
 
 export type GuidedCheckOutcome =
-  | { ok: true; praise: string; fix?: GuidedFix }
+  | {
+      ok: true;
+      praise: string;
+      fix?: GuidedFix;
+      /** 낸 문장마다의 판정(화면이 낼 짝과 들려줄 문장을 고름 — 아이에게는 보이지 않는다). */
+      correct?: boolean[];
+    }
   | {
       ok: false;
       reason:
@@ -102,15 +122,17 @@ function outcomeOf(
   clientAttemptId: string,
   sentences: readonly string[],
   englishName: string,
+  correct: readonly boolean[] | undefined,
 ): GuidedCheckOutcome {
   if (feedback.state !== "ok") return { ok: false, reason: "skipped" };
   const { praise, fixes } = fillNameDeep(feedback.value, englishName);
+  const checked = correct ? { correct: [...correct] } : {};
   const found = fixes.find(
     (f) =>
       sentences[f.sentenceIndex] !== undefined &&
       fixSpotOf(sentences[f.sentenceIndex] as string, f.original) >= 0,
   );
-  if (!found) return { ok: true, praise };
+  if (!found) return { ok: true, praise, ...checked };
   const choices = [
     found.corrected,
     ...found.distractors.filter((d) => d !== found.corrected),
@@ -126,6 +148,7 @@ function outcomeOf(
       correct: found.corrected,
       reason: found.reason,
     },
+    ...checked,
   };
 }
 
@@ -149,14 +172,48 @@ function storedOutcome(
   const feedback = row.aiFeedback as CheckFeedback | null;
   if (!feedback || (feedback.state !== "ok" && feedback.state !== "failed"))
     return undefined;
-  return outcomeOf(feedback, row.clientAttemptId, input.sentences, englishName);
+  return outcomeOf(
+    feedback,
+    row.clientAttemptId,
+    input.sentences,
+    englishName,
+    input.correct,
+  );
+}
+
+/** 짝에 낼 문장 번호: 저장된 혼자 확인(가장 먼저 저장된 끝 시도)의 틀린 문장을 설정 상한까지. 혼자 확인이 없으면 빈 목록. */
+async function spareItemsOf(
+  db: Db,
+  input: { sessionId: string; soloNo: number; profileId: string },
+): Promise<number[]> {
+  const rows = await db
+    .select({ input: attempts.input })
+    .from(attempts)
+    .where(
+      and(
+        eq(attempts.sessionId, input.sessionId),
+        eq(attempts.activityNo, input.soloNo),
+      ),
+    )
+    .orderBy(asc(attempts.attemptedAt));
+  const solo = rows
+    .map((r) => parseAttemptInput(r.input))
+    .find((i) => i?.kind === "writing-guided" && i.step === "final");
+  if (solo?.kind !== "writing-guided" || !solo.correct) return [];
+  const settings = await getSettings(SPARE_CAP_SCHEMA, {
+    db,
+    profileId: input.profileId,
+  });
+  return guidedSpareItemsOf(solo.correct, settings[SPARE_CAP_KEY]);
 }
 
 /**
  * 쓰기 4~5 확인(plan-p11b 값 3 checkGuided). 그 프로필의 진행 중 쓰기 세션 · 그 활동 차례가 쓰기 문장 활동 · 문장 수가 수업 문장
  * 수인지 본 뒤 checkWriting(가변부 재료는 levelContextOf). 성공은 시도 { ai_feedback ok, score = 맞음 문장 수 ÷ 문장 수 }, 실패
  * (설정 · 거절 · 검증 · 출력 막힘 · 시간 · 연결 · 서버 · 한도 · 서버에서 던짐)는 시도 { ai_feedback failed, score 없음 } 와 skipped,
- * 안전 상한은 시도 없이 ai_resting.
+ * 안전 상한은 시도 없이 ai_resting. 단어 상자로 쓰는 틀(4단계)은 앱이 판정해(boxedCheckOf) 실패 · 상한에도 성공 꼴로 끝까지 한다(13절 C273).
+ * 끝 시도에 문장마다의 판정(correct)을 함께 적는다(짝 고르기 · 내 문장 듣고 따라 말하기). 짝 활동이면 저장된 혼자 확인에서 틀린 문장을 같은 함수로 다시 골라
+ * (guidedSpareItemsOf — 서버 값이 정본) 그 짝 틀로 한 번 확인하고, 점수 없이 slot "spare" 로 저장한다.
  */
 export async function checkGuided(
   raw: unknown,
@@ -224,18 +281,35 @@ export async function checkGuided(
       // 세션 서버와 같은 차례(teach 칸이 있으면 여섯 자리 — 가르치고 배우는 수업 plan 정한 것 1)
       ...(lesson.teach ? { teach: lesson.teach } : {}),
     });
-    if (activities[activityNo - 1]?.kind !== "writing-guided")
+    const activity = activities[activityNo - 1];
+    const spare =
+      activity?.kind === "spare" && activity.base === "writing-guided";
+    if (activity?.kind !== "writing-guided" && !spare)
       return { ok: false, reason: "not_found" };
-    if (sentences.length !== content.sentences.length)
+    /** 짝에 낼 문장 번호(혼자 활동이면 없음). */
+    const items = spare
+      ? await spareItemsOf(db, {
+          sessionId,
+          soloNo: activities.findIndex((a) => a.kind === "writing-guided") + 1,
+          profileId: profile.id,
+        })
+      : undefined;
+    // 낼 짝이 없다(혼자 확인 전 · 다 맞힘 · 확인 실패)
+    if (items && items.length === 0) return { ok: false, reason: "not_found" };
+    const frames = items
+      ? items.flatMap((i) => content.sentences[i]?.spare ?? [])
+      : content.sentences;
+    if (sentences.length !== frames.length)
       return { ok: false, reason: "invalid" };
-    const input = {
+    const base = {
       v: INPUT_VERSION,
       kind: "writing-guided",
       step: "final",
       sentences,
+      ...(items ? { slot: "spare" as const, items } : {}),
     } as const;
     // 글자 수 상한 · NUL 글자(시도 꼴 — 대기열과 같은 규칙)
-    if (!parseAttemptInput(input)) return { ok: false, reason: "invalid" };
+    if (!parseAttemptInput(base)) return { ok: false, reason: "invalid" };
 
     // 같은 활동의 끝 시도가 이미 있으면(다른 기기 · 다른 시도 id) 그 결과
     const done = await db
@@ -257,6 +331,9 @@ export async function checkGuided(
       if (stored) return stored;
     }
 
+    // 단어 상자로 쓰는 틀은 앱이 판정하고 AI 는 칭찬과 까닭만 맡는다(13절 C273). 자판으로 쓰는 틀은 AI 가 판정한다
+    const boxed = frames.every(isBoxed) ? frames : undefined;
+    const verdict = boxed && boxedVerdictOf(boxed, sentences);
     let outcome:
       | AiOutcome<WritingCheckOutput>
       | { ok: false; reason: typeof SERVER_ERROR_REASON };
@@ -271,7 +348,14 @@ export async function checkGuided(
         { db },
       );
       outcome = await checkWriting(
-        { ...ctx, task: content.task, example: content.example, sentences },
+        {
+          ...ctx,
+          task: spare ? WRITING_SPARE_TASK : content.task,
+          example: content.example,
+          sentences,
+          frames: frames.map(({ frame, wordBox }) => ({ frame, wordBox })),
+          ...(verdict ? { verdict } : {}),
+        },
         { profileId: profile.id, sessionId, level },
         deps,
       );
@@ -280,16 +364,50 @@ export async function checkGuided(
       console.error(`쓰기 확인 실패(${dbErrorTag(error)})`);
       outcome = { ok: false, reason: SERVER_ERROR_REASON };
     }
-    // 1-가 하루 안전 상한: 시도를 남기지 않는다(다음 학습일에 같은 화면에서 다시 냄 — C50 (2))
-    if (!outcome.ok && outcome.reason === "safety_cap")
-      return { ok: false, reason: "ai_resting" };
 
-    const feedback: CheckFeedback = outcome.ok
-      ? { state: "ok", value: outcome.value }
-      : { state: "failed", reason: outcome.reason };
-    const score = outcome.ok
-      ? cleanSentenceRate(outcome.value.sentences.map((s) => s.correct))
-      : null;
+    let feedback: CheckFeedback;
+    let judged: boolean[] | undefined;
+    if (boxed) {
+      // AI 를 못 불렀어도(실패 · 하루 상한) 앱의 판정 · 정해진 칭찬 · 시드 '왜'로 끝까지 한다
+      const { correct, praise, fixes } = boxedCheckOf(
+        boxed,
+        sentences,
+        outcome.ok ? outcome.value : undefined,
+      );
+      feedback = {
+        state: "ok",
+        value: {
+          praise,
+          sentences: correct.map((ok, index) => ({ index, correct: ok })),
+          fixes,
+        },
+      };
+      judged = correct;
+    } else if (outcome.ok) {
+      // 고친 문장이 틀에 맞지 않는 고칠 곳은 버리고 그 문장은 틀린 채로 둔다
+      const settled = settleFixes(outcome.value, sentences, frames, (text) =>
+        fillNameDeep(text, callName),
+      );
+      // 이유가 빈 고칠 곳은 그 문장의 시드 '왜'로 채워 저장한다(없으면 버림)
+      const whys = frames.map((f) => f.whyKo);
+      feedback = {
+        state: "ok",
+        value: {
+          praise: outcome.value.praise,
+          sentences: settled.sentences,
+          fixes: settled.fixes.flatMap((fix) => fixWithWhy(fix, whys) ?? []),
+        },
+      };
+      judged = settled.sentences.map((s) => s.correct);
+    } else {
+      // 1-가 하루 안전 상한: 시도를 남기지 않는다(다음 학습일에 같은 화면에서 다시 냄 — C50 (2))
+      if (outcome.reason === "safety_cap")
+        return { ok: false, reason: "ai_resting" };
+      feedback = { state: "failed", reason: outcome.reason };
+    }
+    // 짝은 점수가 없다(3.7 '혼자 첫 시도만 센다')
+    const score = judged && !spare ? cleanSentenceRate(judged) : null;
+    const input = { ...base, ...(judged ? { correct: judged } : {}) };
     const inserted = await db
       .insert(attempts)
       .values({
@@ -319,7 +437,7 @@ export async function checkGuided(
       const stored = first ? storedOutcome(first, callName) : undefined;
       if (stored) return stored;
     }
-    return outcomeOf(feedback, clientAttemptId, sentences, callName);
+    return outcomeOf(feedback, clientAttemptId, sentences, callName, judged);
   } catch (error) {
     console.error(`쓰기 확인 저장 실패(${dbErrorTag(error)})`);
     return { ok: false, reason: "unavailable" };

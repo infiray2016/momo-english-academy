@@ -326,6 +326,8 @@ export const TALK_SAME_QUESTION_MAX = 2;
 export const TALK_TODAY_TOPICS = { min: 3, max: 5 } as const;
 /** plan-p04b 쓰기 guided · 3.3 쓰기 4~5단계 '단어 상자': 틀마다 고를 낱말이 둘 이상. */
 export const WORD_BOX_MIN = 2;
+/** 문장 틀 수업(쓰기 4~5단계)의 과제 유형: 혼자 문장의 목표 tasks 값이자 같이 해 보기 '틀 문장 한 칸 고르기'의 type(13절 C270). */
+export const FRAME_TASK = "fill-blank";
 /** 6.3 · 6.4 회화 평가 '허용 답 셋 이상'. */
 export const TALK_TEST_ALLOWED_MIN = 3;
 /** 6.4 단계 평가 '장마다 3개 이하'(잠정, 표본에서 고친다). */
@@ -339,7 +341,7 @@ export const DISTRIBUTION_HALF = 0.5;
 
 // ── 가르치는 수업(델타 spec 2026-10-29 가르치고 배우는 수업 설계 6 · 7) ──
 
-/** 설계 6 칩 이름(chips[].role): 읽기 · 말하기 who · do · what · where, 쓰기 thing · is · how · end. */
+/** 설계 6 칩 이름(chips[].role): 읽기 · 말하기 who · do · what · where, 쓰기 thing · is · how · end. 쓰기 4단계부터 am · is · are 는 뒤가 '무엇'이면 be(이에요), '어때요 · 어디'면 그 낱말 그대로다(13절 C273). */
 export const TEACH_CHIP_ROLES = [
   "who",
   "do",
@@ -347,6 +349,9 @@ export const TEACH_CHIP_ROLES = [
   "where",
   "thing",
   "is",
+  "am",
+  "are",
+  "be",
   "how",
   "end",
 ] as const;

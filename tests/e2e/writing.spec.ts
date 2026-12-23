@@ -399,8 +399,12 @@ test("쓰기 4~5: 문장을 다 쓰고 내면 칭찬 한 줄과 고칠 곳 하�
     const box = content.sentences[wrongAt]?.wordBox ?? [];
     const correctWord = right[wrongAt]?.[0] ?? "";
     const wrongWord = box.at(-1) ?? "";
-    const decoy = content.sentences[0]?.wordBox?.at(-1) ?? "";
-    expect(new Set([correctWord, wrongWord, decoy]).size).toBe(3);
+    // 4단계는 고칠 곳과 보기를 앱이 만든다(바른 말 · 아이가 넣은 말 — 13절 C273). 5단계는 AI 가 준 보기다
+    const decoy =
+      level === 4 ? wrongWord : (content.sentences[0]?.wordBox?.at(-1) ?? "");
+    expect(new Set([correctWord, wrongWord, decoy]).size).toBe(
+      level === 4 ? 2 : 3,
+    );
     const values = right.map((row, i) =>
       i === wrongAt ? [wrongWord, ...row.slice(1)] : row,
     );

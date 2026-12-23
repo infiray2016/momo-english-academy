@@ -1,0 +1,575 @@
+{
+ "area": "reading",
+ "level": 4,
+ "unit": 1,
+ "lessons": [
+  {
+   "kind": "assigned",
+   "lessonNo": 1,
+   "variant": 1,
+   "revision": 1,
+   "correction": 0,
+   "generation": {
+    "method": "generated",
+    "model": "claude-opus-5-6",
+    "effort": "xhigh",
+    "briefHash": "7175d7f7e6371300f418873d9908d5f2de86d85b65ac9a31df04096f4bf76352",
+    "agentHash": "f3ecb56ec7831ad994c3a7ccdd7f8d101ef410352fe19b2840b976b112d3086d",
+    "createdOn": "2026-12-23"
+   },
+   "title": "우리 형의 하루",
+   "newWords": [
+    "morning",
+    "afternoon",
+    "evening",
+    "night"
+   ],
+   "unitWords": [
+    "morning",
+    "afternoon",
+    "evening",
+    "night"
+   ],
+   "preview": [
+    {
+     "word": "morning",
+     "meaningKo": "아침, 오전",
+     "example": ""
+    },
+    {
+     "word": "afternoon",
+     "meaningKo": "오후",
+     "example": ""
+    },
+    {
+     "word": "evening",
+     "meaningKo": "저녁",
+     "example": ""
+    },
+    {
+     "word": "night",
+     "meaningKo": "밤",
+     "example": ""
+    }
+   ],
+   "teach": {
+    "goals": [
+     "read-4-1-1"
+    ],
+    "shiftKo": {
+     "before": "하는 일 말에 s 가 붙은 글에서, 같은 사람이 언제 무엇을 하는지 가려 읽지 못한다",
+     "after": "s 가 붙은 하는 일 말을 찾아 앞의 누가와 뒤의 때를 보고, 처음 보는 글의 누가 · 무엇 · 어디 문제를 스스로 푼다"
+    },
+    "todayKo": "오늘은 글에서 한 사람이 언제 무엇을 하는지 찾아 읽어요.",
+    "todayEn": "My brother plays soccer in the afternoon.",
+    "models": [
+     {
+      "en": "I ride a bike. Ben rides a horse.",
+      "ko": "나는 자전거를 타. 벤은 말을 타.",
+      "chips": [
+       {
+        "text": "I",
+        "role": "who"
+       },
+       {
+        "text": "ride",
+        "role": "do"
+       },
+       {
+        "text": "a bike",
+        "role": "what"
+       },
+       {
+        "text": "Ben",
+        "role": "who"
+       },
+       {
+        "text": "rides",
+        "role": "do"
+       },
+       {
+        "text": "a horse",
+        "role": "what"
+       }
+      ],
+      "lineKo": "나는 ride, Ben 은 rides 예요. 다른 한 사람이 하면 s 가 붙어요.",
+      "picture": "horse"
+     },
+     {
+      "en": "Dad plays tennis in the morning. He plays the guitar at night.",
+      "ko": "아빠는 아침에 테니스를 쳐. 밤에는 기타를 쳐.",
+      "chips": [
+       {
+        "text": "Dad",
+        "role": "who"
+       },
+       {
+        "text": "plays",
+        "role": "do"
+       },
+       {
+        "text": "tennis",
+        "role": "what"
+       },
+       {
+        "text": "He",
+        "role": "who"
+       },
+       {
+        "text": "plays",
+        "role": "do"
+       },
+       {
+        "text": "the guitar",
+        "role": "what"
+       }
+      ],
+      "lineKo": "plays 가 두 번 나와요. 언제인지 보고 가려 읽어요.",
+      "picture": "guitar"
+     }
+    ],
+    "together": [
+     {
+      "kind": "text",
+      "type": "fact",
+      "textEn": "Tess washes the dog in the afternoon. She washes the bike in the evening.",
+      "prompt": "She washes the ___ in the evening.",
+      "askRole": "what",
+      "choices": [
+       "dog",
+       "bike"
+      ],
+      "answerNo": 2,
+      "highlight": [
+       "in the evening"
+      ],
+      "lineKo": "washes 가 두 번 나와요. 언제인지 보고 골라 봐요.",
+      "rightKo": "맞아요! in the evening 이 있는 문장에 bike 가 있어요.",
+      "wrongKo": "dog 은 오후 문장에 있어요. in the evening 을 찾아봐요."
+     }
+    ],
+    "recap": {
+     "frameEn": "My brother plays soccer in the afternoon.",
+     "chips": [
+      {
+       "text": "My brother",
+       "role": "who"
+      },
+      {
+       "text": "plays",
+       "role": "do"
+      },
+      {
+       "text": "soccer",
+       "role": "what"
+      }
+     ],
+     "closeKo": "이제 글에서 한 사람이 하는 일을 찾아 읽을 수 있어요.",
+     "closeKoPracticed": "오늘은 한 사람이 하는 일 찾아 읽기를 배우고 연습했어요."
+    }
+   },
+   "content": {
+    "passage": "My brother is very busy. In the morning, Dad makes soup and eggs. I eat an egg. My brother eats the soup. He goes to the park in the afternoon. He plays soccer there. He goes to the library in the evening. I go to the shop with Mom. At night, Mom sings a song. My brother is very tired. He sleeps in my bed.",
+    "targetWords": [
+     "morning",
+     "afternoon",
+     "evening",
+     "night"
+    ],
+    "glossary": [
+     {
+      "surface": "brother",
+      "lemma": "brother",
+      "meaningKo": "형"
+     },
+     {
+      "surface": "busy",
+      "lemma": "busy",
+      "meaningKo": "바쁜"
+     },
+     {
+      "surface": "morning",
+      "lemma": "morning",
+      "meaningKo": "아침, 오전"
+     },
+     {
+      "surface": "Dad",
+      "lemma": "dad",
+      "meaningKo": "아빠"
+     },
+     {
+      "surface": "makes",
+      "lemma": "make",
+      "meaningKo": "만들다"
+     },
+     {
+      "surface": "soup",
+      "lemma": "soup",
+      "meaningKo": "수프, 국"
+     },
+     {
+      "surface": "eggs",
+      "lemma": "egg",
+      "meaningKo": "달걀"
+     },
+     {
+      "surface": "eat",
+      "lemma": "eat",
+      "meaningKo": "먹다"
+     },
+     {
+      "surface": "egg",
+      "lemma": "egg",
+      "meaningKo": "달걀"
+     },
+     {
+      "surface": "eats",
+      "lemma": "eat",
+      "meaningKo": "먹다"
+     },
+     {
+      "surface": "goes",
+      "lemma": "go",
+      "meaningKo": "가다"
+     },
+     {
+      "surface": "park",
+      "lemma": "park",
+      "meaningKo": "공원"
+     },
+     {
+      "surface": "afternoon",
+      "lemma": "afternoon",
+      "meaningKo": "오후"
+     },
+     {
+      "surface": "plays",
+      "lemma": "play",
+      "meaningKo": "(운동 · 악기를) 하다"
+     },
+     {
+      "surface": "soccer",
+      "lemma": "soccer",
+      "meaningKo": "축구"
+     },
+     {
+      "surface": "library",
+      "lemma": "library",
+      "meaningKo": "도서관"
+     },
+     {
+      "surface": "evening",
+      "lemma": "evening",
+      "meaningKo": "저녁"
+     },
+     {
+      "surface": "go",
+      "lemma": "go",
+      "meaningKo": "가다"
+     },
+     {
+      "surface": "shop",
+      "lemma": "shop",
+      "meaningKo": "가게"
+     },
+     {
+      "surface": "Mom",
+      "lemma": "mom",
+      "meaningKo": "엄마"
+     },
+     {
+      "surface": "night",
+      "lemma": "night",
+      "meaningKo": "밤"
+     },
+     {
+      "surface": "sings",
+      "lemma": "sing",
+      "meaningKo": "노래하다"
+     },
+     {
+      "surface": "song",
+      "lemma": "song",
+      "meaningKo": "노래"
+     },
+     {
+      "surface": "very",
+      "lemma": "very",
+      "meaningKo": "아주"
+     },
+     {
+      "surface": "tired",
+      "lemma": "tired",
+      "meaningKo": "피곤한"
+     },
+     {
+      "surface": "sleeps",
+      "lemma": "sleep",
+      "meaningKo": "자다"
+     },
+     {
+      "surface": "bed",
+      "lemma": "bed",
+      "meaningKo": "침대"
+     },
+     {
+      "surface": "Tess",
+      "lemma": "Tess",
+      "meaningKo": "테스(사람 이름)",
+      "proper": true
+     },
+     {
+      "surface": "washes",
+      "lemma": "wash",
+      "meaningKo": "씻다"
+     },
+     {
+      "surface": "dog",
+      "lemma": "dog",
+      "meaningKo": "개"
+     },
+     {
+      "surface": "bike",
+      "lemma": "bike",
+      "meaningKo": "자전거"
+     },
+     {
+      "surface": "Meg",
+      "lemma": "Meg",
+      "meaningKo": "메그(사람 이름)",
+      "proper": true
+     },
+     {
+      "surface": "draws",
+      "lemma": "draw",
+      "meaningKo": "그리다"
+     },
+     {
+      "surface": "whale",
+      "lemma": "whale",
+      "meaningKo": "고래"
+     },
+     {
+      "surface": "Ben",
+      "lemma": "Ben",
+      "meaningKo": "벤(사람 이름)",
+      "proper": true
+     },
+     {
+      "surface": "likes",
+      "lemma": "like",
+      "meaningKo": "좋아하다"
+     },
+     {
+      "surface": "home",
+      "lemma": "home",
+      "meaningKo": "집"
+     },
+     {
+      "surface": "sister",
+      "lemma": "sister",
+      "meaningKo": "누나, 언니, 여동생"
+     },
+     {
+      "surface": "lake",
+      "lemma": "lake",
+      "meaningKo": "호수"
+     },
+     {
+      "surface": "catch",
+      "lemma": "catch",
+      "meaningKo": "잡다"
+     },
+     {
+      "surface": "frog",
+      "lemma": "frog",
+      "meaningKo": "개구리"
+     },
+     {
+      "surface": "catches",
+      "lemma": "catch",
+      "meaningKo": "잡다"
+     },
+     {
+      "surface": "fish",
+      "lemma": "fish",
+      "meaningKo": "물고기"
+     },
+     {
+      "surface": "walks",
+      "lemma": "walk",
+      "meaningKo": "걷다"
+     },
+     {
+      "surface": "farm",
+      "lemma": "farm",
+      "meaningKo": "농장"
+     },
+     {
+      "surface": "river",
+      "lemma": "river",
+      "meaningKo": "강"
+     },
+     {
+      "surface": "walk",
+      "lemma": "walk",
+      "meaningKo": "걷다"
+     },
+     {
+      "surface": "has",
+      "lemma": "have",
+      "meaningKo": "가지고 있다"
+     },
+     {
+      "surface": "small",
+      "lemma": "small",
+      "meaningKo": "작은"
+     },
+     {
+      "surface": "robot",
+      "lemma": "robot",
+      "meaningKo": "로봇"
+     },
+     {
+      "surface": "Dan",
+      "lemma": "Dan",
+      "meaningKo": "댄(사람 이름)",
+      "proper": true
+     },
+     {
+      "surface": "fixes",
+      "lemma": "fix",
+      "meaningKo": "고치다"
+     },
+     {
+      "surface": "play",
+      "lemma": "play",
+      "meaningKo": "놀다"
+     }
+    ],
+    "questions": [
+     {
+      "kind": "text",
+      "type": "fact",
+      "prompt": "Who makes soup?",
+      "options": [
+       "Mom",
+       "Dad",
+       "My brother",
+       "My sister"
+      ],
+      "answerNo": 2,
+      "goal": "read-4-1-1",
+      "whyKo": "makes 를 찾아요. 바로 앞에 누가 나오는지 봐요.",
+      "retryHighlight": "In the morning, Dad makes soup and eggs.",
+      "spare": {
+       "kind": "text",
+       "type": "fact",
+       "textEn": "Meg draws a whale in the morning. Ben likes the whale. They go home in the afternoon.",
+       "prompt": "Who draws a whale?",
+       "options": [
+        "Ben",
+        "Dan",
+        "Tess",
+        "Meg"
+       ],
+       "answerNo": 4,
+       "whyKo": "draws 를 찾아요. 바로 앞에 Meg 가 있어요."
+      }
+     },
+     {
+      "kind": "text",
+      "type": "fact",
+      "prompt": "My brother eats the ___.",
+      "askRole": "what",
+      "options": [
+       "soup",
+       "egg",
+       "cake",
+       "rice"
+      ],
+      "answerNo": 1,
+      "goal": "read-4-1-1",
+      "whyKo": "나는 eat, My brother 는 eats 예요. eats 뒤를 봐요.",
+      "retryHighlight": "My brother eats the soup.",
+      "spare": {
+       "kind": "text",
+       "type": "fact",
+       "textEn": "My sister and I go to the lake. I catch a frog. My sister catches a fish. We go home at night.",
+       "prompt": "My sister catches a ___.",
+       "askRole": "what",
+       "options": [
+        "frog",
+        "bird",
+        "fish",
+        "duck"
+       ],
+       "answerNo": 3,
+       "whyKo": "나는 catch, My sister 는 catches 예요. catches 뒤를 봐요."
+      }
+     },
+     {
+      "kind": "text",
+      "type": "fact",
+      "prompt": "He goes to the ___ in the evening.",
+      "askRole": "where",
+      "options": [
+       "park",
+       "shop",
+       "zoo",
+       "library"
+      ],
+      "answerNo": 4,
+      "goal": "read-4-1-1",
+      "whyKo": "goes 가 두 번 나와요. in the evening 이 있는 문장을 봐요.",
+      "retryHighlight": "He goes to the library in the evening.",
+      "spare": {
+       "kind": "text",
+       "type": "fact",
+       "textEn": "Ben walks to the farm in the morning. He walks to the river in the afternoon. I walk home with Ben.",
+       "prompt": "He walks to the ___ in the afternoon.",
+       "askRole": "where",
+       "options": [
+        "farm",
+        "river",
+        "zoo",
+        "bank"
+       ],
+       "answerNo": 2,
+       "whyKo": "walks 가 두 번 나와요. in the afternoon 이 있는 문장을 봐요."
+      }
+     },
+     {
+      "kind": "text",
+      "type": "fact",
+      "prompt": "Who sings a song?",
+      "options": [
+       "My brother",
+       "Dad",
+       "Mom",
+       "My sister"
+      ],
+      "answerNo": 3,
+      "goal": "read-4-1-1",
+      "whyKo": "sings 를 찾아요. 바로 앞에 누가 나오는지 봐요.",
+      "retryHighlight": "At night, Mom sings a song.",
+      "spare": {
+       "kind": "text",
+       "type": "fact",
+       "textEn": "Tess has a small robot. In the evening, Dan fixes the robot. They play with the robot at night.",
+       "prompt": "Who fixes the robot?",
+       "options": [
+        "Dan",
+        "Tess",
+        "Ben",
+        "Meg"
+       ],
+       "answerNo": 1,
+       "whyKo": "fixes 를 찾아요. 바로 앞에 Dan 이 있어요."
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

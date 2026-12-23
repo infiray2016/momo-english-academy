@@ -175,6 +175,10 @@ export function guidedSample(level: 4 | 5): LessonSample<"writing"> {
       title: GUIDED_5.title,
       content: {
         ...sample.lesson.content,
+        // 칸별 맞는 말이 없으면 AI 가 판정한다(5단계 자판 — 13절 C273). 단어 상자는 시험이 넣을 말을 고르는 데 쓴다
+        sentences: sample.lesson.content.sentences.map(
+          ({ answers: _, ...s }) => s,
+        ),
         task: GUIDED_5.task,
         hints: [...GUIDED_5.hints],
         rubric: [...GUIDED_5.rubric],

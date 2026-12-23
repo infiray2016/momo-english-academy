@@ -572,6 +572,9 @@ describe("칩 · 문항 이름표 · 칩 토큰(AC-3g · plan 정한 것 15)", (
       where: "어디",
       thing: "무엇",
       is: "is",
+      am: "am",
+      are: "are",
+      be: "이에요",
       how: "어때요",
       end: "마침표",
     });
@@ -595,12 +598,15 @@ describe("칩 · 문항 이름표 · 칩 토큰(AC-3g · plan 정한 것 15)", (
       expect(CHIP_TOKENS).toContain(tone.replace(/^bg-/, ""));
   });
 
-  it("AC-3g 한 화면에 함께 나오는 칩(읽기 · 말하기 넷, 쓰기 넷)은 색이 겹치지 않는다", () => {
+  it("AC-3g 한 화면에 함께 나오는 칩(읽기 · 말하기 넷, 쓰기 넷, 쓰기 4단계 셋씩)은 색이 겹치지 않는다", () => {
     const colorOf = (role: keyof typeof CHIP_TONE) =>
       resolve(`color-${CHIP_TONE[role].replace(/^bg-/, "")}`);
     for (const group of [
       ["who", "do", "what", "where"],
       ["thing", "is", "how", "end"],
+      ["who", "be", "what"],
+      ["who", "am", "how"],
+      ["who", "are", "where"],
     ] as const) {
       const values = group.map(colorOf);
       expect(new Set(values).size, group.join(",")).toBe(group.length);

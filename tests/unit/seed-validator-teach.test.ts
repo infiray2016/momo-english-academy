@@ -188,6 +188,7 @@ const UNIT_GOALS: Record<string, UnitGoal[]> = {
     goalOf("write-3-1-1", ["assemble-sentence"], ["form"]),
     goalOf("write-3-1-2", ["assemble-sentence"], ["form"]),
   ],
+  "writing:4:1": [goalOf("write-4-1-1", ["fill-blank"], ["form"])],
   "speaking:1:1": [
     goalOf("speak-1-1-1", ["repeat"], ["repeat"]),
     goalOf("speak-1-1-2", ["listening"], ["comprehension"]),
@@ -411,6 +412,77 @@ function writingTeach(): WritingLesson {
     recap: recapOf("It is kabuba."),
   };
   return lesson;
+}
+
+/** 쓰기 4단계 문장 틀 수업의 여섯 자리(문장마다 목표 · '왜' · 짝, 같이 해 보기는 틀 문장 한 칸 고르기 — 13절 C270). */
+function guidedTeach(): WritingLesson {
+  const lesson = structuredClone(writingLesson(ref, 4).lesson);
+  if (lesson.content.shape !== "guided") throw new Error("쓰기 4단계 틀 아님");
+  const heads = ["She is", "He is", "They are"];
+  lesson.content.sentences = lesson.content.sentences.map((s, i) => {
+    const box = s.wordBox ?? [];
+    const blanks = s.frame.split("___").length - 1;
+    const words = box.slice(0, blanks);
+    return {
+      ...s,
+      goal: "write-4-1-1",
+      whyKo: "앞말을 봐요.",
+      spare: {
+        frame: `${heads[i]} ${Array(blanks).fill("___").join(" and ")}.`,
+        wordBox: box,
+        answers: words.map((w) => [w]),
+        model: `${heads[i]} ${words.join(" and ")}.`,
+        whyKo: "앞말을 봐요.",
+      },
+    };
+  });
+  const word = lesson.unitWords[0] ?? "";
+  lesson.teach = {
+    goals: ["write-4-1-1"],
+    shiftKo: { before: "못 고른다", after: "고른다" },
+    todayKo: "오늘은 빈칸에 말을 넣어요.",
+    models: [
+      {
+        en: `You are ${word}.`,
+        ko: "너는 그래.",
+        chips: [{ text: "You", role: "who" }],
+        lineKo: "앞말을 봐요.",
+      },
+      {
+        en: `I am ${word}.`,
+        ko: "나는 그래.",
+        chips: [{ text: "I", role: "who" }],
+        lineKo: "앞말이 바뀌었어요.",
+      },
+    ],
+    together: [
+      {
+        type: "fill-blank",
+        frame: `We ___ ${word}.`,
+        choices: ["are", "is"],
+        answerNo: 1,
+        meaningKo: "우리는 그래.",
+        rightKo: "맞아요!",
+        wrongKo: "We 를 봐요.",
+      },
+    ],
+    recap: recapOf(`You are ${word}.`),
+  };
+  return lesson;
+}
+type GuidedContent = Extract<WritingLesson["content"], { shape: "guided" }>;
+/** 문장 틀 수업을 한 곳만 바꿔 본 오류(규칙 이름). */
+function guidedErrors(
+  rule: string,
+  change: (
+    content: GuidedContent,
+    teach: NonNullable<WritingLesson["teach"]>,
+  ) => void,
+): string[] {
+  const lesson = guidedTeach();
+  if (lesson.content.shape !== "guided" || !lesson.teach) throw new Error("꼴");
+  change(lesson.content, lesson.teach);
+  return errorsOf(check("writing", 4, lesson), rule).map((i) => i.path ?? "");
 }
 
 const SPEAK_WORDS = ["bababa", "bebaba", "bibaba", "bobaba"];
@@ -688,6 +760,159 @@ describe("칸 검사: 가르치는 수업(설계 7)", () => {
       expect(errors(check(area as never, level, make()))).toEqual([]);
     });
   }
+
+  it("쓰기 4단계 문장 틀: 여섯 자리를 다 채운 수업은 오류가 없고, 새 칸도 글 조각으로 나온다", () => {
+    const lesson = guidedTeach();
+    expect(WritingLessonSchema.safeParse(lesson).error).toBeUndefined();
+    expect(errors(check("writing", 4, lesson))).toEqual([]);
+    const role = new Map(
+      textsOfLesson("writing", lesson).map((f) => [f.path, f.role]),
+    );
+    expect(role.get("teach.together.0.frame")).toBe("answer");
+    expect(role.get("teach.together.0.choices.1")).toBe("option");
+    expect(role.get("teach.together.0.meaningKo")).toBe("ko");
+    expect(role.get("content.sentences.0.whyKo")).toBe("ko");
+    expect(role.get("content.sentences.0.spare.model")).toBe("answer");
+    expect(role.get("content.sentences.0.spare.wordBox.0")).toBe("option");
+    expect(role.get("content.sentences.0.spare.whyKo")).toBe("ko");
+  });
+
+  it("쓰기 4단계 문장 틀: 목표 · '왜' · 짝이 빠지거나 짝 틀이 혼자와 같거나 빈칸 수가 다르면 오류다", () => {
+    expect(
+      guidedErrors("goal", (c) => {
+        delete c.sentences[0]?.goal;
+      }),
+    ).toEqual(["content.sentences.0.goal"]);
+    expect(
+      guidedErrors("why", (c) => {
+        delete c.sentences[1]?.whyKo;
+        delete c.sentences[2]?.spare?.whyKo;
+      }),
+    ).toEqual(["content.sentences.1.whyKo", "content.sentences.2.spare.whyKo"]);
+    expect(
+      guidedErrors("spare", (c) => {
+        delete c.sentences[0]?.spare;
+      }),
+    ).toEqual(["content.sentences.0"]);
+    expect(
+      guidedErrors("spare", (c) => {
+        const s = c.sentences[1];
+        if (s?.spare) s.spare.frame = s.frame;
+      }),
+    ).toContain("content.sentences.1.spare.frame");
+    expect(
+      guidedErrors("spare", (c) => {
+        const s = c.sentences[1];
+        if (s?.spare) s.spare.frame = "He is ___ and ___.";
+      }),
+    ).toContain("content.sentences.1.spare.frame");
+  });
+
+  it("쓰기 4단계 문장 틀: 모범 문장이 틀 · 단어 상자와 맞지 않으면 혼자 · 짝 모두 오류다", () => {
+    expect(
+      guidedErrors("answer", (c) => {
+        const [first, second] = c.sentences;
+        if (first) first.model = "I like the sky.";
+        if (second?.spare) second.spare.wordBox = ["kabuba", "kebuba"];
+      }),
+    ).toEqual([
+      "content.sentences.0.model",
+      "content.sentences.1.spare.model",
+      "content.sentences.1.spare.answers.0",
+    ]);
+  });
+
+  it("쓰기 4단계 문장 틀: 칸마다 맞는 말이 있고, 상자 안의 말이며, 모범 문장이 그 답과 맞아야 한다(혼자 · 짝, 13절 C273)", () => {
+    const answers = (
+      change: (a: string[][], s: GuidedContent["sentences"][number]) => void,
+    ) =>
+      guidedErrors("answer", (c) => {
+        const s = c.sentences[0];
+        if (!s?.answers) throw new Error("맞는 말 없음");
+        change(s.answers, s);
+      });
+    expect(answers(() => {})).toEqual([]);
+    expect(
+      answers((_, s) => {
+        delete s.answers;
+        delete s.spare?.answers;
+      }),
+    ).toEqual([
+      "content.sentences.0.answers",
+      "content.sentences.0.spare.answers",
+    ]);
+    // 칸 수와 다름
+    expect(answers((a) => a.pop())).toEqual(["content.sentences.0.answers"]);
+    // 상자에 없는 말
+    expect(answers((a) => a[0]?.push("sky"))).toEqual([
+      "content.sentences.0.answers.0",
+    ]);
+    // 모범 문장이 칸별 답과 어긋남 — 바른 답이 하나도 없게 되는 것을 막는다
+    expect(answers((a) => a.reverse())).toEqual([
+      "content.sentences.0.answers",
+    ]);
+  });
+
+  it("칩 이름표: 이에요는 뒤가 무엇일 때만, am · is · are 이름표는 그 낱말에만 쓴다(13절 C273)", () => {
+    const chips = (...list: { text: string; role: string }[]) => {
+      const lesson = guidedTeach();
+      if (!lesson.teach) throw new Error("teach 없음");
+      lesson.teach.recap.chips =
+        list as unknown as typeof lesson.teach.recap.chips;
+      return WritingLessonSchema.safeParse(lesson).success;
+    };
+    const who = { text: "We", role: "who" };
+    expect(
+      chips(who, { text: "are", role: "be" }, { text: "a team", role: "what" }),
+    ).toBe(true);
+    expect(
+      chips(who, { text: "are", role: "are" }, { text: "sure", role: "how" }),
+    ).toBe(true);
+    expect(
+      chips(who, { text: "are", role: "be" }, { text: "sure", role: "how" }),
+    ).toBe(false);
+    expect(
+      chips(who, { text: "are", role: "am" }, { text: "sure", role: "how" }),
+    ).toBe(false);
+  });
+
+  it("쓰기 같이 해 보기 한 칸 고르기: 빈칸은 하나, 정답 번호는 보기 안, 보기는 겹치지 않고, 1~3단계 조립 꼴과 섞이지 않는다", () => {
+    const together = (change: (t: Record<string, unknown>) => void) =>
+      ["teach-layout", "answer", "teach-type"].flatMap((rule) =>
+        guidedErrors(rule, (_, teach) => {
+          change(teach.together[0] as unknown as Record<string, unknown>);
+        }),
+      );
+    expect(
+      together((t) => {
+        t.frame = "We ___ ___.";
+      }),
+    ).toEqual(["teach.together.0.frame"]);
+    expect(
+      together((t) => {
+        t.answerNo = 3;
+      }),
+    ).toEqual(["teach.together.0.answerNo"]);
+    expect(
+      together((t) => {
+        t.choices = ["are", "are"];
+      }),
+    ).toEqual(["teach.together.0.choices"]);
+    // 문장 틀 수업에는 조립 꼴을, 1~3단계 수업에는 한 칸 고르기를 두지 않는다
+    const assemble = writingTeach().teach?.together[0];
+    const fill = guidedTeach().teach?.together[0];
+    if (!assemble || !fill) throw new Error("같이 해 보기 없음");
+    expect(
+      guidedErrors("teach-type", (_, teach) => {
+        teach.together = [assemble];
+      }),
+    ).toEqual(["teach.together.0.type"]);
+    const items = writingTeach();
+    if (items.teach) items.teach.together[0] = fill;
+    expect(
+      errorsOf(check("writing", 3, items), "teach-type").map((i) => i.path),
+    ).toEqual(["teach.together.0.type"]);
+  });
 
   it("글 조각: teach · 짝 · 이야기의 영어 칸은 영어 role, 선생님 줄은 ko 로 나온다", () => {
     const fragments = textsOfLesson("speaking", speakingTeach());
@@ -1439,7 +1664,8 @@ describe("칸 검사: 단원 목표 대조 · 말하기 질문 · 되짚기(델�
   it("같이 해 보기 조립: 빈칸 수와 남은 카드 수가 같고, 빈칸 자리의 정답 카드가 남은 카드다(AC-2e)", () => {
     const fewer = writingTeach();
     const t = fewer.teach?.together[0];
-    if (t?.filled) t.filled.cards = ["it", null, null, "."];
+    if (t && "filled" in t && t.filled)
+      t.filled.cards = ["it", null, null, "."];
     expect(
       errorsOf(check("writing", 3, fewer), "teach-layout").map(
         (i) => i.message,
@@ -1447,7 +1673,7 @@ describe("칸 검사: 단원 목표 대조 · 말하기 질문 · 되짚기(델�
     ).toEqual([expect.stringContaining("빈칸 2")]);
     const wrong = writingTeach();
     const w = wrong.teach?.together[0];
-    if (w) w.choices = ["kabuba"];
+    if (w && "slot" in w) w.choices = ["kabuba"];
     expect(
       errorsOf(check("writing", 3, wrong), "teach-layout").map((i) => i.path),
     ).toEqual(["teach.together.0.choices"]);
@@ -1745,6 +1971,28 @@ describe("묶음 타: 짝 · 같이 해 보기 정답 검사 · 말하기 질문
       "content.questions.0.accepted.3",
     ]);
     expect(issues[0]?.message).toContain("wrong_info");
+    // 덧붙인 꾸밈말은 앱과 같이 이야기에 견준다: 이야기의 다른 사람 몫을 옮겨 온 허용 답은 걸린다
+    const row = [...index.vocab.values()][0];
+    if (!row) throw new Error("재료 어휘가 비었다");
+    const withBig = {
+      ...index,
+      vocab: new Map([
+        ...index.vocab,
+        [
+          "big",
+          { ...row, word: "big", pos: ["adjective" as const], forms: [] },
+        ],
+      ]),
+    };
+    const story = speakingTeach3();
+    const s0 = story.content.questions[0];
+    if (s0)
+      s0.accepted = [...(s0.accepted ?? []), `They have a big ${L3_WORDS[0]}.`];
+    const storyIssues = () =>
+      errorsOf(check3(story, withBig), "speaking-meaning").map((i) => i.path);
+    expect(storyIssues()).toEqual([]);
+    if (s0) s0.storyEn = `${s0.storyEn} I have a big dog.`;
+    expect(storyIssues()).toEqual(["content.questions.0.accepted.3"]);
     const noWrong = speakingTeach3();
     const q1 = noWrong.content.questions[1];
     if (q1) q1.en = "Do they have a dibaba?";
@@ -1804,6 +2052,28 @@ describe("묶음 타: 짝 · 같이 해 보기 정답 검사 · 말하기 질문
     expect(seedAnswerOf(reading, 6)).toEqual({ answerNo: 1 });
     const writing = cellOf("writing", 3, writingTeach());
     expect(solveTargets(writing)).toHaveLength(5 + 2 + 5);
+    // 문장 틀 수업: 혼자 문장 · 짝은 답이 여럿이라 대상이 아니고, 정답이 있는 같이 해 보기만 푼다
+    const guided = cellOf("writing", 4, guidedTeach());
+    const guidedTargets = solveTargets(guided);
+    expect(
+      guidedTargets.map((no) => itemsOf(guided).find((i) => i.no === no)?.path),
+    ).toEqual(["teach.together.0"]);
+    // 혼자 문장의 문항 번호는 그대로다
+    expect(itemsOf(guided)[0]?.path).toBe("content.sentences.0");
+    const blank = guidedTeach().teach?.together[0];
+    if (blank?.type !== "fill-blank") throw new Error("한 칸 고르기 꼴");
+    const [guidedView] = buildSolveRequest(guided, index)?.items ?? [];
+    expect(guidedView).toMatchObject({
+      answer: "choice",
+      options: blank.choices,
+    });
+    expect(guidedView?.answer === "choice" && guidedView.prompt).toContain(
+      blank.frame,
+    );
+    expect(JSON.stringify(guidedView)).not.toContain('"answerNo"');
+    expect(seedAnswerOf(guided, guidedTargets[0] ?? 0)).toMatchObject({
+      answerNo: blank.answerNo,
+    });
     const speaking = cellOf("speaking", 3, speakingTeach3());
     const targetPaths = solveTargets(speaking).map(
       (no) => itemsOf(speaking).find((i) => i.no === no)?.path,

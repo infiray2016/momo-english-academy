@@ -1,0 +1,402 @@
+{
+ "area": "speaking",
+ "level": 4,
+ "unit": 1,
+ "lessons": [
+  {
+   "kind": "assigned",
+   "lessonNo": 1,
+   "variant": 1,
+   "revision": 1,
+   "correction": 0,
+   "generation": {
+    "method": "generated",
+    "model": "claude-opus-5-6",
+    "effort": "xhigh",
+    "briefHash": "ceccfed7ff3fc74fb714f13cd127e91d5490b1f5c342d70e20d6a6f749d4caf5",
+    "agentHash": "d73283f3f1be5820053b25cd9bdd31275bf94b25d772dcdda0fa500f245f8f6f",
+    "createdOn": "2026-12-23"
+   },
+   "title": "우리 마을 사람들",
+   "newWords": [
+    "singer",
+    "dancer",
+    "driver",
+    "artist"
+   ],
+   "unitWords": [
+    "singer",
+    "dancer",
+    "driver",
+    "artist"
+   ],
+   "preview": [
+    {
+     "word": "singer",
+     "meaningKo": "가수",
+     "example": ""
+    },
+    {
+     "word": "dancer",
+     "meaningKo": "춤추는 사람",
+     "example": ""
+    },
+    {
+     "word": "driver",
+     "meaningKo": "운전사",
+     "example": ""
+    },
+    {
+     "word": "artist",
+     "meaningKo": "화가",
+     "example": ""
+    }
+   ],
+   "teach": {
+    "goals": [
+     "speak-4-1-3",
+     "speak-4-1-2",
+     "speak-4-1-1"
+    ],
+    "shiftKo": {
+     "before": "누가 하는지 묻는 질문에 'The singer.'처럼 누가만 말하고, 뒤에 하는 일(plays)을 붙여 말하지 못한다",
+     "after": "이야기를 듣고 그 일을 한 사람을 찾아 'The singer plays the guitar.'처럼 한 문장으로 스스로 답한다"
+    },
+    "todayKo": "오늘은 누가 하는지 듣고 한 문장으로 답해요.",
+    "todayEn": "The singer plays the guitar.",
+    "models": [
+     {
+      "storyEn": "The singer plays the guitar. Mom and Dad play the piano.",
+      "questionEn": "Who plays the guitar?",
+      "wordAnswerEn": "The singer.",
+      "en": "The singer plays the guitar.",
+      "ko": "가수가 기타를 쳐.",
+      "chips": [
+       {
+        "text": "The singer",
+        "role": "who"
+       },
+       {
+        "text": "plays",
+        "role": "do"
+       },
+       {
+        "text": "the guitar",
+        "role": "what"
+       }
+      ],
+      "lineKo": "사람만 말하지 말고 한 문장으로 답해요."
+     },
+     {
+      "storyEn": "The singer plays the guitar. Mom and Dad play the piano.",
+      "questionEn": "Who plays the piano?",
+      "en": "Mom and Dad play the piano.",
+      "ko": "엄마랑 아빠가 피아노를 쳐.",
+      "chips": [
+       {
+        "text": "Mom and Dad",
+        "role": "who",
+        "from": "Who"
+       },
+       {
+        "text": "play",
+        "role": "do",
+        "from": "plays"
+       },
+       {
+        "text": "the piano",
+        "role": "what",
+        "from": "the piano"
+       }
+      ],
+      "lineKo": "한 사람이면 plays, 여러 사람이면 play 라고 해요."
+     }
+    ],
+    "together": [
+     {
+      "type": "question",
+      "storyEn": "The artist draws a cat. The boys draw a dog.",
+      "en": "Who draws a dog?",
+      "ko": "누가 개를 그려?",
+      "filled": "The boys ___ a dog.",
+      "slot": "do",
+      "choices": [
+       "draws",
+       "draw"
+      ],
+      "answerNo": 2,
+      "modelAnswer": "The boys draw a dog.",
+      "accepted": [
+       "The boys draw a dog.",
+       "Boys draw a dog.",
+       "The boys draw the dog."
+      ],
+      "lineKo": "빈 자리를 고르고, 문장을 다 말해 봐요.",
+      "rightKo": "맞아요! 여러 사람이라 draw 예요.",
+      "wrongKo": "The boys 는 여러 사람이라 draw 예요."
+     }
+    ],
+    "recap": {
+     "frameEn": "The singer plays the guitar.",
+     "chips": [
+      {
+       "text": "The singer",
+       "role": "who"
+      },
+      {
+       "text": "plays",
+       "role": "do"
+      },
+      {
+       "text": "the guitar",
+       "role": "what"
+      }
+     ],
+     "closeKo": "이제 누가 하는지 듣고 한 문장으로 답할 수 있어요.",
+     "closeKoPracticed": "오늘은 누가 하는지 한 문장으로 답하기를 배우고 연습했어요."
+    }
+   },
+   "content": {
+    "repeat": {
+     "words": [],
+     "sentences": [
+      "The singer sings a song.",
+      "The driver stops the school bus.",
+      "The dancer dances with my teacher.",
+      "The artist paints the big white wall."
+     ],
+     "goal": "speak-4-1-1",
+     "chunks": [
+      "The singer sings / a song.",
+      "The driver stops / the school bus.",
+      "The dancer dances / with my teacher.",
+      "The artist paints / the big white wall."
+     ],
+     "spares": {
+      "words": [],
+      "sentences": [
+       "The dancer climbs a tree.",
+       "The artist closes the big window.",
+       "The singer talks with my mom.",
+       "The driver moves the long green table."
+      ]
+     }
+    },
+    "listening": [
+     {
+      "kind": "text",
+      "script": "The artist brings paper. The singer brings water. The driver brings chairs.",
+      "prompt": "___ brings water.",
+      "askRole": "who",
+      "options": [
+       "The artist",
+       "The singer",
+       "The driver",
+       "The dancer"
+      ],
+      "answerNo": 2,
+      "goal": "speak-4-1-2",
+      "whyKo": "brings water 앞에 The singer 가 들렸어요.",
+      "retryHighlight": "The singer brings water.",
+      "spare": {
+       "kind": "text",
+       "script": "The driver holds a cat. The dancer holds a puppy. The artist holds a rabbit.",
+       "prompt": "___ holds a rabbit.",
+       "askRole": "who",
+       "options": [
+        "The driver",
+        "The dancer",
+        "The singer",
+        "The artist"
+       ],
+       "answerNo": 4,
+       "whyKo": "holds a rabbit 앞에 The artist 가 들렸어요."
+      }
+     },
+     {
+      "kind": "text",
+      "script": "The driver finds a key. My friends find a ball. The dancer finds a ring.",
+      "prompt": "The dancer finds ___.",
+      "askRole": "what",
+      "options": [
+       "a key",
+       "a ball",
+       "a ring",
+       "a book"
+      ],
+      "answerNo": 3,
+      "goal": "speak-4-1-2",
+      "whyKo": "The dancer 다음에 finds a ring 이 들렸어요.",
+      "retryHighlight": "The dancer finds a ring.",
+      "spare": {
+       "kind": "text",
+       "script": "My teacher learns baseball. The boys learn soccer. The singer learns tennis.",
+       "prompt": "My teacher learns ___.",
+       "askRole": "what",
+       "options": [
+        "baseball",
+        "soccer",
+        "tennis",
+        "badminton"
+       ],
+       "answerNo": 1,
+       "whyKo": "My teacher 다음에 learns baseball 이 들렸어요."
+      }
+     },
+     {
+      "kind": "text",
+      "script": "The driver lives in a small town. The artist lives in a big city.",
+      "prompt": "The driver lives ___.",
+      "askRole": "where",
+      "options": [
+       "in a small town",
+       "in a big city",
+       "on a farm",
+       "near the lake"
+      ],
+      "answerNo": 1,
+      "goal": "speak-4-1-2",
+      "whyKo": "The driver 다음에 lives in a small town 이 들렸어요.",
+      "retryHighlight": "The driver lives in a small town.",
+      "spare": {
+       "kind": "text",
+       "script": "The girls sleep in the tent. The singer sleeps on the bus.",
+       "prompt": "The singer sleeps ___.",
+       "askRole": "where",
+       "options": [
+        "in the tent",
+        "in the house",
+        "on the bus",
+        "on the train"
+       ],
+       "answerNo": 3,
+       "whyKo": "The singer 다음에 sleeps on the bus 가 들렸어요."
+      }
+     }
+    ],
+    "questions": [
+     {
+      "storyEn": "The driver reads a map. My teacher reads a book.",
+      "en": "Who reads a map?",
+      "ko": "누가 지도를 봐?",
+      "accepted": [
+       "The driver reads a map.",
+       "A driver reads a map.",
+       "The driver reads the map."
+      ],
+      "goal": "speak-4-1-3",
+      "whyKo": "지도를 보는 사람은 driver 예요. 한 문장으로 말해요.",
+      "spare": {
+       "storyEn": "The singer makes a card. The artist makes a kite.",
+       "en": "Who makes a kite?",
+       "ko": "누가 연을 만들어?",
+       "modelAnswer": "The artist makes a kite.",
+       "accepted": [
+        "The artist makes a kite.",
+        "An artist makes a kite.",
+        "The artist makes the kite."
+       ],
+       "whyKo": "연을 만드는 사람은 artist 예요. 한 문장으로 말해요."
+      }
+     },
+     {
+      "storyEn": "The driver eats an apple. The artist eats a banana.",
+      "en": "Who eats a banana?",
+      "ko": "누가 바나나를 먹어?",
+      "accepted": [
+       "The artist eats a banana.",
+       "An artist eats a banana.",
+       "The artist eats the banana."
+      ],
+      "goal": "speak-4-1-3",
+      "whyKo": "바나나는 artist 가 먹어요. eats 를 넣어 한 문장으로 말해요.",
+      "spare": {
+       "storyEn": "The dancer rides a bike. The driver rides a horse.",
+       "en": "Who rides a bike?",
+       "ko": "누가 자전거를 타?",
+       "modelAnswer": "The dancer rides a bike.",
+       "accepted": [
+        "The dancer rides a bike.",
+        "A dancer rides a bike.",
+        "The dancer rides the bike."
+       ],
+       "whyKo": "자전거는 dancer 가 타요. rides 를 넣어 한 문장으로 말해요."
+      }
+     },
+     {
+      "storyEn": "The driver opens the door. My friends open the window.",
+      "en": "Who opens the window?",
+      "ko": "누가 창문을 열어?",
+      "accepted": [
+       "My friends open the window.",
+       "The friends open the window.",
+       "Your friends open the window."
+      ],
+      "goal": "speak-4-1-3",
+      "whyKo": "창문은 friends 가 열어요. 여러 사람이라 open 을 넣어 한 문장으로 말해요.",
+      "spare": {
+       "storyEn": "The girls swim in the lake. The driver swims in the sea.",
+       "en": "Who swims in the lake?",
+       "ko": "누가 호수에서 수영해?",
+       "modelAnswer": "The girls swim in the lake.",
+       "accepted": [
+        "The girls swim in the lake.",
+        "Girls swim in the lake.",
+        "The girls swim in a lake."
+       ],
+       "whyKo": "호수에는 girls 가 있어요. 여러 사람이라 swim 을 넣어 한 문장으로 말해요."
+      }
+     },
+     {
+      "storyEn": "The dancer drinks orange juice. My teacher drinks milk.",
+      "en": "Who drinks orange juice?",
+      "ko": "누가 오렌지주스를 마셔?",
+      "accepted": [
+       "The dancer drinks orange juice.",
+       "A dancer drinks orange juice.",
+       "The dancer drinks the orange juice."
+      ],
+      "goal": "speak-4-1-3",
+      "whyKo": "오렌지주스는 dancer 가 마셔요. drinks 를 넣어 한 문장으로 말해요.",
+      "spare": {
+       "storyEn": "The singer gets a ball. My teacher gets a card.",
+       "en": "Who gets a card?",
+       "ko": "누가 카드를 받아?",
+       "modelAnswer": "My teacher gets a card.",
+       "accepted": [
+        "My teacher gets a card.",
+        "The teacher gets a card.",
+        "Your teacher gets a card."
+       ],
+       "whyKo": "카드는 teacher 가 받아요. gets 를 넣어 한 문장으로 말해요."
+      }
+     },
+     {
+      "storyEn": "The dancer walks home. The singer walks to the park.",
+      "en": "Who walks to the park?",
+      "ko": "누가 공원에 걸어가?",
+      "accepted": [
+       "The singer walks to the park.",
+       "A singer walks to the park.",
+       "The singer walks to a park."
+      ],
+      "goal": "speak-4-1-3",
+      "whyKo": "공원에 가는 사람은 singer 예요. 한 문장으로 말해요.",
+      "spare": {
+       "storyEn": "The driver runs to the bank. The dancer runs to the shop.",
+       "en": "Who runs to the bank?",
+       "ko": "누가 은행에 뛰어가?",
+       "modelAnswer": "The driver runs to the bank.",
+       "accepted": [
+        "The driver runs to the bank.",
+        "A driver runs to the bank.",
+        "The driver runs to a bank."
+       ],
+       "whyKo": "은행에 가는 사람은 driver 예요. 한 문장으로 말해요."
+      }
+     }
+    ]
+   }
+  }
+ ]
+}

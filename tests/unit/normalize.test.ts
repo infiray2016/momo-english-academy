@@ -193,6 +193,36 @@ describe("쓰기 정규화", () => {
     expect(noDistractor?.fixes.map((f) => f.original)).toEqual(["wrong 5"]);
   });
 
+  it("쓰기 확인: 고칠 곳의 이유만 비거나 검사에 걸리면 이유를 빈 글로 두고 고칠 곳은 남긴다(정본 4~5 쓰기 행 — 시드 '왜'가 채움)", () => {
+    const input = WRITING_CHECK_SAMPLE;
+    const empty = writingCheckSpec.normalize(
+      checkAnswer({ fixes: [{ ...fix(1, 1), reason: " " }] }),
+      input,
+      {},
+    );
+    expect(empty?.fixes).toMatchObject([{ original: "wrong 1", reason: "" }]);
+    const value = writingCheckSpec.normalize(checkAnswer(), input, {});
+    if (!value) throw new Error("정규화 실패");
+    const hit = { kind: "forbidden" } as never;
+    const blocked = writingCheckSpec.applyChecks(
+      value,
+      new Map([["fixes.0.reason", hit]]) as never,
+      input,
+    );
+    expect(blocked.changed).toBe(true);
+    expect(blocked.value.fixes).toMatchObject([
+      { original: "wrong 1", corrected: "right 1", reason: "" },
+    ]);
+    // 이유 밖 칸이 걸리면 지금처럼 버린다
+    expect(
+      writingCheckSpec.applyChecks(
+        value,
+        new Map([["fixes.0.corrected", hit]]) as never,
+        input,
+      ).value.fixes,
+    ).toEqual([]);
+  });
+
   it("AC-4b 첨삭 정규화는 6단계에서 교정 3개를 2개로, 10단계에서 4개를 3개로 줄인다(writing.max_corrections 단계 사전에서 읽음)", () => {
     for (const [level, given] of [
       [6, 3],

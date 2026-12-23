@@ -63,7 +63,8 @@ export type SpareBase =
   | "question"
   | "listening"
   | "repeat-sentence"
-  | "repeat-word";
+  | "repeat-word"
+  | "writing-guided";
 
 /** 세션 활동 하나(화면이 그릴 자리 — 내용은 수업 content 의 그 차례). b · c 몫 종류도 여기서 차례를 정한다. */
 export type Activity =
@@ -248,6 +249,23 @@ function spareActivities(input: ActivityModelInput): Activity[] {
   }
 }
 
+/**
+ * 문장 틀 수업(쓰기 4~5단계)의 짝은 활동 하나다: 틀린 문장의 짝 틀을 한 화면에 모아 쓰기 확인을 한 번만 한다(정본 02-2 '4~12단계' 표). 자리는
+ * 문장 틀 쓰기 바로 뒤, '내 문장 듣고 따라 말하기' 앞이다(정본 쓰기 4단계 행). 문장마다 짝이 있을 때만 둔다(검증기가 모두 있게 막는다).
+ */
+function withGuidedSpare(
+  rest: Activity[],
+  input: ActivityModelInput,
+): Activity[] {
+  if (input.area !== "writing" || input.content.shape !== "guided") return rest;
+  if (!input.content.sentences.every(withSpare)) return rest;
+  return rest.flatMap((a): Activity[] =>
+    a.kind === "writing-guided"
+      ? [a, { kind: "spare", base: "writing-guided", index: 0 }]
+      : [a],
+  );
+}
+
 /** 지금 차례(미리보기 → 과제)를 여섯 자리로: 미리보기 앞에 오늘 배울 것, 뒤에 본보기 · 같이 해 보기, 끝에 짝. 미리보기가 없는 세션은 그대로. */
 function teachOrder(base: Activity[], input: ActivityModelInput): Activity[] {
   const { teach } = input;
@@ -260,7 +278,7 @@ function teachOrder(base: Activity[], input: ActivityModelInput): Activity[] {
     ...teach.together.map(
       (_, index): Activity => ({ kind: "together", index }),
     ),
-    ...rest,
+    ...withGuidedSpare(rest, input),
     ...spareActivities(input),
   ];
 }

@@ -7,7 +7,10 @@ import {
   BLANK_TEXT_MAX,
   fixSpotOf,
   frameBlanks,
+  frameFits,
   ownRepeatStopOf,
+  settleFixes,
+  spokenSentencesOf,
 } from "@/core/writing/guided";
 import {
   defaultSettings,
@@ -49,6 +52,38 @@ describe("쓰기 4~5 문장 틀", () => {
     expect(applyFix("I like apples.", "likes", "like")).toBe("I like apples.");
   });
 
+  it("고칠 곳은 낱말 단위로 찾는다 — family 안의 am, This 안의 is 를 짚지 않는다", () => {
+    const family = "My family am happy.";
+    expect(fixSpotOf(family, "am")).toBe("My family ".length);
+    expect(applyFix(family, "am", "is")).toBe("My family is happy.");
+    expect(applyFix("This is right.", "is", "was")).toBe("This was right.");
+    // 낱말 속에만 있으면 없음 · 줄임꼴의 앞부분도 낱말이 아니다
+    expect(fixSpotOf("My name is Sam.", "am")).toBe(-1);
+    expect(fixSpotOf("I'm a singer.", "I")).toBe(-1);
+    // 원문 끝이 문장 부호여도 찾는다
+    expect(applyFix("I am a singer.", "singer.", "dancer.")).toBe(
+      "I am a dancer.",
+    );
+  });
+
+  it("모범 문장이 틀 · 단어 상자와 맞는지: 상자의 말을 빈칸마다 하나씩 써서 만들 수 있어야 한다", () => {
+    const box = ["singer", "is", "artist", "am", "dancer"];
+    expect(frameFits("I ___ a good ___.", box, "I am a good singer.")).toBe(
+      true,
+    );
+    expect(frameFits("I ___ a good ___.", box, "I am a good cook.")).toBe(
+      false,
+    );
+    expect(frameFits("I ___ a good ___.", box, "I am a great singer.")).toBe(
+      false,
+    );
+    // 같은 말은 상자에 있는 수만큼만 쓴다
+    expect(frameFits("___ and ___", ["a", "b"], "a and a")).toBe(false);
+    // 단어 상자가 없는 틀(5단계)은 틀만 본다
+    expect(frameFits("I ___ a ___.", undefined, "I am a cook.")).toBe(true);
+    expect(frameFits("I ___ a ___.", undefined, "I am a .")).toBe(false);
+  });
+
   it("빈칸 글자 상한: 견본 문장 틀의 빈칸을 모두 상한만큼 채워도 쓰기 확인 시도 꼴 상한 안이다", () => {
     if (sample.content.shape !== "guided") throw new Error("견본 꼴");
     const full = "x".repeat(BLANK_TEXT_MAX);
@@ -63,6 +98,56 @@ describe("쓰기 4~5 문장 틀", () => {
     const input = { v: 1, kind: "writing-guided", step: "final", sentences };
     expect(JSON.stringify(input).length).toBeLessThan(INPUT_JSON_MAX);
     expect(parseAttemptInput(input)).toBeDefined();
+  });
+
+  it("AI 가 판정하는 틀(5단계)의 고칠 곳은 고친 문장이 틀에 맞을 때만 받고, 버려도 AI 의 맞고 틀림은 그대로다", () => {
+    const settle = (original: string, corrected: string, correct = false) =>
+      settleFixes(
+        {
+          sentences: [{ index: 0, correct }],
+          fixes: [{ sentenceIndex: 0, original, corrected }],
+        },
+        ["I like dog."],
+        [{ frame: "I like ___." }],
+      );
+    expect(settle("dog", "dogs")).toEqual({
+      sentences: [{ index: 0, correct: false }],
+      fixes: [{ sentenceIndex: 0, original: "dog", corrected: "dogs" }],
+    });
+    // 틀의 글을 바꾸거나, 고칠 자리가 없거나, 고쳐도 그대로인 답은 버린다
+    for (const [original, corrected] of [
+      ["I like dog", "I love dogs"],
+      ["cat", "cats"],
+      ["dog", "dog"],
+    ] as const)
+      for (const correct of [true, false])
+        expect(settle(original, corrected, correct)).toEqual({
+          sentences: [{ index: 0, correct }],
+          fixes: [],
+        });
+  });
+
+  it("내 문장 듣고 따라 말하기: 맞은 문장과 고친 문장만 들려주고, 틀린 채 남은 문장은 뺀다", () => {
+    const submitted = [
+      "I am a good singer.",
+      "My friend am a good artist.",
+      "My mom am a good driver.",
+    ];
+    const now = submitted.map((s, i) => (i === 1 ? s.replace("am", "is") : s));
+    expect(spokenSentencesOf(submitted, now, [true, false, false], [])).toEqual(
+      ["I am a good singer.", "My friend is a good artist."],
+    );
+    // 고치지 않았으면 맞은 문장만, 모두 틀린 채면 빈 목록(활동을 건너뜀)
+    expect(
+      spokenSentencesOf(submitted, submitted, [true, false, false], []),
+    ).toEqual(["I am a good singer."]);
+    expect(
+      spokenSentencesOf(submitted, submitted, [false, false, false], []),
+    ).toEqual([]);
+    // 판정이 없으면(AI 쉼 · 확인 실패) 낸 문장 그대로
+    expect(spokenSentencesOf(submitted, submitted, undefined, [])).toEqual(
+      submitted,
+    );
   });
 
   it("내 문장 말하기: 마이크를 쓸 수 없음은 기기 상태를 남기고 이 활동만 건너뛰며 멈춤 · 말소리 없음은 건너뛰기만, 그 밖은 그대로다", () => {

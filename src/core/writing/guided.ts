@@ -52,10 +52,112 @@ export function assembleSentence(
     .join("");
 }
 
-/** 아이 문장 안의 고칠 곳 자리(대소문자 무시). 없으면 -1 — 색칠할 수 없는 고칠 곳은 보이지 않는다. */
+/** 문장 틀 하나(시드 혼자 문장 · 짝의 칸 가운데 판정에 쓰는 것). */
+export type GuidedFrame = {
+  frame: string;
+  wordBox?: readonly string[] | undefined;
+  /** 칸마다 맞는 말(단어 상자가 있는 틀 — 13절 C273). */
+  answers?: readonly (readonly string[])[] | undefined;
+  model?: string;
+};
+/** 앱이 맞고 틀림을 정하는 틀: 단어 상자와 칸별 맞는 말이 있다. */
+export type BoxedFrame = GuidedFrame & {
+  wordBox: readonly string[];
+  answers: readonly (readonly string[])[];
+};
+
+/** 앱이 판정하는 틀인가(없으면 AI 가 판정한다 — 자판으로 쓰는 5단계). */
+export function isBoxed<T extends GuidedFrame>(
+  frame: T,
+): frame is T & BoxedFrame {
+  return frame.wordBox !== undefined && frame.answers !== undefined;
+}
+
+/**
+ * 그 문장이 틀에서 나왔을 때 빈칸마다 든 말(틀과 맞지 않으면 undefined). 단어 상자가 있으면 상자의 말을 있는 수만큼만 쓰고, 없으면(5단계 자판)
+ * 빈칸마다 글이 하나 이상 들어가면 된다.
+ */
+export function fillsOf(
+  frame: string,
+  wordBox: readonly string[] | undefined,
+  sentence: string,
+): string[] | undefined {
+  const parts = frameParts(frame);
+  const read = (
+    at: number,
+    blank: number,
+    left: readonly string[],
+  ): string[] | undefined => {
+    const part = parts[blank] ?? "";
+    if (!sentence.startsWith(part, at)) return undefined;
+    const next = at + part.length;
+    if (blank === parts.length - 1)
+      return next === sentence.length ? [] : undefined;
+    if (wordBox === undefined) {
+      for (let end = next + 1; end <= sentence.length; end += 1) {
+        const word = sentence.slice(next, end);
+        const rest =
+          word.trim() === "" ? undefined : read(end, blank + 1, left);
+        if (rest) return [word, ...rest];
+      }
+      return undefined;
+    }
+    for (const [i, word] of left.entries()) {
+      const rest = sentence.startsWith(word, next)
+        ? read(
+            next + word.length,
+            blank + 1,
+            left.filter((_, j) => j !== i),
+          )
+        : undefined;
+      if (rest) return [word, ...rest];
+    }
+    return undefined;
+  };
+  return read(0, 0, wordBox ?? []);
+}
+
+/** 그 문장이 틀(과 단어 상자)에서 나올 수 있는가. 시드 검증기의 모범 문장과 쓰기 확인의 고친 문장이 쓴다. */
+export function frameFits(
+  frame: string,
+  wordBox: readonly string[] | undefined,
+  sentence: string,
+): boolean {
+  return fillsOf(frame, wordBox, sentence) !== undefined;
+}
+
+/** 앱이 판정하는 틀의 문장이 맞는가: 빈칸마다 든 말이 모두 그 칸의 맞는 말이다. */
+export function isBoxedRight(frame: BoxedFrame, sentence: string): boolean {
+  const fills = fillsOf(frame.frame, frame.wordBox, sentence);
+  return fills?.every((word, i) => frame.answers[i]?.includes(word)) === true;
+}
+
+/** 낱말을 이루는 글자(글자 · 숫자 · 아포스트로피) — 고칠 곳이 낱말 속에 걸리지 않게 보는 경계. */
+const WORD_CHAR = /[\p{L}\p{N}'’]/u;
+
+/**
+ * 아이 문장 안의 고칠 곳 자리(대소문자 무시, 낱말 단위). 낱말 속 글자는 자리가 아니다(My family am … 의 am 은 family 안이 아니라 그 뒤 낱말).
+ * 없으면 -1 — 색칠할 수 없는 고칠 곳은 보이지 않는다.
+ */
 export function fixSpotOf(sentence: string, original: string): number {
   if (original === "") return -1;
-  return sentence.toLowerCase().indexOf(original.toLowerCase());
+  const text = sentence.toLowerCase();
+  const target = original.toLowerCase();
+  const inWord = (a: string, b: string) =>
+    WORD_CHAR.test(a) && WORD_CHAR.test(b);
+  for (
+    let at = text.indexOf(target);
+    at >= 0;
+    at = text.indexOf(target, at + 1)
+  ) {
+    const end = at + target.length;
+    if (
+      !inWord(text.charAt(at - 1), target.charAt(0)) &&
+      !inWord(target.charAt(target.length - 1), text.charAt(end))
+    )
+      return at;
+  }
+  return -1;
 }
 
 /** 고칠 곳을 바른 말로 바꾼 문장(자리가 없으면 그대로). */
@@ -67,6 +169,95 @@ export function applyFix(
   const at = fixSpotOf(sentence, original);
   if (at < 0) return sentence;
   return `${sentence.slice(0, at)}${correct}${sentence.slice(at + original.length)}`;
+}
+
+/**
+ * '내 문장 듣고 따라 말하기'에 들려줄 문장: 확인에서 맞은 문장과 고친 문장만(아이가 틀린 영어를 듣고 따라 하지 않게). submitted 는 확인에 낸
+ * 그대로, now 는 고친 뒤 문장이다. 앱이 판정하는 틀(frames)은 now 를 다시 확인해 바른 문장만 남기고(한 칸만 고친 문장은 뺌), 그 밖에는 확인의
+ * 판정을 따르며 판정이 없으면(AI 쉼 · 확인 실패) now 그대로다. 기기와 서버가 함께 쓴다.
+ */
+export function spokenSentencesOf(
+  submitted: readonly string[],
+  now: readonly string[],
+  correct: readonly boolean[] | undefined,
+  frames: readonly GuidedFrame[],
+): string[] {
+  return now.filter((text, i) => {
+    const frame = frames[i];
+    if (frame && isBoxed(frame)) return isBoxedRight(frame, text);
+    return !correct || correct[i] || text !== submitted[i];
+  });
+}
+
+/**
+ * 확인을 받은 뒤 이어질 것: 들려줄 문장(spokenSentencesOf)과, 들려줄 문장이 없어 빈 끝 시도로 함께 끝낼 '내 문장 듣고 따라 말하기' 활동 번호
+ * (빈 화면을 거치지 않게). 세션 틀이 쓴다.
+ */
+export function afterGuidedCheck(input: {
+  activities: readonly { kind: string }[];
+  submitted: readonly string[];
+  now: readonly string[];
+  correct: readonly boolean[] | undefined;
+  frames: readonly GuidedFrame[];
+}): { spoken: string[]; silent: number[] } {
+  const spoken = spokenSentencesOf(
+    input.submitted,
+    input.now,
+    input.correct,
+    input.frames,
+  );
+  return {
+    spoken,
+    silent: input.activities.flatMap((a, i) =>
+      a.kind === "writing-own-repeat" && spoken.length === 0 ? [i + 1] : [],
+    ),
+  };
+}
+
+/**
+ * AI 가 판정하는 쓰기 확인(5단계)의 고칠 곳 가운데 화면에 낼 것만 남긴다: 고친 문장이 그 틀에서 나올 수 있을 때만 받는다(틀의 글까지 바꾼 답은
+ * 버림). 문장의 맞고 틀림은 AI 의 판정 그대로 둔다(13절 C273 — 5단계부터는 AI 가 판정). fill 은 고칠 곳 글의 이름 자리 채움.
+ */
+export function settleFixes<
+  S extends { index: number; correct: boolean },
+  F extends { sentenceIndex: number; original: string; corrected: string },
+>(
+  checked: { sentences: readonly S[]; fixes: readonly F[] },
+  submitted: readonly string[],
+  frames: readonly GuidedFrame[],
+  fill: (text: string) => string = (text) => text,
+): { sentences: S[]; fixes: F[] } {
+  const fixes = checked.fixes.filter((fix) => {
+    const sentence = submitted[fix.sentenceIndex];
+    const frame = frames[fix.sentenceIndex];
+    if (sentence === undefined || !frame) return false;
+    const fixed = applyFix(sentence, fill(fix.original), fill(fix.corrected));
+    return fixed !== sentence && frameFits(frame.frame, frame.wordBox, fixed);
+  });
+  return {
+    fixes,
+    sentences: [...checked.sentences],
+  };
+}
+
+/** 짝에 낼 문장 번호: 확인에서 틀린 문장을 차례대로 상한(lesson.spares_per_session.writing — 부르는 쪽이 읽음)까지. 기기와 서버가 함께 쓴다. */
+export function guidedSpareItemsOf(
+  correct: readonly boolean[],
+  cap: number,
+): number[] {
+  return correct.flatMap((ok, i) => (ok ? [] : [i])).slice(0, Math.max(0, cap));
+}
+
+/**
+ * 고칠 곳의 이유(정본 02-2 '4~12단계' 표 4~5 쓰기 행): 쓰기 확인의 한 문장 이유, 비었거나 검사에 걸려 빈 글이면 그 문장의 시드 '왜'. 둘 다 없으면
+ * undefined — 까닭 없는 고칠 곳은 보이지 않는다.
+ */
+export function fixWithWhy<T extends { sentenceIndex: number; reason: string }>(
+  fix: T,
+  whys: readonly (string | undefined)[],
+): T | undefined {
+  const reason = fix.reason.trim() || whys[fix.sentenceIndex];
+  return reason ? { ...fix, reason } : undefined;
 }
 
 /**

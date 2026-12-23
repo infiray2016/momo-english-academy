@@ -1,5 +1,5 @@
 // AI 기다림 · 시간 넘김 e2e(4절 첫 문단 기다림 표시 · 8절 'AI 호출 하나의 실패' · 6.1 타임아웃, plan-p11b 증명 표 AC-N6 · AC-N10 —
-// AC-8d(생각 꺼내기)는 차례 6 이 더한다). 쓰기 4단계 견본(writingLesson 4)의 진행 세션을 열고 문장을 다 채워 '다 썼어요'를 누른다.
+// AC-8d(생각 꺼내기)는 차례 6 이 더한다). 쓰기 5단계 견본(guidedSample 5 — 4단계는 앱이 판정한다, 13절 C273)의 진행 세션을 열고 문장을 다 채워 '다 썼어요'를 누른다.
 // 가짜 Anthropic 서버(playwright.config)가 응답을 늦추거나(delayMs) 끝내 주지 않는다(hang). 숫자는 시험용 설정(ui.wait_hint_seconds ·
 // ai.timeout_seconds.realtime)에서 읽는다.
 import type { Page } from "@playwright/test";
@@ -49,9 +49,9 @@ test.afterAll(closeE2eDb);
 
 type Guided = Extract<WritingContent, { shape: "guided" }>;
 
-/** 쓰기 4단계 세션을 열어 문장 쓰기 화면에서 모범 낱말로 다 채운다. 세션 id 를 돌려준다. */
+/** 쓰기 5단계(AI 가 판정 — 4단계는 앱이 판정해 AI 없이도 확인 결과가 나온다, 13절 C273) 세션을 열어 문장을 다 채운다. 세션 id 를 돌려준다. */
 async function readyToSubmit(page: Page, profileId: string): Promise<string> {
-  const sample = guidedSample(4);
+  const sample = guidedSample(5);
   const content = sample.lesson.content as Guided;
   const lesson = await insertSampleLesson({ sample });
   const sessionId = await openLessonSession(profileId, lesson);
@@ -65,8 +65,9 @@ async function readyToSubmit(page: Page, profileId: string): Promise<string> {
   );
   for (const [i, s] of content.sentences.entries()) {
     const sentence = page.locator(`[data-guided-sentence="${i}"]`);
-    for (const word of (s.wordBox ?? []).slice(0, frameBlanks(s.frame)))
-      await sentence.locator(`[data-word-chip="${word}"]`).first().click();
+    const words = (s.wordBox ?? []).slice(0, frameBlanks(s.frame));
+    for (const [j, word] of words.entries())
+      await sentence.locator("[data-blank-input]").nth(j).fill(word);
   }
   await expect(page.getByRole("button", { name: T.written })).toBeEnabled();
   return sessionId;
@@ -76,7 +77,7 @@ test("AC-N10 응답을 늦춘 고정 표본에서 1초 안에 기다림 표시�
   page,
 }) => {
   test.setTimeout(TIMEOUT_TEST_MS);
-  const sentences = guidedSample(4).lesson.content as Guided;
+  const sentences = guidedSample(5).lesson.content as Guided;
   await pushFakeAi([
     ruleFor(
       "writing_check",
@@ -86,7 +87,7 @@ test("AC-N10 응답을 늦춘 고정 표본에서 1초 안에 기다림 표시�
       }),
     ),
   ]);
-  await atLevel({ area: "writing", level: 4 }, async (profileId) => {
+  await atLevel({ area: "writing", level: 5 }, async (profileId) => {
     await readyToSubmit(page, profileId);
     const pressedAt = Date.now();
     await page.getByRole("button", { name: T.written }).click();
@@ -117,7 +118,7 @@ test("AC-N6 쓰기 확인이 ai.timeout_seconds.realtime 을 넘으면 확인 �
 }) => {
   test.setTimeout(TIMEOUT_TEST_MS);
   await pushFakeAi([ruleFor("writing_check", { kind: "hang" })]);
-  await atLevel({ area: "writing", level: 4 }, async (profileId) => {
+  await atLevel({ area: "writing", level: 5 }, async (profileId) => {
     const sessionId = await readyToSubmit(page, profileId);
     const pressedAt = Date.now();
     await page.getByRole("button", { name: T.written }).click();

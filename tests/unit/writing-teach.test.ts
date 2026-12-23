@@ -202,7 +202,15 @@ describe("가르치는 수업 쓰기 1~3 문항 — 틀린 뒤 차례(AC-3d · �
 describe("같이 해 보기 쓰기 카드(AC-4d · 표본 W6 · W7)", () => {
   const together = lesson.teach?.together ?? [];
   const [blanks, capital] = together;
-  if (!blanks?.filled || !capital?.filled) throw new Error("같이 해 보기 꼴");
+  if (
+    !blanks ||
+    !capital ||
+    blanks.type === "fill-blank" ||
+    capital.type === "fill-blank" ||
+    !blanks.filled ||
+    !capital.filled
+  )
+    throw new Error("같이 해 보기 꼴");
 
   it("AC-4d 앱이 놓아 둔 카드 사이 빈칸 수가 남은 카드 수와 같고, 첫 글자는 이미 대문자다", () => {
     const out = renderToStaticMarkup(

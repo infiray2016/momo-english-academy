@@ -215,9 +215,10 @@ export function itemsOf(cell: SeedCell): SeedItem[] {
         each("content.items", field(content, "items"));
         together();
         spares("content.items", field(content, "items"));
-      } else if (shape === "guided")
+      } else if (shape === "guided") {
         each("content.sentences", field(content, "sentences"));
-      else push("content");
+        together();
+      } else push("content");
       break;
     }
     case "speaking": {
@@ -267,7 +268,7 @@ const SOLVED_TEST_TYPES = new Set<string>([
 
 /**
  * 풀이 검사 대상 문항 번호(6.4): 읽기 문항 전부, 쓰기 items 단계 문항 전부, 말하기 듣기 문항, 평가 · 배치의 읽기 · 듣기 · 쓰기 앱 채점 문항,
- * 토리 이야기 질문. 회화 카드 · 회화 평가 카드 · 쓰기 4단계 이상 과제 · 말하기 질문 답 · 따라 말하기 · AI 과제는 대상이 아니다.
+ * 토리 이야기 질문, 4~5단계 문장 틀 수업의 같이 해 보기(한 칸 고르기). 회화 카드 · 회화 평가 카드 · 쓰기 4단계 이상 과제 · 말하기 질문 답 · 따라 말하기 · AI 과제는 대상이 아니다.
  */
 export function solveTargets(cell: SeedCell): number[] {
   const items = itemsOf(cell);
@@ -288,9 +289,14 @@ export function solveTargets(cell: SeedCell): number[] {
     case "reading":
       return items.map((i) => i.no);
     case "writing":
-      return field(field(cell.value, "content"), "shape") === "items"
-        ? items.map((i) => i.no)
-        : [];
+      // 문장 틀 수업의 혼자 문장은 답이 여럿이라 대상이 아니고, 정답 번호가 있는 같이 해 보기만 푼다
+      return items
+        .filter(
+          (i) =>
+            field(field(cell.value, "content"), "shape") === "items" ||
+            i.path.startsWith("teach.together."),
+        )
+        .map((i) => i.no);
     case "speaking":
       return items
         .filter(

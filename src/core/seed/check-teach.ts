@@ -21,6 +21,7 @@ import {
   ASK_ROLE_LEVELS,
   bandKey,
   bandOf,
+  FRAME_TASK,
   GOAL_AREA_PREFIX,
   GRAMMAR_TERMS_FILE,
   OLD_TEACHER_NAMES,
@@ -46,6 +47,7 @@ import {
   wordIdsIn,
 } from "@/core/seed/text";
 import { checkMeaning, meaningFrame } from "@/core/speaking/meaning";
+import { assembleSentence, frameBlanks } from "@/core/writing/guided";
 
 /** 가르치는 수업 검사가 읽는 설정 키(델타 spec 설계 12). 구간 키는 `<머리>.<구간>` 으로 편다. */
 export const TEACH_SETTING_KEYS = {
@@ -281,6 +283,42 @@ function readingView(lesson: ReadingLesson): TeachView | undefined {
   };
 }
 
+type WritingTogether = NonNullable<WritingLesson["teach"]>["together"][number];
+/** 쓰기 같이 해 보기의 완성 문장(한 칸 고르기는 정답 보기를 넣은 글, 조립은 첫 허용 정답). */
+function togetherSentence(t: WritingTogether): string {
+  return t.type === FRAME_TASK
+    ? assembleSentence(t.frame, [answerOf(t.choices, t.answerNo)])
+    : (t.accepted[0] ?? "");
+}
+
+/** 문장 틀 수업의 혼자 문항(문장마다 하나 — 자극은 틀과 모범 문장). */
+function frameItems(
+  content: Extract<WritingLesson["content"], { shape: "guided" }>,
+): SoloItem[] {
+  return content.sentences.map((s, i) => {
+    const path = `content.sentences.${i}`;
+    return {
+      path,
+      task: FRAME_TASK,
+      goal: s.goal,
+      whyKo: s.whyKo,
+      stimuli: [s.frame, s.model],
+      ...(s.spare
+        ? {
+            spare: {
+              path: `${path}.spare`,
+              whyKo: s.spare.whyKo,
+              stimuli: [
+                { path: `${path}.spare.frame`, text: s.spare.frame },
+                { path: `${path}.spare.model`, text: s.spare.model },
+              ],
+            },
+          }
+        : {}),
+    };
+  });
+}
+
 function writingView(lesson: WritingLesson): TeachView | undefined {
   const teach = lesson.teach;
   if (!teach) return undefined;
@@ -289,7 +327,7 @@ function writingView(lesson: WritingLesson): TeachView | undefined {
     ...teach,
     together: teach.together.map((t, i) => ({
       path: `teach.together.${i}`,
-      stimuli: [t.accepted[0] ?? ""],
+      stimuli: [togetherSentence(t)],
     })),
     togetherLines: teach.together.flatMap((t, i) =>
       togetherLines(`teach.together.${i}`, t),
@@ -320,7 +358,9 @@ function writingView(lesson: WritingLesson): TeachView | undefined {
                 : {}),
             };
           })
-        : [],
+        : content.shape === "guided"
+          ? frameItems(content)
+          : [],
   };
 }
 
@@ -1234,6 +1274,8 @@ function shownTexts(lesson: TeachLesson): Set<string> {
     add(m.questionEn);
     add(m.fromEn);
   }
+  for (const t of (lesson as WritingLesson).teach?.together ?? [])
+    if (t.type === FRAME_TASK) add(togetherSentence(t));
   for (const t of teach.together as readonly Record<string, unknown>[]) {
     for (const key of ["textEn", "en", "storyEn", "modelAnswer"])
       add(typeof t[key] === "string" ? (t[key] as string) : undefined);
@@ -1274,6 +1316,12 @@ function soloTexts(lesson: TeachLesson, area: TeachArea): Line[] {
         const at = `content.items.${i}`;
         all(`${at}.accepted`, item.accepted);
         if (item.spare) all(`${at}.spare.accepted`, item.spare.accepted);
+      });
+    if (content.shape === "guided")
+      content.sentences.forEach((s, i) => {
+        const at = `content.sentences.${i}`;
+        add(`${at}.model`, s.model);
+        add(`${at}.spare.model`, s.spare?.model);
       });
   } else {
     const content = (lesson as SpeakingLesson).content;
@@ -1359,6 +1407,17 @@ function checkSpareShape(
         if (item.spare)
           same(`content.items.${i}`, "type", item.type, item.spare.type);
       });
+    if (content.shape === "guided")
+      content.sentences.forEach((s, i) => {
+        if (!s.spare) return;
+        const blanks = (frame: string) => `빈칸 ${frameBlanks(frame)}개`;
+        same(
+          `content.sentences.${i}`,
+          "frame",
+          blanks(s.frame),
+          blanks(s.spare.frame),
+        );
+      });
   } else {
     (lesson as SpeakingLesson).content.listening.forEach((item, i) => {
       if (item.spare)
@@ -1435,6 +1494,8 @@ function checkTogetherTypes(
       .map(([t]) => t);
   else if (spec?.area === "writing" && spec.amount.kind === "items")
     allowed = spec.amount.itemTypes;
+  else if (spec?.area === "writing" && spec.amount.kind === "guided")
+    allowed = [FRAME_TASK];
   else if (spec?.area === "speaking")
     allowed = spec.questions.count > 0 ? [QUESTION_TASK] : [];
   if (allowed === undefined) return;
@@ -1448,7 +1509,10 @@ function checkTogetherTypes(
   });
 }
 
-/** 쓰기 같이 해 보기 조립: 빈칸 수 = 남은 카드 수이고, 빈칸 자리의 정답 조각이 남은 카드다(AC-2e · C174 (3)). */
+/**
+ * 쓰기 같이 해 보기. 조립은 빈칸 수 = 남은 카드 수이고, 빈칸 자리의 정답 조각이 남은 카드다(AC-2e · C174 (3)). 틀 문장 한 칸 고르기는 빈칸이
+ * 하나이고, 정답 번호가 보기 안이며, 보기가 서로 다르다(정본 02-2 '4~12단계' 표).
+ */
 function checkTogetherBlanks(
   lesson: TeachLesson,
   ctx: TeachContext,
@@ -1457,6 +1521,24 @@ function checkTogetherBlanks(
   if (ctx.area !== "writing") return;
   (lesson as WritingLesson).teach?.together.forEach((t, i) => {
     const at = `teach.together.${i}`;
+    if (t.type === FRAME_TASK) {
+      const count = frameBlanks(t.frame);
+      if (count !== 1)
+        report(
+          "teach-layout",
+          `${at}.frame`,
+          `빈칸(___)이 ${count}개다 — 틀 문장 한 칸 고르기는 빈칸이 하나다`,
+        );
+      if (t.answerNo > t.choices.length)
+        report(
+          "answer",
+          `${at}.answerNo`,
+          `정답 번호 ${t.answerNo} 가 보기 ${t.choices.length}개 밖이다`,
+        );
+      if (new Set(t.choices.map(norm)).size !== t.choices.length)
+        report("answer", `${at}.choices`, "보기에 같은 말이 둘 있다");
+      return;
+    }
     if (!t.filled) return;
     const blanks = t.filled.cards.filter((c) => c === null).length;
     const choices = t.choices ?? [];
@@ -1536,6 +1618,7 @@ function checkSlotSeconds(
           sum +
           s(
             text(t, "textEn"),
+            text(t, "frame"),
             text(t, "prompt"),
             text(t, "storyEn"),
             text(t, "en"),
@@ -1665,6 +1748,7 @@ function checkSpeakingMeaning(
   const items: {
     path: string;
     en: string;
+    storyEn?: string | undefined;
     modelAnswer?: string;
     accepted?: readonly string[];
     acceptedMeaning?: readonly string[];
@@ -1709,6 +1793,7 @@ function checkSpeakingMeaning(
         question: item.en,
         modelAnswer,
         answer,
+        storyEn: item.storyEn,
         words,
         homophones,
       });

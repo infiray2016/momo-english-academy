@@ -57,6 +57,21 @@ export const PAGES = {
       "@/server/actions/teacher": "chat-actions.ts",
     },
   },
+  // 문장 틀 쓰기의 여섯 자리(쓰기 4단계, 장면 write-guided-flow): 실제 세션 틀과 정규 시드 — 서버 액션 · 음성만 쪽 안의 가짜
+  "write-guided": {
+    dir: join(HERE, "pages", "write-guided"),
+    tailwind: true,
+    stubs: {
+      "next/image": "next-image.tsx",
+      "next/link": "next-link.tsx",
+      "next/navigation": "next-navigation.ts",
+      "client-only": "empty.ts",
+      "@/server/actions/session": "write-actions.ts",
+      "@/server/actions/speaking": "write-actions.ts",
+      "@/server/actions/writing": "write-actions.ts",
+      "@/server/actions/teacher": "write-actions.ts",
+    },
+  },
   // iPad 범위 안 음성 사슬(iPad Google 음성 묶음 아, 장면 ios-voice-wake): 실제 음성 접점 · 감싸개 · 층 · 문서 단위 객체와 진짜 Web Audio — 회화 틀은 없다
   "ios-voice": {
     dir: join(HERE, "pages", "ios-voice"),

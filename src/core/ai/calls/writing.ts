@@ -35,7 +35,68 @@ export type WritingCheckInput = LevelContext & {
   example: string;
   /** 아이가 낸 문장들(문장 틀 · 바꿀 칸을 채운 온 문장). */
   sentences: string[];
+  /** 문장마다의 틀과 단어 상자(문장과 같은 차례). 고칠 곳과 보기가 아이가 고를 수 있던 말 안에서 나오게 알린다. */
+  frames?: readonly {
+    frame: string;
+    wordBox?: readonly string[] | undefined;
+  }[];
+  /** 앱이 이미 정한 판정(단어 상자 틀 — 13절 C273). 있으면 AI 는 칭찬과 까닭만 맡는다. */
+  verdict?: {
+    correct: readonly boolean[];
+    fix?:
+      | { sentenceIndex: number; original: string; corrected: string }
+      | undefined;
+    wrongWords: readonly string[];
+  };
 };
+
+/** 짝(문장 틀 짝) 확인의 과제 글 — 혼자 과제 글은 다른 문장 이야기라 보내지 않는다. AI 에게만 가고 화면에는 없다. */
+export const WRITING_SPARE_TASK =
+  "Fill in the blanks of each sentence frame with words from its word box, so that each sentence is correct on its own.";
+
+/** AI 가 판정하는 틀에 붙는 안내. */
+const FRAME_JUDGE_RULES: readonly string[] = [
+  "The child only filled the blanks (___). Never change the words of the frame. When a sentence has a word box, every blank in the corrected expression and in the wrong forms is filled with words from that word box, each used once.",
+  "If more than one blank in a sentence is wrong, give one fix whose original runs from the first wrong blank to the last wrong blank, with the frame words between them, so the whole sentence is correct after the fix.",
+  "Every wrong form must make the sentence wrong.",
+  "Give no fix for a sentence you judged correct.",
+];
+
+/** 앱이 판정한 문장(단어 상자 틀, 13절 C273)에 붙는 안내: 판정은 그대로 받아 적고 칭찬과 까닭만 쓴다. */
+function verdictRules(
+  verdict: NonNullable<WritingCheckInput["verdict"]>,
+): string[] {
+  const { correct, fix, wrongWords } = verdict;
+  return [
+    `The app has already judged these sentences with its answer key: ${correct
+      .map((ok, i) => `${i} ${ok ? "correct" : "wrong"}`)
+      .join(", ")}. This is final. Copy it into sentences.`,
+    fix
+      ? `The app shows the child exactly one fix: sentenceIndex ${fix.sentenceIndex}, original "${fix.original}", corrected "${fix.corrected}". Copy it into fixes, repeat the original as the only wrong form, and write the reason why "${fix.corrected}" is right there.`
+      : "Return an empty fixes list.",
+    "Your praise must agree with this judgement: point to something in a correct sentence, or to the child's effort when none is correct.",
+    ...(wrongWords.length > 0
+      ? [
+          `Do not say that everything is right, and never use these wrong words in the praise: ${[...new Set(wrongWords)].join(", ")}.`,
+        ]
+      : []),
+  ];
+}
+
+/** 가변부의 문장 틀 글(시드 글뿐이라 아이 글이 없다). 고정 규칙은 그대로 두고, 틀을 알릴 때만 붙는다. */
+function framesVariable(
+  frames: NonNullable<WritingCheckInput["frames"]>,
+  verdict: WritingCheckInput["verdict"],
+): string {
+  const lines = frames.map(
+    ({ frame, wordBox }, i) =>
+      `${i}. ${frame}${wordBox && wordBox.length > 0 ? ` | word box: ${wordBox.join(", ")}` : ""}`,
+  );
+  return [
+    ...(verdict ? verdictRules(verdict) : FRAME_JUDGE_RULES),
+    ...lines,
+  ].join("\n");
+}
 
 const WritingFixSchema = z.object({
   sentenceIndex: z.int().min(0),
@@ -117,6 +178,11 @@ export const writingCheckSpec: CallSpec<
         ...levelVariable(input),
         ["Lesson task", input.task],
         ["Lesson example", input.example],
+        ...(input.frames
+          ? ([
+              ["Sentence frames", framesVariable(input.frames, input.verdict)],
+            ] as const)
+          : []),
       ],
     }),
   messages: (input): ChatMessage[] => [
@@ -174,15 +240,15 @@ export const writingCheckSpec: CallSpec<
         distractors: f.distractors
           .filter((d) => d !== "")
           .slice(0, WRITING_CHECK_DISTRACTORS.max),
-        reason: firstSentence(f.reason),
+        reason: firstSentence(f.reason).trim(),
       }))
-      // 보기가 없으면 3.3 '보기 2~3개'를 만들 수 없어 버린다. 빈 칸이 있는 고칠 곳도 버린다(검토 M-3)
+      // 보기가 없으면 3.3 '보기 2~3개'를 만들 수 없어 버린다. 빈 칸이 있는 고칠 곳도 버린다(검토 M-3). 이유만 빈 고칠 곳은 남긴다 —
+      // 부르는 쪽(서버)이 그 문장의 시드 '왜'로 채우고, 없으면 버린다(정본 02-2 '4~12단계' 표 4~5 쓰기 행)
       .filter(
         (f) =>
           f.distractors.length >= WRITING_CHECK_DISTRACTORS.min &&
           f.original !== "" &&
-          f.corrected !== "" &&
-          f.reason !== "",
+          f.corrected !== "",
       )
       .slice(0, WRITING_CHECK_FIX_MAX);
     return { praise, sentences, fixes };
@@ -213,9 +279,14 @@ export const writingCheckSpec: CallSpec<
     return {
       value: {
         praise: hitUnder(hits, "praise") ? SAFE_LINE_KO : value.praise,
-        // 문장 판정은 그대로, 걸린 고칠 곳은 버린다
+        // 문장 판정은 그대로, 걸린 고칠 곳은 버린다. 이유만 걸렸으면 이유를 비운다(서버가 시드 '왜'로 채움)
         sentences: value.sentences,
-        fixes: value.fixes.filter((_, i) => !hitUnder(hits, `fixes.${i}`)),
+        fixes: value.fixes.flatMap((fix, i) => {
+          const reason = `fixes.${i}.reason`;
+          const rest = new Map([...hits].filter(([key]) => key !== reason));
+          if (hitUnder(rest, `fixes.${i}`)) return [];
+          return [hits.has(reason) ? { ...fix, reason: "" } : fix];
+        }),
       },
       changed: true,
       fatal: false,

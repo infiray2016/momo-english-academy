@@ -7,6 +7,7 @@ import { type CheckItem, checkAnswer } from "@/core/answer/check";
 import type { LessonOf } from "@/core/seed/schema/lesson";
 import {
   type AttemptInput,
+  checkedOutcomeOf,
   inputFitsActivity,
   type OutcomeContext,
   questionJudgeContextOf,
@@ -86,6 +87,8 @@ export function spareOutcomeOf(
         checkAnswer(item, first, { homophones: ctx.homophones }).correct,
       );
     }
+    case "writing-guided":
+      return checkedOutcomeOf(input.correct);
     case "repeat-word":
     case "repeat-sentence": {
       const spares = c.repeat?.spares;

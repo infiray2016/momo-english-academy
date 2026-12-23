@@ -180,6 +180,67 @@ describe("6.1 요청 본문", () => {
     ).toThrow();
   });
 
+  it("쓰기 확인: 문장 틀과 단어 상자를 알리면 가변부에 문장 번호대로 들어가고, 없으면 프롬프트가 그대로다", () => {
+    const plain = writingCheckSpec.system(WRITING_CHECK_SAMPLE, {});
+    expect(plain).not.toContain("Sentence frames");
+    const system = writingCheckSpec.system(
+      {
+        ...WRITING_CHECK_SAMPLE,
+        frames: [
+          { frame: "I ___ a good ___.", wordBox: ["am", "is", "singer"] },
+          { frame: "I ___ a ___." },
+        ],
+      },
+      {},
+    );
+    expect(system).toContain("Sentence frames");
+    expect(system).toContain("0. I ___ a good ___. | word box: am, is, singer");
+    expect(system).toContain("1. I ___ a ___.");
+    // 한 문장의 두 칸이 틀리면 첫 칸부터 마지막 칸까지 한 번에 고친다
+    expect(system).toContain(
+      "If more than one blank in a sentence is wrong, give one fix whose original runs from the first wrong blank to the last wrong blank",
+    );
+    expect(system).toContain("Give no fix for a sentence you judged correct.");
+    expect(system.replace(/\nSentence frames: [\s\S]*$/, "")).toBe(plain);
+  });
+
+  it("쓰기 확인: 앱이 판정한 문장은 판정 · 고칠 곳 · 고친 말을 알리고 칭찬과 까닭만 쓰게 한다(13절 C273)", () => {
+    const system = writingCheckSpec.system(
+      {
+        ...WRITING_CHECK_SAMPLE,
+        frames: [
+          { frame: "I ___ a good ___.", wordBox: ["am", "is", "singer"] },
+          { frame: "My ___ ___ kind.", wordBox: ["mom", "is", "am"] },
+        ],
+        verdict: {
+          correct: [true, false],
+          fix: { sentenceIndex: 1, original: "is mom", corrected: "mom is" },
+          wrongWords: ["is", "mom"],
+        },
+      },
+      {},
+    );
+    expect(system).toContain("already judged");
+    expect(system).toContain("0 correct, 1 wrong");
+    expect(system).toContain(
+      'sentenceIndex 1, original "is mom", corrected "mom is"',
+    );
+    expect(system).toContain(
+      "never use these wrong words in the praise: is, mom",
+    );
+    // 판정을 다시 하게 하는 안내는 싣지 않는다
+    expect(system).not.toContain("If more than one blank");
+    const allRight = writingCheckSpec.system(
+      {
+        ...WRITING_CHECK_SAMPLE,
+        frames: [],
+        verdict: { correct: [true, true], wrongWords: [] },
+      },
+      {},
+    );
+    expect(allRight).toContain("Return an empty fixes list.");
+  });
+
   it("6.1 요청: 시스템 프롬프트에 공통 고정부(한국어 해요체 설명 · 개인 정보 · {NAME})와 가변부(can-do · 단원 단어 · 학습 요소 · 수업)가 있고 아이 이름 · 아이 글이 없다", () => {
     for (const c of CASES) {
       const { body } = build(c);

@@ -302,8 +302,26 @@ describe("1-가 안전 상한", () => {
   const NOW = new Date("2026-10-17T20:00:00+09:00");
   const THROUGH_KEY = "seed.complete_through_level";
   const ref = referenceSet(defaultSettings());
+  const boxed = writingLesson(ref, 4);
+  if (boxed.lesson.content.shape !== "guided") throw new Error("견본 꼴");
   const samples = {
-    writing4: writingLesson(ref, 4),
+    /** 단어 상자(앱이 판정 — 13절 C273). */
+    writing4: boxed,
+    /** 자판(AI 가 판정): 4단계 견본의 틀에서 단어 상자 · 칸별 맞는 말을 뺀 것. */
+    writing5: {
+      ...boxed,
+      level: 5,
+      lesson: {
+        ...boxed.lesson,
+        content: {
+          ...boxed.lesson.content,
+          sentences: boxed.lesson.content.sentences.map(({ frame, model }) => ({
+            frame,
+            model,
+          })),
+        },
+      },
+    },
     writing6: writingLesson(ref, 6),
     speaking10: speakingLesson(ref, 10),
   };
@@ -432,10 +450,10 @@ describe("1-가 안전 상한", () => {
   const start = async (id: string) =>
     startLessonSession({ lessonId: id, confirmAbort: false }, sessionDeps());
 
-  it("1-가 안전 상한: 그 학습일 호출이 ai.safety_daily_calls 에 닿으면 쓰기 4단계 이상 첫 세션 · 말하기 9단계 이상은 시작되지 않고 둘째 세션 · 읽기 · 쓰기 1~3 은 시작된다", async () => {
-    // AI 가 필요한 수업(쓰기 4 · 6 첫 세션 · 말하기 10)은 막히고, 상한 행을 지우면 같은 수업이 열린다(막힌 까닭이 상한임)
+  it("1-가 안전 상한: 그 학습일 호출이 ai.safety_daily_calls 에 닿으면 쓰기 5단계 이상 첫 세션 · 말하기 9단계 이상은 시작되지 않고 둘째 세션 · 읽기 · 쓰기 1~4 는 시작된다", async () => {
+    // AI 가 필요한 수업(쓰기 5 · 6 첫 세션 · 말하기 10)은 막히고, 상한 행을 지우면 같은 수업이 열린다(막힌 까닭이 상한임)
     for (const [area, level] of [
-      ["writing", samples.writing4.level],
+      ["writing", samples.writing5.level],
       ["writing", samples.writing6.level],
       ["speaking", samples.speaking10.level],
     ] as const) {
@@ -455,6 +473,12 @@ describe("1-가 안전 상한", () => {
     await reachCap(profileId);
     expect((await start(await lessonId("reading", 1))).ok).toBe(true);
     expect((await start(await lessonId("writing", 1))).ok).toBe(true);
+    // 단어 상자로 쓰는 4단계는 앱이 판정해 상한 날에도 열린다(13절 C273)
+    const boxer = await household({ writing: samples.writing4.level });
+    await reachCap(boxer);
+    expect(
+      (await start(await lessonId("writing", samples.writing4.level))).ok,
+    ).toBe(true);
     // 둘째 세션(고쳐 쓰기)은 AI 를 부르지 않아 상한 날에도 열린다(C80 — 코드 검토 review-p11-7-code M-1): 첨삭이 온 첫 세션을 두고 상한에
     // 닿게 한 뒤 같은 수업을 고르면 둘째 세션
     expect(
@@ -512,9 +536,9 @@ describe("1-가 안전 상한", () => {
   });
 
   it("1-가 안전 상한: 쓰기 확인 도중 닿으면 시도를 남기지 않고 '쉬는 중'이며 세션은 진행으로 남고 다시 열면 화면 자료가 안내를 고른다", async () => {
-    const profileId = await household({ writing: samples.writing4.level });
+    const profileId = await household({ writing: samples.writing5.level });
     const started = await start(
-      await lessonId("writing", samples.writing4.level),
+      await lessonId("writing", samples.writing5.level),
     );
     if (!started.ok) throw new Error("세션이 열려야 한다");
     const view = await loadSessionView(
@@ -525,7 +549,7 @@ describe("1-가 안전 상한", () => {
     expect(view.aiResting).toBe(false);
     await reachCap(profileId);
     const { fake, deps } = harness(() => NOW);
-    const content = samples.writing4.lesson.content;
+    const content = samples.writing5.lesson.content;
     if (content.shape !== "guided") throw new Error("견본 꼴");
     const out = await checkGuided(
       {

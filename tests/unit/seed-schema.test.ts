@@ -734,6 +734,8 @@ describe("시드 규격(schema)", () => {
       `content\\.questions\\.${N}\\.(?:kind|type)`,
       "content\\.shape",
       `content\\.items\\.${N}\\.(?:type|picture)`,
+      // 칸별 맞는 말(C273)은 단어 상자의 말을 다시 가리키는 것이라 두 번 세지 않는다(검증기가 상자 안인지 본다)
+      `content\\.sentences\\.${N}\\.(?:spare\\.)?answers\\.${N}\\.${N}`,
       `content\\.listening\\.${N}\\.kind`,
       `content\\.pictureTask\\.images\\.${N}`,
       // 회화 카드 새 꼴(C189): id · 그림 키 · 열거 값 · 목표 ID · 꼬리표(purpose · demands)는 글 조각이 아니다

@@ -86,7 +86,8 @@ export const TEACH_SLOT_OF = {
   "writing-item": "solo",
   "writing-task": "solo",
   "writing-guided": "solo",
-  "writing-own-repeat": "solo",
+  // 짝 뒤의 선택 활동이라 여섯 자리 밖이다(정본 쓰기 4단계 행 '… 스스로 해 보기 → 내 문장 듣고 따라 말하기(선택) → 되짚기')
+  "writing-own-repeat": undefined,
   thinkout: "solo",
   draft: "solo",
   "feedback-praise": "solo",
@@ -101,7 +102,7 @@ export const TEACH_SLOT_OF = {
   question: "solo",
   presentation: "solo",
   "confirm-question": "solo",
-} as const satisfies Record<ActivityKind, TeachSlot>;
+} as const satisfies Record<ActivityKind, TeachSlot | undefined>;
 
 /** 가르치는 수업의 활동 목록인가(오늘 배울 것이 있다 — teach 칸이 있는 수업만 여섯 자리 차례, 정한 것 1). */
 export function isTeachActivities(
@@ -148,9 +149,10 @@ export function activityGroupsOf(
     const no = i + 1;
     // 막대에서 뺀 활동(가르치는 수업의 내지 않을 짝 — 칸 · 묶음을 만들지 않음, first 는 남은 칸의 번호)
     if (hidden.has(no)) return;
-    const key: ActivityGroupKey = teach
-      ? TEACH_SLOT_OF[activity.kind]
-      : ACTIVITY_GROUP_OF[activity.kind];
+    // 자리 밖 활동(내 문장 듣고 따라 말하기)은 지금 묶음 이름으로
+    const key: ActivityGroupKey =
+      (teach ? TEACH_SLOT_OF[activity.kind] : undefined) ??
+      ACTIVITY_GROUP_OF[activity.kind];
     const cell: ProgressCell =
       no === current ? "current" : finals.has(no) ? "done" : "next";
     const last = groups.at(-1);

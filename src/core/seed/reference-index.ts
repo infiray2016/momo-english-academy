@@ -50,6 +50,7 @@ import {
   bandKey,
   bandOf,
   cefrOf,
+  FRAME_TASK,
   GOAL_AREA_PREFIX,
   GOAL_NEEDS_BY_AREA,
   isAlphabetUnit,
@@ -203,7 +204,7 @@ function writingShapeOf(
 
 /**
  * 목표 tasks 가 들 수 있는 그 영역 · 단계 과제 유형(평가 spec 2절 '목표 꼴'): 단계 평가 testMix 유형과 수업 문항 유형
- * (읽기 문항 mix · 쓰기 itemTypes · 말하기 따라 말하기 · 듣기 · 질문). 회화와 규격이 없는 자리는 undefined(보지 않음).
+ * (읽기 문항 mix · 쓰기 itemTypes · 문장 틀 · 말하기 따라 말하기 · 듣기 · 질문). 회화와 규격이 없는 자리는 undefined(보지 않음).
  */
 function goalTaskTypes(spec: LevelSpec | undefined): string[] | undefined {
   if (!spec || spec.area === "talk") return undefined;
@@ -215,6 +216,8 @@ function goalTaskTypes(spec: LevelSpec | undefined): string[] | undefined {
       if (n > 0) out.add(t);
   if (spec.area === "writing" && spec.amount.kind === "items")
     for (const t of spec.amount.itemTypes) out.add(t);
+  if (spec.area === "writing" && spec.amount.kind === "guided")
+    out.add(FRAME_TASK);
   if (spec.area === "speaking") {
     if (spec.repeat.words + spec.repeat.sentences > 0) out.add("repeat");
     if (spec.listening.items > 0) out.add("listening");

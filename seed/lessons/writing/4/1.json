@@ -1,0 +1,291 @@
+{
+ "area": "writing",
+ "level": 4,
+ "unit": 1,
+ "lessons": [
+  {
+   "kind": "assigned",
+   "lessonNo": 1,
+   "variant": 1,
+   "revision": 1,
+   "correction": 0,
+   "generation": {
+    "method": "generated",
+    "model": "claude-opus-5-6",
+    "effort": "xhigh",
+    "briefHash": "54af8f2c2e9101202d835ab1234e5d5a324595de92fd41f8ba51fe261971d2d4",
+    "agentHash": "d73283f3f1be5820053b25cd9bdd31275bf94b25d772dcdda0fa500f245f8f6f",
+    "createdOn": "2026-12-23"
+   },
+   "title": "나와 친구를 소개해요",
+   "newWords": [
+    "singer",
+    "dancer",
+    "driver",
+    "artist"
+   ],
+   "unitWords": [
+    "singer",
+    "dancer",
+    "driver",
+    "artist"
+   ],
+   "preview": [
+    {
+     "word": "singer",
+     "meaningKo": "가수",
+     "example": "I am a singer."
+    },
+    {
+     "word": "dancer",
+     "meaningKo": "춤추는 사람, 무용가",
+     "example": "She is a dancer."
+    },
+    {
+     "word": "driver",
+     "meaningKo": "운전사",
+     "example": "He is a driver."
+    },
+    {
+     "word": "artist",
+     "meaningKo": "화가, 예술가",
+     "example": "My friend is an artist."
+    }
+   ],
+   "teach": {
+    "goals": [
+     "write-4-1-1"
+    ],
+    "shiftKo": {
+     "before": "주어진 카드를 모두 차례로 놓아 'The classroom is big.' 은 만들지만, 사람이 바뀔 때 am 과 is 가운데 무엇을 쓸지 고르지 못한다",
+     "after": "문장의 앞을 보고 am, is 를 골라 넣고 사람을 나타내는 말을 넣어, 나와 다른 사람을 소개하는 세 문장을 스스로 완성한다"
+    },
+    "todayKo": "오늘은 문장 앞을 보고 am, is 를 골라 소개해요.",
+    "todayEn": "I am a good cook.",
+    "models": [
+     {
+      "en": "I am a good cook.",
+      "ko": "나는 요리를 잘하는 사람이야.",
+      "chips": [
+       {
+        "text": "I",
+        "role": "who"
+       },
+       {
+        "text": "am",
+        "role": "be"
+       },
+       {
+        "text": "a good cook",
+        "role": "what"
+       }
+      ],
+      "lineKo": "'누가' 자리가 I 이면, '이에요' 자리에는 am 을 써요."
+     },
+     {
+      "en": "My brother is a good cook.",
+      "ko": "내 남동생은 요리를 잘하는 사람이야.",
+      "chips": [
+       {
+        "text": "My brother",
+        "role": "who"
+       },
+       {
+        "text": "is",
+        "role": "be"
+       },
+       {
+        "text": "a good cook",
+        "role": "what"
+       }
+      ],
+      "lineKo": "'누가' 자리가 다른 한 사람이면, '이에요' 자리에는 is 를 써요."
+     }
+    ],
+    "together": [
+     {
+      "type": "fill-blank",
+      "frame": "My sister ___ a good dancer.",
+      "meaningKo": "내 여동생은 춤을 잘 추는 사람이야.",
+      "choices": [
+       "am",
+       "is"
+      ],
+      "answerNo": 2,
+      "lineKo": "누구를 소개하는지 보고 빈칸의 말을 골라 봐요.",
+      "rightKo": "맞아요! 다른 한 사람 뒤에는 is 예요.",
+      "wrongKo": "I 가 아니라 My sister 예요. 다시 골라 봐요."
+     }
+    ],
+    "recap": {
+     "frameEn": "I am a good cook.",
+     "chips": [
+      {
+       "text": "I",
+       "role": "who"
+      },
+      {
+       "text": "am",
+       "role": "be"
+      },
+      {
+       "text": "a good cook",
+       "role": "what"
+      }
+     ],
+     "closeKo": "이제 am, is 를 골라 사람을 소개할 수 있어요.",
+     "closeKoPracticed": "오늘은 am, is 를 골라 소개하는 문장을 배우고 연습했어요."
+    }
+   },
+   "content": {
+    "shape": "guided",
+    "task": "나와 친구, 그리고 어른이 무엇을 잘하는지 다른 나라 아이에게 쪽지로 알려 줘요. 단어 상자의 말을 빈칸에 알맞게 넣어 봐요.",
+    "example": "I am a good cook. My sister is a good dancer.",
+    "hints": [
+     "I am",
+     "My friend is"
+    ],
+    "rubric": [
+     "I 뒤에는 am, 다른 한 사람 뒤에는 is 를 썼다",
+     "빈칸마다 단어 상자의 말을 알맞은 자리에 넣어 세 문장을 모두 완성했다",
+     "나와 친구, 어른 한 사람이 무엇을 잘하는지 드러난다"
+    ],
+    "sentences": [
+     {
+      "frame": "I ___ a good ___.",
+      "wordBox": [
+       "singer",
+       "is",
+       "artist",
+       "am",
+       "dancer"
+      ],
+      "answers": [
+       [
+        "am"
+       ],
+       [
+        "singer",
+        "artist",
+        "dancer"
+       ]
+      ],
+      "model": "I am a good singer.",
+      "goal": "write-4-1-1",
+      "whyKo": "I 뒤에는 am 을 써요.",
+      "spare": {
+       "frame": "I ___ a great ___.",
+       "wordBox": [
+        "student",
+        "is",
+        "friend",
+        "am"
+       ],
+       "answers": [
+        [
+         "am"
+        ],
+        [
+         "student",
+         "friend"
+        ]
+       ],
+       "model": "I am a great friend.",
+       "whyKo": "I 는 나예요. I 뒤에는 am 이에요."
+      }
+     },
+     {
+      "frame": "My friend ___ a good ___.",
+      "wordBox": [
+       "am",
+       "dancer",
+       "singer",
+       "is",
+       "artist"
+      ],
+      "answers": [
+       [
+        "is"
+       ],
+       [
+        "dancer",
+        "singer",
+        "artist"
+       ]
+      ],
+      "model": "My friend is a good artist.",
+      "goal": "write-4-1-1",
+      "whyKo": "My friend 는 다른 한 사람이에요. 뒤에 is 를 써요.",
+      "spare": {
+       "frame": "My teacher ___ a great ___.",
+       "wordBox": [
+        "singer",
+        "am",
+        "cook",
+        "is",
+        "driver"
+       ],
+       "answers": [
+        [
+         "is"
+        ],
+        [
+         "singer",
+         "cook",
+         "driver"
+        ]
+       ],
+       "model": "My teacher is a great singer.",
+       "whyKo": "My teacher 는 다른 한 사람이에요. 뒤에 is 를 써요."
+      }
+     },
+     {
+      "frame": "My ___ ___ a good driver.",
+      "wordBox": [
+       "is",
+       "dad",
+       "teacher",
+       "am",
+       "mom"
+      ],
+      "answers": [
+       [
+        "dad",
+        "teacher",
+        "mom"
+       ],
+       [
+        "is"
+       ]
+      ],
+      "model": "My mom is a good driver.",
+      "goal": "write-4-1-1",
+      "whyKo": "누구를 골라도 다른 한 사람이에요. 그래서 is 를 써요.",
+      "spare": {
+       "frame": "My ___ ___ a great artist.",
+       "wordBox": [
+        "friend",
+        "am",
+        "aunt",
+        "is",
+        "uncle"
+       ],
+       "answers": [
+        [
+         "friend",
+         "aunt",
+         "uncle"
+        ],
+        [
+         "is"
+        ]
+       ],
+       "model": "My aunt is a great artist.",
+       "whyKo": "누구를 골라도 다른 한 사람이에요. 그래서 is 예요."
+      }
+     }
+    ]
+   }
+  }
+ ]
+}
