@@ -2,7 +2,20 @@ import "server-only";
 // AI 호출 기록 · 단가표 읽기 · 하루 사용량 · 같은 오류 세기 · 알림 한 번(6.1 · 5절 · C17 · C56 (2) · C63 (3), plan-p09a 파일별 값 8).
 // 시각은 부르는 쪽이 한 시계 값으로 넘긴다. 질의 SQL 안에 now() 를 쓰지 않는다(P3a 검토 메모).
 // 프롬프트 · 응답 본문은 저장하지 않는다(5절 · AC-8c).
-import { and, count, eq, isNull, like, ne, or, sql } from "drizzle-orm";
+import {
+  and,
+  count,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  like,
+  ne,
+  or,
+  type SQL,
+  sql,
+} from "drizzle-orm";
+import { z } from "zod";
 import type { AiPurpose } from "@/core/ai/combo";
 import { ModelCapabilitiesSchema } from "@/core/ai/combo";
 import {
@@ -172,6 +185,46 @@ export async function dailyUsage(
   };
 }
 
+/** 그 학습일에 AI 를 부른 프로필마다의 호출 수(dailyUsage 의 profileCalls 와 같은 셈 — 확인 호출 · 안전 상한 행 제외). */
+export async function dailyCallsByProfile(
+  db: Db,
+  learningDay: string,
+): Promise<{ profileId: string; calls: number }[]> {
+  const rows = await db
+    .select({ profileId: aiCalls.profileId, calls: count() })
+    .from(aiCalls)
+    .where(
+      and(
+        eq(aiCalls.learningDay, learningDay),
+        ne(aiCalls.purpose, "probe"),
+        ne(aiCalls.status, "safety_cap"),
+        isNotNull(aiCalls.profileId),
+      ),
+    )
+    .groupBy(aiCalls.profileId);
+  return rows.flatMap(({ profileId, calls }) =>
+    profileId === null ? [] : [{ profileId, calls }],
+  );
+}
+
+/** 호출 시각이 그 달력 달(app.timezone)인 행(C63 (1) — 학습일이 아니라 호출 시각의 달). month 는 monthKeyOf 의 값이다. */
+export function calledInMonth(month: string, timeZone: string): SQL {
+  // 학습일은 달력 날짜와 같거나 하루 앞이라, 학습일 색인으로 먼저 좁힌다
+  return sql`(${aiCalls.learningDay} >= (${`${month}-01`}::date - 1) and to_char(${aiCalls.calledAt} at time zone ${timeZone}, 'YYYY-MM') = ${month})`;
+}
+
+/** 그 달력 달의 집 전체 Claude 비용(마이크로달러, 확인 호출 제외). */
+export async function householdMonthCostMicros(
+  db: Db,
+  { month, timeZone }: { month: string; timeZone: string },
+): Promise<number> {
+  const [row] = await db
+    .select({ cost: sql<string | null>`sum(${aiCalls.costUsd})::text` })
+    .from(aiCalls)
+    .where(and(ne(aiCalls.purpose, "probe"), calledInMonth(month, timeZone)));
+  return sumToMicros(row?.cost ?? null);
+}
+
 /** 같은 목적 · 학습일의 '다시 보내도 같은 오류' 행 수(C17). */
 export async function sameErrorCount(
   db: Db,
@@ -197,6 +250,10 @@ export async function sameErrorCount(
   return row?.n ?? 0;
 }
 
+/** 하루 호출 수 알림 기준(아이마다 다른 값). 나머지 기준은 모두 집 전체 값이다. */
+export const DAILY_CALL_ALERT_KEY = "ai.daily_call_alert";
+export const dailyCallAlertSchema = z.int().min(1);
+
 export type AlertOnce = {
   kind: string;
   /** 집 전체 알림이면 null. */
@@ -211,8 +268,47 @@ export type AlertOnce = {
 };
 
 /**
+ * 아직 만들지 않은 알림만 남긴다(createAlertOnce 와 같은 '같은 행' 판정을 읽기 한 번으로 한다). 부르는 일이 잦은 곳이 이미 있는 알림마다 잠금
+ * 거래를 열지 않게 먼저 거른다. 겹쳐 만들지 않는 일은 여전히 createAlertOnce 가 지킨다.
+ */
+export async function alertsNotMade(
+  db: Db,
+  alerts: readonly AlertOnce[],
+): Promise<AlertOnce[]> {
+  if (alerts.length === 0) return [];
+  const keys = alerts.flatMap((a) => a.thresholdKey ?? []);
+  const made = await db
+    .select({
+      kind: parentAlerts.kind,
+      profileId: parentAlerts.profileId,
+      thresholdKey: parentAlerts.thresholdKey,
+      learningDay: parentAlerts.learningDay,
+    })
+    .from(parentAlerts)
+    .where(
+      and(
+        inArray(parentAlerts.kind, [...new Set(alerts.map((a) => a.kind))]),
+        or(
+          inArray(parentAlerts.thresholdKey, keys),
+          isNull(parentAlerts.thresholdKey),
+        ),
+      ),
+    );
+  return alerts.filter(
+    (a) =>
+      !made.some(
+        (m) =>
+          m.kind === a.kind &&
+          m.profileId === a.profileId &&
+          m.thresholdKey === a.thresholdKey &&
+          (a.once === "key" || m.learningDay === a.learningDay),
+      ),
+  );
+}
+
+/**
  * 알림을 한 번만 만든다. 한 트랜잭션에서 (종류 · 프로필 · 기준 키) 자문 잠금을 잡고, 같은 행이 없을 때만 넣는다.
- * 넣었으면 true. 1-가는 '호출 설정 확인 필요'(P9c, day)만 쓰고, 달마다 한 번인 알림(1-나)은 key 로 쓴다.
+ * 넣었으면 true. 하루에 한 번이면 day, 달마다 한 번이면 key 로 쓴다(비용 알림은 cost-watch.ts).
  */
 export async function createAlertOnce(
   db: Db,

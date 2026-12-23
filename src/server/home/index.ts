@@ -33,6 +33,7 @@ import { parentAlerts } from "@/db/schema/operations";
 import { type Db, getDb } from "@/server/db";
 import { readTodayStoryTitle } from "@/server/lesson-list";
 import { readHouseholdProfile } from "@/server/profile";
+import { aiRestingToday } from "@/server/session/ai-gate";
 import {
   appDayStartHourSchema,
   appTimezoneSchema,
@@ -51,7 +52,22 @@ export type HomeCard = {
   firstLesson: boolean;
   /** 회화: 오늘 이야기 제목(수업 목록 '여기부터 해요' 회화 수업, 없으면 비움). */
   storyTitle?: string;
+  /** 'AI 쉬는 중'이라 이 영역의 새 수업을 열 수 없다(4절 홈 'AI 쉬는 중' 행). */
+  aiRest?: true;
 };
+
+/** 모든 수업에 AI 가 필요한 첫 단계(4절 홈 'AI 쉬는 중' 행의 단계 구조 값. 수업 하나의 판정은 aiNeededLesson). 읽기는 없다. */
+const AI_NEEDED_FROM: Partial<Record<Area, number>> = {
+  writing: 5,
+  speaking: 9,
+  talk: 1,
+};
+
+/** 그 영역 · 단계의 수업이 모두 AI 를 쓰는가. */
+export function areaNeedsAi(area: Area, level: number): boolean {
+  const from = AI_NEEDED_FROM[area];
+  return from !== undefined && level >= from;
+}
 
 export type HomeView = {
   displayName: string;
@@ -194,6 +210,16 @@ export async function readHome({
       ...(storyTitle ? { storyTitle } : {}),
     });
   }
+
+  // AI 가 필요한 카드가 있을 때만 쉬는지 읽는다
+  const aiCards = cards.filter(
+    (c) => c.level !== undefined && areaNeedsAi(c.area, c.level),
+  );
+  if (
+    aiCards.length > 0 &&
+    (await aiRestingToday({ profileId: profile.id, at: now }, { db }))
+  )
+    for (const c of aiCards) c.aiRest = true;
 
   const [alert] = await db
     .select({ id: parentAlerts.id })

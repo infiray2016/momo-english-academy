@@ -17,7 +17,12 @@ import {
 } from "@/core/ai/cost";
 import { learningDayOf } from "@/core/learning-day";
 import { profiles } from "@/db/schema/learning";
-import { aiCalls, parentAlerts, settings } from "@/db/schema/operations";
+import {
+  aiCalls,
+  aiStatus,
+  parentAlerts,
+  settings,
+} from "@/db/schema/operations";
 import { createAnthropicClient } from "@/server/ai/client";
 import { insertAiCall } from "@/server/ai/store";
 import {
@@ -106,6 +111,7 @@ const touched = new Set<keyof typeof TEST_SETTINGS>();
 
 afterEach(async () => {
   await testDb.db.delete(aiCalls);
+  await testDb.db.delete(aiStatus);
   await testDb.db.delete(parentAlerts);
   for (const key of touched) {
     await testDb.db

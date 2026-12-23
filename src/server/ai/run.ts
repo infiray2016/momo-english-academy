@@ -31,6 +31,7 @@ import {
   type PriceBook,
 } from "@/core/ai/cost";
 import { preCallGate } from "@/core/ai/cost-alert";
+import { type AiAttemptResult, aiRestingAt } from "@/core/ai/down";
 import { classifyFailure, type FailureReason } from "@/core/ai/failure";
 import { inlineJsonSchemaRefs } from "@/core/ai/inline-refs";
 import { createMasker, type Masker, nameVariantsOf } from "@/core/ai/mask";
@@ -48,6 +49,7 @@ import {
   getAnthropicClient,
   sendAttempt,
 } from "@/server/ai/client";
+import { enterDailyCap, noteAiCall, readAiStatus } from "@/server/ai/status";
 import {
   type AiCallRow,
   createAlertOnce,
@@ -93,6 +95,7 @@ export const BASE_SETTING_SCHEMAS = {
 // ── 결과 꼴(값 5 — index.ts 가 다시 내보낸다. 형 순환을 피하려고 여기에 둔다) ──
 
 export type AiFailureReason =
+  /** 부르지 않음: 하루 안전 상한이거나 다른 까닭으로 'AI 쉬는 중'(부르는 쪽은 둘을 같게 다룬다, 8절 '동안'). */
   | "safety_cap"
   | FailureReason
   | "refusal"
@@ -368,13 +371,16 @@ export async function runAiCall<I extends LevelContext, O, R>(
       ...row,
     });
 
-  // 3. 호출 앞 판정(하루 안전 상한, 6.1 · 8절 · C15)
-  const usage = await dailyUsage(db, {
-    profileId: ctx.profileId,
-    learningDay,
-  });
+  // 3. 호출 앞 판정('AI 쉬는 중' · 하루 안전 상한, 6.1 · 8절 · C15). safety_cap 행은 안전 상한으로 막은 호출에만 남긴다
+  const [status, usage] = await Promise.all([
+    readAiStatus(db, t0),
+    dailyUsage(db, { profileId: ctx.profileId, learningDay }),
+  ]);
+  const resting = aiRestingAt(status, t0);
   const gate = preCallGate(usage, { safetyDailyCalls, safetyDailyCostUsd });
-  if (!gate.allowed) {
+  if (resting && status.reason !== "daily_cap") return fail("safety_cap");
+  if (resting || !gate.allowed) {
+    if (!resting) await enterDailyCap(db, t0);
     await record({ status: "safety_cap", calledAt: t0 });
     return fail("safety_cap");
   }
@@ -410,6 +416,8 @@ export async function runAiCall<I extends LevelContext, O, R>(
   const deadline = t0.getTime() + AI_WAIT_TIMEOUT_MULTIPLE * timeoutMs;
   const realtime = (REALTIME_PURPOSES as readonly string[]).includes(purpose);
   let lastPrepared: unknown;
+  /** 이 차례의 시도 결과(차례대로) — 끝에서 'AI 쉬는 중'의 셈에 한 번만 넣는다(C18). */
+  const attempts: AiAttemptResult[] = [];
 
   /** 10. 출력 검사 · 걸린 칸 바꾸기. 이 시도 행의 상태와 결과를 돌려준다(행은 부르는 쪽이 남긴다). */
   const finish = (
@@ -437,125 +445,139 @@ export async function runAiCall<I extends LevelContext, O, R>(
     };
   };
 
-  for (let attempt = 1; attempt <= AI_ATTEMPTS_MAX; attempt++) {
-    const calledAt = clock();
-    const remaining = deadline - calledAt.getTime();
-    const result = await sendAttempt(
-      client,
-      {
-        body,
-        betas: built.betas,
-        timeoutMs: Math.max(
-          MIN_ATTEMPT_TIMEOUT_MS,
-          Math.min(timeoutMs, remaining),
-        ),
-      },
-      { now: clock },
-    );
-    const canRetry = () =>
-      attempt < AI_ATTEMPTS_MAX && deadline - clock().getTime() >= MIN_RETRY_MS;
+  try {
+    for (let attempt = 1; attempt <= AI_ATTEMPTS_MAX; attempt++) {
+      const calledAt = clock();
+      const remaining = deadline - calledAt.getTime();
+      const result = await sendAttempt(
+        client,
+        {
+          body,
+          betas: built.betas,
+          timeoutMs: Math.max(
+            MIN_ATTEMPT_TIMEOUT_MS,
+            Math.min(timeoutMs, remaining),
+          ),
+        },
+        { now: clock },
+      );
+      attempts.push(result.ok ? { kind: "answered" } : result.failure);
+      const canRetry = () =>
+        attempt < AI_ATTEMPTS_MAX &&
+        deadline - clock().getTime() >= MIN_RETRY_MS;
 
-    // 7. 실패
-    if (!result.ok) {
-      const failure = classifyFailure(result.failure);
-      await record({
-        status: failure.status,
-        errorCode: failure.errorCode,
-        latencyMs: result.latencyMs,
-        calledAt,
-      });
-      if (failure.reason === "same_error") {
-        await alertSameError(db, {
-          purpose,
-          learningDay,
-          model: config.model,
+      // 7. 실패
+      if (!result.ok) {
+        const failure = classifyFailure(result.failure);
+        await record({
+          status: failure.status,
           errorCode: failure.errorCode,
-          downAfterFailures,
-          at: clock(),
+          latencyMs: result.latencyMs,
+          calledAt,
+        });
+        if (failure.reason === "same_error") {
+          await alertSameError(db, {
+            purpose,
+            learningDay,
+            model: config.model,
+            errorCode: failure.errorCode,
+            downAfterFailures,
+            at: clock(),
+          });
+        }
+        // 응답 전 연결 실패만, 대화형 호출에서만 1회 다시 보낸다(첨삭은 응답 뒤 호출 — 다음 앱 진입에 P11 이 부른다)
+        if (failure.retryConnection && realtime && canRetry()) continue;
+        // 둘째 시도가 응답 전에 어떤 실패(타임아웃 · 연결 · 서버 · 한도 · 콘솔 한도 · 계정 · 같은 오류)로 끝나든
+        // 첫 시도의 다듬은 값이 있으면 느슨한 규격으로 받아 정규화해 쓴다(C69 — 거절만 예외, C63 (2)).
+        // 행은 이 실패 행까지이고 그 실패 갈래를 그대로 남긴다
+        if (lastPrepared !== undefined) {
+          const value = spec.normalize(lastPrepared, input, rules);
+          if (value !== null) return finish(value, false).outcome;
+        }
+        return fail(failure.reason);
+      }
+
+      // 8. 응답 — 비용 셈 · 경고 · 거절
+      const message = result.message as unknown as MessageLike;
+      const cost = costOf(billedAttemptsOf(message, config.model), book);
+      if (message.model !== config.model || cost.priceMissing) {
+        warnAnswer(message, {
+          requestId: result.requestId,
+          purpose,
+          requested: config.model,
+          priceMissing: cost.priceMissing,
+          book,
         });
       }
-      // 응답 전 연결 실패만, 대화형 호출에서만 1회 다시 보낸다(첨삭은 응답 뒤 호출 — 다음 앱 진입에 P11 이 부른다)
-      if (failure.retryConnection && realtime && canRetry()) continue;
-      // 둘째 시도가 응답 전에 어떤 실패(타임아웃 · 연결 · 서버 · 한도 · 콘솔 한도 · 계정 · 같은 오류)로 끝나든
-      // 첫 시도의 다듬은 값이 있으면 느슨한 규격으로 받아 정규화해 쓴다(C69 — 거절만 예외, C63 (2)).
-      // 행은 이 실패 행까지이고 그 실패 갈래를 그대로 남긴다(1-나의 쉬는 중 판정은 행으로 한다)
-      if (lastPrepared !== undefined) {
-        const value = spec.normalize(lastPrepared, input, rules);
-        if (value !== null) return finish(value, false).outcome;
-      }
-      return fail(failure.reason);
-    }
-
-    // 8. 응답 — 비용 셈 · 경고 · 거절
-    const message = result.message as unknown as MessageLike;
-    const cost = costOf(billedAttemptsOf(message, config.model), book);
-    if (message.model !== config.model || cost.priceMissing) {
-      warnAnswer(message, {
-        requestId: result.requestId,
-        purpose,
-        requested: config.model,
+      const answered = {
+        answeredModel: message.model,
+        inputTokens: cost.tokens.input,
+        outputTokens: cost.tokens.output,
+        cacheWriteTokens: cost.tokens.cacheWrite,
+        cacheReadTokens: cost.tokens.cacheRead,
+        costUsd: cost.costUsd,
         priceMissing: cost.priceMissing,
-        book,
-      });
-    }
-    const answered = {
-      answeredModel: message.model,
-      inputTokens: cost.tokens.input,
-      outputTokens: cost.tokens.output,
-      cacheWriteTokens: cost.tokens.cacheWrite,
-      cacheReadTokens: cost.tokens.cacheRead,
-      costUsd: cost.costUsd,
-      priceMissing: cost.priceMissing,
-      latencyMs: result.latencyMs,
-      calledAt,
-    };
-    if (message.stop_reason === "refusal") {
-      // 거절은 즉시 다시 요청하지 않는다(C63 (2))
-      await record({ ...answered, status: "refusal" });
-      return fail("refusal", 1);
-    }
-
-    // 9. stop_reason 을 먼저 보고, 글 → JSON → 다듬기 → 엄격 규격 + 검증
-    let prepared: unknown;
-    try {
-      prepared = prepareAnswer(
-        JSON.parse(answerTextOf(result.message)),
-        spec.enumPaths,
-      );
-      lastPrepared = prepared;
-    } catch {
-      prepared = undefined;
-    }
-    let strict: O | null = null;
-    if (message.stop_reason === "end_turn" && prepared !== undefined) {
-      const wire = built.wireSchema.safeParse(prepared);
-      if (wire.success && spec.validate(wire.data, input, rules).length === 0) {
-        strict = wire.data;
+        latencyMs: result.latencyMs,
+        calledAt,
+      };
+      if (message.stop_reason === "refusal") {
+        // 거절은 즉시 다시 요청하지 않는다(C63 (2))
+        await record({ ...answered, status: "refusal" });
+        return fail("refusal", 1);
       }
-    }
-    let value: O | null;
-    if (strict !== null) {
-      // 엄격을 지나도 정규화를 거친다(첫 줄 · 첫 문장 · 단어 규칙 · 마지막 턴 끝냄, 검토 review-p09b P9c 1)
-      value = spec.normalize(strict, input, rules);
-    } else if (canRetry()) {
-      await record({ ...answered, status: "validation_failed" });
-      continue;
-    } else {
-      value =
-        lastPrepared === undefined
-          ? null
-          : spec.normalize(lastPrepared, input, rules);
-    }
-    if (value === null) {
-      await record({ ...answered, status: "validation_failed" });
-      return fail("invalid");
-    }
 
-    // 10. 출력 검사 · 걸린 칸 바꾸기
-    const { status, outcome } = finish(value, strict !== null);
-    await record({ ...answered, status });
-    return outcome;
+      // 9. stop_reason 을 먼저 보고, 글 → JSON → 다듬기 → 엄격 규격 + 검증
+      let prepared: unknown;
+      try {
+        prepared = prepareAnswer(
+          JSON.parse(answerTextOf(result.message)),
+          spec.enumPaths,
+        );
+        lastPrepared = prepared;
+      } catch {
+        prepared = undefined;
+      }
+      let strict: O | null = null;
+      if (message.stop_reason === "end_turn" && prepared !== undefined) {
+        const wire = built.wireSchema.safeParse(prepared);
+        if (
+          wire.success &&
+          spec.validate(wire.data, input, rules).length === 0
+        ) {
+          strict = wire.data;
+        }
+      }
+      let value: O | null;
+      if (strict !== null) {
+        // 엄격을 지나도 정규화를 거친다(첫 줄 · 첫 문장 · 단어 규칙 · 마지막 턴 끝냄, 검토 review-p09b P9c 1)
+        value = spec.normalize(strict, input, rules);
+      } else if (canRetry()) {
+        await record({ ...answered, status: "validation_failed" });
+        continue;
+      } else {
+        value =
+          lastPrepared === undefined
+            ? null
+            : spec.normalize(lastPrepared, input, rules);
+      }
+      if (value === null) {
+        await record({ ...answered, status: "validation_failed" });
+        return fail("invalid");
+      }
+
+      // 10. 출력 검사 · 걸린 칸 바꾸기
+      const { status, outcome } = finish(value, strict !== null);
+      await record({ ...answered, status });
+      return outcome;
+    }
+    // 시도 상한 안에서 언제나 돌아간다(위 반복의 마지막 시도는 continue 하지 않는다)
+    throw new Error("AI 시도 반복이 결과 없이 끝났다");
+  } finally {
+    await noteAiCall(db, {
+      purpose,
+      model: config.model,
+      attempts,
+      at: clock(),
+    });
   }
-  // 시도 상한 안에서 언제나 돌아간다(위 반복의 마지막 시도는 continue 하지 않는다)
-  throw new Error("AI 시도 반복이 결과 없이 끝났다");
 }

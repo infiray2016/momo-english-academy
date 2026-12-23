@@ -82,6 +82,7 @@ const touched = new Set<keyof typeof TEST_SETTINGS>();
 
 afterEach(async () => {
   await testDb.db.delete(aiCalls);
+  await testDb.db.delete(aiStatus);
   await testDb.db.delete(parentAlerts);
   for (const key of touched) {
     await testDb.db
@@ -229,6 +230,7 @@ describe("8절 실패 흐름", () => {
     ]);
 
     await testDb.db.delete(aiCalls);
+    await testDb.db.delete(aiStatus);
     const later = harness([always({ kind: "network-error" })]);
     const failed = await writeFeedback(
       writingFeedbackSample(6),
@@ -239,7 +241,7 @@ describe("8절 실패 흐름", () => {
     expect(later.fake.requests).toHaveLength(1);
   });
 
-  it("8절 흐름: 콘솔 한도 400 · 429 는 결과 상태 limit 이고 다시 보내지 않는다(1-가는 호출 하나의 실패)", async () => {
+  it("8절 흐름: 콘솔 한도 400 · 429 는 결과 상태 limit 이고 다시 보내지 않으며 쉬는 중에 든다", async () => {
     for (const which of ["workspace", "tier"] as const) {
       const { status, body } = consoleLimitBody(which);
       const { fake, deps } = harness([always({ kind: "error", status, body })]);
@@ -250,13 +252,16 @@ describe("8절 실패 흐름", () => {
         refusals: 0,
       });
       expect(fake.requests).toHaveLength(1);
+      // AC-8b · 정본 8절: 콘솔 지출 한도 오류는 한 번으로 'AI 쉬는 중'에 든다(1-가의 '행을 만들지 않는다'를 바꿈)
+      expect(await testDb.db.select().from(aiStatus)).toMatchObject([
+        { resting: true, reason: "console_limit" },
+      ]);
+      await testDb.db.delete(aiStatus);
     }
     expect((await rows()).map((r) => [r.status, r.errorCode])).toEqual([
       ["limit", "console_limit:400"],
       ["limit", "console_limit:429"],
     ]);
-    // 1-가는 'AI 쉬는 중' 행을 만들지 않는다
-    expect(await testDb.db.select().from(aiStatus)).toEqual([]);
   });
 
   it("8절 흐름: 401 은 계정 갈래로 남고 다시 보내지 않는다", async () => {
@@ -337,6 +342,7 @@ describe("8절 실패 흐름", () => {
     ] as const;
     for (const { reply, row } of cases) {
       await testDb.db.delete(aiCalls);
+      await testDb.db.delete(aiStatus);
       const { fake, deps } = harness([
         { reply: replyOf("writing_check.over"), times: 1 },
         always(reply as FakeReply),

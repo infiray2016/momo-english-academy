@@ -36,6 +36,7 @@ function usage(over: Partial<Parameters<typeof dueCostAlerts>[0]> = {}) {
     profileCallsToday: 0,
     householdCostTodayMicros: 0,
     householdCostMonthMicros: 0,
+    claudeCostMonthMicros: 0,
     learningDay: DAY,
     monthKey: MONTH,
     ...over,
@@ -164,16 +165,25 @@ describe("AC-8a 판정", () => {
     ).toEqual({ close: true, alert: false });
   });
 
-  it("AC-8a 그달 비용이 콘솔 한도 × 비율(56달러)에 닿으면 콘솔 한도 근접 알림", () => {
+  it("AC-8a 그달 Claude 비용이 콘솔 한도 × 비율(56달러)에 닿으면 콘솔 한도 근접 알림(목소리 비용은 넣지 않는다)", () => {
     const near = Math.round(
       micros(alertSettings.consoleLimitUsd) * alertSettings.consoleAlertRatio,
     );
     expect(near).toBe(micros(56));
     const kinds = (cost: number) =>
-      dueCostAlerts(usage({ householdCostMonthMicros: cost }), alertSettings)
+      dueCostAlerts(usage({ claudeCostMonthMicros: cost }), alertSettings)
         .filter((a) => a.kind === "console_near_limit")
         .map((a) => ({ key: a.thresholdKey, once: a.once, scope: a.scope }));
     expect(kinds(near - 1)).toEqual([]);
+    expect(
+      dueCostAlerts(
+        usage({
+          householdCostMonthMicros: near,
+          claudeCostMonthMicros: near - 1,
+        }),
+        alertSettings,
+      ).some((a) => a.kind === "console_near_limit"),
+    ).toBe(false);
     expect(kinds(near)).toEqual([
       {
         key: `ai.console_alert_ratio:${MONTH}`,

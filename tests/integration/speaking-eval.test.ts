@@ -19,7 +19,7 @@ import { questionTextsOf, skipAfterAiRest } from "@/core/speaking/judge";
 import { normalizeForMatch } from "@/core/speech/match-rate";
 import { vocab } from "@/db/schema/content";
 import { attempts, sessions, unitProgress } from "@/db/schema/learning";
-import { aiCalls } from "@/db/schema/operations";
+import { aiCalls, aiStatus } from "@/db/schema/operations";
 import type { Db } from "@/server/db";
 import { readHouseholdProfile } from "@/server/profile";
 import { loadSeed } from "@/server/seed/load";
@@ -133,6 +133,7 @@ afterAll(async () => {
 beforeEach(() => freshSpeakingHousehold(db, SAVED_AT));
 afterEach(async () => {
   await db.delete(aiCalls);
+  await db.delete(aiStatus);
 });
 
 async function attemptOf(clientAttemptId: string) {

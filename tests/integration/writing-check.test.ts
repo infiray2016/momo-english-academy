@@ -30,6 +30,7 @@ import { lessons, unitSpecs } from "@/db/schema/content";
 import { attempts, profiles, sessions } from "@/db/schema/learning";
 import {
   aiCalls,
+  aiStatus,
   parentAlerts,
   parentAuth,
   settings,
@@ -178,6 +179,7 @@ async function freshHousehold(level: number = sample.level) {
 beforeEach(() => freshHousehold());
 afterEach(async () => {
   await db.delete(aiCalls);
+  await db.delete(aiStatus);
 });
 
 function checkReply(

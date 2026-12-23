@@ -16,8 +16,11 @@
 // 마이크를 누름 처리 안에서 다시 확인, 되면 저장된 '쓸 수 없음'을 지우고 카드가 열림, 1-나 뒤에도 둔다). '첨삭이 왔어요'를 눌렀는데 쉬면
 // 홈에 머문 채 쪽지 아래 한 줄 칸에 쉼 글, 다시 누르면 다시 판정한다.
 // 위 띠 오른쪽 칸(R-12 · 0-다 homeBandChipsOf): 연속 학습 일수(P12 가 값을 넣음) · 별 수는 값이 1 이상일 때만 그린다(HomeBandChips).
+// 'AI 쉬는 중'(4절 홈 행 · 8절, 부모 화면 1차 묶음 가): AI 가 필요한 활동만 있는 카드에 '[이름](이/가) 잠깐 쉬어요'를 작게 붙이고, 누르면 홈에 머문
+// 채 상태를 다시 읽어 풀렸으면 수업 목록을 열고 아니면 카드 아래 한 줄 칸에 쉼 글을 보인다(RestCard).
 import { Check, Circle, Flame, Star } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { type ReactNode, useEffect, useState } from "react";
 import { AreaArt } from "@/components/board/area-art";
 import {
   AREA_LABEL,
@@ -29,13 +32,20 @@ import {
   StatusLine,
   type Tilt,
 } from "@/components/board/board";
-import { AiRestLine, troubleTextOf } from "@/components/session/ai-rest";
+import {
+  AiRestLine,
+  type AiRestRetryResult,
+  aiRestTroubleOf,
+  runAiRestRetry,
+  troubleTextOf,
+} from "@/components/session/ai-rest";
 import {
   MIC_BLOCKED_TEXT,
   runMicRetry,
 } from "@/components/session/mic-blocked";
 import { WaitHint } from "@/components/session/wait-hint";
 import { TeacherPortrait } from "@/components/teacher/teacher-portrait";
+import { useTeacherName } from "@/components/teacher/teacher-provider";
 import { homeBandChipsOf } from "@/core/home/band";
 import type { Area } from "@/core/seed/structure";
 import { TEACHER_TEXT } from "@/core/teacher/name";
@@ -44,8 +54,9 @@ import { micUsable } from "@/lib/mic-state";
 import { createBrowserSpeech } from "@/lib/speech/browser";
 import type { SpeechPort } from "@/lib/speech/types";
 import { cn } from "@/lib/utils";
-import { micCheckSpeech } from "@/server/actions/session";
+import { micCheckSpeech, recheckAiRest } from "@/server/actions/session";
 import type { HomeCard } from "@/server/home";
+import { restMarkOf } from "./[area]/lessons/lesson-card";
 import {
   LESSON_START_TEXT,
   useLessonStart,
@@ -186,7 +197,7 @@ export function homeCardLookOf(card: HomeCard): "gate" | "first" | "progress" {
 
 /**
  * '여기부터 해요' 표지를 붙일 영역(U2-2): 판 차례(읽기 → 쓰기 → 말하기 → 회화)에서 오늘 할 것이 남은 앞 영역 하나.
- * 마이크가 있어야 하는 영역은 판정이 끝나 쓸 수 있을 때만, 말하기 배치를 기다리는 회화(말하기 배치로 감)는 고르지 않는다.
+ * 마이크가 있어야 하는 영역은 판정이 끝나 쓸 수 있을 때만, 말하기 배치를 기다리는 회화(말하기 배치로 감)와 'AI 쉬는 중' 카드는 고르지 않는다.
  */
 export function startHereAreaOf(
   cards: readonly HomeCard[],
@@ -194,7 +205,7 @@ export function startHereAreaOf(
 ): Area | undefined {
   return cards.find((card) => {
     if (MIC_AREAS.includes(card.area) && micOk !== true) return false;
-    if (card.gate === "needs_speaking") return false;
+    if (card.gate === "needs_speaking" || card.aiRest) return false;
     if (card.gate === "placement") return true;
     return !card.today.done;
   })?.area;
@@ -339,10 +350,75 @@ function CardBody({
       <CardHead card={card} teacher={teacher} />
       <AreaArt area={card.area} className={AREA_ART_SIZE} />
       <TodayLines today={homeTodayOf(card)} />
+      {card.aiRest ? <RestMark /> : null}
       <span className="mt-auto flex flex-col gap-2">
         <ActionPill card={card} action={action} />
       </span>
     </>
+  );
+}
+
+/** 'AI 쉬는 중' 표지(작게 — 안내 글 20px). */
+function RestMark() {
+  const teacherName = useTeacherName();
+  return (
+    <span data-ai-rest-mark="" data-size-guide="">
+      {restMarkOf(teacherName)}
+    </span>
+  );
+}
+
+/**
+ * 'AI 쉬는 중' 카드(4절 홈 행 · C29): 누를 때마다 쉬는지 다시 읽는다. 풀렸으면 수업 목록을 열고, 아니면 홈에 머문 채 카드 아래 한 줄 칸에 쉼
+ * 글, 다시 눌러도 쉬면 '아직 쉬고 있어요 …'를 더한다. 확인이 닿지 않으면 끊김 · 실패 한 줄이다.
+ */
+function RestCard({
+  area,
+  tilt,
+  children,
+}: {
+  area: Area;
+  tilt: Tilt;
+  children: ReactNode;
+}) {
+  const router = useRouter();
+  const [checking, setChecking] = useState(false);
+  const [result, setResult] = useState<AiRestRetryResult | undefined>();
+  const [again, setAgain] = useState(false);
+  const [online, setOnline] = useState(true);
+  const trouble = aiRestTroubleOf(result, online);
+  const press = () => {
+    if (checking) return;
+    setChecking(true);
+    void runAiRestRetry({
+      recheck: recheckAiRest,
+      onReleased: () => router.push(`/${area}/lessons`),
+    })
+      .then((next) => {
+        setOnline(navigator.onLine);
+        setAgain(result === "still");
+        setResult(next);
+      })
+      .finally(() => setChecking(false));
+  };
+  return (
+    <div className="flex flex-col gap-3">
+      <PostIt
+        tone={area}
+        tilt={tilt}
+        paperKey={area}
+        onClick={press}
+        className={cn(HOME_CARD_MIN_H, "flex-1")}
+      >
+        {children}
+      </PostIt>
+      {result === "still" ? <AiRestLine again={again} /> : null}
+      {trouble ? (
+        <StatusLine tone="error" className="justify-center text-center">
+          {trouble}
+        </StatusLine>
+      ) : null}
+    </div>
   );
 }
 
@@ -471,6 +547,14 @@ export function HomeCards({
             </PostIt>
           );
         }
+        if (card.aiRest && !pending)
+          return (
+            <RestCard key={card.area} area={card.area} tilt={tilt}>
+              <span data-home-card={card.area} className="contents">
+                <CardBody card={card} action teacher={teacher} />
+              </span>
+            </RestCard>
+          );
         return (
           <PostIt
             key={card.area}

@@ -62,6 +62,11 @@ import {
 } from "@/core/ai/cost";
 import { preCallGate } from "@/core/ai/cost-alert";
 import {
+  type AiAttemptResult,
+  type AiStatus,
+  aiRestingAt,
+} from "@/core/ai/down";
+import {
   classifyFailure,
   type FailureCallStatus,
   type FailureReason,
@@ -108,6 +113,7 @@ import {
   maskerFor,
   warnAnswer,
 } from "@/server/ai/run";
+import { enterDailyCap, noteAiCall, readAiStatus } from "@/server/ai/status";
 import {
   type AiCallRow,
   dailyUsage,
@@ -269,6 +275,8 @@ type StreamBase = {
   /** tori_en 앞 칸의 막힘 판단(C127 · C204 앱이 다시 본 값) — 첫 문장 전에 부른다. */
   onStuck?: (stuck: boolean, overridden: boolean) => void;
   record(row: TalkAttemptRecord): Promise<void>;
+  /** 시도 하나의 결과('AI 쉬는 중'의 셈 — 부르는 쪽이 차례 끝에 한 번에 넣는다). 받는 쪽이 던져 끊긴 시도는 알리지 않는다. */
+  onAttempt?: (result: AiAttemptResult, model: string) => void;
 };
 
 /**
@@ -880,6 +888,9 @@ async function streamCore<I, O, R>(
     );
     const attemptFirst = sentBefore === null ? firstSentenceMs : null;
     const requestedModel = current.body.model;
+    if (result.ok) plan.onAttempt?.({ kind: "answered" }, requestedModel);
+    else if (result.listenerError === undefined)
+      plan.onAttempt?.(result.failure, requestedModel);
     let end: TalkAttemptEnd;
     let failReason: AiFailureReason;
     if (!result.ok) {
@@ -1327,6 +1338,7 @@ async function runCallCore<I extends { level: number }, O, R>(
   let book: PriceBook;
   let config: AiRequestConfig;
   let usage: Awaited<ReturnType<typeof dailyUsage>>;
+  let status: AiStatus;
   try {
     const read = await getSettings(
       {
@@ -1342,13 +1354,15 @@ async function runCallCore<I extends { level: number }, O, R>(
       read["app.timezone"],
       read["app.day_start_hour"],
     );
-    // 단가표와 하루 사용량은 서로 기대지 않아 함께 읽는다(C125 (4))
-    const [loaded, used] = await Promise.all([
+    // 단가표 · 하루 사용량 · 쉬는 중 상태는 서로 기대지 않아 함께 읽는다(C125 (4))
+    const [loaded, used, current] = await Promise.all([
       loadPriceBook(db, learningDay),
       dailyUsage(db, { profileId: ctx.profileId, learningDay }),
+      readAiStatus(db, t0),
     ]);
     book = loaded;
     usage = used;
+    status = current;
     config = requestConfigOf({ purpose, level: ctx.level, values, book });
   } catch (error) {
     if (!isConfigError(error)) throw error;
@@ -1367,7 +1381,11 @@ async function runCallCore<I extends { level: number }, O, R>(
     safetyDailyCalls: values["ai.safety_daily_calls"] as number,
     safetyDailyCostUsd: values["ai.safety_daily_cost_usd"] as number,
   });
-  if (!gate.allowed) {
+  const resting = aiRestingAt(status, t0);
+  // safety_cap 행은 안전 상한으로 막은 호출에만 남긴다(run.ts 와 같다)
+  if (resting && status.reason !== "daily_cap") return fail<O>("safety_cap");
+  if (resting || !gate.allowed) {
+    if (!resting) await enterDailyCap(db, t0);
     // 닫힘 기록 한 행의 실패가 safety_cap 길을 서버 실패로 바꾸지 않는다(rev-p13b N-4 — M-1 과 같은 꼴)
     await keepTurnOnRecordFailure(async (row) => {
       await insertAiCall(db, { ...baseRow, ...row });
@@ -1400,7 +1418,9 @@ async function runCallCore<I extends { level: number }, O, R>(
   const masker = await maskerFor(db, ctx.profileId, contactPatterns);
   ctx.onPrepared?.();
 
-  return streamCore({
+  const attempts: AiAttemptResult[] = [];
+  let lastModel = config.model;
+  const plan: StreamCore<I, O, R> = {
     spec,
     input,
     rules,
@@ -1444,5 +1464,15 @@ async function runCallCore<I extends { level: number }, O, R>(
           });
       }, "같은 오류 알림")(attempt);
     },
-  });
+    onAttempt: (result, model) => {
+      attempts.push(result);
+      lastModel = model;
+    },
+  };
+  try {
+    return await streamCore(plan);
+  } finally {
+    // 회화는 차례마다 하나로 센다: 앱의 다시 부름까지 모은 결과를 한 번에 넣는다(C18)
+    await noteAiCall(db, { purpose, model: lastModel, attempts, at: clock() });
+  }
 }

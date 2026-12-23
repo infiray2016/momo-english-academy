@@ -287,6 +287,8 @@
     {"key": "ai.safety_daily_calls", "scope": "profile", "value": 1000, "changeVia": "advanced"},
     {"key": "ai.safety_daily_cost_usd", "scope": "household", "value": 15, "changeVia": "advanced"},
     {"key": "ai.down_after_failures", "scope": "household", "value": 3, "changeVia": "advanced"},
+    {"key": "ai.down_failure_gap_seconds", "scope": "household", "value": 20, "changeVia": "advanced"},
+    {"key": "ai.down_failure_window_minutes", "scope": "household", "value": 30, "changeVia": "advanced"},
     {"key": "ai.down_retry_minutes", "scope": "household", "value": [5, 15, 30], "changeVia": "advanced"},
     {"key": "ai.probe_interval_minutes", "scope": "household", "value": 60, "changeVia": "advanced"},
     {"key": "seed.topic_variants.1-3", "scope": "household", "value": 2, "changeVia": "seed"},

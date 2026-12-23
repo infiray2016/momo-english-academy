@@ -1,0 +1,1 @@
+ALTER TABLE "ai_status" ADD COLUMN "last_failure_at" timestamp with time zone;

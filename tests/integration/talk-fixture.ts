@@ -7,6 +7,7 @@ import { LEVEL_MAX } from "@/core/seed/structure";
 import { profiles, sessions, talkTurns } from "@/db/schema/learning";
 import {
   aiCalls,
+  aiStatus,
   parentAlerts,
   parentAuth,
   settings,
@@ -87,6 +88,7 @@ export async function resetHousehold(
   await db.delete(parentAuth);
   await db.delete(parentAlerts);
   await db.delete(aiCalls);
+  await db.delete(aiStatus);
   const saved = await saveFirstRun(
     {
       pin: "246813",

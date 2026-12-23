@@ -16,7 +16,7 @@ import type {
 } from "../../src/core/speech/script";
 import { lessons, vocab } from "../../src/db/schema/content";
 import { talkTurns, vocabProgress } from "../../src/db/schema/learning";
-import { aiCalls, settings } from "../../src/db/schema/operations";
+import { aiCalls, aiStatus, settings } from "../../src/db/schema/operations";
 import { SEED_REVISION_TABLES } from "../../src/db/schema/seed-revision";
 import type { FakeSpeechRecord } from "../../src/lib/speech/fake-web-speech";
 import {
@@ -365,11 +365,12 @@ export async function reachSafetyCap(profileId: string): Promise<void> {
 }
 
 /**
- * 하루 안전 상한을 푼다(그 프로필의 호출 기록을 지움 — 같은 판정 함수 aiRestingToday 가 다시 읽으면 쉬지 않음, 묶음 0-가 writing.spec 과 같은 꼴).
+ * 하루 안전 상한을 푼다(그 프로필의 호출 기록과 쉬는 상태를 지움 — 같은 판정 함수 aiRestingToday 가 다시 읽으면 쉬지 않음, 묶음 0-가 writing.spec 과 같은 꼴).
  * 프로필 상한 설정 행(1)은 그대로라 그 뒤 호출 하나가 쌓이면 다시 쉰다 — 시험은 풀린 뒤 한 턴 · 한 수업만 본다.
  */
 export async function liftSafetyCap(profileId: string): Promise<void> {
   await e2eDb().delete(aiCalls).where(eq(aiCalls.profileId, profileId));
+  await e2eDb().delete(aiStatus);
 }
 
 /** 회화 턴 진행 창(서버 TURN_IN_FLIGHT_MS 60초, src/server/conversation/turn.ts)보다 넉넉히 앞(시험 값 — e2e 는 server-only 모듈을 못 가져온다). */

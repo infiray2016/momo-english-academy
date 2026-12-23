@@ -1,7 +1,7 @@
 // 호출 앞 판정 · 비용 알림 판정 · 대화 안전 상한 판정 · 달 열쇠 · 알림 종류 값
 // (6.1 · 8절 '하루 안전 상한' · '비용 알림 기준 도달' · '대화 안전 상한' · C6 · C15 · C28 · C56 (4) · C63 (1), plan-p09c 파일별 값 2).
 // 금액은 마이크로달러 정수로 견주고 '닿으면'은 같거나 넘음(≥)이다. 순수 모듈이다(시각 · DB 없음 — 시각은 부르는 쪽이 넘긴다).
-// 1-가는 판정만 한다. 비용 알림 행을 만드는 일(createAlertOnce 를 부름) · 'AI 쉬는 중'은 1-나다(정할 것 바).
+// 판정만 한다. 비용 알림 행은 server/ai/cost-watch.ts 가, 'AI 쉬는 중'은 core/ai/down.ts 와 server/ai/status.ts 가 맡는다.
 import { usdToMicros } from "@/core/ai/cost";
 
 /** parent_alerts.kind 값(C56 (4) 'P9 · 1-나가 정한다', 정할 것 마). 다른 P 는 이 꼴(snake_case 영어)로 더한다. */
@@ -33,10 +33,7 @@ export type GateResult =
   | { allowed: true }
   | { allowed: false; reason: "safety_calls" | "safety_cost" };
 
-/**
- * 하루 안전 상한(6.1 · 8절 '호출을 보내기 전에 그날 호출 수 · 비용 합계로 판정' · C15).
- * 1-나는 셋째 인자로 ai_status 를 더한다(묶음 위험 8).
- */
+/** 하루 안전 상한(6.1 · 8절 '호출을 보내기 전에 그날 호출 수 · 비용 합계로 판정' · C15). */
 export function preCallGate(
   usage: GateUsage,
   settings: GateSettings,
@@ -54,8 +51,11 @@ export function preCallGate(
 
 export type CostAlertUsage = {
   profileCallsToday: number;
+  /** 집 전체 비용: Claude 와 읽어 주기 합성의 합(C229 (5) · C255 (ㄴ1)). */
   householdCostTodayMicros: number;
   householdCostMonthMicros: number;
+  /** 그달 Claude 비용만. 콘솔 지출 한도는 Anthropic 의 것이라 합성 비용을 넣지 않고 견준다. */
+  claudeCostMonthMicros: number;
   learningDay: string;
   /** monthKeyOf 의 값(호출 시각의 달력 달, C63 (1)). */
   monthKey: string;
@@ -81,10 +81,7 @@ export type DueAlert = {
   value: { threshold: number; actual: number };
 };
 
-/**
- * 기준에 닿은 알림을 모두 낸다(호출은 막지 않는다, 6.1 · AC-8a). 한 번만 만드는 일은 createAlertOnce 가 하고
- * 부르는 쪽은 1-나다(정할 것 바).
- */
+/** 기준에 닿은 알림을 모두 낸다(호출은 막지 않는다, 6.1 · AC-8a). 한 번만 만드는 일은 createAlertOnce 가 한다. */
 export function dueCostAlerts(
   usage: CostAlertUsage,
   settings: CostAlertSettings,
@@ -128,13 +125,13 @@ export function dueCostAlerts(
   const near = Math.round(
     usdToMicros(settings.consoleLimitUsd) * settings.consoleAlertRatio,
   );
-  if (usage.householdCostMonthMicros >= near) {
+  if (usage.claudeCostMonthMicros >= near) {
     alerts.push({
       kind: "console_near_limit",
       scope: "household",
       thresholdKey: `${CONSOLE_ALERT_KEY}:${usage.monthKey}`,
       once: "key",
-      value: { threshold: near, actual: usage.householdCostMonthMicros },
+      value: { threshold: near, actual: usage.claudeCostMonthMicros },
     });
   }
   return alerts;

@@ -21,6 +21,7 @@ import { lessons } from "@/db/schema/content";
 import { attempts, profiles, sessions } from "@/db/schema/learning";
 import {
   aiCalls,
+  aiStatus,
   parentAlerts,
   parentAuth,
   settings,
@@ -162,6 +163,7 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   await db.delete(aiCalls);
+  await db.delete(aiStatus);
 });
 
 // ── 가짜 응답 ──
@@ -914,6 +916,8 @@ describe("쓰기 6~12 첫 세션", () => {
           eq(settings.profileId, profile.id),
         ),
       );
+    // 안전 상한으로 든 'AI 쉬는 중'은 상한을 되돌려도 그 학습일에 풀리지 않는다(AC-8h). 다음 학습일로 옮기는 대신 비운다
+    await db.delete(aiStatus);
     // 설정 문제(금지어 목록 없음): 부르지 않고 셈 그대로
     expect(
       await runFeedback(

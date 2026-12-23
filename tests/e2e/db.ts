@@ -58,7 +58,8 @@ export async function closeE2eDb(): Promise<void> {
 
 /**
  * 집 기록을 비운다: 프로필(따라 지움 — 트랙 · 세션 · 시도 · unit_progress · level_tests · 프로필 설정 행 · 별 · 사건 · 프로필 알림),
- * parent_auth(pin · access_ip), 프로필 없는 parent_alerts. 시드 테이블 · 집 전체 설정은 두고, AI 기록(ai_calls · ai_status)도 둔다.
+ * parent_auth(pin · access_ip), 프로필 없는 parent_alerts. 시드 테이블 · 집 전체 설정은 두고, AI 호출 기록(ai_calls)도 둔다.
+ * 'AI 쉬는 중'(ai_status)은 집 전체 상태라 앞 시험의 쉼이 이어지지 않게 비운다.
  */
 export async function resetHousehold(): Promise<void> {
   const db = e2eDb();
@@ -68,6 +69,7 @@ export async function resetHousehold(): Promise<void> {
     await tx
       .delete(operations.parentAlerts)
       .where(isNull(operations.parentAlerts.profileId));
+    await tx.delete(operations.aiStatus);
   });
 }
 

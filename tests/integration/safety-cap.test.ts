@@ -13,6 +13,7 @@ import { lessons } from "@/db/schema/content";
 import { attempts, profiles, sessions } from "@/db/schema/learning";
 import {
   aiCalls,
+  aiStatus,
   parentAlerts,
   parentAuth,
   settings,
@@ -87,6 +88,7 @@ afterAll(async () => {
 
 afterEach(async () => {
   await testDb.db.delete(aiCalls);
+  await testDb.db.delete(aiStatus);
   await testDb.db.delete(parentAlerts);
 });
 
@@ -385,6 +387,7 @@ describe("1-가 안전 상한", () => {
     await db.delete(parentAuth);
     await db.delete(parentAlerts);
     await db.delete(aiCalls);
+    await db.delete(aiStatus);
     const saved = await saveFirstRun(
       {
         pin: "246813",
@@ -466,6 +469,7 @@ describe("1-가 안전 상한", () => {
       });
       expect(await db.select().from(sessions)).toHaveLength(0);
       await db.delete(aiCalls);
+      await db.delete(aiStatus);
       expect((await start(id)).ok, `${area} ${level} 상한 전`).toBe(true);
     }
     // AI 없이 되는 수업(읽기 · 쓰기 1~3)은 상한 날에도 열린다

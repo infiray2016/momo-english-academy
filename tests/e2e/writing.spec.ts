@@ -22,7 +22,7 @@ import {
   sessions,
   unitProgress,
 } from "../../src/db/schema/learning";
-import { aiCalls, settings } from "../../src/db/schema/operations";
+import { aiCalls, aiStatus, settings } from "../../src/db/schema/operations";
 import {
   defaultSettings,
   referenceSet,
@@ -612,9 +612,10 @@ async function reachSafetyCap(profileId: string) {
   });
 }
 
-/** 하루 안전 상한을 푼다(그 프로필의 오늘 호출 기록을 지움 — 같은 판정 함수가 다시 읽으면 쉬지 않음). */
+/** 하루 안전 상한을 푼다(그 프로필의 오늘 호출 기록과 쉬는 상태를 지움 — 같은 판정 함수가 다시 읽으면 쉬지 않음). */
 async function liftSafetyCap(profileId: string) {
   await e2eDb().delete(aiCalls).where(eq(aiCalls.profileId, profileId));
+  await e2eDb().delete(aiStatus);
 }
 
 test("1-가 안전 상한 · 돌아갈 길(UI · UX 0-가 R-15 · N-5 · N-8 · UX3 · UX4): 쓰기 5단계 수업을 고르면 목록은 그대로 카드 아래 한 줄에 '선생님이 잠깐 쉬어요 …', 세션 도중에는 큰 '홈' · 작은 '다시 해 볼래요'로 풀리면 같은 활동이다", async ({

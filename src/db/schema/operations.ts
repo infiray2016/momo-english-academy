@@ -161,6 +161,8 @@ export const aiStatus = pgTable(
     // 쉬는 상태에 들게 한 마지막 실패 호출의 모델(C1)
     checkModel: text("check_model"),
     consecutiveFailures: smallint("consecutive_failures").notNull().default(0),
+    // 마지막으로 센 실패 시각(ai.down_failure_gap_seconds · ai.down_failure_window_minutes, C18 보완 1)
+    lastFailureAt: tstz("last_failure_at"),
   },
   (t) => [check("ai_status_single_row_check", sql`${t.id} = 1`)],
 ).enableRLS();

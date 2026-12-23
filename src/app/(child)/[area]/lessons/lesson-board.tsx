@@ -25,6 +25,7 @@ import {
 } from "@/components/board/board";
 import { AiRestLine } from "@/components/session/ai-rest";
 import { WaitHint } from "@/components/session/wait-hint";
+import { useTeacherName } from "@/components/teacher/teacher-provider";
 import type {
   BandBars,
   HereStart,
@@ -37,13 +38,16 @@ import type {
 import type { Area } from "@/core/seed/structure";
 import { TEACHER_TEXT } from "@/core/teacher/name";
 import { cn } from "@/lib/utils";
+import type { LessonListView } from "@/server/lesson-list";
 import {
   LESSON_BADGE,
   LESSON_CARD,
   LESSON_GRID,
   LESSON_NO,
+  LESSON_REST_BADGE,
   LESSON_ROW,
   LESSON_TITLE,
+  restMarkOf,
 } from "./lesson-card";
 import {
   flushAttempts,
@@ -271,12 +275,13 @@ export function LessonBoard({
   waitHintSeconds,
 }: {
   area: Area;
-  view: ListView;
+  view: LessonListView;
   titles: Record<string, string>;
   /** ui.wait_hint_seconds — '첨삭 보기'로 여는 동안의 기다림 표시. */
   waitHintSeconds: readonly [number, number];
 }) {
   const router = useRouter();
+  const teacherName = useTeacherName();
   const [selected, setSelected] = useState<string | undefined>();
   // 기다림 표시 · '아직 글을 살펴보고 있어요'를 그릴 카드(누른 카드 바로 아래 — 목록이 길어도 보는 창 안, 화면 검토 review-p11-7-design M-1).
   // 하던 수업을 묻는 쪽지를 거치면 쪽지가 닫힌 뒤 그 카드에 그린다(askedAt)
@@ -361,6 +366,7 @@ export function LessonBoard({
 
   const lessonCard = (item: LessonItem) => {
     const here = isHereLesson(view.hereStart, item.ref);
+    const aiRest = view.aiRestLessonIds.includes(item.lessonId);
     const key = refKey(item.ref);
     // 이름은 안의 글(여기부터 · 번호 · 보강 · 끝낸 수업 · 제목 · 안 해 본 수업)이다 — 고정 이름을 덮지 않는다(검토 M-4).
     // 카드는 격자 칸 하나(같은 크기 — C114, '여기부터 해요'도 같은 칸), 기다림 · 안내 · 오류는 바로 뒤 한 줄 칸(M-8)
@@ -380,9 +386,17 @@ export function LessonBoard({
             data-lesson={`${item.ref.kind}-${item.ref.lessonNo}`}
             className="contents"
           >
-            {here ? <HereBadge /> : null}
-            {/* 표지는 위 끝 하나 — '여기부터 해요'가 먼저 */}
-            {item.untried && !here ? (
+            {/* 표지는 위 끝 하나 — 'AI 쉬는 중'이 먼저, 그다음 '여기부터 해요'(테두리는 그대로 남는다) */}
+            {aiRest ? (
+              <span
+                data-ai-rest-mark=""
+                className={cn(LESSON_BADGE, LESSON_REST_BADGE)}
+              >
+                {restMarkOf(teacherName)}
+              </span>
+            ) : null}
+            {here && !aiRest ? <HereBadge /> : null}
+            {item.untried && !here && !aiRest ? (
               <span data-lesson-badge="" className={LESSON_BADGE}>
                 {TEXT.untried}
               </span>

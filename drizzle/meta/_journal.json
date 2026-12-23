@@ -92,6 +92,13 @@
       "when": 1797986653424,
       "tag": "0012_talk_ko_helps_teach_ko",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798031670191,
+      "tag": "0013_ai_status_last_failure",
+      "breakpoints": true
     }
   ]
 }

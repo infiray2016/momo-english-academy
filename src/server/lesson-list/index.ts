@@ -25,7 +25,7 @@ import {
 } from "@/core/lesson-list/state";
 import { talkCardKindOf } from "@/core/seed/schema/talk";
 import { type Area, UNITS_PER_LEVEL } from "@/core/seed/structure";
-import { parseAttemptInput } from "@/core/session/attempt";
+import { aiNeededLesson, parseAttemptInput } from "@/core/session/attempt";
 import { feedbackStateOf } from "@/core/writing/feedback";
 import { lessons } from "@/db/schema/content";
 import {
@@ -34,7 +34,7 @@ import {
   sessions,
   unitProgress,
 } from "@/db/schema/learning";
-import { type DbOrTx, getDb } from "@/server/db";
+import { type Db, type DbOrTx, getDb } from "@/server/db";
 import { readBandFacts } from "@/server/lesson-list/band";
 import { type HouseholdProfile, readHouseholdProfile } from "@/server/profile";
 import {
@@ -42,6 +42,7 @@ import {
   readLessonsOfUnit,
   readLevelSpec,
 } from "@/server/seed/read";
+import { aiRestingToday } from "@/server/session/ai-gate";
 import {
   appDayStartHourSchema,
   appTimezoneSchema,
@@ -66,10 +67,13 @@ const settingSchemas = {
   "app.day_start_hour": appDayStartHourSchema,
 };
 
+/** 화면이 받는 목록: 'AI 쉬는 중'이라 열 수 없는 수업 번호를 더한 꼴(목록 화면이 읽을 때만 채운다). */
+export type LessonListView = ListView & { aiRestLessonIds: readonly string[] };
+
 export type LessonListResult =
   | { kind: "no_profile" }
   | { kind: "placement" }
-  | { kind: "list"; view: ListView; input: ListInput };
+  | { kind: "list"; view: LessonListView; input: ListInput };
 
 /** 오래 멈춘 세션의 경계(now − session.resume_hours): 이보다 일찍 시작한 진행 세션(배치 평가 아님)은 닫는다. */
 async function staleCutoffOf(
@@ -253,30 +257,92 @@ async function writingDraftsOf(
 
 /**
  * 수업 목록 자료. 프로필이 없으면 no_profile, 배치 전 영역이면 placement. 먼저 오래 멈춘 세션을 닫는다. band 면 위 띠 막대 재료까지 읽는다
- * (목록 화면만 — 세션 시작 재판정 · 결과 '다음 수업' · 회화는 '여기부터 해요'만 쓰므로 읽지 않는다).
+ * (목록 화면만 — 세션 시작 재판정 · 결과 '다음 수업' · 회화는 '여기부터 해요'만 쓰므로 읽지 않는다). 'AI 쉬는 중' 표지도 그때만 읽는다(상태를
+ * 고칠 수 있는 읽기라 거래 안에서는 하지 않는다).
  */
-export async function readLessonList({
-  db = getDb(),
-  area,
-  now,
-  band = false,
-}: {
-  db?: DbOrTx;
-  /** 회화도 같은 목록이다(끝낸 수업 = 완료 세션 = 목표 턴에 닿은 회화, plan-p13b 값 6). */
-  area: Area;
-  now: Date;
-  band?: boolean;
-}): Promise<LessonListResult> {
+export async function readLessonList(
+  options: {
+    /** 회화도 같은 목록이다(끝낸 수업 = 완료 세션 = 목표 턴에 닿은 회화, plan-p13b 값 6). */
+    area: Area;
+    now: Date;
+  } & ({ db?: DbOrTx; band?: false } | { db?: Db; band: true }),
+): Promise<LessonListResult> {
+  const { area, now, band = false } = options;
+  const db = options.db ?? getDb();
   const profile = await readHouseholdProfile({ db });
   if (!profile) return { kind: "no_profile" };
   await closeStaleSessions({ db, profileId: profile.id, now });
   const built = await listInputOf({ db, profile, area, band });
   if (built.kind === "placement") return built;
+  const view = lessonListState(built.input);
+  const aiRestLessonIds = options.band
+    ? await aiRestLessonsOf(options.db ?? getDb(), {
+        profileId: profile.id,
+        area,
+        now,
+        view,
+        input: built.input,
+      })
+    : [];
   return {
     kind: "list",
-    view: lessonListState(built.input),
+    view: { ...view, aiRestLessonIds },
     input: built.input,
   };
+}
+
+/** 쉬는 중이면 지금 단원 묶음에서 AI 가 필요한 수업들(세션을 열 때 막는 판정과 같은 aiNeededLesson). 쉬지 않으면 비운다. */
+async function aiRestLessonsOf(
+  db: Db,
+  {
+    profileId,
+    area,
+    now,
+    view,
+    input,
+  }: {
+    profileId: string;
+    area: Area;
+    now: Date;
+    view: ListView;
+    input: ListInput;
+  },
+): Promise<string[]> {
+  const items = [...(view.current?.front ?? []), ...(view.current?.back ?? [])];
+  if (area === "reading" || items.length === 0) return [];
+  if (!(await aiRestingToday({ profileId, at: now }, { db }))) return [];
+  if (area === "talk") return items.map((item) => item.lessonId);
+  const rows = await db
+    .select({ id: lessons.id, content: lessons.content })
+    .from(lessons)
+    .where(
+      inArray(
+        lessons.id,
+        items.map((item) => item.lessonId),
+      ),
+    );
+  return items
+    .filter(({ lessonId, ref }) => {
+      const lesson = rows.find((row) => row.id === lessonId)?.content;
+      const content = (lesson as { content?: object } | undefined)?.content;
+      // 초고를 낸 수업은 둘째 세션(고쳐 쓰기)으로 열려 AI 를 부르지 않는다. '첨삭 못 함'이면 새 초고라 부른다
+      const rewrite = input.writingDrafts?.some(
+        (d) =>
+          d.state !== "failed" &&
+          d.ref.unit === ref.unit &&
+          d.ref.kind === ref.kind &&
+          d.ref.lessonNo === ref.lessonNo,
+      );
+      return (
+        content !== undefined &&
+        aiNeededLesson({
+          area,
+          content,
+          ...(rewrite ? { part: "rewrite" as const } : {}),
+        })
+      );
+    })
+    .map((item) => item.lessonId);
 }
 
 /**
