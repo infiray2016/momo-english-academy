@@ -83,6 +83,7 @@ const writingActivities = activitiesFor(writing);
 
 const ctxOf = (lesson: LessonOf["reading" | "writing"]) =>
   outcomeContextOf({
+    level: 3,
     config: {
       speaking: { answerMatchPass: 0.8 },
       ui: { matchPhraseLevels: [0.8, 0.5] },

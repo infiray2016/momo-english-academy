@@ -79,6 +79,7 @@ const noOf = (kind: string) => {
   return index + 1;
 };
 const ctx = {
+  level: 4,
   answerMatchPass: 0.8,
   homophones: [],
   unitWords: lesson.unitWords,

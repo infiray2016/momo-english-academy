@@ -536,7 +536,7 @@ async function leadTeacherTurn(
   const prevMove = readTalkMove(prevTeacher?.move);
   const askedChild = rows.findLast((r) => r.speaker === "child") ?? null;
   const lists = (deps.talkLists ?? seedLessonTalkLists)();
-  const homophones = (deps.homophones ?? seedHomophones)();
+  const homophones = (deps.homophones ?? seedHomophones)(state.level);
   const revision = state.session.seedRevision ?? state.lessonRow.revision;
   const checkLists = (deps.ai?.lists ?? getOutputCheckLists)();
   const forbidden = checkLists.forbidden;

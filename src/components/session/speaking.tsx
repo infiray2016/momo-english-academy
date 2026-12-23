@@ -1137,6 +1137,7 @@ export function JudgedQuestionActivity({
       return (
         judgeableQuestion(question) &&
         judgeSpeakingQuestion(question, said, {
+          level: env.level,
           pass: judge.pass,
           homophones: env.homophones,
           words: judge.words,

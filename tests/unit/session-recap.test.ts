@@ -47,6 +47,7 @@ const vocab: MeaningWord[] = JSON.parse(
   readFileSync(join(SEED, "vocab.json"), "utf8"),
 ).vocab;
 const ctxOf = (lesson: { unitWords: readonly string[] }): OutcomeContext => ({
+  level: 3,
   answerMatchPass: TEST_SETTINGS["speaking.answer_match_pass"].value,
   homophones: [],
   unitWords: lesson.unitWords,

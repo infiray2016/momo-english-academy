@@ -60,7 +60,7 @@ export type SpeakingDeps = AiDeps & {
   /** 시도 저장 시각(없으면 deps.clock, 그것도 없으면 앱 시계). */
   now?: () => Date;
   /** 동음이의어 묶음(시드 lists/homophones.json). 시험이 바꾼다. */
-  homophones?: () => string[][];
+  homophones?: (level: number) => string[][];
 };
 
 const AnswerInputSchema = z.strictObject({
@@ -217,7 +217,6 @@ export async function evaluateAnswer(
     return { ok: false, reason: "invalid" };
   const db: Db = deps.db ?? getDb();
   const clock = deps.now ?? deps.clock ?? appNow;
-  const homophones = (deps.homophones ?? seedHomophones)();
   try {
     const profile = await readHouseholdProfile({ db });
     if (!profile) return { ok: false, reason: "not_found" };
@@ -240,6 +239,7 @@ export async function evaluateAnswer(
     if (!row || row.session.unit === null)
       return { ok: false, reason: "not_found" };
     const ctx = await sessionContextOf(db, row.session, row.lesson, profile.id);
+    const homophones = (deps.homophones ?? seedHomophones)(ctx.level);
     const question = aiQuestionOf(ctx, activityNo);
     if (!question) return { ok: false, reason: "not_found" };
     const { item } = question;

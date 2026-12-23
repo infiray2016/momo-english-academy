@@ -38,6 +38,7 @@ const T0 = new Date("2026-11-02T09:00:00+09:00");
 type TeachArea = "reading" | "writing" | "speaking";
 
 const ctxOf = (area: TeachArea): OutcomeContext => ({
+  level: 3,
   answerMatchPass: PASS,
   homophones: [],
   unitWords: teach[area].unitWords,

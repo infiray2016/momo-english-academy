@@ -48,5 +48,13 @@
     ["rose", "rows"],
     ["warn", "worn"],
     ["presence", "presents"]
+  ],
+  "later": [
+    { "fromBand": "4-6", "words": ["writer", "rider"] },
+    { "fromBand": "4-6", "words": ["writers", "riders"] },
+    { "fromBand": "4-6", "words": ["tail", "tale"] },
+    { "fromBand": "4-6", "words": ["tails", "tales"] },
+    { "fromBand": "4-6", "words": ["night", "knight"] },
+    { "fromBand": "4-6", "words": ["nights", "knights"] }
   ]
 }

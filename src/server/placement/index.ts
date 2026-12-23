@@ -163,8 +163,8 @@ export type PlacementScreen =
       itemNo: number;
       level: number;
       item: DisplayItem;
-      /** 따라 말하기 문항의 기준 · 시도 수(배치 복사본). */
-      repeat?: { pass: number; tries: number };
+      /** 따라 말하기 문항의 기준 · 시도 수(배치 복사본)와 그 단계의 동음이의어 묶음. */
+      repeat?: { pass: number; tries: number; homophones: string[][] };
       /**
        * 소리를 들려주지 못하면 작은 '다음'으로 같은 번호의 예비 문항에 넘길 수 있는가(R-56 — 소리 문항의 본 문항이고 예비가 있음). 거짓이면
        * 화면은 '다음' 없이 같은 자리에서 '다시 듣기'를 기다린다(예비 문항).
@@ -183,7 +183,6 @@ export type PlacementScreen =
 export type PlacementConfig = {
   speech: SpeechSettings;
   maxRetries: number;
-  homophones: string[][];
 };
 
 export type PlacementPage =
@@ -206,8 +205,8 @@ export type PlacementOutcome =
 export type PlacementDeps = {
   db?: Db;
   now: () => Date;
-  /** 동음이의어 묶음(시드 lists/homophones.json). 시험이 바꾼다. */
-  homophones?: () => string[][];
+  /** 그 단계의 동음이의어 묶음(시드 lists/homophones.json). 시험이 바꾼다. */
+  homophones?: (level: number) => string[][];
 };
 
 // ── 읽기 ──
@@ -399,13 +398,14 @@ async function screenOf(
           repeat: {
             pass: numberSetting(snapshot, "placement.repeat_pass"),
             tries: numberSetting(snapshot, "placement.repeat_tries"),
+            homophones: seedHomophones(step.level),
           },
         }
       : {}),
   };
 }
 
-async function configOf(db: Db, area: PlacementArea): Promise<PlacementConfig> {
+async function configOf(db: Db): Promise<PlacementConfig> {
   const values = await settingValues(db, [
     ...SPEECH_SETTING_KEYS,
     MAX_RETRIES_KEY,
@@ -413,7 +413,6 @@ async function configOf(db: Db, area: PlacementArea): Promise<PlacementConfig> {
   return {
     speech: speechSettingsFrom((key) => values[key]),
     maxRetries: numberSetting(values, MAX_RETRIES_KEY),
-    homophones: area === "speaking" ? seedHomophones() : [],
   };
 }
 
@@ -428,7 +427,7 @@ export async function readPlacementPage(
   // 트랙 행이 없으면 첫 실행이 덜 된 집이다 — 수업 목록(배치로 되돌려 보냄)과 오가지 않게 첫 실행 쪽으로
   if (!track) return { kind: "no_profile" };
   if (track.level !== null) return { kind: "placed" };
-  const config = await configOf(db, area);
+  const config = await configOf(db);
   const open = await openPlacement(db, profile.id, area);
   if (!open) {
     const values = await settingValues(db, [ITEMS_PER_AREA_KEY]);
@@ -594,7 +593,7 @@ async function answerUnsafe(
   input: z.infer<typeof AnswerInputSchema>,
   db: Db,
   at: Date,
-  homophones: () => string[][],
+  homophones: (level: number) => string[][],
 ): Promise<PlacementOutcome> {
   const profile = await readHouseholdProfile({ db });
   if (!profile) return { ok: false, reason: "no_profile" };
@@ -675,7 +674,7 @@ async function answerUnsafe(
 
     const options: CheckOptions = {
       repeatPass: numberSetting(snapshot, "placement.repeat_pass"),
-      homophones: homophones(),
+      homophones: homophones(step.level),
     };
     // 기술 오류는 채점하지 않는다(맞음 · 틀림 · 몰라요로 세지 않음 — R-56)
     const tech = input.techError !== undefined;

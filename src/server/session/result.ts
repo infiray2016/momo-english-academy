@@ -217,7 +217,7 @@ async function recapOf(
     .from(attempts)
     .where(eq(attempts.sessionId, session.id))
     .orderBy(asc(attempts.attemptedAt));
-  const homophones = seedHomophones();
+  const homophones = seedHomophones(ctx.level);
   const thresholds = await getSettings(
     {
       "lesson.recap_min_evidence": z.int().min(0),

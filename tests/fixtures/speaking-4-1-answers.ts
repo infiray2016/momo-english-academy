@@ -303,6 +303,14 @@ export type StoryCase = AnswerCase & { storyEn: string; modelAnswer: string };
 
 export const STORY_MODIFIER_ANSWERS: readonly StoryCase[] = [
   {
+    // 이야기의 꾸밈말이 묶음의 첫 낱말이 아니어도(week · weak) 적힌 그대로 본다
+    storyEn: "The weak boy reads a book. The girl reads a map.",
+    question: "Who reads a book?",
+    modelAnswer: "The boy reads a book.",
+    right: ["the weak boy reads a book"],
+    wrong: ["the weak girl reads a book", "the boy reads a book a week"],
+  },
+  {
     // 바른 답의 꾸밈말
     storyEn: "The artist paints the big white wall. The driver paints a door.",
     question: "Who paints the big white wall?",
@@ -379,5 +387,504 @@ export const STORY_MODIFIER_ANSWERS: readonly StoryCase[] = [
     modelAnswer: "The artist ate a banana.",
     right: ["the artist ate a yellow banana", "the artist ate a banana today"],
     wrong: ["the artist ate a banana now", "the artist ate a banana tomorrow"],
+  },
+];
+
+/** 소리가 같은 낱말 · 빠뜨린 to · for · 사람을 넣은 답(말하기 답 판정 고침 2). 이 수업에 없는 꼴이라 따로 만든다. */
+export const SAME_SOUND_ANSWERS: readonly StoryCase[] = [
+  {
+    // to 를 빠뜨린 답은 at · on 을 빠뜨린 답처럼 맞고, 다른 자리 말로 바꾼 답은 다시다
+    storyEn: "The pilot goes to the garden. The nurse goes to the shop.",
+    question: "Who goes to the garden?",
+    modelAnswer: "The pilot goes to the garden.",
+    right: [
+      "the pilot goes to the garden",
+      "the pilot goes the garden",
+      "um the pilot goes the garden",
+      "the pilot goes the big garden",
+      "the pilot goes two the garden",
+      "the pilot goes too the garden",
+    ],
+    wrong: [
+      "the nurse goes the garden",
+      "the pilot goes the shop",
+      "the pilot goes",
+      "the pilot the garden",
+      "the pilot goes from the garden",
+      "the pilot goes out the garden",
+      "the pilot goes by the garden",
+      "the pilot does not go the garden",
+      "the pilot goes the garden and the shop",
+      "the pilot goes the two gardens",
+    ],
+  },
+  {
+    // for
+    storyEn: "The driver waits for the bus. The singer waits for the train.",
+    question: "Who waits for the bus?",
+    modelAnswer: "The driver waits for the bus.",
+    right: [
+      "the driver waits for the bus",
+      "the driver waits the bus",
+      "the driver waits four the bus",
+      "the driver waited for the bus",
+    ],
+    wrong: [
+      "the singer waits the bus",
+      "the driver waits the train",
+      "the driver waits in the bus",
+      "the driver waits with the bus",
+      "the driver waits the four buses",
+    ],
+  },
+  {
+    // by
+    storyEn: "The kids go by bus. The parents go by train.",
+    question: "How do the kids go?",
+    modelAnswer: "The kids go by bus.",
+    right: ["the kids go by bus", "the kids go bus", "the kids go bye bus"],
+    wrong: [
+      "the kids go by train",
+      "the kids go train",
+      "the kids buy a train",
+      "the parents go by bus",
+    ],
+  },
+  {
+    // two 가 답이면 핵심 낱말이다(적힌 꼴로 품사를 본다)
+    storyEn: "The boy has two dogs. The girl has four dogs.",
+    question: "Who has two dogs?",
+    modelAnswer: "The boy has two dogs.",
+    right: [
+      "the boy has two dogs",
+      "the boy has 2 dogs",
+      "the boy has to dogs",
+    ],
+    wrong: [
+      "the boy has dogs",
+      "the boy has four dogs",
+      "the girl has two dogs",
+    ],
+  },
+  {
+    // two 와 to 가 한 문장에 있으면 to 가 two 를 대신하지 않는다
+    storyEn:
+      "The pilot takes two bags to the bank. The nurse takes a bag home.",
+    question: "Who takes two bags to the bank?",
+    modelAnswer: "The pilot takes two bags to the bank.",
+    right: [
+      "the pilot takes two bags to the bank",
+      "the pilot takes two bags the bank",
+      // 두 말이 모두 to 로 적히면 남는 하나가 two 다
+      "the pilot takes to bags to the bank",
+      "the pilot takes to big bags to the bank",
+    ],
+    wrong: [
+      "the pilot takes bags to the bank",
+      // 되풀이한 to 는 two 가 아니다
+      "the pilot takes bags to to the bank",
+      // to 가 하나뿐이면 바른 답의 to 라 two 는 빠진 것이다
+      "the pilot takes to bags the bank",
+      "the pilot takes four bags to the bank",
+    ],
+  },
+  {
+    // 하는 일 말이 기능어 · 형용사와 소리가 같을 때(wear → where, write → right)
+    storyEn: "The boys wear hats. The girls wash hats.",
+    question: "Who wears hats?",
+    modelAnswer: "The boys wear hats.",
+    right: [
+      "the boys wear hats",
+      "the boys where hats",
+      "the boys are wearing hats",
+      "the boys wear a hat",
+    ],
+    wrong: ["the boys wash hats", "the boys hats", "the girls wear hats"],
+  },
+  {
+    storyEn: "The writer writes a story. The singer writes a song.",
+    question: "Who writes a story?",
+    modelAnswer: "The writer writes a story.",
+    right: [
+      "the writer writes a story",
+      "the writer write a story",
+      "the writer wrote a story",
+      "the rider writes a story",
+    ],
+    wrong: [
+      "the singer writes a story",
+      "the writer writes a song",
+      "the writer reads a story",
+      "the driver writes a story",
+    ],
+  },
+  {
+    storyEn: "The teachers know the song. The kids know the game.",
+    question: "Who knows the song?",
+    modelAnswer: "The teachers know the song.",
+    right: ["the teachers know the song", "the teacher knows the song"],
+    wrong: [
+      "the kids know the song",
+      "the teachers know the game",
+      "the teachers the song",
+      "the teachers do not know the song",
+    ],
+  },
+  {
+    // flower · flour: 하나와 여럿이 같은 낱말로 남는다
+    storyEn: "The girl brings red flowers. The boy brings a cake.",
+    question: "What does the girl bring?",
+    modelAnswer: "She brings red flowers.",
+    right: [
+      "she brings red flowers",
+      "she brings red flower",
+      "she brings a red flour",
+      "the girl brings red flowers",
+    ],
+    wrong: [
+      "she brings a cake",
+      "she brings flowers",
+      "she brings white flowers",
+      "she brings red flowers and a cake",
+      // 꽃을 이미 말했으면 flour 는 꽃이 아니라 다른 물건이다
+      "she brings red flowers and flour",
+    ],
+  },
+  {
+    storyEn: "The boy waters a flower. The girl waters a tree.",
+    question: "What does the boy water?",
+    modelAnswer: "He waters a flower.",
+    right: [
+      "he waters a flower",
+      "he waters flowers",
+      "he waters the flowers",
+      "he waters a flour",
+    ],
+    wrong: ["he waters a tree", "he waters flowers and a tree"],
+  },
+  {
+    // tail · tale
+    storyEn: "The dog has a long tail. The rabbit has a short tail.",
+    question: "What does the dog have?",
+    modelAnswer: "It has a long tail.",
+    right: [
+      "it has a long tail",
+      "it has a long tale",
+      "it has long tails",
+      "it has long tales",
+      "the dog has a long tale",
+    ],
+    wrong: ["it has a short tale", "it has a tale", "it has a long leg"],
+  },
+  {
+    // night · knight
+    storyEn: "The night nurse reads a book. The day nurse reads a map.",
+    question: "Who reads a book?",
+    modelAnswer: "The night nurse reads a book.",
+    right: ["the night nurse reads a book", "the knight nurse reads a book"],
+    wrong: [
+      "the day nurse reads a book",
+      "the nurse reads a book",
+      "the knight nurse reads a map",
+      "the knight reads a book",
+    ],
+  },
+  {
+    // writer · rider
+    storyEn: "The writer looks at the cow. The pilot looks at the horse.",
+    question: "Who looks at the cow?",
+    modelAnswer: "The writer looks at the cow.",
+    right: ["the writer looks at the cow", "the rider looks at the cow"],
+    wrong: [
+      "the rider looks at the horse",
+      "the riders and the pilot look at the cow",
+      "the driver looks at the cow",
+    ],
+  },
+  {
+    // 소리가 같은 수가 하는 일 말로 받아들여지지 않는다(ate · eight)
+    storyEn: "The artist eats a banana. The driver eats an apple.",
+    question: "Who eats a banana?",
+    modelAnswer: "The artist eats a banana.",
+    right: ["the artist ate a banana", "the artist eats a banana"],
+    wrong: [
+      "the artist eats eight bananas",
+      "the artist has eight bananas",
+      "the artist eats two bananas",
+    ],
+  },
+];
+
+/** 소리가 같은 두 말이 바른 답에 함께 있는데 하나로만 적힌 답(two · to 는 위 표에 있다). */
+export const TWIN_SOUND_ANSWERS: readonly StoryCase[] = [
+  {
+    storyEn: "The singer eats dinner at eight. The driver eats dinner at nine.",
+    question: "Who eats dinner at eight?",
+    modelAnswer: "The singer eats dinner at eight.",
+    right: [
+      "the singer eats dinner at ate",
+      "the singer ate dinner at eight",
+      "the singer ate dinner at ate",
+    ],
+    wrong: ["the singer ate dinner", "the singer ate dinner at nine"],
+  },
+  {
+    storyEn: "The kids see the sea. The parents see the lake.",
+    question: "Who sees the sea?",
+    modelAnswer: "The kids see the sea.",
+    right: ["the kids see the see", "the kids sea the sea"],
+    wrong: ["the kids see", "the kids see the lake"],
+  },
+  {
+    storyEn: "The kids know the song. The parents know the game.",
+    question: "Who knows the song?",
+    modelAnswer: "The kids know the song.",
+    right: ["the kids no the song", "no the kids know the song"],
+    wrong: [
+      "no the kids the song",
+      "the kids do not know the song",
+      "the kids no the game",
+    ],
+  },
+  {
+    // 예 · 아니요 질문의 no 는 방향이라 know 로 되돌리지 않는다
+    storyEn: "The kids know the song.",
+    question: "Do the kids know the song?",
+    modelAnswer: "Yes, they know the song.",
+    right: ["yes they know the song", "they know the song"],
+    wrong: ["yes they no the song", "no they know the song"],
+  },
+];
+
+/** 자리 말을 바꾼 답. 뜻이 다른 자리 말은 다시고, 소리로 헷갈리는 at · on · in 끼리와 빠뜨린 자리 말은 맞음이다. */
+export const PREPOSITION_ANSWERS: readonly StoryCase[] = [
+  {
+    storyEn: "The cat sleeps on the desk. The dog sleeps on the bed.",
+    question: "Where does the cat sleep?",
+    modelAnswer: "It sleeps on the desk.",
+    right: [
+      "it sleeps on the desk",
+      "it sleeps in the desk",
+      "it sleeps at the desk",
+      "it sleeps the desk",
+      "it sleeps down in the desk",
+      "it sleeps under the desk no on the desk",
+      "it sleeps under the desk no in the desk",
+      "it sleeps on below the desk",
+    ],
+    wrong: [
+      "it sleeps under the desk",
+      "it sleeps in the desk no under the desk",
+      "it sleeps behind the desk",
+      "it sleeps under the big desk",
+      "it sleeps next to the desk",
+      "um it sleeps by the desk",
+    ],
+  },
+  {
+    storyEn: "Your bag is on the desk. Your hat is on the bed.",
+    question: "Where is my bag?",
+    modelAnswer: "It is on the desk.",
+    right: ["your bag is in the desk", "your bag is the desk"],
+    wrong: [
+      "your bag is under the desk",
+      "it is under the desk",
+      "it is in the desk no it is under the desk",
+      "your bag is behind the desk",
+    ],
+  },
+  {
+    storyEn: "The driver sits under the tree. The singer sits on the bench.",
+    question: "Who sits under the tree?",
+    modelAnswer: "The driver sits under the tree.",
+    right: ["the driver sits under the tree", "the driver sits the tree"],
+    wrong: ["the driver sits on the tree", "the driver sits in the tree"],
+  },
+  {
+    // 바꾼 자리 말이 질문에 이미 있어도, 바른 답과 같은 말 앞에서 바뀌었으면 바꾼 것이다
+    storyEn: "The pilot runs to the bank in the park. The singer runs home.",
+    question: "Who runs to the bank in the park?",
+    modelAnswer: "The pilot runs to the bank.",
+    right: [
+      "the pilot runs to the bank in the park",
+      "the pilot runs the bank in the park",
+      "the pilot runs the bank",
+    ],
+    wrong: [
+      "the pilot runs in the bank in the park",
+      "the pilot runs in the bank",
+      "the pilot runs from the bank in the park",
+    ],
+  },
+  {
+    // 질문의 자리 말을 부정한 답은 바꾼 답이 아니다
+    storyEn: "The bag is on the desk.",
+    question: "Is the bag under the desk?",
+    modelAnswer: "No, it is on the desk.",
+    right: [
+      "No, it is not under the desk.",
+      "No, it is not under the desk. It is on the desk.",
+    ],
+    wrong: ["No, it is under the desk."],
+  },
+  {
+    // 이어진 자리 말(up at · next to · out of · down on)은 뒤엣것을 빠뜨려도 바꾼 답이 아니다
+    storyEn: "The nurse gets up at seven. The pilot gets up at nine.",
+    question: "Who gets up at seven?",
+    modelAnswer: "The nurse gets up at seven.",
+    right: ["the nurse gets up at seven", "the nurse gets up seven"],
+    wrong: ["the nurse gets up by seven"],
+  },
+  {
+    storyEn: "The dog sits next to the chair. The cat sits under the bed.",
+    question: "Where does the dog sit?",
+    modelAnswer: "It sits next to the chair.",
+    right: [
+      "it sits next to the chair",
+      "it sits next the chair",
+      "it sits under the chair no next to the chair",
+    ],
+    wrong: ["it sits under the chair"],
+  },
+  {
+    storyEn: "The cat jumps out of the box. The dog runs home.",
+    question: "Who jumps out of the box?",
+    modelAnswer: "The cat jumps out of the box.",
+    right: ["the cat jumps out the box"],
+    wrong: ["the cat jumps into the box"],
+  },
+  {
+    storyEn: "The kids sit down on the grass. The singer sits on the bench.",
+    question: "Who sits down on the grass?",
+    modelAnswer: "The kids sit down on the grass.",
+    right: ["the kids sit down the grass"],
+    wrong: ["the kids sit down under the grass"],
+  },
+  {
+    storyEn: "The driver looks up at the sky. The singer looks at the sea.",
+    question: "Who looks up at the sky?",
+    modelAnswer: "The driver looks up at the sky.",
+    right: ["the driver looks up the sky"],
+    wrong: ["the driver looks under the sky"],
+  },
+  {
+    // 바른 자리 말이 다른 말 앞에 있는 것은 바로 말한 것이 아니다
+    storyEn: "The cat sleeps on the desk in the kitchen.",
+    question: "Where does the cat sleep?",
+    modelAnswer: "It sleeps on the desk in the kitchen.",
+    right: [
+      "it sleeps on the desk in the kitchen",
+      "it sleeps in the desk on the kitchen",
+      "it sleeps under the desk no on the desk in the kitchen",
+    ],
+    wrong: ["it sleeps under the desk on the kitchen"],
+  },
+  {
+    storyEn: "The kids walk from the park to the shop.",
+    question: "Where do the kids walk?",
+    modelAnswer: "They walk from the park to the shop.",
+    right: [
+      "they walk from the park to the shop",
+      "they walk to the shop from the park",
+    ],
+    wrong: ["they walk to the park from the shop"],
+  },
+];
+
+/** 사람까지 넣어 온 문장으로 답한 꼴(바른 답은 대명사로 받는다). */
+export const NAMED_SUBJECT_ANSWERS: readonly StoryCase[] = [
+  {
+    storyEn: "The singer is flying a kite. The driver is washing a car.",
+    question: "What is the singer doing?",
+    modelAnswer: "She is flying a kite.",
+    right: [
+      "she is flying a kite",
+      "the singer is flying a kite",
+      "um the singer is flying a big kite",
+      "The singer is not washing a car. The singer is flying a kite.",
+      "She is flying a kite. The singer is flying a kite.",
+    ],
+    wrong: [
+      "the singer is washing a car",
+      "the driver is flying a kite",
+      "the singer and the driver are flying a kite",
+      "the singer is flying a kite and washing a car",
+      "the singer is not flying a kite",
+      "the singer is doing a kite",
+      "the kite is flying the singer",
+      "the singer",
+    ],
+  },
+  {
+    // 관사 뒤의 cook 은 하는 일 말이 아니라 사람이다
+    storyEn: "The cook is making soup. The driver is washing a car.",
+    question: "What is the cook doing?",
+    modelAnswer: "He is making soup.",
+    right: ["he is making soup", "the cook is making soup"],
+    wrong: ["the soup is making the cook"],
+  },
+  {
+    // 누가 누구에게가 뒤바뀐 답
+    storyEn: "The cat is following a bird. The dog is following a duck.",
+    question: "What is the cat doing?",
+    modelAnswer: "It is following a bird.",
+    right: ["the cat is following a bird", "it is following a bird"],
+    wrong: [
+      "the bird is following the cat",
+      "it is following a cat",
+      "the dog is following a bird",
+    ],
+  },
+  {
+    storyEn: "The chef makes cakes. The pilot flies a plane.",
+    question: "What does the chef do?",
+    modelAnswer: "He makes cakes.",
+    right: ["he makes cakes", "the chef makes cakes"],
+    wrong: [
+      "the chef flies a plane",
+      "the pilot makes cakes",
+      "the chef makes",
+    ],
+  },
+  {
+    storyEn: "The boy in the park is reading a book. The girl is singing.",
+    question: "What is the boy in the park doing?",
+    modelAnswer: "He is reading a book.",
+    right: [
+      "the boy is reading a book",
+      "the boy in the park is reading a book",
+      "the boy is reading a book in the park",
+    ],
+    wrong: ["the girl is reading a book", "the boy is singing"],
+  },
+  {
+    storyEn: "Your bag is on the desk. Your hat is on the bed.",
+    question: "Where is my bag?",
+    modelAnswer: "It is on the desk.",
+    right: ["it is on the desk", "your bag is on the desk"],
+    wrong: [
+      "the desk is on the bag",
+      "your bag is on the bed",
+      "your hat is on the desk",
+    ],
+  },
+  {
+    // 하는 일 말을 묻는 말에 넣은 질문은 전부터 사람을 넣어도 맞았다(쉼표 없이 되풀이한 답도 그대로 맞음)
+    storyEn: "The singer is flying a kite. The driver is washing a car.",
+    question: "What is the singer flying?",
+    modelAnswer: "She is flying a kite.",
+    right: [
+      "the singer is flying a kite",
+      "she is flying a kite the singer is flying a kite",
+    ],
+    wrong: ["the driver is flying a kite", "the singer is washing a car"],
+  },
+  {
+    // 둘 가운데 고르는 질문: 고르지 않은 쪽은 여전히 틀린 정보다
+    storyEn: "The singer likes milk. The driver likes juice.",
+    question: "What does the singer like, milk or juice?",
+    modelAnswer: "She likes milk.",
+    right: ["she likes milk", "the singer likes milk"],
+    wrong: ["she likes juice", "she likes milk and juice"],
   },
 ];

@@ -683,8 +683,9 @@ describe("선생님이 보이는 영어의 목소리(AC-3h · fix 1 M1)", () => 
 
 describe("AI 질문 '같이 말해 볼까요' 뒤 말(AC-22k · fix 1 I1)", () => {
   const ref = referenceSet(defaultSettings());
-  const judgeCtx = { pass: PASS, homophones: [], words };
+  const judgeCtx = { level: 3, pass: PASS, homophones: [], words };
   const evidenceCtx: TeachEvidenceContext = {
+    level: 3,
     answerMatchPass: PASS,
     homophones: [],
     unitWords: lesson.unitWords,

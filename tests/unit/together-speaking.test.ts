@@ -86,6 +86,7 @@ const activities: Activity[] = activitiesOf({
   ...(lesson.teach ? { teach: lesson.teach } : {}),
 } as Parameters<typeof activitiesOf>[0]);
 const ctx = outcomeContextOf({
+  level: 3,
   config: {
     speaking: {
       answerMatchPass: settings["speaking.answer_match_pass"] as number,

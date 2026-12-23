@@ -414,6 +414,8 @@ export type ActivityResult = {
 };
 
 export type AppScoringContext = {
+  /** 수업의 단계(말하기 질문의 의미 검사 규칙을 고른다). */
+  level: number;
   /** speaking.answer_match_pass */
   answerMatchPass: number;
   /** 동음이의어 묶음(시드 lists/homophones.json). */
@@ -435,6 +437,7 @@ export type AppScoringContext = {
 export const questionJudgeContextOf = (
   ctx: AppScoringContext,
 ): QuestionJudgeContext => ({
+  level: ctx.level,
   pass: ctx.answerMatchPass,
   homophones: ctx.homophones,
   words: ctx.meaningWords,

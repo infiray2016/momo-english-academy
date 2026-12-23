@@ -1955,7 +1955,7 @@ export async function loadTalkLessonView(
     talkShortLines: seedTalkShortLinesAt(state.level),
     settings: settings.view,
     pictures: await picturesByKeys(db, lessonImageKeysOf(state.card, prep)),
-    homophones: (deps.homophones ?? seedHomophones)(),
+    homophones: (deps.homophones ?? seedHomophones)(state.level),
     lemmaEntries: state.lemmaEntries,
     friendship: {
       value: await friendshipOf(db, profile.id),

@@ -445,6 +445,7 @@ const seedHomophones: string[][] = JSON.parse(
 ).groups;
 const teachSpeaking = teachSeedLessons().speaking;
 const judgeCtx: QuestionJudgeContext = {
+  level: 3,
   pass: PASS,
   homophones: seedHomophones,
   words: meaningWordsFor(

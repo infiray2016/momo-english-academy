@@ -464,7 +464,7 @@ export async function runChatCloseEvals(
     });
     if (any?.kind !== "new" || !isChatSession(any.state)) return false;
     const state = any.state;
-    const homophones = (deps.homophones ?? seedHomophones)();
+    const homophones = (deps.homophones ?? seedHomophones)(state.level);
     const met = chatMetWordsOf(state);
     if (
       await aiRestingToday({ profileId: head.profileId, at: clock() }, { db })

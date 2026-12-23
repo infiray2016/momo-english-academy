@@ -1,10 +1,13 @@
 // 말하기 질문 답의 의미 검사(델타 spec 2026-10-29 가르치고 배우는 수업 설계 8 '의미 검사', C182 (1)).
 // 문자열 일치율만으로 뜻이 맞다고 보지 않으려고, 방향 · 핵심 정보 · 부정 · 틀린 정보 넷을 먼저 본다.
-// 정규화는 6.2 일치율과 같은 것(normalizeForMatch: 소문자 · 축약 펼침 · 문장 부호 빼기 · 동음이의어 묶음)을 쓰고,
+// 정규화는 6.2 일치율과 같은 것(normalizeForMatch: 소문자 · 축약 펼침 · 문장 부호 빼기)을 쓴다. 수업 글은 적힌 철자 그대로 보고, 답은
+// 동음이의어 묶음으로 수업 글의 철자에 되돌려(heardTokensOf) 견준다. 묶음의 첫 낱말로 바꾼 뒤에 품사를 보면 to 가 two(수)로 세어진다.
 // 어휘 목록의 기본형과 forms 는 같은 낱말로 본다. 핵심 낱말은 품사에 function · pronoun 이 없는 낱말(어휘 목록에 없는 이름도 핵심)이다.
 // 검증기(시드의 바른 답 · 허용 답)와 판정(아이 답, 묶음 다)이 같이 쓴다. DB · 브라우저 없는 순수 함수다.
 // 머뭇거리는 소리는 검사 전에 빼고, 덧붙인 꾸밈말은 질문 · 바른 답 · 이야기와 어긋날 때만 틀린 정보로 본다(아래 '덧붙인 꾸밈말').
-// 이 규칙은 3단계 단원 1~4 의 Do 질문 꼴에 맞춘 것이고, 다른 질문 꼴은 그 묶음 표본에서 정한다(설계 3).
+// 1~3단계는 처음 규칙(3단계 단원 1~4 의 Do 질문 꼴에 맞춘 것 — checkMeaningLow)으로만 판정하고, 위의 되돌리기 · 머뭇거림 · 꾸밈말 규칙은
+// 4단계부터 걸린다(13절 C285: 1~3단계의 판정 결과를 바꾸지 않는다). 부르는 쪽이 meaningRulesOf(단계)로 골라 rules 로 넘긴다.
+import { BANDS, bandOf } from "@/core/level-band";
 import { normalizeForMatch } from "@/core/speech/match-rate";
 
 /** 판정 결과(plan 이름 표 judge.meaning). */
@@ -22,7 +25,16 @@ export type MeaningWord = {
   forms: readonly string[];
 };
 
+/** 쓰는 규칙 묶음: low = 1~3단계의 처음 규칙, full = 그 위 단계의 규칙. */
+export type MeaningRules = "low" | "full";
+
+/** 그 단계의 규칙 묶음. */
+export const meaningRulesOf = (level: number): MeaningRules =>
+  bandOf(level) === BANDS[0] ? "low" : "full";
+
 export type MeaningInput = {
+  /** 규칙 묶음(meaningRulesOf). */
+  rules: MeaningRules;
   /** 질문 글(Do … ?). */
   question: string;
   /** 바른 답(시드 modelAnswer). */
@@ -65,6 +77,7 @@ const OBJECT_PRONOUNS = ["it", "them"];
 const SCOPE_CLOSERS = ["and", "but"];
 const FUNCTION = "function";
 const PRONOUN = "pronoun";
+const NUMBER = "number";
 const VERB = "verb";
 const NOUN = "noun";
 const ADJECTIVE = "adjective";
@@ -136,6 +149,62 @@ const YES_NO_OPENERS = [
 const PAST_WORDS = ["was", "were", "did"];
 /** 앞 문장의 누가 · 무엇을 받아 잇는 대명사(이야기의 이 문장은 앞 문장과 한 토막이다). */
 const LINKING_PRONOUNS = ["he", "she", "they", "it"];
+/** 묶음의 첫 낱말이 there 라 예 · 아니요 질문에서 not 의 범위를 닫지 않던 소유 낱말(지금 판정 그대로). */
+const THEIR = "their";
+/** 둘 가운데 고르는 질문의 낱말(milk or juice). */
+const OR = "or";
+/** 이름씨 앞에 서는 낱말. 바로 뒤 낱말은 하는 일 말이 아니다(the dance teacher). */
+const DETERMINERS = ["a", "an", "the", "this", "that", ...POSSESSIVES];
+/** 자리 · 방향을 나타내는 기능어. to · for 를 이것으로 바꾼 답(runs from the bank)은 빠뜨린 답이 아니다. */
+const PREPOSITIONS = [
+  "about",
+  "above",
+  "across",
+  "after",
+  "against",
+  "along",
+  "among",
+  "around",
+  "at",
+  "before",
+  "behind",
+  "below",
+  "beneath",
+  "beside",
+  "between",
+  "beyond",
+  "by",
+  "down",
+  "during",
+  "except",
+  "for",
+  "from",
+  "in",
+  "inside",
+  "into",
+  "near",
+  "next",
+  "of",
+  "off",
+  "on",
+  "out",
+  "outside",
+  "over",
+  "since",
+  "through",
+  "till",
+  "to",
+  "toward",
+  "under",
+  "until",
+  "up",
+  "upon",
+  "with",
+  "within",
+  "without",
+];
+/** 음성 인식이 서로 자주 헷갈려 적는 자리 말. 이 셋끼리 바꾼 답은 받는다(잠정, 자리 말을 배우는 단원을 만들 때 다시 본다). */
+const CONFUSED_PREPOSITIONS = ["at", "on", "in"];
 /** 낱말 배열 안의 문장 경계. */
 const SENTENCE_BREAK = ".";
 
@@ -203,6 +272,186 @@ function unique(list: readonly string[]): string[] {
   return [...new Set(list)];
 }
 
+/** 적힌 철자 그대로의 낱말(동음이의어로 바꾸지 않는다). */
+function spelled(text: string): string[] {
+  return normalizeForMatch(text, []);
+}
+
+/**
+ * 답의 낱말을 수업 글의 철자로 되돌린 것. 음성 인식은 소리가 같은 다른 낱말을 적을 수 있다(write → right). 낱말마다 차례로 본다.
+ * (1) yes · no 와, 질문 · 바른 답에 같은 낱말(활용형 포함)이 있는 것은 적힌 그대로. (2) 질문 · 바른 답에 같은 묶음의 낱말이 있으면 그
+ * 낱말. 다만 뒤에 여럿 꼴 이름씨가 이어지는 수는 센 말이라 to · for 로 보지 않는다(the two gardens). (3) 같은 묶음의 이름씨가 하나 ·
+ * 여럿만 다르게 있으면 그 이름씨(flour → flower, 바른 답은 flowers). (4) 이야기의 꾸밈말은 적힌 그대로. (5) 나머지는 묶음의 첫 낱말이다
+ * (수업 글에 없는 to 는 two 일 수 있어 덧붙인 정보로 남는다).
+ */
+function heardTokensOf(
+  input: MeaningInput,
+  answer: string,
+  lex: Lexicon,
+): string[] {
+  const { homophones } = input;
+  const raw = spelled(answer);
+  const heads = normalizeForMatch(answer, homophones);
+  const texts = [input.modelAnswer, input.question];
+  const told = texts.flatMap(spelled);
+  const toldHeads = texts.flatMap((t) => normalizeForMatch(t, homophones));
+  const toldLemmas = new Set(told.map(lex.lemma));
+  const storyLemmas = new Set(spelled(input.storyEn ?? "").map(lex.lemma));
+  const saidLemmas = new Set(raw.map(lex.lemma));
+  const isPlural = (t: string) =>
+    lex.pos(t).includes(NOUN) && lex.lemma(t) !== t;
+  const countsNext = (i: number) => {
+    if (!lex.pos(raw[i] ?? "").includes(NUMBER)) return false;
+    let j = i + 1;
+    while (isModifierPos(lex.ownPos(raw[j] ?? ""))) j++;
+    const next = raw[j] ?? "";
+    return isPlural(next) && !told.includes(next);
+  };
+  return raw.map((t, i) => {
+    const head = heads[i] ?? t;
+    if (t === YES || t === NO || toldLemmas.has(lex.lemma(t))) return t;
+    const same = told[toldHeads.indexOf(head)];
+    if (same !== undefined)
+      return !isCore(same, lex) && countsNext(i) ? head : same;
+    const group = homophones.find((g) => g.some((w) => w.toLowerCase() === t));
+    const noun = group
+      ?.map((w) => w.toLowerCase())
+      .find((w) => {
+        const lemma = lex.lemma(w);
+        return (
+          lex.pos(w).includes(NOUN) &&
+          toldLemmas.has(lemma) &&
+          !saidLemmas.has(lemma)
+        );
+      });
+    if (noun !== undefined) return noun;
+    if (isModifierPos(lex.ownPos(t)) && storyLemmas.has(lex.lemma(t))) return t;
+    return head;
+  });
+}
+
+/**
+ * 소리가 같은 두 말이 바른 답에 함께 있을 때(two bags to the bank) 하나로만 적힌 답(to bags to the bank)에서 남는 하나를 빠진 말로 되돌린다.
+ * 바른 답에 있는데 답에 없는 핵심 낱말마다(자리 말은 빠뜨려도 되므로 보지 않는다), 바른 답보다 많이 나온 같은 묶음의 낱말 가운데 앞뒤 핵심
+ * 낱말(꾸밈말은 건너뛴다)이 바른 답과 같은 것을 바꾼다. 앞뒤가 다르면 되풀이한 말(bags to to the bank)이라 그대로 둔다. 예 · 아니요 질문의
+ * yes · no 는 방향이라 건드리지 않는다.
+ */
+function restoreTwins(
+  input: MeaningInput,
+  tokens: readonly string[],
+  lex: Lexicon,
+): string[] {
+  const model = spelled(input.modelAnswer);
+  const yesNo = isYesNoQuestion(spelled(input.question), directionOf(model));
+  const count = (list: readonly string[], w: string) =>
+    list.filter((t) => lex.lemma(t) === lex.lemma(w)).length;
+  const isAnchor = (t: string) =>
+    isCore(t, lex) && !isModifierPos(lex.ownPos(t));
+  const around = (list: readonly string[], i: number) => {
+    const before = list.slice(0, i).findLast(isAnchor);
+    const after = list.slice(i + 1).find(isAnchor);
+    return [before, after].map((t) => t && lex.lemma(t)).join(" ");
+  };
+  const out = [...tokens];
+  model.forEach((want, at) => {
+    if (!isCore(want, lex) || count(out, want) > 0) return;
+    const group = input.homophones
+      .find((g) => g.some((w) => w.toLowerCase() === want))
+      ?.map((w) => w.toLowerCase());
+    if (!group) return;
+    const i = out.findIndex(
+      (t, j) =>
+        group.includes(t) &&
+        !(yesNo && [want, t].some((w) => w === YES || w === NO)) &&
+        count(out, t) > count(model, t) &&
+        around(out, j) === around(model, at),
+    );
+    if (i >= 0) out[i] = want;
+  });
+  return out;
+}
+
+/** 자리 말 하나와 그 자리의 말(뒤의 첫 핵심 낱말이나 대명사, 꾸밈말은 건너뛴다). 없으면 object 가 undefined. */
+type Placed = {
+  index: number;
+  preposition: string;
+  /** 바로 앞에 이어진 자리 말까지(up at seven 의 up · at). */
+  run: readonly string[];
+  object: string | undefined;
+};
+
+/** 글의 자리 말들. 바로 뒤에 자리 말이 또 오면 뒤엣것이 그 자리를 말한다(down in the chair · next to the desk). */
+function placedOf(tokens: readonly string[], lex: Lexicon): Placed[] {
+  return tokens.flatMap((preposition, index) => {
+    if (
+      !PREPOSITIONS.includes(preposition) ||
+      PREPOSITIONS.includes(tokens[index + 1] ?? "")
+    )
+      return [];
+    const object = tokens
+      .slice(index + 1)
+      .find((t) =>
+        lex.pos(t).includes(PRONOUN)
+          ? !POSSESSIVES.includes(t)
+          : isCore(t, lex) && !isModifierPos(lex.ownPos(t)),
+      );
+    let from = index;
+    while (PREPOSITIONS.includes(tokens[from - 1] ?? "")) from--;
+    const run = tokens.slice(from, index + 1);
+    return [{ index, preposition, run, object: object && lex.lemma(object) }];
+  });
+}
+
+/**
+ * 바른 답의 자리 말을 뜻이 다른 자리 말로 바꿨는가. 그냥 빠뜨린 답은 뜻이 맞다. raw 는 적힌 철자, tokens 는 수업 글의 철자로 되돌린 답이다.
+ * (1) 같은 말 앞의 자리 말이 다르다(on the desk → under the desk). at · on · in 끼리와, 이어진 자리 말의 하나만 말한 것(gets up at seven →
+ * gets up seven)은 받는다. 같은 말 앞에서 바른 자리 말도 말했으면(under the desk no on the desk) 고쳐 말한 것이다. at · on · in 끼리는 그 말
+ * 앞에서 마지막으로 말한 자리 말일 때만 받는다(in the desk no under the desk 는 다시). 부정 안의 자리 말(not
+ * under the desk)은 보지 않는다. (2) 묶음의 첫 낱말이 내용 낱말인 자리 말(to → two, for → four)을 빠뜨린 답에, 질문 · 바른 답에 없는 자리
+ * 말이 있다(goes out the garden).
+ */
+function swapsPreposition(
+  input: MeaningInput,
+  raw: readonly string[],
+  tokens: readonly string[],
+  negated: ReadonlySet<number>,
+  lex: Lexicon,
+): boolean {
+  const model = spelled(input.modelAnswer);
+  const told = new Set([...model, ...spelled(input.question)]);
+  // 수업 글의 낱말로 되돌린 자리는 그 낱말로, 나머지는 적힌 철자로 본다(by 가 묶음의 첫 낱말 buy 로 바뀌지 않게)
+  const said = tokens.map((t, i) => (told.has(t) ? t : (raw[i] ?? t)));
+  const wanted = placedOf(model, lex);
+  const placed = placedOf(said, lex).filter(({ index }) => !negated.has(index));
+  const fits = (want: Placed, mine: Placed) =>
+    want.run.includes(mine.preposition) || mine.run.includes(want.preposition);
+  const confused = (want: Placed, mine: Placed) =>
+    [want.preposition, mine.preposition].every((p) =>
+      CONFUSED_PREPOSITIONS.includes(p),
+    );
+  const swapped = placed.some(({ object }) => {
+    if (object === undefined) return false;
+    const right = wanted.filter((w) => w.object === object);
+    const mine = placed.filter((m) => m.object === object);
+    // at · on · in 끼리는 같은 말 앞에서 마지막으로 말한 자리 말일 때만 받는다(in the desk no under the desk 는 틀리게 고쳐 말한 답이다)
+    const fitsAny = mine.some((m, i) =>
+      right.some(
+        (w) => fits(w, m) || (i === mine.length - 1 && confused(w, m)),
+      ),
+    );
+    return right.length > 0 && !fitsAny;
+  });
+  if (swapped) return true;
+  const heads = normalizeForMatch(input.modelAnswer, input.homophones);
+  const dropped = model.some(
+    (t, i) =>
+      PREPOSITIONS.includes(t) &&
+      isCore(heads[i] ?? t, lex) &&
+      !tokens.includes(t),
+  );
+  return dropped && said.some((t) => PREPOSITIONS.includes(t) && !told.has(t));
+}
+
 /**
  * 부정하는 낱말마다 그 범위 안 낱말 자리(뒤에서 다음 and · but · 대명사 앞까지). open 은 예 · 아니요가 아닌 질문의 범위로, never 도 보고
  * 소유 낱말에서 닫지 않으며 쉰 자리(breaks) 앞에서 닫는다.
@@ -216,7 +465,9 @@ function negatedScopes(
   const negators = open ? NEGATORS : [NOT];
   const closes = (t: string) =>
     SCOPE_CLOSERS.includes(t) ||
-    (lex.pos(t).includes(PRONOUN) && !(open && POSSESSIVES.includes(t)));
+    (lex.pos(t).includes(PRONOUN) &&
+      t !== THEIR &&
+      !(open && POSSESSIVES.includes(t)));
   tokens.forEach((t, i) => {
     if (!negators.includes(t)) return;
     const scope: number[] = [];
@@ -249,11 +500,9 @@ function clauseBreaksOf(
 /** 예 · 아니요 질문인가: 바른 답에 yes · no 가 있거나 질문이 do · be · can 등으로 시작한다. */
 function isYesNoQuestion(
   question: readonly string[],
-  frame: MeaningFrame,
+  direction: MeaningFrame["direction"],
 ): boolean {
-  return (
-    frame.direction !== undefined || YES_NO_OPENERS.includes(question[0] ?? "")
-  );
+  return direction !== undefined || YES_NO_OPENERS.includes(question[0] ?? "");
 }
 
 /**
@@ -323,17 +572,71 @@ function negationMismatch(
 export function meaningFrame(
   input: Omit<MeaningInput, "answer">,
 ): MeaningFrame {
+  if (input.rules === "low") return meaningFrameLow(input);
   const lex = lexiconOf(input.words);
-  const model = normalizeForMatch(input.modelAnswer, input.homophones);
-  const question = normalizeForMatch(input.question, input.homophones);
+  const model = spelled(input.modelAnswer);
+  const question = spelled(input.question);
+  const direction = directionOf(model);
   const answerCore = answerCoreOf(model, lex);
   const questionCore = questionCoreOf(question, lex);
+  // 예 · 아니요도 고르기(milk or juice)도 아닌 질문이 말한 것은 사실이라 틀린 정보가 아니다(What is the singer doing? 의 singer)
+  const mayBeFalse =
+    isYesNoQuestion(question, direction) || question.includes(OR);
   return {
-    direction: directionOf(model),
+    direction,
     answerCore,
     corrected: answerCore.filter((w) => !questionCore.includes(w)),
-    wrong: questionCore.filter((w) => !answerCore.includes(w)),
+    wrong: mayBeFalse
+      ? questionCore.filter((w) => !answerCore.includes(w))
+      : [],
   };
+}
+
+/**
+ * 예 · 아니요가 아닌 질문이 이름 부른 누가 가운데 바른 답이 대명사로 받은 낱말. be · do 뒤부터 하는 일 말이나 자리 말 앞까지다. 질문에
+ * 하는 일 말이 따로 없을 때만(What is the singer doing? · Where is my bag?) 있다. 있으면(What is the singer flying?) 누가는 질문의 핵심
+ * 낱말이 아니다(questionCoreOf).
+ */
+function askedSubjectOf(
+  question: readonly string[],
+  answerCore: readonly string[],
+  lex: Lexicon,
+): string[] {
+  const questionCore = questionCoreOf(question, lex);
+  const opener = question.findIndex(
+    (t) => DO_WORDS.includes(t) || BE_WORDS.includes(t),
+  );
+  if (opener < 0) return [];
+  const after = question.slice(opener + 1);
+  const end = after.findIndex(
+    (t, i) =>
+      PREPOSITIONS.includes(t) ||
+      (lex.pos(t).includes(VERB) && !DETERMINERS.includes(after[i - 1] ?? "")),
+  );
+  return unique(
+    after
+      .slice(0, end < 0 ? undefined : end)
+      .filter((t) => isCore(t, lex))
+      .map(lex.lemma),
+  ).filter((w) => questionCore.includes(w) && !answerCore.includes(w));
+}
+
+/**
+ * 질문의 누가를 답의 누가 자리가 아닌 곳에서 말했는가: 그 토막에서 바른 답의 핵심 낱말이 먼저 나온다(The desk is on the bag, 바른 답은 It
+ * is on the desk).
+ */
+function misplacesSubject(
+  lemmas: readonly string[],
+  subject: readonly string[],
+  answerCore: readonly string[],
+  breaks: ReadonlySet<number>,
+): boolean {
+  let answered = false;
+  return lemmas.some((w, i) => {
+    if (breaks.has(i)) answered = false;
+    if (answerCore.includes(w)) answered = true;
+    return answered && subject.includes(w);
+  });
 }
 
 // ── 덧붙인 꾸밈말 ──
@@ -416,13 +719,10 @@ function modifiersOf(tokens: readonly string[], lex: Lexicon): Modifier[] {
 }
 
 /** 이야기를 토막(앞 문장을 대명사로 잇는 문장은 앞 토막에 붙인다)으로 나눈 문장 낱말들. */
-function storyBlocksOf(
-  storyEn: string,
-  homophones: MeaningInput["homophones"],
-): string[][][] {
+function storyBlocksOf(storyEn: string): string[][][] {
   const blocks: string[][][] = [];
   for (const sentence of storyEn.split(/[.!?]+(?:\s+|$)/)) {
-    const tokens = normalizeForMatch(sentence, homophones);
+    const tokens = spelled(sentence);
     if (tokens.length === 0) continue;
     const last = blocks.at(-1);
     if (last && LINKING_PRONOUNS.includes(tokens[0] ?? "")) last.push(tokens);
@@ -448,9 +748,9 @@ function harmlessIndexes(
   tokens: readonly string[],
   lex: Lexicon,
 ): Set<number> {
-  const model = normalizeForMatch(input.modelAnswer, input.homophones);
-  const question = normalizeForMatch(input.question, input.homophones);
-  const blocks = storyBlocksOf(input.storyEn ?? "", input.homophones);
+  const model = spelled(input.modelAnswer);
+  const question = spelled(input.question);
+  const blocks = storyBlocksOf(input.storyEn ?? "");
   const core = unique(model.filter((t) => isCore(t, lex)).map(lex.lemma));
   const overlap = (sentence: readonly string[]) => {
     const lemmas = sentence.map(lex.lemma);
@@ -498,10 +798,7 @@ function harmlessIndexes(
     list.flat().filter((t) => TIME_WORDS.includes(t));
   const factTimes = timesIn([question, model, ...factBlocks.flat()]);
   const storyTimes = timesIn(blocks.flat());
-  // 지난 일 꼴은 동음이의어로 바뀌기 전 글에서 본다(ate → eight)
-  const past = [input.question, input.modelAnswer].some((text) =>
-    isPast(normalizeForMatch(text, []), lex),
-  );
+  const past = [question, model].some((text) => isPast(text, lex));
   tokens.forEach((t, index) => {
     // too 는 동음이의어 묶음에서 two 로 바뀐다. 답 끝의 too 는 '~도'다
     if (index === tokens.length - 1 && /\btoo[.!?\s]*$/i.test(input.answer))
@@ -516,25 +813,38 @@ function harmlessIndexes(
   return out;
 }
 
+/** 답의 낱말 가운데 머뭇거리는 소리가 아닌 것의 자리. */
+function meantIndexes(tokens: readonly string[]): number[] {
+  const kept = tokens.flatMap((t, i) => (HESITATIONS.includes(t) ? [] : [i]));
+  return tokens[kept[0] ?? 0] === LEADING_HESITATION ? kept.slice(1) : kept;
+}
+
 /** 답의 낱말에서 머뭇거리는 소리를 뺀다. */
 function withoutHesitations(tokens: readonly string[]): string[] {
-  const kept = tokens.filter((t) => !HESITATIONS.includes(t));
-  return kept[0] === LEADING_HESITATION ? kept.slice(1) : kept;
+  return meantIndexes(tokens).map((i) => tokens[i] ?? "");
 }
 
 /**
  * 답 하나의 의미 검사(설계 8). 머뭇거리는 소리를 뺀 답에서 넷을 차례로 보고 처음 어긋난 것을 낸다. 그 소리뿐인 답은 key 다.
  * (가) direction: 처음 나오는 yes · no 가 바른 답의 방향과 같다(없어도 된다).
- * (나) key: 바른 답의 핵심 낱말이 모두 있다. 예 질문은 do 로 받거나 무엇을 it · them 으로 받아도 된다.
+ * (나) key: 바른 답의 핵심 낱말이 모두 있다. 예 질문은 do 로 받거나 무엇을 it · them 으로 받아도 된다. 자리 말은 빠뜨려도 되지만
+ *     뜻이 다른 자리 말로 바꾸면 안 된다(swapsPreposition).
  * (다) negated: not 의 범위에 바로잡은 정보가 없고, 예 질문에는 not 이 없다. 예 · 아니요가 아닌 질문은 부정(not · never)이 바른 답과
  *     어긋나지 않는다(negationMismatch).
- * (라) wrong_info: 틀린 정보 낱말은 not 의 범위 안에서만 나온다.
+ * (라) wrong_info: 틀린 정보 낱말은 not 의 범위 안에서만 나온다. 예 · 아니요가 아닌 질문의 누가는 누가 자리에서만 나온다(misplacesSubject).
+ * 1~3단계(rules low)는 이 네 가지를 처음 규칙으로 본다(checkMeaningLow).
  */
 export function checkMeaning(input: MeaningInput): MeaningVerdict {
+  if (input.rules === "low") return checkMeaningLow(input);
   const lex = lexiconOf(input.words);
   const frame = meaningFrame(input);
-  const spoken = normalizeForMatch(input.answer, input.homophones);
-  const tokens = withoutHesitations(spoken);
+  const spoken = heardTokensOf(input, input.answer, lex);
+  const meant = meantIndexes(spoken);
+  const tokens = restoreTwins(
+    input,
+    meant.map((i) => spoken[i] ?? ""),
+    lex,
+  );
   if (tokens.length === 0 && spoken.length > 0) return "key";
   const lemmas = tokens.map(lex.lemma);
   const direction = directionOf(tokens);
@@ -554,15 +864,17 @@ export function checkMeaning(input: MeaningInput): MeaningVerdict {
       verbs.every(has) && tokens.some((t) => OBJECT_PRONOUNS.includes(t));
     if (!(yesQuestion && (byDo || byPronoun))) return "key";
   }
-  const model = normalizeForMatch(input.modelAnswer, input.homophones);
-  const question = normalizeForMatch(input.question, input.homophones);
-  const yesNo = isYesNoQuestion(question, frame);
+  const model = spelled(input.modelAnswer);
+  const question = spelled(input.question);
+  const yesNo = isYesNoQuestion(question, frame.direction);
+  const breaks = clauseBreaksOf(input.answer, input.homophones);
   const scopes = yesNo
     ? negatedScopes(tokens, lex)
-    : negatedScopes(tokens, lex, {
-        breaks: clauseBreaksOf(input.answer, input.homophones),
-      });
+    : negatedScopes(tokens, lex, { breaks });
   const negated = new Set(scopes.flat());
+  const written = spelled(input.answer);
+  const raw = meant.map((i) => written[i] ?? "");
+  if (swapsPreposition(input, raw, tokens, negated, lex)) return "key";
   if (frame.direction === "yes" && tokens.includes(NOT)) return "negated";
   if (
     yesNo
@@ -571,6 +883,16 @@ export function checkMeaning(input: MeaningInput): MeaningVerdict {
   )
     return "negated";
   if (lemmas.some((w, i) => !negated.has(i) && frame.wrong.includes(w)))
+    return "wrong_info";
+  if (
+    !yesNo &&
+    misplacesSubject(
+      lemmas,
+      askedSubjectOf(question, frame.answerCore, lex),
+      frame.answerCore,
+      breaks,
+    )
+  )
     return "wrong_info";
   // (마) 덧붙인 정보: 답의 핵심 낱말 가운데 질문 · 바른 답 어디에도 없는 낱말이 not 범위 밖에 있으면 틀린 정보다
   // (이름은 질문에 있으므로 통과, C187 · C182 (1) 범위 안 보완). 어긋나지 않는 꾸밈말은 틀린 정보가 아니다.
@@ -583,7 +905,84 @@ export function checkMeaning(input: MeaningInput): MeaningVerdict {
   return extra.every((i) => harmless.has(i)) ? "ok" : "wrong_info";
 }
 
-/** 표에서 찾을 낱말: 동음이의어로 바꾼 꼴과 적힌 꼴(ate 는 eight 로 바뀌지만 eat 행도 있어야 지난 일임을 안다). */
+// ── 1~3단계의 처음 규칙(커밋 133985f) ──
+// 질문 · 바른 답 · 답을 모두 동음이의어 묶음의 첫 낱말로 바꿔 견주고, 덧붙인 내용 낱말은 모두 틀린 정보로 본다. 이야기는 보지 않는다.
+// 결과는 tests/unit/speaking-meaning-low.test.ts 가 고정한다. 위 단계의 규칙을 고쳐도 이 절은 고치지 않는다(13절 C285).
+// 낱말표(lexiconOf) · 방향 · 핵심 낱말을 고르는 함수와 상수는 위 단계와 함께 쓰는 함수이며, 이 함수들을 고칠 때는 같음 견주기를 다시 돌린다.
+
+/** not 의 범위 안 낱말 자리(not 뒤에서 다음 and · but · 대명사 앞까지). */
+function negatedIndexesLow(
+  tokens: readonly string[],
+  lex: Lexicon,
+): Set<number> {
+  const out = new Set<number>();
+  tokens.forEach((t, i) => {
+    if (t !== NOT) return;
+    for (let j = i + 1; j < tokens.length; j++) {
+      const next = tokens[j] ?? "";
+      if (SCOPE_CLOSERS.includes(next) || lex.pos(next).includes(PRONOUN))
+        break;
+      out.add(j);
+    }
+  });
+  return out;
+}
+
+function meaningFrameLow(input: Omit<MeaningInput, "answer">): MeaningFrame {
+  const lex = lexiconOf(input.words);
+  const model = normalizeForMatch(input.modelAnswer, input.homophones);
+  const question = normalizeForMatch(input.question, input.homophones);
+  const answerCore = answerCoreOf(model, lex);
+  const questionCore = questionCoreOf(question, lex);
+  return {
+    direction: directionOf(model),
+    answerCore,
+    corrected: answerCore.filter((w) => !questionCore.includes(w)),
+    wrong: questionCore.filter((w) => !answerCore.includes(w)),
+  };
+}
+
+function checkMeaningLow(input: MeaningInput): MeaningVerdict {
+  const lex = lexiconOf(input.words);
+  const frame = meaningFrameLow(input);
+  const tokens = normalizeForMatch(input.answer, input.homophones);
+  const lemmas = tokens.map(lex.lemma);
+  const direction = directionOf(tokens);
+  if (
+    direction !== undefined &&
+    frame.direction !== undefined &&
+    direction !== frame.direction
+  )
+    return "direction";
+  const has = (w: string) => lemmas.includes(w);
+  if (!frame.answerCore.every(has)) {
+    const yesQuestion = frame.direction === "yes";
+    const verbs = frame.answerCore.filter((w) => lex.pos(w).includes(VERB));
+    const byDo = lemmas.some((w) => DO_WORDS.includes(w));
+    const byPronoun =
+      verbs.every(has) && tokens.some((t) => OBJECT_PRONOUNS.includes(t));
+    if (!(yesQuestion && (byDo || byPronoun))) return "key";
+  }
+  const negated = negatedIndexesLow(tokens, lex);
+  if (frame.direction === "yes" && tokens.includes(NOT)) return "negated";
+  if (lemmas.some((w, i) => negated.has(i) && frame.corrected.includes(w)))
+    return "negated";
+  if (lemmas.some((w, i) => !negated.has(i) && frame.wrong.includes(w)))
+    return "wrong_info";
+  // 덧붙인 정보(이름은 질문에 있으므로 통과, C187 · C182 (1) 범위 안 보완)
+  const seen = new Set(
+    [
+      ...normalizeForMatch(input.question, input.homophones),
+      ...normalizeForMatch(input.modelAnswer, input.homophones),
+    ].map(lex.lemma),
+  );
+  const extra = lemmas.some(
+    (w, i) => !negated.has(i) && isCore(tokens[i] ?? w, lex) && !seen.has(w),
+  );
+  return extra ? "wrong_info" : "ok";
+}
+
+/** 표에서 찾을 낱말: 동음이의어로 바꾼 꼴(답에서 되돌리지 못한 낱말의 꼴)과 적힌 꼴(판정이 보는 꼴). */
 export function lookupTokensOf(
   text: string,
   homophones: readonly (readonly string[])[],

@@ -1971,7 +1971,7 @@ describe("묶음 타: 짝 · 같이 해 보기 정답 검사 · 말하기 질문
       "content.questions.0.accepted.3",
     ]);
     expect(issues[0]?.message).toContain("wrong_info");
-    // 덧붙인 꾸밈말은 앱과 같이 이야기에 견준다: 이야기의 다른 사람 몫을 옮겨 온 허용 답은 걸린다
+    // 3단계는 앱과 같이 처음 규칙이다(13절 C285): 꾸밈말을 덧붙인 허용 답은 이야기와 어긋나지 않아도 걸린다
     const row = [...index.vocab.values()][0];
     if (!row) throw new Error("재료 어휘가 비었다");
     const withBig = {
@@ -1988,11 +1988,9 @@ describe("묶음 타: 짝 · 같이 해 보기 정답 검사 · 말하기 질문
     const s0 = story.content.questions[0];
     if (s0)
       s0.accepted = [...(s0.accepted ?? []), `They have a big ${L3_WORDS[0]}.`];
-    const storyIssues = () =>
-      errorsOf(check3(story, withBig), "speaking-meaning").map((i) => i.path);
-    expect(storyIssues()).toEqual([]);
-    if (s0) s0.storyEn = `${s0.storyEn} I have a big dog.`;
-    expect(storyIssues()).toEqual(["content.questions.0.accepted.3"]);
+    expect(
+      errorsOf(check3(story, withBig), "speaking-meaning").map((i) => i.path),
+    ).toEqual(["content.questions.0.accepted.3"]);
     const noWrong = speakingTeach3();
     const q1 = noWrong.content.questions[1];
     if (q1) q1.en = "Do they have a dibaba?";

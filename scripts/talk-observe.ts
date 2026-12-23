@@ -453,6 +453,7 @@ import {
   tokenize,
 } from "../src/core/seed/text";
 import { lemmaLookup } from "../src/core/session/attempt";
+import { homophoneGroupsFor } from "../src/core/speech/homophones";
 import {
   SAMPLE_CONTACT_PATTERNS,
   SAMPLE_NAMES,
@@ -1303,7 +1304,10 @@ export function materialsOf(
       metaPhrases: MetaSentencesFileSchema.parse(files.meta).phrases,
       talkLists,
       homophones: hasList(files.homophones)
-        ? HomophonesFileSchema.parse(files.homophones).groups
+        ? homophoneGroupsFor(
+            HomophonesFileSchema.parse(files.homophones),
+            level,
+          )
         : [],
       soundAlikes: hasList(files.soundAlikes)
         ? SoundAlikesFileSchema.parse(files.soundAlikes).words

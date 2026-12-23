@@ -330,7 +330,6 @@ export async function loadTeachSessions(
         : [],
     })),
   );
-  const homophones = seedHomophones();
 
   const profileNos = new Map<string, number>();
   const scoringByProfile = new Map<string, { pass: number; good: number }>();
@@ -342,6 +341,7 @@ export async function loadTeachSessions(
     if (!lessonRow) continue;
     const area = row.area as TeachArea;
     const level = row.level ?? lessonRow.level;
+    const homophones = seedHomophones(level);
     if (!profileNos.has(row.profileId))
       profileNos.set(row.profileId, profileNos.size + 1);
     let scoring = scoringByProfile.get(row.profileId);
@@ -387,6 +387,7 @@ export async function loadTeachSessions(
       meaningWordsByLesson.set(lessonRow.id, meaningWords);
     }
     const ctx: OutcomeContext = {
+      level,
       answerMatchPass: scoring.pass,
       homophones,
       unitWords: lesson.unitWords,

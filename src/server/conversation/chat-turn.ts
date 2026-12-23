@@ -583,7 +583,7 @@ async function chatTeacherTurn(
   const request = entry.kind === "child" ? entry.request : null;
   const rows = leadConversationOrder(state.liveRows);
   const lists = (deps.talkLists ?? seedLessonTalkLists)();
-  const homophones = (deps.homophones ?? seedHomophones)();
+  const homophones = (deps.homophones ?? seedHomophones)(state.level);
   // 소리 가까운 되받음 판단의 자료(13절 C261): 이번 아이 행 앞의 대화 행에서 바로 앞 선생님 말 · 앞 차례 글(이미 읽은 행 — DB · 호출 없음)
   const input: ChatInput =
     entry.kind === "child"

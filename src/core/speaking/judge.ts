@@ -10,6 +10,7 @@ import {
   checkMeaning,
   type MeaningVerdict,
   type MeaningWord,
+  meaningRulesOf,
 } from "@/core/speaking/meaning";
 import {
   type AnswerShape,
@@ -108,6 +109,8 @@ export type JudgeableQuestion = {
 };
 
 export type QuestionJudgeContext = {
+  /** 수업의 단계(1~3단계는 처음 의미 검사 규칙 — meaningRulesOf). */
+  level: number;
   /** speaking.answer_match_pass */
   pass: number;
   /** 동음이의어 묶음(6.2 일치율 · 의미 검사가 같이 쓴다). */
@@ -142,6 +145,7 @@ export function judgeSpeakingQuestion(
     throw new RangeError("말하기 질문 판정: 허용 답이 없는 문항이다");
   const aiPart = ai === undefined ? {} : { ai };
   const meaning = checkMeaning({
+    rules: meaningRulesOf(ctx.level),
     question: item.en,
     modelAnswer,
     answer: heard,

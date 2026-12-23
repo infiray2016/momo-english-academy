@@ -174,8 +174,8 @@ const LeaveInputSchema = z.strictObject({
 export type SessionDeps = {
   db?: Db;
   now: () => Date;
-  /** 동음이의어 묶음(시드 lists/homophones.json). 시험이 바꾼다. */
-  homophones?: () => string[][];
+  /** 그 단계의 동음이의어 묶음(시드 lists/homophones.json). 시험이 바꾼다. */
+  homophones?: (level: number) => string[][];
 };
 
 export type StartOutcome =
@@ -418,6 +418,7 @@ export function scoringOf(
   meaningWords: readonly MeaningWord[],
 ): OutcomeContext {
   return outcomeContextOf({
+    level: ctx.level,
     config: ctx.settings,
     homophones,
     lemmaEntries,
@@ -873,10 +874,10 @@ export async function saveSessionAttempts(
         saved?: Map<number, AttemptInput>;
       }
     >();
-    const groups = homophones();
     for (const { session, lesson } of open) {
       if (session.area === "talk") continue;
       const ctx = await sessionContextOf(db, session, lesson, profile.id);
+      const groups = homophones(ctx.level);
       const lemmas = await lemmaEntriesOf(db, ctx.lesson.unitWords);
       const words = await meaningWordsOf(db, ctx.lesson, groups);
       contexts.set(session.id, {
@@ -1055,9 +1056,9 @@ export async function finishLessonSession(
               ctx,
               scoringOf(
                 ctx,
-                homophones(),
+                homophones(ctx.level),
                 await lemmaEntriesOf(tx, ctx.lesson.unitWords),
-                await meaningWordsOf(tx, ctx.lesson, homophones()),
+                await meaningWordsOf(tx, ctx.lesson, homophones(ctx.level)),
               ),
               new Map([...finals].map(([no, f]) => [no, f.input])),
             )?.skip ?? []),
@@ -1497,9 +1498,9 @@ export async function loadSessionView(
     .where(eq(attempts.sessionId, sessionId));
   const finals = finalActivityNos(tried);
   const lemmaEntries = await lemmaEntriesOf(db, lesson.unitWords);
-  const meaningWords = await meaningWordsOf(db, lesson, homophones());
+  const meaningWords = await meaningWordsOf(db, lesson, homophones(level));
   // 낼 짝 · 끝난 것으로 볼 짝(서버가 저장된 혼자 첫 시도로 고른 값 — 화면이 이 기기 첫 시도 결과를 더해 같은 함수로 다시 고른다)
-  const scoring = scoringOf(ctx, homophones(), lemmaEntries, meaningWords);
+  const scoring = scoringOf(ctx, homophones(level), lemmaEntries, meaningWords);
   const firstFinals = firstFinalInputs(tried);
   const spareChoice = spareChoiceOf(ctx, scoring, firstFinals);
   const point = resumePointOf(activities, finals, spareChoice?.skip ?? []);
@@ -1671,7 +1672,7 @@ export async function loadSessionView(
     current,
     finals,
     config,
-    homophones: homophones(),
+    homophones: homophones(level),
     lemmaEntries,
     meaningWords,
     appJudged: ctx.appJudged,

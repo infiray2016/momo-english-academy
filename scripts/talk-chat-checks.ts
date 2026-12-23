@@ -540,7 +540,6 @@ async function readDbLessons(
   const { dbErrorTag } = await import("../src/server/db/safe-error");
   // 되받음 의심의 동음이의어 묶음: 서버 chat-turn 이 되받음 판단에 넘기는 것과 같은 시드 목록(seedHomophones)
   const { seedHomophones } = await import("../src/server/seed-lists");
-  const homophones = seedHomophones();
   const db = createDb(url, { max: 1 });
   try {
     return await db.transaction(
@@ -584,6 +583,8 @@ async function readDbLessons(
         const lessons: CheckedLesson[] = [];
         const skipped: string[] = [];
         for (const s of wanted) {
+          const { level } = s;
+          if (level === null) continue;
           try {
             // 수업마다 저장점을 둔다: 한 수업의 SQL 오류가 바깥 거래를 깨뜨려 뒤 수업까지 읽지 못하게 되지 않게
             const input = await tx.transaction(async (sp) => {
@@ -626,7 +627,7 @@ async function readDbLessons(
                 closingReason:
                   parsed?.kind === "talk-closing" ? parsed.reason : null,
                 turnRows,
-                teacherOptions: { homophones },
+                teacherOptions: { homophones: seedHomophones(level) },
               });
             });
             lessons.push({
