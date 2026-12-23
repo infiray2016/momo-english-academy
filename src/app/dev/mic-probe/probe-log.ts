@@ -15,7 +15,8 @@
 // 차례 · 판정 · 끝 로그는 v-round.ts 에 둔다.
 // DB · React 없는 순수 모듈이고 단위 시험 tests/unit/mic-probe.test.ts 가 덮는다. 시각(at)은 그 쪽을 연 동안의 performance.now() 이고,
 // 표의 ms 는 모두 그 시도의 start 호출 기준이다. 기록은 기기 안(localStorage)에만 두고 복사할 때만 기기 밖(클립보드)으로 나간다.
-// 소리는 저장하지 않는다(7절 — getUserMedia · MediaRecorder 를 쓰지 않음. K 의 WebAudio 는 재생만).
+// D 라운드(직접 입력)의 줄 · 판정 · 로그 몸은 d-round.ts 에 있고 여기 기록(ProbeRecord)을 쓰지 않는다.
+// 소리는 저장하지 않는다(7절 — MediaRecorder 를 쓰지 않음. K 의 WebAudio 는 재생만).
 import { z } from "zod";
 
 /** L 이 두는 audioSession.type 넷('play-and-record' 는 실패 확인됨, 조사 '추가 조사' 321436 댓글 3). 끝나면 'auto' 로 되돌린다. */

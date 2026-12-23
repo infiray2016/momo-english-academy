@@ -1,6 +1,18 @@
 // 마이크 점검 쪽(/dev/mic-probe)의 글(브리프 task-mic-probe 2026-11-06, fix 1 · fix 2 · fix 7 '자동 W 라운드' — 진짜 세션을 열 때만 크게
 // '지금 apple 이라고 말해요', 그 밖에는 '기다려요'만, 분석 10.18.3 X-2). 어른(요청자)이 iPad 로 15분 안에 쓰는 관찰
 // 도구라 아이 화면 원칙 밖이다(선생님 관찰 쪽과 같음). e2e 가 같은 글을 읽도록 React 없는 모듈로 둔다. 순수 모듈이다.
+import type {
+  DDirect,
+  DEntry,
+  DHold,
+  DListen,
+  DNatural,
+  DNext,
+  DNotes,
+  DStuck,
+  DVerdict,
+  DWay,
+} from "./d-round";
 import {
   type AHeard,
   type AVolume,
@@ -284,4 +296,205 @@ export function vVerdictText(verdict: VVerdict): string {
     case "hold":
       return `판정 보류: ${V_HOLD_TEXT[verdict.why]}`;
   }
+}
+
+/** D 라운드(브리프 2026-12-23 밤 수업 마이크 — 요청자가 iPad 로 혼자 한다)의 글. 할 일은 한 번에 하나만 크게 보인다. */
+export const D_TEXT = {
+  title: "직접 입력 점검(D 라운드)",
+  guide:
+    "마이크가 소리를 못 받을 때, 다른 길로는 소리가 들어오는지 알아보는 점검이에요. 5 ~ 10분 걸려요. 이어폰을 빼고, 새 탭에서 시작해 주세요. '지금 할 일'의 검은 단추만 차례로 누르고, '지금 apple 이라고 말해요'가 나올 때마다 'apple' 이라고 말해요. 끝날 때까지 쪽을 새로 고치지 않아요. 녹음하지 않고 소리 크기 숫자만 재요.",
+  nowHeading: "지금 할 일",
+  directOn: "직접 입력: 반향 제거 켬",
+  directOff: "직접 입력: 반향 제거 끔",
+  cut: "무음 만들기(듣기 되풀이)",
+  once: "브라우저 인식 한 번",
+  natural: "끊지 않는 듣기 되풀이",
+  silentNow: "무음 상태예요. 새로 고치지 말고 이어서 해요.",
+  read: "영어를 듣고 기다려요",
+  tap: "말하기",
+  wait: "기다려요",
+  say: "지금 apple 이라고 말해요",
+  finish: "다 말했어요",
+  ending: "이번 듣기가 저절로 끝나면 멈춰요",
+  said: "소리가 안 들어왔어요. 방금 'apple' 이라고 말했나요?",
+  saidYes: "예, 말했어요",
+  saidNo: "아니요 · 모르겠어요",
+  stop: "멈추기",
+  denied:
+    "마이크를 허용해 주세요. 마이크를 써도 되는지 물으면 '허용'을 눌러요. 묻지 않으면 사파리 주소 칸의 웹사이트 설정에서 마이크를 '허용'으로 바꿔요.",
+  stuck: "듣기가 저절로 끝나지 않아서 이 탭에서는 더 할 수 없어요.",
+  freeHeading: "따로 누르는 단추",
+  freeNote:
+    "차례가 섞이면 판정이 보류돼요. 새 탭에서 '끊지 않는 듣기'만 할 때 써요.",
+  linesHeading: "잰 것(새것이 위)",
+} as const;
+
+/** 끊지 않는 듣기가 끝나지 않은 탭에서 할 일. 한 문장에 하나씩 차례로 보인다. */
+export const D_STUCK_STEPS: Record<DStuck, readonly string[]> = {
+  judged: [
+    "위의 판정 줄이 보이게 화면을 캡처해요.",
+    "이 탭을 닫아요.",
+    "새 탭에서 이 쪽을 다시 열어요.",
+    "아래쪽 '따로 누르는 단추'에서 '끊지 않는 듣기 되풀이'만 눌러요.",
+  ],
+  alone: [
+    "이 화면을 캡처해요.",
+    "이 탭을 닫아요.",
+    "캡처한 화면을 알려 주세요. 여기서 끝이에요.",
+  ],
+  early: [
+    "이 화면을 캡처해요.",
+    "이 탭을 닫아요.",
+    "새 탭에서 이 쪽을 다시 열어요.",
+    "검은 단추를 처음부터 차례로 눌러요.",
+  ],
+};
+
+/** 지금 할 일(한 줄). */
+export function dNextText(next: DNext): string {
+  switch (next.step) {
+    case "base":
+      return next.echo === "on"
+        ? "먼저 마이크가 멀쩡할 때의 소리 크기를 재요(반향 제거 켬). 단추를 누르고 iPad 가까이에서 'apple' 이라고 말해요."
+        : "한 번 더 재요(반향 제거 끔). 단추를 누르고 iPad 가까이에서 'apple' 이라고 말해요.";
+    case "make":
+      return "'무음 상태예요'가 나올 때까지 듣기를 되풀이해요. '말하기'를 누르고 'apple' 이라고 말한 다음 '다 말했어요'를 눌러요.";
+    case "no-silence":
+      return "열두 번 넘게 들어 봤는데 무음 상태가 되지 않았어요. 여기서 그만하고 알려 주셔도 되고, 한 번 더 해 봐도 돼요.";
+    case "compare":
+      return `새로 고치지 않고 바로 재요(반향 제거 ${next.echo === "on" ? "켬" : "끔"}). 단추를 누르고 iPad 가까이에서 'apple' 이라고 말해요.`;
+    case "once":
+      return "쉬지 말고 바로 브라우저 인식을 한 번만 해요. '말하기'를 누르고 'apple' 이라고 말한 다음 '다 말했어요'를 눌러요.";
+    case "natural":
+      return "두 판을 다 했어요. 이번에는 단추로 끊지 않고 들어요. 다섯 번 나오는 동안 '지금 apple 이라고 말해요'가 보일 때마다 'apple' 이라고 말하고, 저절로 끝나기를 기다려요.";
+    case "new-tab":
+      return "이 탭에서는 더 잴 수 없어요. 이 탭을 닫고 새 탭에서 이 쪽을 다시 열어 처음부터 해 주세요.";
+    case "fresh":
+      return "이 탭에서 할 일은 다 했어요. 판정 줄을 화면에 담아 두고 이 탭을 닫아요. 새 탭에서 이 쪽을 다시 열고 아래의 '끊지 않는 듣기 되풀이'만 눌러 주세요.";
+    case "done":
+      return "끝났어요. 고마워요! 위의 '끊지 않는 듣기' 줄을 알려 주세요.";
+    case "report":
+      return `세 번 이어서 재지 못했거나 소리가 너무 작았어요. 여기서 그만해요. 이 줄을 그대로 알려 주세요: ${dEntryText(next.last)}`;
+  }
+}
+
+const LEVEL_TEXT = {
+  sound: "소리 있음",
+  faint: "소리가 너무 작아요",
+  silent: "무음",
+} as const;
+const D_HOLD_TEXT: Record<DHold, string> = {
+  "no-base":
+    "마이크가 멀쩡할 때의 소리 크기를 먼저 재지 않았어요. 이 탭을 닫고 새 탭에서 처음부터 다시 해 주세요.",
+  "base-silent":
+    "처음 잴 때부터 소리가 안 들어왔어요. 이 탭을 닫고 새 탭에서 처음부터 다시 해 주세요.",
+  "not-applied":
+    "이 iPad 가 반향 제거를 켜고 끄라는 말을 따르지 않아 둘을 견줄 수 없어요. 이 줄을 그대로 알려 주세요.",
+  mixed: "차례가 섞였어요. '무음 만들기'부터 다시 해 주세요.",
+  odd: "반향 제거를 켰을 때만 소리가 들어왔어요. 미리 생각하지 못한 결과라 이 줄을 그대로 알려 주세요.",
+  rested:
+    "브라우저 인식이 다시 들렸지만, 오래 쉬어서 저절로 풀렸을 수 있어요. 이 줄을 그대로 알려 주세요.",
+  "rested-direct":
+    "직접 입력을 재기 전에 오래 쉬어서, 무음이 풀린 뒤에 잰 것일 수 있어요. 이 줄을 그대로 알려 주세요.",
+};
+
+const TRACK_TEXT = { ended: "트랙이 끝남", muted: "음소거" } as const;
+function notesText(notes: DNotes): string {
+  const trackOf = (label: string, list: DNotes["on"]) =>
+    list.length === 0
+      ? []
+      : [`${label} ${list.map((one) => TRACK_TEXT[one]).join(" · ")}`];
+  const parts = [
+    ...trackOf("켬은", notes.on),
+    ...trackOf("끔은", notes.off),
+    ...(notes.appliedUnknown ? ["반향 제거의 실제 적용은 모름"] : []),
+  ];
+  return parts.length === 0 ? "" : ` (덧붙임: ${parts.join(", ")})`;
+}
+
+/** 견주기 한 판의 한 줄 판정(요청자가 그대로 읽어 알려 준다). 트랙의 상태와 모르는 것을 끝에 붙인다. */
+export const dVerdictText = (verdict: DVerdict, notes: DNotes): string =>
+  verdictText(verdict) + notesText(notes);
+
+function verdictText(verdict: DVerdict): string {
+  switch (verdict.path) {
+    case "ga":
+      return "판정 가: 브라우저 인식은 그대로 무음인데, 마이크를 직접 열면 소리가 들어와요. 서버형 음성 인식은 이 문제를 비켜 갈 수 있어요.";
+    case "na":
+      return "판정 나: 반향 제거를 끄고 직접 열 때만 소리가 들어와요. 서버형은 반향 제거를 끄고 써야 하고, 선생님 목소리 크기도 함께 봐야 해요.";
+    case "da":
+      return "판정 다: 마이크를 직접 열어도 소리가 안 들어와요. 서버형으로 바꿔도 비켜 가지 못해요.";
+    case "ra":
+      return `판정 라: 직접 입력을 연 뒤에 브라우저 인식이 되살아났어요. 되살리는 방법이 될 수도 있고, 저절로 풀렸을 수도 있어요(직접 입력: 켬 ${LEVEL_TEXT[verdict.on]} · 끔 ${LEVEL_TEXT[verdict.off]}).`;
+    case "hold":
+      return `판정 보류: ${D_HOLD_TEXT[verdict.why]}`;
+  }
+}
+
+/** 몇째 판인지와 잰 차례. */
+export const dRoundLabel = (n: number, first: "on" | "off" | null) =>
+  `${["첫째", "둘째", "셋째"][n - 1] ?? `${n}번째`} 판${first === null ? "" : first === "on" ? "(켬 → 끔)" : "(끔 → 켬)"}`;
+
+/** 끊지 않는 듣기의 셈 한 줄. 한 적이 없으면 null. */
+export function dNaturalText(natural: DNatural): string | null {
+  const part = (label: string, n: DNatural["fresh"]) =>
+    n.tried === 0 ? [] : [`${label} ${n.tried}번 가운데 ${n.heard}번 들렸어요`];
+  const parts = [
+    ...part("무음 상태에서 시작해", natural.silent),
+    ...part("무음이 아닐 때 시작해", natural.fresh),
+  ];
+  return parts.length === 0 ? null : `끊지 않는 듣기: ${parts.join(" · ")}`;
+}
+
+const yesNoText = (value: boolean | null) =>
+  value === null ? "모름" : value ? "예" : "아니요";
+const D_WAY_TEXT: Record<DWay, string> = {
+  cut: "듣기(단추로 끊기)",
+  once: "브라우저 인식 한 번",
+  natural: "듣기(끊지 않기)",
+};
+const D_BY_TEXT: Record<DListen["by"], string> = {
+  button: "단추로 끝냄",
+  cap: "10초가 지나 끊음",
+  self: "저절로 끝남",
+  user: "멈추기로 끊음",
+  missing: "끝 알림 없음",
+  "start-failed": "열지 못함",
+};
+
+function directText(entry: DDirect): string {
+  const state = `트랙 ${entry.readyState ?? "없음"} · 음소거 ${yesNoText(entry.muted)} · 실제 반향 제거 ${entry.applied === null ? "모름" : entry.applied ? "켬" : "끔"}`;
+  const level =
+    entry.heard === null
+      ? `재지 못했어요(${entry.error ?? "-"})`
+      : `최댓값 ${entry.peak} · 평균 ${entry.avg} → ${LEVEL_TEXT[entry.heard]}`;
+  return `직접 입력(반향 제거 ${entry.echo === "on" ? "켬" : "끔"}): ${level} · ${state}`;
+}
+
+function listenText(entry: DListen): string {
+  const ms = (label: string, value: number | null) =>
+    `${label} ${value === null ? "없음" : `${value}ms`}`;
+  const heard =
+    entry.heard === "heard"
+      ? "들렸어요"
+      : entry.heard === "other"
+        ? "가를 수 없어요"
+        : entry.said === "yes"
+          ? "무음"
+          : "소리 없음";
+  return [
+    `${D_WAY_TEXT[entry.way]}: ${ms("시작 알림", entry.asMs)}`,
+    ms("말소리", entry.soundMs),
+    ms("결과", entry.resultMs),
+    `${D_BY_TEXT[entry.by]}${entry.error === null ? "" : `(${entry.error})`} → ${heard}`,
+  ].join(" · ");
+}
+
+/** 잰 것 한 줄(화면). 세지 않는 까닭이 있으면 끝에 붙인다. */
+export function dEntryText(entry: DEntry): string {
+  const line = entry.kind === "direct" ? directText(entry) : listenText(entry);
+  if (entry.hidden) return `${line} · 화면을 떠나서 세지 않아요`;
+  return entry.heard === "silent" && entry.said !== "yes"
+    ? `${line} · 말하지 않아서 세지 않아요`
+    : line;
 }

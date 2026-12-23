@@ -23,10 +23,13 @@
 // V 라운드(브리프 2026-12-23 통화 음량): '소리 크기 점검 시작(V 라운드)' 단추(맨 위). 러너는 v-round.ts, 화면은 v-section.tsx 이고, 여기서는
 // 브라우저 몫(AudioContext · 인식 · audioSession)을 잇고 쪽을 새로 불러온 뒤 주소 끝(#v6-회차)으로 V6 을 잇는다.
 // 단추 한 번 = 듣기 한 번 = 표 한 줄. 기록은 localStorage 에만 두어 새로 고침 · 새 탭 · 사파리 종료를 넘어 잇고, 탭끼리는 저장소 알림으로 맞춘다.
-// DB 에 쓰지 않고 녹음하지 않는다(7절 — getUserMedia · MediaRecorder 없음, K 는 0 음량 재생만). audioSession 은 L 과 V4 만 바꾸고 끝나면 되돌린다.
+// D 라운드(브리프 2026-12-23 밤 수업 마이크): '직접 입력 점검'(맨 위). 러너 · 판정은 d-round.ts, 화면과 마이크 잇기는 d-section.tsx 다. 마이크를
+// 직접 여는(getUserMedia) 유일한 라운드이고, 크기 숫자만 읽고 3초 뒤 끈다.
+// DB 에 쓰지 않고 녹음하지 않는다(7절 — MediaRecorder 없음, K 는 0 음량 재생만). audioSession 은 L 과 V4 만 바꾸고 끝나면 되돌린다.
 import { useEffect, useRef, useState } from "react";
 import { type ARoundDeps, ARoundRunner, type ARoundView } from "./a-round";
 import { ElementPath, WebAudioPath } from "./a-sound";
+import { DSection, useDRound } from "./d-section";
 import {
   A_COUNT_DEFAULT,
   A_COUNTS,
@@ -2115,6 +2118,15 @@ export function MicProbe({ teacherLine }: { teacherLine: TeacherLine | null }) {
   const vSilent = useRef<VSilent | null>(null);
   const vSaid = useRef<VSaid | null>(null);
   const envRef = useRef<ProbeEnv | null>(null);
+  const dRound = useDRound({
+    createRecognition: () => {
+      const { ctor } = recognitionCtor();
+      return ctor === undefined ? null : new ctor();
+    },
+    speech: roundSpeechOf,
+    env: () => envRef.current,
+    send: (body) => postLog(body, countLog),
+  });
   useEffect(() => {
     envRef.current = env;
   }, [env]);
@@ -2268,7 +2280,11 @@ export function MicProbe({ teacherLine }: { teacherLine: TeacherLine | null }) {
   const roundARunning = roundAView !== null && roundAView.kind !== "done";
   const roundVRunning = vScreen !== null && vScreen.kind !== "done";
   const roundRunning =
-    round1Running || round2Running || roundARunning || roundVRunning;
+    round1Running ||
+    round2Running ||
+    roundARunning ||
+    roundVRunning ||
+    dRound.holds;
   const busy =
     roundRunning ||
     autoProgress !== null ||
@@ -2508,7 +2524,16 @@ export function MicProbe({ teacherLine }: { teacherLine: TeacherLine | null }) {
   }
 
   const startDisabled = !ready || busy || status.kind === "no-recognition";
+  // 도는 라운드가 없거나 D 가 다른 라운드를 막는 동안(도는 중 · 끝나지 않은 듣기가 남음)만 보인다
+  const roundDSection = !newTab && (!roundRunning || dRound.holds) && (
+    <DSection
+      round={dRound}
+      ready={ready && !busy}
+      canListen={status.kind !== "no-recognition"}
+    />
+  );
   const roundVSection = !newTab &&
+    !dRound.holds &&
     !round1Running &&
     !round2Running &&
     !roundARunning && (
@@ -2545,6 +2570,7 @@ export function MicProbe({ teacherLine }: { teacherLine: TeacherLine | null }) {
       />
     );
   const roundASection = !newTab &&
+    !dRound.holds &&
     !round1Running &&
     !round2Running &&
     !roundVRunning && (
@@ -2702,6 +2728,7 @@ export function MicProbe({ teacherLine }: { teacherLine: TeacherLine | null }) {
     );
 
   const round2Section = !newTab &&
+    !dRound.holds &&
     !round1Running &&
     !roundARunning &&
     !roundVRunning && (
@@ -2762,6 +2789,7 @@ export function MicProbe({ teacherLine }: { teacherLine: TeacherLine | null }) {
     );
 
   const roundSection = !newTab &&
+    !dRound.holds &&
     !round2Running &&
     !roundARunning &&
     !roundVRunning && (
@@ -2824,6 +2852,7 @@ export function MicProbe({ teacherLine }: { teacherLine: TeacherLine | null }) {
         data-ready={ready ? "true" : undefined}
         className="mx-auto max-w-4xl space-y-5 bg-neutral-50 p-5 text-lg text-neutral-900"
       >
+        {roundDSection}
         {roundVSection}
         {roundASection}
         {round2Section}
@@ -2849,6 +2878,8 @@ export function MicProbe({ teacherLine }: { teacherLine: TeacherLine | null }) {
           </span>
         )}
       </h1>
+
+      {roundDSection}
 
       {roundVSection}
 
