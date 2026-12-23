@@ -14,6 +14,8 @@ import {
 import { parentAlerts, parentAuth } from "@/db/schema/operations";
 import type { Db } from "@/server/db";
 import { readLessonList } from "@/server/lesson-list";
+import { readParentContext } from "@/server/parent/context";
+import { readProgressCells } from "@/server/parent/progress-cells";
 import { readHouseholdProfile, saveFirstRun } from "@/server/profile";
 import { loadSeed } from "@/server/seed/load";
 import {
@@ -465,6 +467,137 @@ describe("수업 목록 자료", () => {
         .where(eq(levelSpecs.id, writingSpec.id));
     }
   });
+
+  // 단계 구간 넷(1-3 · 4-6 · 7-9 · 10-12)과 쓰기 6단계 이상. frame 이 있으면 쓰기 6단계부터만 쓰인다
+  it.each([
+    { area: "reading", level: 1, snapshotMin: 6, frameMin: null, min: 6 },
+    { area: "reading", level: 4, snapshotMin: 8, frameMin: null, min: 8 },
+    { area: "reading", level: 7, snapshotMin: 9, frameMin: 20, min: 9 },
+    { area: "reading", level: 10, snapshotMin: 10, frameMin: 20, min: 10 },
+    { area: "writing", level: 5, snapshotMin: 8, frameMin: 20, min: 8 },
+    { area: "writing", level: 6, snapshotMin: 8, frameMin: 5, min: 5 },
+    { area: "writing", level: 9, snapshotMin: 9, frameMin: 6, min: 6 },
+    { area: "writing", level: 12, snapshotMin: 10, frameMin: null, min: 10 },
+    // 배정 칸(알파벳 포함 넷)이 더 많으면 그 수
+    { area: "reading", level: 4, snapshotMin: 1, frameMin: null, min: 4 },
+    { area: "writing", level: 6, snapshotMin: 8, frameMin: 1, min: 4 },
+  ] as const)(
+    "최소 수업 수: $area $level 단계(복사본 $snapshotMin · frame $frameMin)에서 수업 목록과 부모 화면이 같은 값 $min 이다",
+    async ({ area, level, snapshotMin, frameMin, min }) => {
+      const { profileId, round } = await ids();
+      const [cell] = await db
+        .select()
+        .from(lessons)
+        .where(
+          and(
+            eq(lessons.area, "reading"),
+            eq(lessons.level, 1),
+            eq(lessons.unit, 1),
+            eq(lessons.kind, "assigned"),
+            eq(lessons.lessonNo, 1),
+          ),
+        );
+      const [spec] = await db
+        .select()
+        .from(levelSpecs)
+        .where(and(eq(levelSpecs.area, area), eq(levelSpecs.level, level)));
+      if (!cell || !spec) throw new Error("시험 시드 행 없음");
+      const kept = await db
+        .delete(lessons)
+        .where(
+          and(
+            eq(lessons.area, area),
+            eq(lessons.level, level),
+            eq(lessons.unit, 1),
+          ),
+        )
+        .returning();
+      const { id: _cellId, ...base } = cell;
+      // 배정 셋(1번은 변형 둘) · 알파벳 하나 · 보강 하나 → 세는 칸은 넷
+      const made = await db
+        .insert(lessons)
+        .values(
+          (
+            [
+              ["assigned", 1, 1],
+              ["assigned", 1, 2],
+              ["assigned", 2, 1],
+              ["assigned", 3, 1],
+              ["alphabet", 1, 1],
+              ["reinforce", 1, 1],
+            ] as const
+          ).map(([kind, lessonNo, topicVariant]) => ({
+            ...base,
+            area,
+            level,
+            kind,
+            lessonNo,
+            topicVariant,
+          })),
+        )
+        .returning({ id: lessons.id });
+      const original = spec.spec as Record<string, unknown>;
+      const { frame: _frame, ...noFrame } = original;
+      await db
+        .update(levelSpecs)
+        .set({
+          spec:
+            frameMin === null
+              ? noFrame
+              : { ...noFrame, frame: { minLessons: frameMin } },
+        })
+        .where(eq(levelSpecs.id, spec.id));
+      try {
+        await db
+          .update(profileTracks)
+          .set({ level, unit: 1 })
+          .where(
+            and(
+              eq(profileTracks.profileId, profileId),
+              eq(profileTracks.area, area),
+            ),
+          );
+        await db.delete(unitProgress).where(eq(unitProgress.id, round.id));
+        const { id: _roundId, ...roundRow } = round;
+        const snapshot = round.settingsSnapshot as Record<string, number>;
+        await db.insert(unitProgress).values({
+          ...roundRow,
+          area,
+          level,
+          settingsSnapshot: { ...snapshot, "unit.min_lessons": snapshotMin },
+        });
+        if (area !== "reading")
+          await db
+            .update(profileTracks)
+            .set({ level: null, unit: null })
+            .where(
+              and(
+                eq(profileTracks.profileId, profileId),
+                eq(profileTracks.area, "reading"),
+              ),
+            );
+        const list = await readLessonList({ db, area, now: NOW });
+        if (list.kind !== "list") throw new Error("목록이어야 한다");
+        const ctx = await readParentContext({ db, now: NOW });
+        if (!ctx) throw new Error("문맥 없음");
+        const cells = await readProgressCells(ctx);
+        // 끝낸 수업이 없어 남은 수업 수가 최소 수업 수다
+        expect(list.input.gate.remainingLessons).toBe(min);
+        expect(cells.find((c) => c.area === area)?.at?.lessons).toEqual({
+          done: 0,
+          min,
+        });
+      } finally {
+        for (const { id } of made)
+          await db.delete(lessons).where(eq(lessons.id, id));
+        if (kept.length > 0) await db.insert(lessons).values(kept);
+        await db
+          .update(levelSpecs)
+          .set({ spec: original })
+          .where(eq(levelSpecs.id, spec.id));
+      }
+    },
+  );
 
   it("AC-2d 위 띠: 끝낸 세션이 생기면 아는 단어 n/단원 단어 수 · 최근 성적 칸(복사본 unit.recent_window 개, 기준 unit.recent_score 이상만 pass)이 보이고 통과한 회차가 있는 단원은 passed 칸이다", async () => {
     const { profileId, round } = await ids();

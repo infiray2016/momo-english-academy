@@ -17,10 +17,8 @@ import {
   type ListState,
   type ListView,
   lessonListState,
-  minLessonsOf,
   type SessionLite,
   unitGateOf,
-  WRITING_FRAME_FROM,
   type WritingDraft,
 } from "@/core/lesson-list/state";
 import { talkCardKindOf } from "@/core/seed/schema/talk";
@@ -36,12 +34,12 @@ import {
 } from "@/db/schema/learning";
 import { type Db, type DbOrTx, getDb } from "@/server/db";
 import { readBandFacts } from "@/server/lesson-list/band";
-import { type HouseholdProfile, readHouseholdProfile } from "@/server/profile";
 import {
-  type LessonRow,
-  readLessonsOfUnit,
-  readLevelSpec,
-} from "@/server/seed/read";
+  readMinLessons,
+  snapshotNumber,
+} from "@/server/lesson-list/min-lessons";
+import { type HouseholdProfile, readHouseholdProfile } from "@/server/profile";
+import { type LessonRow, readLessonsOfUnit } from "@/server/seed/read";
 import { aiRestingToday } from "@/server/session/ai-gate";
 import {
   appDayStartHourSchema,
@@ -52,7 +50,6 @@ import {
 const MS_PER_HOUR = 60 * 60 * 1000;
 /** 부모 확인 대기 값(정할 것 ㅅ — P12 가 같은 값을 쓴다). */
 const PARENT_CHECK_PENDING = "pending";
-const MIN_LESSONS_KEY = "unit.min_lessons";
 const MIN_DAYS_KEY = "unit.min_days";
 const LESSON_LIST_KINDS: readonly LessonKindRef[] = [
   "assigned",
@@ -174,13 +171,6 @@ function pickVariant(
   }
   return out;
 }
-
-const snapshotNumber = (snapshot: unknown, key: string): number => {
-  const value = (snapshot as Record<string, unknown> | null)?.[key];
-  if (typeof value !== "number")
-    throw new Error(`단원 복사본에 ${key} 가 없다`);
-  return value;
-};
 
 /**
  * 쓰기 6~12 칸마다 가장 늦게 끝낸 첫 세션과 그 초고의 첨삭 상태(plan-p11b 값 11). 그 뒤에 끝낸 둘째 세션이 있는 칸은 넣지 않는다.
@@ -494,30 +484,11 @@ async function listInputOf({
   const writingDrafts =
     area === "writing" ? await writingDraftsOf(db, sessionsLite) : [];
 
-  // 잠긴 다음 단원 수(plan 값 1 끝 문단, 정할 것 ㅇ — 단어 · 성적 조건은 P12). 규칙은 순수 함수 minLessonsOf · unitGateOf
-  const cells = lessonsByUnit[unit] ?? [];
-  let frameMinLessons: number | undefined;
-  if (area === "writing" && level >= WRITING_FRAME_FROM) {
-    const spec = await readLevelSpec(
-      { area, level, startRevision: current.startRevision },
-      { db },
-    );
-    const frameMin = (
-      spec?.spec as { frame?: { minLessons?: unknown } } | undefined
-    )?.frame?.minLessons;
-    if (typeof frameMin === "number") frameMinLessons = frameMin;
-  }
-  const minLessons = minLessonsOf({
-    area,
-    level,
-    assignedCount: cells.filter(
-      (c) => c.kind === "assigned" || c.kind === "alphabet",
-    ).length,
-    snapshotMinLessons: snapshotNumber(
-      current.settingsSnapshot,
-      MIN_LESSONS_KEY,
-    ),
-    ...(frameMinLessons !== undefined ? { frameMinLessons } : {}),
+  // 잠긴 다음 단원 수(plan 값 1 끝 문단, 정할 것 ㅇ — 단어 · 성적 조건은 P12). 규칙은 readMinLessons(부모 화면과 한 곳) · unitGateOf
+  const minLessons = await readMinLessons({
+    db,
+    round: current,
+    cells: lessonsByUnit[unit] ?? [],
   });
   const gate = unitGateOf({
     unit,

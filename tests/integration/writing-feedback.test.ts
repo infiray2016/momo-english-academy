@@ -3,7 +3,7 @@
 // 넣고 견본 빌더 쓰기 6단계 수업(자유 작문)을 lessons 행으로 더한 뒤 쓰기 6단계에서 시작한 집으로 본다. AI 는 P9a 가짜 Anthropic
 // (fetch 자리), 응답 뒤 할 일(after)은 모아 두었다가 시험이 돌린다. 설계 숫자는 시험용 설정(TEST_SETTINGS)에서 읽는다.
 import { randomUUID } from "node:crypto";
-import { and, eq, isNull, max } from "drizzle-orm";
+import { and, eq, isNull, max, sql } from "drizzle-orm";
 import {
   afterAll,
   afterEach,
@@ -946,6 +946,42 @@ describe("쓰기 6~12 첫 세션", () => {
     expect(requestsOf(fake, "writing_feedback")).toHaveLength(MAX_FAILURES);
     expect(await feedbackAlerts()).toHaveLength(1);
     expect(await runFeedback({ attemptId }, deps)).toBe(false);
+  });
+
+  it("첨삭: 'AI 쉬는 중' 상태를 읽지 못해도 초고의 실패 수가 늘지 않고 첨삭을 받는다", async () => {
+    const { fake, deps } = harness([
+      { when: { purpose: "thinkout" }, reply: thinkoutReply(true) },
+      { when: { purpose: "writing_feedback" }, reply: feedbackReply() },
+    ]);
+    const { attemptId } = await submitted(deps);
+    // 마이그레이션 0013 전의 DB 와 같은 꼴: 칸이 없어 상태 읽기가 던진다
+    await db.execute(
+      sql`alter table ai_status rename column last_failure_at to last_failure_at_gone`,
+    );
+    try {
+      // 호출까지 가지 않는 차례(금지어 목록 없음)로 상태 읽기의 오류만 본다
+      const noLists = () => {
+        throw new SeedListError("forbidden", "missing");
+      };
+      expect(
+        await runFeedback({ attemptId }, { ...deps, lists: noLists }),
+      ).toBe(true);
+      expect(requestsOf(fake, "writing_feedback")).toHaveLength(0);
+      expect((await attemptRow(attemptId))?.aiFeedback).toMatchObject({
+        state: "pending",
+        failures: 0,
+      });
+      expect(await runFeedback({ attemptId }, deps)).toBe(true);
+      expect(await attemptRow(attemptId)).toMatchObject({
+        status: "done",
+        aiFeedback: { state: "ready" },
+      });
+      expect(requestsOf(fake, "writing_feedback")).toHaveLength(1);
+    } finally {
+      await db.execute(
+        sql`alter table ai_status rename column last_failure_at_gone to last_failure_at`,
+      );
+    }
   });
 
   it("첨삭: 같은 초고를 두 요청이 함께 부르면 호출은 하나다", async () => {

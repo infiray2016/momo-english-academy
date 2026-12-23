@@ -1,7 +1,7 @@
 // 'AI 쉬는 중'의 통합 몫(정본 8절 표 · 6.1 확인 호출 · AC-8b · AC-8g · AC-8h · AC-8l · AC-8m · AC-8n · AC-8p, 부모 화면 1차 묶음 가): 호출 흐름이
 // ai_status 한 행과 ai_rest 알림을 고치고, 확인 호출(probeAiIfDue)이 푼다. 순수 판정은 tests/unit/ai-down.test.ts 가 본다. 가짜 Anthropic 만
 // 부른다. 이어진 실패는 서로 다른 때로 세므로(13절 C18 보완 1) 시험의 시계를 간격 넘게 옮긴다. 콘솔 한도 · 계정 오류 본문은 손으로 만든 고정값이다(실제 표본 대기 — H12).
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import {
   afterAll,
   afterEach,
@@ -563,6 +563,48 @@ describe("하루 안전 상한", () => {
     );
     expect(await aiRestingToday({ profileId, at: NOW }, { db })).toBe(false);
     expect((await readAiStatus(db, NOW)).resting).toBe(false);
+  });
+});
+
+describe("상태 한 행을 읽지 못함", () => {
+  // 새 코드가 마이그레이션 0013 보다 먼저 배포된 때와 같은 꼴: 칸이 없어 읽기가 던진다
+  const breakRead = () =>
+    db.execute(
+      sql`alter table ai_status rename column last_failure_at to last_failure_at_gone`,
+    );
+  afterEach(async () => {
+    await db.execute(
+      sql`alter table ai_status rename column last_failure_at_gone to last_failure_at`,
+    );
+  });
+
+  it("홈이 열리고 관문과 AI 호출이 쉬지 않음으로 이어지며, 로그에는 오류 이름과 코드만 남는다", async () => {
+    await rest({ reason: "console_limit" });
+    await breakRead();
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await readAiStatus(db, NOW)).toEqual(AI_STATUS_CLEAR);
+    expect(log.mock.calls).toEqual([["AI 쉬는 중 읽기 실패(Error 42703)"]]);
+    const home = await readHome({ db, now: NOW });
+    expect(home?.cards.length).toBeGreaterThan(0);
+    expect(home?.cards.some((card) => card.aiRest)).toBe(false);
+    expect(await aiRestingToday({ profileId, at: NOW }, { db })).toBe(false);
+    // 관문을 지나 요청이 실제로 나간다(답은 연결 오류로 둔다)
+    const h = harness([{ reply: { kind: "network-error" } }]);
+    expect(await h.feedback()).toMatchObject({ ok: false });
+    expect(h.fake.requests).toHaveLength(1);
+  });
+
+  it("하루 안전 상한은 사용량으로 그대로 막는다", async () => {
+    await harness([{ reply: { kind: "network-error" } }]).feedback();
+    await capAtCurrentCalls(db, profileId);
+    await breakRead();
+    expect(await aiRestingToday({ profileId, at: NOW }, { db })).toBe(true);
+    const h = harness([{ reply: { kind: "network-error" } }]);
+    expect(await h.feedback()).toMatchObject({
+      ok: false,
+      reason: "safety_cap",
+    });
+    expect(h.fake.requests).toHaveLength(0);
   });
 });
 
