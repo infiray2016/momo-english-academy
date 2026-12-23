@@ -253,6 +253,32 @@ describe("복구 코드(AC-P1)", () => {
     expect((await pinRow())?.lockedUntil).toEqual(at(1 + LOCK_MINUTES));
   });
 
+  it("잠긴 동안 복구 코드를 허용 횟수만큼 틀리면 풀릴 때까지 맞는 복구 코드도 받지 않고, 막힌 시도는 잠금을 늘리지 않는다", async () => {
+    await lockDoor();
+    for (let i = 0; i < MAX_ATTEMPTS; i += 1) {
+      await reset(randomCode(), randomPin(), at(1));
+    }
+    const blocked = await pinRow();
+    expect(blocked).toMatchObject({
+      failedCount: MAX_ATTEMPTS,
+      lockedUntil: at(1 + LOCK_MINUTES),
+    });
+    const next = otherPin(pin);
+    for (const code of [recoveryCode, randomCode()]) {
+      expect(await reset(code, next, at(LOCK_MINUTES))).toEqual({
+        ok: false,
+        reason: "locked",
+        until: "15:43",
+      });
+    }
+    // 해시 · 셈 · 풀리는 시각까지 행 전체가 그대로다
+    expect(await pinRow()).toEqual(blocked);
+    expect(await reset(recoveryCode, next, at(1 + LOCK_MINUTES))).toEqual({
+      ok: true,
+    });
+    expect((await open(next, at(1 + LOCK_MINUTES))).ok).toBe(true);
+  });
+
   it("새 PIN 의 꼴이 틀리면 복구 코드를 보지 않아 세지 않는다", async () => {
     for (const code of [recoveryCode, randomCode()]) {
       expect(await reset(code, "12345")).toEqual({

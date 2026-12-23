@@ -14,6 +14,7 @@ import {
   doorFailureOf,
   lockAfterFailure,
   type PinLock,
+  recoveryBlockedOf,
 } from "@/core/parent/door";
 import { isPin } from "@/core/profile/start";
 import { parentAuth } from "@/db/schema/operations";
@@ -129,6 +130,7 @@ export async function openWithPin(
 
 /**
  * 복구 코드가 맞으면 PIN 을 바꾸고 잠금을 푼다. 잠긴 동안에도 받는다(잠금을 푸는 길이므로). 틀리면 PIN 실패와 같은 셈에 든다.
+ * 다만 잠긴 동안에는 잠금 한 번에 parent.pin_max_attempts 번까지만 받고, 다 쓰면 풀릴 때까지 확인하지 않는다(행도 고치지 않는다).
  * 새 PIN 의 꼴은 복구 코드보다 먼저 보아, 꼴이 틀린 요청으로는 복구 코드가 맞는지 알 수 없다.
  */
 export async function resetPinWithCode(
@@ -144,6 +146,16 @@ export async function resetPinWithCode(
   return db.transaction(async (tx) => {
     const row = await lockPinRow(tx);
     if (!row) return { ok: false, reason: "unavailable" } as const;
+    const blockedUntil = recoveryBlockedOf(row, now, {
+      maxAttempts: settings["parent.pin_max_attempts"],
+    });
+    if (blockedUntil) {
+      return {
+        ok: false,
+        reason: "locked",
+        until: clockLabel(blockedUntil, settings["app.timezone"]),
+      } as const;
+    }
     if (!(await verifyAccessCode(typed, recoveryHash))) {
       return {
         ok: false,

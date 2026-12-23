@@ -23,7 +23,8 @@ export function activeLockOf(lock: PinLock, now: Date): Date | null {
 
 /**
  * 틀린 뒤의 셈과 남은 횟수. 지난 잠금이 풀렸으면 0부터 센다. 허용 횟수에 닿으면 지금부터 lockMinutes 동안 잠그고 셈을 0으로 돌린다.
- * 잠긴 동안에 틀린 복구 코드도 세며, 그 셈이 허용 횟수에 닿기 전에는 풀리는 시각을 그대로 둔다.
+ * 잠긴 동안에 틀린 복구 코드도 세며, 그 셈이 허용 횟수에 닿기 전에는 풀리는 시각을 그대로 둔다. 닿으면 다시 잠그되 셈을 허용 횟수에 묶어,
+ * 그 잠금이 풀릴 때까지 복구 코드를 더 받지 않게 한다(recoveryBlockedOf).
  */
 export function lockAfterFailure(
   lock: PinLock,
@@ -36,7 +37,7 @@ export function lockAfterFailure(
   if (failedCount >= maxAttempts) {
     return {
       lock: {
-        failedCount: 0,
+        failedCount: active ? maxAttempts : 0,
         lockedUntil: new Date(now.getTime() + lockMinutes * MS_PER_MINUTE),
       },
       remaining: 0,
@@ -46,6 +47,15 @@ export function lockAfterFailure(
     lock: { failedCount, lockedUntil: active },
     remaining: maxAttempts - failedCount,
   };
+}
+
+/** 잠긴 동안 받을 복구 코드 횟수(잠금 한 번에 maxAttempts)를 다 썼으면 풀리는 시각, 아니면 null. */
+export function recoveryBlockedOf(
+  lock: PinLock,
+  now: Date,
+  { maxAttempts }: Pick<PinLockRules, "maxAttempts">,
+): Date | null {
+  return lock.failedCount >= maxAttempts ? activeLockOf(lock, now) : null;
 }
 
 /** 문이 열리지 않은 까닭. 화면이 글로 바꾼다(text/door.ts doorMessage). */

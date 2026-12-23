@@ -7,6 +7,7 @@ import {
   doorFailureOf,
   lockAfterFailure,
   type PinLock,
+  recoveryBlockedOf,
 } from "@/core/parent/door";
 import { doorMessage } from "@/core/parent/text/door";
 import { TEST_SETTINGS } from "../fixtures/settings";
@@ -94,6 +95,30 @@ describe("PIN 실패 셈과 잠금", () => {
     ).toEqual({
       reason: "locked",
       until: clockLabel(at(1 + RULES.lockMinutes), answer.timeZone),
+    });
+  });
+
+  it("잠긴 동안 복구 코드는 허용 횟수까지만 받는다(AC-P1): 셈이 한도에 묶이고 풀리는 시각까지 막힌다", () => {
+    const { lock } = failTimes(RULES.maxAttempts);
+    expect(recoveryBlockedOf(lock, at(1), RULES)).toBeNull();
+    const before = failTimes(RULES.maxAttempts - 1, lock, at(1));
+    expect(before.remaining).toBe(1);
+    expect(recoveryBlockedOf(before.lock, at(1), RULES)).toBeNull();
+
+    const used = lockAfterFailure(before.lock, at(1), RULES);
+    const until = at(1 + RULES.lockMinutes);
+    expect(used).toEqual({
+      lock: { failedCount: RULES.maxAttempts, lockedUntil: until },
+      remaining: 0,
+    });
+    expect(recoveryBlockedOf(used.lock, at(1), RULES)).toEqual(until);
+    expect(recoveryBlockedOf(used.lock, at(RULES.lockMinutes), RULES)).toEqual(
+      until,
+    );
+    expect(recoveryBlockedOf(used.lock, until, RULES)).toBeNull();
+    expect(lockAfterFailure(used.lock, until, RULES)).toEqual({
+      lock: { failedCount: 1, lockedUntil: null },
+      remaining: RULES.maxAttempts - 1,
     });
   });
 
