@@ -887,11 +887,12 @@ test.describe("iPad 범위 안 수업 — 듣기 · 첫 듣기 기다림", () =>
       }
       // 새 쪽의 첫 진짜에만 sw mic(p device)
       const lastTv = tvOf(rows.at(-1)).filter((tv) => tv !== undefined);
-      // 바꿈 직전의 요약(셈 · 단계)이 새로 불러온 뒤의 첫 기록 앞에 붙는다(13절 C292)
+      // 바꿈 직전의 요약(셈 · 단계)이 새로 불러온 뒤의 첫 기록 앞에 붙는다(13절 C292).
+      // 못 들은 듣기에는 그 듣기가 끝난 때의 소리 출력 상태(ae)가 함께 실린다(13절 C301 보완 1)
       expect(lastTv.filter((tv) => tv?.p === "ai")).toEqual([
-        { p: "ai", dn: 1 },
-        { p: "ai", dn: 2, dr: "recover" },
-        { p: "ai", dn: 3, dr: "switch" },
+        { p: "ai", dn: 1, ae: "running" },
+        { p: "ai", dn: 2, dr: "recover", ae: "running" },
+        { p: "ai", dn: 3, dr: "switch", ae: "running" },
       ]);
       const switchedTv = lastTv.filter((tv) => tv?.p === "device");
       expect(switchedTv[0]).toEqual({ p: "device", sw: "mic" });
