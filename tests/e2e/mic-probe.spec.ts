@@ -7,6 +7,11 @@ import {
   S_TEXT,
   sAgainText,
 } from "../../src/app/dev/mic-probe/probe-text";
+import {
+  FAKE_AUDIO_DEFAULTS,
+  type FakeAudioRecord,
+  installFakeAudio,
+} from "../../src/lib/tts/fake-audio";
 import { expect, test } from "./fixtures";
 
 test("마이크 점검 쪽이 뜨고 전략 단추 전부와 지금 한 일 고르기 · 기록 복사 단추가 있다", async ({
@@ -144,5 +149,58 @@ test("'혼자 도는 점검'은 시작 한 번으로 갈래를 넘기며 기록�
   await expect(section).toHaveAttribute("data-step", "done");
   await expect.poll(() => statuses.length).toBe(logs.length);
   expect(new Set(statuses)).toEqual(new Set([204]));
+  expect(errors).toEqual([]);
+});
+
+// 첫 듣기의 되풀이와 AI 음성 갈래의 연기 시험(브리프 2026-12-23-AI-수업-구조-재검토/task10-impl-probe2): 쪽을 새로 불러오고 다른 화면에 갔다 와도 누름 없이
+// 이어지는지, 화면을 옮겨도 문서와 소리 출력이 그대로인지를 본다. 음성도 소리 출력도 가짜라 소리가 나지 않는다.
+test("fresh · hop 은 쪽을 새로 불러오고 다른 화면에 갔다 온 뒤 누름 없이 이어지고, 소리 출력은 화면을 옮겨도 하나다", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await page.addInitScript(installFakeAudio, FAKE_AUDIO_DEFAULTS);
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(String(error)));
+  const logs: Record<string, unknown>[] = [];
+  page.on("request", (request) => {
+    if (!request.url().endsWith("/api/dev/mic-probe-log")) return;
+    logs.push(JSON.parse(request.postData() ?? "{}"));
+  });
+  const paths: string[] = [];
+  page.on("framenavigated", (frame) =>
+    paths.push(new URL(frame.url()).pathname),
+  );
+  await page.goto(
+    "/dev/mic-probe?arms=ma&n=1&min=1&hold=2500&short=0&long=0&src=out&fresh=1&hop=1&keepn=0",
+  );
+  await page.getByTestId("mic-round-s-start").click();
+  const parts = (part: string) => logs.filter((line) => line.part === part);
+  await expect.poll(() => parts("first").length, { timeout: 60_000 }).toBe(2);
+  await expect(page.getByTestId("mic-round-s-status")).toContainText(
+    S_ARM_TEXT.ma,
+    { timeout: 20_000 },
+  );
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          () =>
+            (window as unknown as { __fakeAudio: FakeAudioRecord }).__fakeAudio
+              .sounded,
+        ),
+      { timeout: 20_000 },
+    )
+    .toBeGreaterThan(0);
+  expect(parts("first").map((line) => line.kind)).toEqual(["fresh", "hop"]);
+  expect(parts("resume").map((line) => line.after)).toEqual(["fresh", "hop"]);
+  expect(paths).toContain("/dev/mic-probe/away");
+  await page.getByTestId("mic-round-s-stop").click();
+  await expect.poll(() => logs.at(-1)?.part).toBe("end");
+  expect(new Set(logs.map((line) => line.run)).size).toBe(1);
+  expect(logs.map((line) => line.seq)).toEqual(logs.map((_, i) => i + 1));
+  const record = await page.evaluate(
+    () => (window as unknown as { __fakeAudio: FakeAudioRecord }).__fakeAudio,
+  );
+  expect([record.contexts, record.suspends]).toEqual([1, 0]);
   expect(errors).toEqual([]);
 });

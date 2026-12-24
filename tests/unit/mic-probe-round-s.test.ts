@@ -1,6 +1,7 @@
 // 마이크 점검 쪽 'S 라운드'(브리프 2026-12-23-밤-수업-마이크/task-impl-probe-s — 혼자 도는 점검). 한 번 누른 뒤 누름 없이 도는 것 · 소리가 없으면
 // 기다리는 것 · 무음 상태 알아채기와 앞 열 번 · 되살림 차례 · 새로 불러온 뒤 잇기 · 모든 길에서 마이크 놓기 · 들은 글이 기록에 없는 것을 덮는다.
 // 가짜 인식 · 가짜 읽기 · 가짜 마이크 · 가짜 시계로 돌린다(실제 무음 상태는 요청자 iPad 에서만 생긴다).
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -32,6 +33,7 @@ import {
   openHold,
   S_RUNGS,
   S_SAVE_FRESH_MS,
+  type SAiSound,
   type SArm,
   type SOptions,
   type SPort,
@@ -52,6 +54,7 @@ import type { RoundRecognition } from "../../src/app/dev/mic-probe/w-round";
 import { testSettingValues } from "../fixtures/settings";
 
 vi.mock("client-only", () => ({}));
+vi.mock("next/navigation", () => ({ useRouter: () => ({}) }));
 /** 화면 몫이 만드는 음성 접점을 시험의 가짜로 바꾼다. */
 const browser = vi.hoisted(() => ({
   create: (_onTrace: unknown): unknown => null,
@@ -111,6 +114,67 @@ class World {
   awake: boolean[] = [];
   ports = new Map<SArm, FakeTurnPort>();
   withPorts = true;
+  /** 문서 하나의 셈: 새로 불러오면 새것으로 바꾸고, 다른 화면에 갔다 오면 그대로 둔다. */
+  doc = { sessions: 0, directs: 0 };
+  hops: string[] = [];
+  canHop = true;
+  /** 거짓이면 직접 입력이 마이크를 받지 못한다(열린 적이 없다). */
+  micGiven = true;
+  unlockedWith: unknown[] = [];
+  /** 기기 음성을 건드린 수. */
+  deviceVoice = 0;
+  // AI 음성의 가짜 소리: 깨기를 바라면 voiceWakes, 누름으로만 깨면 voiceNeedsPress
+  voiceState: string | null = null;
+  voiceWakes = true;
+  voiceNeedsPress = false;
+  voicePlays = 0;
+  voiceClosed = 0;
+  voiceChanged = new Set<(state: string) => void>();
+  setVoice(state: string) {
+    this.voiceState = state;
+    for (const fn of this.voiceChanged) fn(state);
+  }
+  sound: SAiSound = {
+    wake: () => {
+      this.voiceState = this.voiceWakes ? "running" : "suspended";
+    },
+    ready: (done) => {
+      if (this.voiceState !== "running") {
+        const wakes = this.voiceWakes && !this.voiceNeedsPress;
+        this.voiceState = wakes ? "running" : "suspended";
+        const id = this.later(() => done(wakes, 40), 40);
+        return () => this.cancelLater(id);
+      }
+      const id = this.later(() => done(true, 0), 0);
+      return () => this.cancelLater(id);
+    },
+    state: () => this.voiceState,
+    play: ({ start, done }) => {
+      this.voicePlays += 1;
+      const from = this.voiceState;
+      const startAt = this.now + 10;
+      const ids = [
+        this.later(() => start?.(), 10),
+        this.later(
+          () =>
+            done({
+              ...{ startAt, endAt: this.now, how: "ended" },
+              ...{ flowMs: 800, from },
+            }),
+          810,
+        ),
+      ];
+      return () => ids.forEach(this.cancelLater);
+    },
+    watch: (fn) => {
+      this.voiceChanged.add(fn);
+      return () => this.voiceChanged.delete(fn);
+    },
+    output: () => expect.unreachable("러너는 소리 출력을 직접 쓰지 않는다"),
+    close: () => {
+      this.voiceClosed += 1;
+    },
+  };
 
   later = (fn: () => void, ms: number) => {
     this.id += 1;
@@ -239,11 +303,24 @@ class World {
       cancelLater: this.cancelLater,
       wall: () => 1_000_000 + this.now,
       rate: 0.85,
+      aiGapMs: 1_000,
+      ai: this.sound,
+      doc: this.doc,
+      output: () => this.voiceState,
+      hop: (state) => {
+        if (!this.canHop) return false;
+        this.hops.push(state);
+        this.saved = state;
+        return true;
+      },
       createRecognition: this.recognition,
       speech: () => ({
         state: () => ({ speaking: false, pending: false }),
-        cancel: () => undefined,
+        cancel: () => {
+          this.deviceVoice += 1;
+        },
         speak: (options, on) => {
+          this.deviceVoice += 1;
           this.spoken.push(options.text);
           if (!this.readable) return;
           this.later(() => on.start("기본"), 10);
@@ -256,6 +333,13 @@ class World {
       }),
       direct: (echo, on) => {
         this.directs += 1;
+        if (!this.micGiven) {
+          const id = this.later(
+            () => on.done({ ...measureOf(null), readyState: null }),
+            1_000,
+          );
+          return () => this.cancelLater(id);
+        }
         const close = this.open();
         const live = this.later(() => on.live(), 10);
         const done = this.later(() => {
@@ -296,7 +380,9 @@ class World {
         this.ports.set(arm, port);
         return port;
       },
-      unlock: () => {
+      unlock: (which) => {
+        this.unlockedWith.push(which);
+        if (which.ai) this.sound.wake();
         this.unlocks += 1;
       },
       awake: (on) => {
@@ -451,6 +537,8 @@ describe("S 라운드 — 주소의 물음표 값", () => {
       longMs: 4_000,
       src: "auto",
       direct: true,
+      fresh: 0,
+      hop: 0,
     });
   });
   it("값을 바꿀 수 있고, 모르는 갈래 · 너무 크거나 작은 값 · 글은 받지 않는다", () => {
@@ -467,6 +555,12 @@ describe("S 라운드 — 주소의 물음표 값", () => {
       longMs: 9_000,
       src: "self",
       direct: true,
+      fresh: 0,
+      hop: 0,
+    });
+    // AI 음성 갈래와 첫 듣기의 되풀이는 주소 값으로 줄 때만 돈다
+    expect(sOptionsOf("?arms=ma,ba&fresh=5&hop=999")).toMatchObject({
+      ...{ arms: ["ma", "ba"], fresh: 5, hop: 20 },
     });
     expect(sOptionsOf("?arms=xx&n=abc&min=99999&src=zz")).toMatchObject({
       arms: ["no", "ga", "na", "da", "ra"],
@@ -510,6 +604,32 @@ describe("S 라운드 — 한 번 누른 뒤 혼자 돈다", () => {
     expect(world.openMics).toBe(0);
     expect(world.maxOpenMics).toBe(1);
     expect(world.awake).toEqual([true, false]);
+  });
+
+  it("무음이 한 번도 없는 기본 판은 보내는 줄의 차례 · 수와 듣기 줄의 값이 세 상태를 가르기 전과 같다", async () => {
+    const world = new World();
+    world.runner({ minutes: 5 }).start();
+    await world.run(10 * MINUTE, () => world.view?.step === "done");
+    const OLD_KEYS =
+      "n,where,i,t,gap,read,src,as,sound,speech,result,len,err,by,open,dur,heard,pre,start,readErr,readGap,shown";
+    const [keys] = world.parts("lines").map((b) => String(b.keys));
+    expect(keys?.startsWith(OLD_KEYS)).toBe(true);
+    const width = OLD_KEYS.split(",").length;
+    const rows = world
+      .parts("lines")
+      .flatMap((b) => b.lines as unknown[][])
+      .map((row) => row.slice(0, width));
+    // 고치기 전 코드(8422608)로 같은 판을 돌려 뽑은 값이다
+    expect(world.bodies.map((b) => b.part)).toEqual([
+      ...["begin", "devices", "devices", "gate"],
+      ...Array.from({ length: 7 }, () => "lines"),
+      "end",
+    ]);
+    expect([rows.length, world.starts, world.directs]).toEqual([61, 61, 1]);
+    expect([world.spoken.length, world.now]).toEqual([20, 310_520]);
+    expect(
+      createHash("sha256").update(JSON.stringify(rows)).digest("hex"),
+    ).toBe("8c37d8a70fdcad5d1b20666b89867e280f08211736207def029782d488f3ff80");
   });
 
   it("앞 판의 기록이 남아 있어도 같은 누름 안에서 시작하고, 그것을 보내든 못 보내든 새 판은 똑같이 돈다", async () => {
@@ -706,7 +826,11 @@ describe("S 라운드 — 결과를 거꾸로 읽지 않는다", () => {
     expect(world.parts("note")).toMatchObject([
       { note: "direct-clash", gates: 2 },
     ]);
-    expect(world.directs).toBe(2);
+    // 소리 재기에서 둘, 판의 끝에 한 번 더
+    expect(world.directs).toBe(3);
+    expect(world.parts("last")).toMatchObject([
+      { heard: [true, false], direct: { level: "sound" } },
+    ]);
     expect(world.parts("begin")[0]).toMatchObject({ direct: "on" });
     expect(world.parts("end")[0]).toMatchObject({
       ...{ end: "done", direct: "clash", states: 0 },
@@ -739,9 +863,9 @@ describe("S 라운드 — 결과를 거꾸로 읽지 않는다", () => {
     world.runner({ ...ONLY_GA, minutes: 12 }).start();
     await world.run(30 * MINUTE, () => world.reloads.length > 0);
     expect(world.parts("state")[0]).toMatchObject({
-      ...{ alive: false, sure: null, on: null, off: null, again: null },
-      direct: "clash",
+      ...{ alive: false, direct: "clash", span: 1 },
     });
+    expect(world.parts("input")).toEqual([]);
     const rungs = Object.fromEntries(
       world.parts("rung").map((b) => [b.rung, [b.did, b.heard]]),
     );
@@ -755,7 +879,9 @@ describe("S 라운드 — 결과를 거꾸로 읽지 않는다", () => {
     expect(after.parts("end")[0]).toMatchObject({
       ...{ direct: "clash", states: 1, sure: 0, unmeasured: 1 },
     });
-    expect([after.directs, after.holds]).toEqual([0, 0]);
+    // 되살림에서는 열지 않고, 판의 끝에 한 번 잰다
+    expect([after.directs, after.holds]).toEqual([1, 0]);
+    expect(after.parts("last")).toHaveLength(1);
     expect(sStatusText(after.view as SView)).toContain("재지 않은 무음 1번");
   });
 
@@ -808,7 +934,10 @@ describe("S 라운드 — 결과를 거꾸로 읽지 않는다", () => {
 });
 
 describe("S 라운드 — 기기 꼴마다 끝 요약이 실제와 맞는다", () => {
-  /** 새로 불러오면 새 문서(World)로 이어 끝까지 돈다. 문서마다의 상태(연 직접 입력 수)는 새것이다. */
+  /**
+   * 새로 불러오면 새 문서(World)로 이어 끝까지 돈다. 문서마다의 상태(연 직접 입력 수)는 새것이다. 다른 화면에 갔다 오면 러너만 새것이고 문서의 셈과 소리
+   * 출력은 이어진다.
+   */
   async function play(
     device: (doc: World) => void,
     options: Partial<SOptions> = { src: "out" },
@@ -817,16 +946,29 @@ describe("S 라운드 — 기기 꼴마다 끝 요약이 실제와 맞는다", (
     let saved: string | undefined;
     for (;;) {
       const doc = new World();
-      doc.now = docs.at(-1)?.now ?? 0;
+      const old = docs.at(-1);
+      doc.now = old?.now ?? 0;
+      if (old !== undefined && old.hops.length > 0) {
+        doc.doc = old.doc;
+        doc.voiceState = old.voiceState;
+      }
       device(doc);
       docs.push(doc);
       const runner = doc.runner(options, saved);
       if (saved === undefined) runner.start();
       else runner.resume();
-      const over = () => doc.view?.step === "done" || doc.reloads.length > 0;
+      const over = () =>
+        doc.view?.step === "done" || doc.reloads.length + doc.hops.length > 0;
       await doc.run(200 * MINUTE, over);
       expect(over()).toBe(true);
-      saved = doc.reloads[0];
+      saved = doc.reloads[0] ?? doc.hops[0];
+      if (doc.hops.length > 0) {
+        runner.leave();
+        await settle();
+        // 물러난 러너는 끝 줄을 보내지 않고, 이어 갈 상태도 지우지 않는다
+        expect(doc.parts("end")).toEqual([]);
+        expect([doc.saved, doc.openMics]).toEqual([doc.hops[0], 0]);
+      }
       if (saved === undefined) break;
     }
     const last = docs.at(-1) ?? expect.unreachable();
@@ -837,6 +979,7 @@ describe("S 라운드 — 기기 꼴마다 끝 요약이 실제와 맞는다", (
       end: last.parts("end")[0] ?? expect.unreachable(),
       text: sStatusText(last.view as SView),
       directs: docs.map((doc) => doc.directs),
+      lines: docs.flatMap((doc) => doc.lines()),
       notes: parts("note").map((b) => b.note),
     };
   }
@@ -860,14 +1003,15 @@ describe("S 라운드 — 기기 꼴마다 끝 요약이 실제와 맞는다", (
       { note: "direct-clash", stays: true },
     ]);
     expect(got.parts("rung")).toMatchObject([{ rung: "reload", alive: true }]);
-    expect(got.directs).toEqual([2, 0]);
+    expect(got.directs).toEqual([2, 1]);
     expect(got.end).toMatchObject({
       ...{ end: "done", direct: "clash", states: 0, sure: 0, unmeasured: 0 },
       ...{ rungs: {}, reloads: 1 },
       list: [{ where: "gate", made: true, back: "reload" }],
     });
     expect(got.text).toContain(S_TEXT.directClash);
-    expect(got.text).not.toContain("살린 방법");
+    expect(got.text).not.toContain("다시 들림");
+    expect(got.text).not.toContain("진단 뒤에 들림");
   });
 
   it("(다b) 직접 입력 뒤로 소리 알림만 오고 결과가 없어도 같다", async () => {
@@ -878,7 +1022,7 @@ describe("S 라운드 — 기기 꼴마다 끝 요약이 실제와 맞는다", (
       [[true, true], [true, false], false],
       [[true, true], [false, false], false],
     ]);
-    expect(got.directs).toEqual([2, 0]);
+    expect(got.directs).toEqual([2, 1]);
     expect(got.end).toMatchObject({ end: "done", direct: "clash", states: 0 });
     const arms = Object.values(got.end.arms as Record<string, number[]>);
     expect(arms.every(([, , , empty]) => empty === 0)).toBe(true);
@@ -900,7 +1044,7 @@ describe("S 라운드 — 기기 꼴마다 끝 요약이 실제와 맞는다", (
     });
   });
 
-  it("(다c) 충돌로 끈 뒤 진짜 무음이 나도 직접 입력을 다시 열지 않아, 살린 방법이 바로 적힌다", async () => {
+  it("(다c) 충돌로 끈 뒤 진짜 무음이 나도 직접 입력을 다시 열지 않아, 다시 들린 방법이 바로 적힌다", async () => {
     const got = await play(
       (doc) => {
         let since = Number.POSITIVE_INFINITY;
@@ -913,7 +1057,7 @@ describe("S 라운드 — 기기 꼴마다 끝 요약이 실제와 맞는다", (
       },
       { ...ONLY_GA },
     );
-    expect(got.directs).toEqual([2, 0]);
+    expect(got.directs).toEqual([2, 1]);
     const states = Number(got.end.states);
     expect(states).toBeGreaterThan(3);
     expect(got.end).toMatchObject({
@@ -978,7 +1122,7 @@ describe("S 라운드 — 기기 꼴마다 끝 요약이 실제와 맞는다", (
       Array.from({ length: 4 }, () => [true, false]),
     );
     expect(got.parts("state")[0]).toMatchObject({
-      ...{ where: "no", how: "silent", direct: "on", sure: true, base: 0.2 },
+      ...{ where: "no", how: "silent", direct: "on", span: 1, base: 0.2 },
     });
     expect(got.end).toMatchObject({ direct: "on", arms: { no: [2, 2, 0, 0] } });
     expect(got.text).not.toContain(S_TEXT.directClash);
@@ -1005,7 +1149,7 @@ describe("S 라운드 — 기기 꼴마다 끝 요약이 실제와 맞는다", (
     }
   });
 
-  it("(가2) 되살린 뒤 소리 알림만 오고 결과가 없으면 살린 방법 옆에 '결과는 없음'을 붙인다", async () => {
+  it("(가2) 다시 열어 소리 알림만 오고 결과가 없으면 다시 들린 방법 옆에 '결과는 없음'을 붙인다", async () => {
     const got = await play((doc) => {
       doc.mode = (n) => (n <= 20 ? "heard" : n <= 23 ? "silent" : "soundonly");
     });
@@ -1018,7 +1162,7 @@ describe("S 라운드 — 기기 꼴마다 끝 요약이 실제와 맞는다", (
       list: [{ back: "same", got: false }],
     });
     expect(got.text).toContain(
-      "살린 방법: 그냥 다시 열기 1번(결과는 없음 1번)",
+      "이 무음 뒤 직접 입력을 열기 전에 다시 들림: 그냥 다시 열기 1번(결과는 없음 1번)",
     );
   });
 
@@ -1069,7 +1213,7 @@ describe("S 라운드 — 기기 꼴마다 끝 요약이 실제와 맞는다", (
     for (const part of ["state", "dead", "end"]) {
       expect(stopped.parts(part)[0], part).toMatchObject({ base: 0.2 });
     }
-    expect(stopped.parts("state")[0]).toMatchObject({ on: { peak: 0.012 } });
+    expect(stopped.parts("input")[0]).toMatchObject({ on: { peak: 0.012 } });
     expect(stopped.text).not.toContain(S_TEXT.neverHeard);
   });
 
@@ -1094,6 +1238,561 @@ describe("S 라운드 — 기기 꼴마다 끝 요약이 실제와 맞는다", (
     }, {});
     expect(dead.end).toMatchObject({ end: "dead", src: "self", base: null });
     expect(dead.text).not.toContain(S_TEXT.neverHeard);
+  });
+
+  // ---- 무음의 세 상태(브리프 task10-impl-probe2 요구사항 3) ----
+
+  /** 되풀이 듣기 열 번째부터 못 듣고, back 이 참이 되면 다시 듣는다. */
+  const deafUntil =
+    (back: (doc: World, n: number) => boolean) =>
+    (doc: World): void => {
+      if (doc.now === 0) {
+        doc.mode = (n) => (n >= 12 && !back(doc, n) ? "silent" : "heard");
+      }
+    };
+  const only = { ...ONLY_GA, minutes: 5 };
+  const spans = (lines: Record<string, unknown>[]) =>
+    lines
+      .filter((l) => l.where !== "gate" && l.where !== "ga")
+      .map((l) => `${l.where}:${l.span}`);
+
+  it("무음 뒤에는 직접 입력을 열기 전에 같은 객체와 새 객체로 먼저 다시 듣고, 그 줄들에 상태 1 의 표지가 붙는다", async () => {
+    // 이어서 둘 · 확인 하나 · 같은 객체 둘까지 못 듣고 새 객체로 들린다
+    const got = await play(
+      deafUntil((_, n) => n >= 17),
+      only,
+    );
+    expect(got.parts("rung").map((b) => [b.rung, b.span, b.alive])).toEqual([
+      ["same", 1, false],
+      ["new", 1, true],
+    ]);
+    expect(spans(got.lines)).toEqual([
+      ...["check:1", "r-same:1", "r-same:1", "r-new:1", "r-new:1"],
+    ]);
+    // 직접 입력은 소리 재기의 한 번뿐이다
+    expect([got.directs, got.parts("input")]).toEqual([[1], []]);
+    // 다시 본 되풀이로 가면 표지가 없다
+    expect(got.lines.at(-1)).toMatchObject({ where: "ga", span: null });
+    expect(got.end).toMatchObject({
+      again: { before: { new: [1, 0] }, after: {} },
+      list: [{ back: "new", sure: null, late: false }],
+    });
+    expect(got.text).toContain(
+      "이 무음 뒤 직접 입력을 열기 전에 다시 들림: 인식 새로 만들기 1번",
+    );
+    expect(got.text).not.toContain("진단 뒤에 들림");
+  });
+
+  it("무음 줄에는 그 문서에서 연 인식 세션 · 직접 입력의 수와 오디오 상태가 실린다", async () => {
+    const got = await play((doc) => {
+      deafUntil((_, n) => n >= 17)(doc);
+      doc.session = { type: "auto", state: "active" };
+      doc.voiceState = "interrupted";
+    }, only);
+    expect(got.parts("state")).toMatchObject([
+      {
+        ...{ span: 1, doc: { sessions: 13, directs: 1 } },
+        ...{ sess: "auto/active", out: "interrupted" },
+      },
+    ]);
+    expect(got.lines[3]).toMatchObject({
+      ...{ doc: 4, sess: "auto/active", out: "interrupted", span: null },
+    });
+  });
+
+  it("직접 입력을 연 뒤에 다시 들린 것은 '진단 뒤에 들림'으로 따로 세고, 연 동안(2)과 닫은 뒤(3)의 표지가 다르다", async () => {
+    // 무음 뒤에 직접 입력을 한 번이라도 더 열면 다시 들린다
+    const got = await play(
+      deafUntil((doc) => doc.directs > 1),
+      only,
+    );
+    expect(got.parts("input")).toMatchObject([
+      {
+        ...{ k: 1, span: 2, sure: true, on: { level: "sound" } },
+        during: { sess: null, out: null },
+        after: { sess: null, out: null },
+      },
+    ]);
+    expect(spans(got.lines)).toEqual([
+      ...["check:1", "r-same:1", "r-same:1", "r-new:1", "r-new:1"],
+      ...["r-direct:3", "r-direct:3"],
+    ]);
+    expect(got.end).toMatchObject({
+      again: { before: {}, after: { direct: [1, 0] } },
+      list: [{ back: "direct", sure: true, late: true }],
+    });
+    expect(got.text).toContain("진단 뒤에 들림: 직접 입력 열었다 닫기 1번");
+    expect(got.text).not.toContain("직접 입력을 열기 전에 다시 들림");
+  });
+
+  it("직접 입력을 연 채 듣는 줄은 상태 2 이고, 닫은 뒤의 줄부터 상태 3 이다", async () => {
+    const got = await play(
+      deafUntil((doc) => doc.holds > 0),
+      only,
+    );
+    const rows = spans(got.lines);
+    expect(rows.filter((r) => r.startsWith("r-hold"))).toEqual([
+      ...["r-hold:2", "r-hold:2"],
+    ]);
+    expect(got.parts("rung").at(-1)).toMatchObject({ rung: "hold", span: 2 });
+    const dead = await play((doc) => {
+      deafUntil(() => false)(doc);
+      doc.canReload = false;
+    }, only);
+    const after = spans(dead.lines);
+    const from = after.lastIndexOf("r-hold:2") + 1;
+    expect(from).toBeGreaterThan(1);
+    expect(after.slice(from).every((row) => row.endsWith(":3"))).toBe(true);
+  });
+
+  it("마이크를 받지 못해 직접 입력이 열린 적이 없으면 상태 1 에 머문다", async () => {
+    const got = await play(
+      (doc) => {
+        doc.canReload = false;
+        doc.micGiven = false;
+        doc.mode = (n) => (n >= 12 ? "silent" : "heard");
+      },
+      { ...only, holdMs: 2_500 },
+    );
+    const until = spans(got.lines).filter((row) => /check|r-direct/.test(row));
+    expect(until.length).toBeGreaterThan(0);
+    expect(until.every((row) => row.endsWith(":1"))).toBe(true);
+    expect(got.parts("state")[0]).toMatchObject({ doc: { directs: 0 } });
+    expect(got.parts("input")[0]).toMatchObject({ span: 1, sure: null });
+  });
+
+  it("화면 문구는 다시 들린 까닭을 단정하는 말을 쓰지 않는다", () => {
+    const source = readFileSync("src/app/dev/mic-probe/probe-text.ts", "utf8");
+    const own = source.slice(source.indexOf("export const S_TEXT"));
+    expect(own.length).toBeGreaterThan(1_000);
+    expect(own).not.toMatch(/되살|살린|살아났|고쳐|고쳤|원인|합격|불합격|—/);
+  });
+
+  // ---- 끝 문구(요구사항 5) ----
+
+  it("(N-1) 직접 입력을 한 번도 재지 못한 판은 모름으로 적고, 들은 적이 있으면 '말소리가 들린 적이 없어서'라고 하지 않는다", async () => {
+    const got = await play((doc) => {
+      doc.canReload = false;
+      doc.peak = () => null;
+      deafUntil(() => false)(doc);
+    }, only);
+    expect(got.parts("input")).toMatchObject([{ sure: null }]);
+    expect(got.end).toMatchObject({
+      ...{ end: "dead", base: null, sure: 0, unmeasured: 1 },
+    });
+    expect(got.text).not.toContain(S_TEXT.neverHeard);
+    expect(got.text).toContain("재지 않은 무음 1번");
+  });
+
+  it("(N-2) 직접 입력을 연 뒤 처음부터 못 들은 판은 저절로 난 무음인지 알 수 없다고 적는다", async () => {
+    const got = await play((doc) => {
+      // 첫 문서는 첫 듣기에 결과가 없고, 직접 입력을 연 뒤로 아무것도 못 듣는다
+      const first = doc.now === 0;
+      doc.mode = () =>
+        !first ? "heard" : opened(doc) ? "silent" : "soundonly";
+    }, only);
+    expect(got.parts("state")[0]).toMatchObject({ where: "gate", span: 3 });
+    expect(got.end).toMatchObject({ states: 1, gated: 1 });
+    expect(got.text).toContain("저절로 난 것인지 알 수 없는 무음 1번");
+    expect(got.text).not.toContain("직접 입력을 열기 전에 다시 들림");
+    expect(got.text).toContain("진단 뒤에 들림");
+  });
+
+  it("(N-3) 직접 입력을 끄고 돈 판은 끝에 듣기 · 직접 입력 · 듣기를 한 번 재고, 그것을 갈래의 셈에 넣지 않는다", async () => {
+    const got = await play((doc) => {
+      doc.mode = () => (opened(doc) ? "silent" : "heard");
+    });
+    expect(got.parts("last")).toMatchObject([
+      { heard: [true, false], got: [true, false], direct: { level: "sound" } },
+    ]);
+    expect(got.lines.slice(-2).map((l) => l.where)).toEqual(["last", "last"]);
+    expect(Object.keys(got.end.arms as object)).not.toContain("last");
+    expect(got.text).toContain(
+      "끝에 한 번 더 잰 직접 입력: 소리 있음(앞 듣기 들림, 뒤 듣기 못 들음)",
+    );
+  });
+
+  // ---- AI 음성 길(요구사항 1) ----
+
+  it("AI 음성 갈래만 도는 판은 기기 음성을 한 번도 건드리지 않고, 소리 끝에서 수업의 틈만큼 뒤에 듣는다", async () => {
+    const got = await play(() => undefined, {
+      ...{ arms: ["ma", "ba"], src: "out", minutes: 5 },
+    });
+    const [doc] = got.docs;
+    expect(doc?.deviceVoice).toBe(0);
+    expect(doc?.unlockedWith).toEqual([{ device: false, ai: true }]);
+    const ma = got.lines.filter((l) => l.where === "ma");
+    expect(ma.length).toBeGreaterThan(5);
+    expect(doc?.voicePlays).toBe(ma.length);
+    expect(ma[0]).toMatchObject({
+      ...{ read: true, readErr: null, readGap: 1_000, out: "running" },
+      ai: {
+        ...{ say: -1_800, said: -1_000, how: "ended", flow: 800, wake: 0 },
+        ...{ in: false, at: ["running", "running", "running"] },
+      },
+    });
+    expect(got.end).toMatchObject({ end: "done" });
+    expect(got.text).toMatch(/AI 음성 뒤 듣기 \d+번 중 들림 \d+번/);
+    expect(got.text).toMatch(/AI 음성 직후 첫 마이크: \d+번 중 들림/);
+    expect(got.text).toContain("기기 음성 직후 첫 마이크: 없었음");
+  });
+
+  it("끝 요약은 기기 음성과 AI 음성의 짝을 나란히 보인다", async () => {
+    const got = await play(() => undefined, {
+      ...{ arms: ["ba", "ma", "da", "ga"], src: "out", minutes: 6, size: 2 },
+    });
+    const at = [
+      ...["보호 없는 수업", "AI 음성 뒤 듣기", "회화", "AI 음성 회화"],
+    ].map((arm) => got.text.indexOf(` · ${arm} `));
+    expect(at.every((i) => i >= 0)).toBe(true);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+  });
+
+  it("듣는 도중에 바뀐 소리 출력의 상태와 시각이 줄에 남고, 오디오 맥락을 다시 만드는 되살림은 하지 않는다", async () => {
+    const got = await play(
+      (doc) => {
+        doc.canReload = false;
+        doc.mode = (n) => {
+          if (n === 6) doc.later(() => doc.setVoice("interrupted"), 500);
+          if (n === 7) doc.setVoice("running");
+          return n >= 12 ? "silent" : "heard";
+        };
+      },
+      { arms: ["ma"], src: "out", minutes: 5 },
+    );
+    const changed = got.lines.filter((l) => l.ch !== null);
+    expect(changed[0]).toMatchObject({
+      ...{ ch: [[500, "interrupted"]], out: "interrupted" },
+      ai: { at: ["running", "running", "interrupted"] },
+    });
+    expect(got.docs[0]?.audioRenewed).toBe(0);
+    expect(got.parts("rung").find((b) => b.rung === "audio")).toMatchObject({
+      did: false,
+      heard: [],
+    });
+  });
+
+  it("소리 출력이 누름 없이 깨지 않으면 적고 누름을 청하며, 아무도 누르지 않으면 AI 음성 갈래만 빼고 이어 간다", async () => {
+    const world = new World();
+    world.voiceWakes = false;
+    world
+      .runner({ arms: ["ga", "ma", "ba"], src: "out", minutes: 5, size: 2 })
+      .start();
+    await world.run(5 * MINUTE, () => world.view?.step === "press");
+    expect(world.parts("note").at(-1)).toMatchObject({
+      ...{ note: "voice-asleep", state: "suspended", pressed: false },
+    });
+    expect(sStatusText(world.view as SView)).toContain("눌러");
+    await world.run(30 * MINUTE, () => world.view?.step === "done");
+    expect(world.parts("note").at(-1)).toMatchObject({
+      ...{ note: "voice-off", arms: ["ma", "ba"] },
+    });
+    const end = world.parts("end")[0] ?? expect.unreachable();
+    expect(end).toMatchObject({ end: "done" });
+    expect(Object.keys(end.arms as object)).toEqual(["ga"]);
+    expect(
+      world.lines().filter((l) => l.where === "ga").length,
+    ).toBeGreaterThan(10);
+  });
+
+  it("누르면 AI 음성 갈래가 이어지고, AI 음성 갈래뿐인데 끝내 깨지 않으면 그 까닭으로 끝난다", async () => {
+    const pressed = new World();
+    const options: Partial<SOptions> = {
+      ...{ arms: ["ma"], src: "out", minutes: 3 },
+    };
+    pressed.voiceWakes = false;
+    const runner = pressed.runner(options);
+    runner.start();
+    await pressed.run(5 * MINUTE, () => pressed.view?.step === "press");
+    pressed.voiceWakes = true;
+    runner.press();
+    await pressed.run(20 * MINUTE, () => pressed.view?.step === "done");
+    expect(pressed.parts("end")[0]).toMatchObject({ end: "done" });
+    expect(pressed.voicePlays).toBeGreaterThan(5);
+
+    const none = new World();
+    none.voiceWakes = false;
+    none.runner(options).start();
+    await none.run(60 * MINUTE, () => none.view?.step === "done");
+    expect(none.parts("end")[0]).toMatchObject({ end: "no-voice" });
+    expect(none.openMics).toBe(0);
+  });
+
+  // ---- 고침 1(검토 rev10-probe2) ----
+
+  it("(I-1) 소리 출력이 기다리는 동안 스스로 돌아오면 누름 없이 이어 가고 AI 음성 갈래를 빼지 않는다", async () => {
+    for (const arms of [
+      ["ga", "ma"],
+      ["ma", "ba"],
+    ] as SArm[][]) {
+      const world = new World();
+      world.voiceWakes = false;
+      world.runner({ arms, src: "out", minutes: 4, size: 2 }).start();
+      await world.run(5 * MINUTE, () => world.view?.step === "press");
+      const from = world.now;
+      world.later(() => world.setVoice("running"), 5_000);
+      const notes = () => world.parts("note").map((b) => b.note);
+      await world.run(MINUTE, () => notes().includes("voice-awake"));
+      expect(world.now - from).toBeLessThan(6_000);
+      expect(world.parts("note").at(-1)).toMatchObject({
+        ...{ note: "voice-awake", pressed: false },
+      });
+      await world.run(20 * MINUTE, () => world.view?.step === "done");
+      const end = world.parts("end")[0] ?? expect.unreachable();
+      expect(end).toMatchObject({ end: "done", voiceOff: false });
+      expect(Object.keys(end.arms as object).sort()).toEqual([...arms].sort());
+      // 깨어나기까지 걸린 시간이 그 소리의 줄에 남는다
+      const first = world.lines().find((l) => l.where === "ma");
+      expect((first?.ai as { wake: number } | undefined)?.wake).toBeGreaterThan(
+        5_000,
+      );
+    }
+  });
+
+  it("(I-1) 상태 바뀜 알림이 오지 않아도 AI 음성 갈래를 빼기 바로 앞에서 한 번 더 본다", async () => {
+    const world = new World();
+    world.voiceWakes = false;
+    world
+      .runner({ arms: ["ga", "ma"], src: "out", minutes: 4, size: 2 })
+      .start();
+    await world.run(5 * MINUTE, () => world.view?.step === "press");
+    // 알림 없이 상태만 돌아온다
+    world.later(() => {
+      world.voiceState = "running";
+    }, 50_000);
+    await world.run(20 * MINUTE, () => world.view?.step === "done");
+    expect(world.parts("end")[0]).toMatchObject({ voiceOff: false });
+    expect(world.parts("note").map((b) => b.note)).not.toContain("voice-off");
+  });
+
+  it("(I-2) 그 문서에서 직접 입력을 한 번도 열지 않은 채 난 무음을 끝 줄과 문구에 따로 싣는다", async () => {
+    const used = await play(
+      deafUntil((_, n) => n >= 17),
+      only,
+    );
+    expect(used.end).toMatchObject({
+      ...{ states: 1, unopened: 0, unopenedAgain: 0 },
+    });
+    expect(used.text).toContain(
+      "무음 상태 1번(그 문서에서 직접 입력을 이미 연 적이 있는 것 1번, 한 번도 열지 않은 것 0번)",
+    );
+    const clean = await play(
+      (doc) => {
+        doc.mode = (n) => (n >= 12 && n < 17 ? "silent" : "heard");
+      },
+      { ...only, direct: false },
+    );
+    expect(clean.end).toMatchObject({
+      ...{ states: 1, unopened: 1, unopenedAgain: 1 },
+      list: [{ back: "new", unopened: true, late: false }],
+    });
+    expect(clean.text).toContain("한 번도 열지 않은 것 1번)");
+    expect(clean.text).toContain(
+      "이 무음 뒤 직접 입력을 열기 전에 다시 들림: 인식 새로 만들기 1번(그 가운데 그 문서에서 직접 입력을 한 번도 열지 않은 무음 1번)",
+    );
+  });
+
+  it("(I-3) 기기 음성과 AI 음성을 섞은 판은 막지 않고 note 줄 · 끝 줄 · 문구에 적는다", async () => {
+    const both = await play(() => undefined, {
+      ...{ arms: ["ga", "ma"], src: "out", minutes: 3, size: 2 },
+    });
+    expect(both.parts("note")[0]).toMatchObject({
+      ...{ note: "voice-mixed", arms: ["ga", "ma"] },
+    });
+    expect(both.end).toMatchObject({ end: "done", mixed: true });
+    expect(both.text).toContain(S_TEXT.mixed);
+    // 읽지 않는 갈래는 기기 음성이 아니므로 섞인 것이 아니고, 기기 음성을 건드리지도 않는다
+    for (const arms of [
+      ["ma", "ba"],
+      ["no", "ma"],
+      ["ga", "da"],
+    ] as SArm[][]) {
+      const one = await play(() => undefined, {
+        ...{ arms, src: "out", minutes: 3, size: 2 },
+      });
+      expect(one.notes).not.toContain("voice-mixed");
+      expect(one.end).toMatchObject({ mixed: false });
+      expect(one.text).not.toContain(S_TEXT.mixed);
+      if (arms.includes("ma")) expect(one.docs[0]?.deviceVoice).toBe(0);
+    }
+    expect(S_TEXT.guide).toContain("두 판으로 나눠");
+  });
+
+  it("(M-2) 끝에 잰 직접 입력이 가르지 못할 만큼 작으면 '소리 있음'이라고 하지 않는다", async () => {
+    const got = await play((doc) => {
+      doc.mode = () => (opened(doc) ? "silent" : "heard");
+      if (doc.now > 0) doc.peak = () => 0.005;
+    });
+    expect(got.parts("last")).toMatchObject([{ direct: { level: "faint" } }]);
+    expect(got.text).toContain(
+      "끝에 한 번 더 잰 직접 입력: 소리가 너무 작아 가르지 못함",
+    );
+  });
+
+  it("(M-3) 빠진 AI 음성 갈래와 도중에 그만둔 첫 듣기의 되풀이가 끝 줄과 문구에 있다", async () => {
+    const got = await play(
+      (doc) => {
+        doc.voiceWakes = false;
+        doc.canHop = false;
+      },
+      { arms: ["ga", "ma"], src: "out", minutes: 3, size: 2, hop: 4 },
+    );
+    expect(got.end).toMatchObject({
+      voiceOff: true,
+      tripsOff: [{ kind: "hop", done: 0, of: 4, why: "not-moved" }],
+    });
+    expect(got.text).toContain("AI 음성은 소리 출력이 깨지 않아 뺐어요");
+    expect(got.text).toContain(
+      "화면 전환 직후 첫 마이크는 4번 가운데 0번만 재고 그만둠",
+    );
+    const whole = await play(() => undefined, { ...only, hop: 2 });
+    expect(whole.end).toMatchObject({ voiceOff: false, tripsOff: [] });
+    expect(whole.text).not.toContain("그만둠");
+  });
+
+  // ---- 첫 듣기의 되풀이와 네 상황(요구사항 2 · 4) ----
+
+  it("fresh=3 이면 쪽을 세 번 새로 불러와 문서마다 첫 듣기를 하나씩 열고, 그 문서들에서는 직접 입력을 열지 않은 채 본 되풀이로 간다", async () => {
+    let docs = 0;
+    const got = await play(
+      (doc) => {
+        docs += 1;
+        // 새로 불러온 첫 문서의 첫 듣기만 못 듣는다
+        const deaf = docs === 2;
+        doc.mode = (n) => (deaf && n === 1 ? "silent" : "heard");
+      },
+      { ...only, fresh: 3 },
+    );
+    expect(got.docs).toHaveLength(4);
+    expect(got.directs).toEqual([1, 0, 0, 0]);
+    expect(got.parts("first")).toMatchObject([
+      { kind: "fresh", k: 1, of: 3, heard: "silent", got: false, start: 10 },
+      { kind: "fresh", k: 2, heard: "heard", got: true, press: false },
+      { kind: "fresh", k: 3, as: 20, asked: false },
+    ]);
+    expect(got.parts("resume")).toMatchObject([
+      ...Array.from({ length: 3 }, () => ({ after: "fresh" })),
+    ]);
+    const lines = got.lines.filter((l) => l.where === "fresh");
+    expect(lines.map((l) => l.doc)).toEqual([1, 1, 1]);
+    // 못 들어도 무음 확인으로 가지 않는다
+    expect(got.parts("state")).toEqual([]);
+    expect(got.end).toMatchObject({ firsts: { fresh: [3, 1, 0, 0] } });
+    expect(got.text).toContain(
+      "수업 시작 첫 마이크: 3번 중 들림 2번, 못 들음 1번, 결과 없음 0번",
+    );
+    // 본 되풀이는 첫 듣기의 되풀이에 쓴 만큼 늦게 끝난다(시간이 줄지 않는다)
+    const plain = await play(() => undefined, only);
+    const over = (docs: World[]) => docs.at(-1)?.now ?? 0;
+    expect(over(got.docs) - over(plain.docs)).toBeGreaterThan(9_000);
+  });
+
+  it("새로 불러온 뒤 마이크에 누름이 필요하면 적고 잠깐 기다린 뒤 본 되풀이로 가고, 누르면 그 자리에서 다시 듣는다", async () => {
+    const start = async () => {
+      const first = new World();
+      first.runner({ ...only, fresh: 2 }).start();
+      await first.run(MINUTE, () => first.reloads.length > 0);
+      const world = new World();
+      world.now = first.now;
+      const runner = world.runner({}, first.reloads[0]);
+      return { world, runner };
+    };
+    const left = await start();
+    left.world.mode = () => "denied";
+    left.runner.resume();
+    await left.world.run(
+      3 * MINUTE,
+      () => left.world.parts("first").length > 0,
+    );
+    expect(left.world.parts("first")[0]).toMatchObject({
+      ...{ press: true, got: false, heard: "other" },
+    });
+    await settle();
+    expect(left.world.parts("note")).toMatchObject([
+      { note: "press-needed", kind: "fresh", k: 1 },
+      { note: "trip-off", why: "press" },
+    ]);
+    expect(left.world.reloads).toEqual([]);
+
+    const pressed = await start();
+    pressed.world.mode = (n) => (n === 1 ? "denied" : "heard");
+    pressed.runner.resume();
+    await pressed.world.run(MINUTE, () => pressed.world.view?.step === "press");
+    pressed.runner.press();
+    await pressed.world.run(MINUTE, () => pressed.world.reloads.length > 0);
+    expect(pressed.world.parts("first")).toMatchObject([
+      { press: true, got: true, heard: "heard" },
+    ]);
+  });
+
+  it("hop=2 이면 다른 화면에 두 번 갔다 와 첫 듣기를 하나씩 열고, 문서의 셈은 이어진다", async () => {
+    const got = await play(() => undefined, { ...only, hop: 2 });
+    expect(got.docs).toHaveLength(3);
+    expect(got.docs.map((doc) => doc.hops.length)).toEqual([1, 1, 0]);
+    expect(got.parts("first")).toMatchObject([
+      { kind: "hop", k: 1, of: 2 },
+      { kind: "hop", k: 2, of: 2 },
+    ]);
+    // 소리 재기의 듣기 둘 뒤로 셋째 · 넷째 인식 세션이다
+    const lines = got.lines.filter((l) => l.where === "hop");
+    expect(lines.map((l) => l.doc)).toEqual([3, 4]);
+    expect(got.end).toMatchObject({
+      ...{ end: "done", firsts: { hop: [2, 0, 0, 0] }, reloads: 0 },
+    });
+    // 물러난 러너는 시간이 지나도 다시 움직이지 않는다
+    for (const doc of got.docs.slice(0, 2)) {
+      const sent = doc.raw.length;
+      await doc.run(MINUTE);
+      expect([doc.raw.length, doc.saved]).toEqual([sent, doc.hops[0]]);
+    }
+    expect(got.text).toContain("화면 전환 직후 첫 마이크: 2번 중 들림 2번");
+    expect(got.text).toContain("수업 시작 첫 마이크: 없었음");
+    expect(got.text).toContain("사파리에 돌아온 직후 첫 마이크: 없었음");
+  });
+
+  it("다른 화면으로 가지 못하면 적고 본 되풀이로 간다", async () => {
+    const got = await play(
+      (doc) => {
+        doc.canHop = false;
+      },
+      { ...only, hop: 2 },
+    );
+    expect(got.parts("note")).toMatchObject([
+      { note: "trip-off", kind: "hop", why: "not-moved" },
+    ]);
+    expect(got.end).toMatchObject({ end: "done" });
+  });
+
+  it("사파리에 돌아온 직후의 첫 듣기를 가려져 있던 초와 함께 따로 센다", async () => {
+    const world = new World();
+    const runner = world.runner(only);
+    runner.start();
+    await world.run(MINUTE);
+    runner.hide();
+    await world.run(42_000);
+    runner.show();
+    await world.run(20 * MINUTE, () => world.view?.step === "done");
+    const back = world.lines().filter((l) => l.away !== null);
+    expect(back).toMatchObject([{ shown: 1, away: 42 }]);
+    expect(world.parts("end")[0]).toMatchObject({
+      ...{ firsts: { back: [1, 0, 0, 0] }, backs: [42] },
+    });
+    expect(sStatusText(world.view as SView)).toContain(
+      "사파리에 돌아온 직후 첫 마이크: 1번 중 들림 1번, 못 들음 0번, 결과 없음 0번(가려져 있던 시간 42초)",
+    );
+  });
+
+  it("새 줄과 새 칸에도 들은 글이 없고, 보내는 몸은 상한 안이다", async () => {
+    const got = await play(
+      deafUntil((doc) => doc.directs > 1),
+      { arms: ["ga", "ma", "ba"], src: "out", minutes: 5, fresh: 1, hop: 1 },
+    );
+    const raw = got.docs.flatMap((doc) => doc.raw);
+    expect(raw.length).toBeGreaterThan(10);
+    for (const body of raw) {
+      expect(body).not.toContain(SECRET);
+      expect(fitsLogBody(body)).toBe(true);
+    }
   });
 });
 
@@ -1420,17 +2119,15 @@ function deadFrom(world: World, first: number, revive: () => boolean) {
 }
 
 describe("S 라운드 — 무음 상태를 알아채고 되살린다", () => {
-  it("이어서 두 번 못 듣고 직접 입력에는 소리가 있으면 무음 상태로 적고, 바로 앞 열 번과 직접 입력 켬 · 끔을 남긴다", async () => {
+  it("이어서 두 번 못 듣고 직접 입력에는 소리가 있으면 무음 상태로 적고, 바로 앞 열 번을 남긴 뒤 직접 입력 켬 · 끔을 잰다", async () => {
     const world = new World();
     deadFrom(world, 15, () => false);
     world.runner(ONLY_GA).start();
-    await world.run(20 * MINUTE, () => world.parts("state").length > 0);
+    await world.run(20 * MINUTE, () => world.parts("input").length > 0);
     const state = world.parts("state")[0] ?? expect.unreachable();
-    expect(state).toMatchObject({
-      where: "ga",
-      how: "silent",
+    expect(state).toMatchObject({ where: "ga", how: "silent", n: 16 });
+    expect(world.parts("input")[0]).toMatchObject({
       sure: true,
-      n: 16,
       on: { level: "sound", peak: 0.2 },
       off: { level: "sound", peak: 0.2 },
     });
@@ -1449,8 +2146,8 @@ describe("S 라운드 — 무음 상태를 알아채고 되살린다", () => {
     deadFrom(world, 10, () => false);
     world.peak = () => (world.starts >= 10 ? 0 : 0.2);
     world.runner(ONLY_GA).start();
-    await world.run(20 * MINUTE, () => world.parts("state").length > 0);
-    expect(world.parts("state")[0]).toMatchObject({
+    await world.run(20 * MINUTE, () => world.parts("input").length > 0);
+    expect(world.parts("input")[0]).toMatchObject({
       sure: false,
       on: { level: "silent" },
       off: { level: "silent" },
@@ -1469,6 +2166,7 @@ describe("S 라운드 — 무음 상태를 알아채고 되살린다", () => {
         "gate",
         "lines",
         "state",
+        "input",
         "rung",
         "dead",
         "watch",
@@ -1589,8 +2287,8 @@ describe("S 라운드 — 무음 상태를 알아채고 되살린다", () => {
     const state = world.parts("state")[0] ?? expect.unreachable();
     expect(state).toMatchObject({
       ...{ where: "ga", how: "silent", n: 9, alive: true },
-      ...{ sure: null, on: null, off: null, again: null },
     });
+    expect(world.parts("input")).toEqual([]);
     expect((state.missed as unknown[][]).map((row) => row[0])).toEqual([8, 9]);
     expect((state.before as unknown[][]).at(-1)?.[0]).toBe(7);
     const heardAt = String(state.keys).split(",").indexOf("heard");
@@ -1633,7 +2331,7 @@ describe("S 라운드 — 무음 상태를 알아채고 되살린다", () => {
     world.runner({ arms: ["na"], src: "out", holdMs: 2_500 }).start();
     await world.run(20 * MINUTE, () => world.parts("state").length > 0);
     const state = world.parts("state")[0] ?? expect.unreachable();
-    expect(state).toMatchObject({ where: "na", alive: false, sure: true });
+    expect(state).toMatchObject({ where: "na", alive: false });
     const keys = String(state.keys).split(",");
     const check = Object.fromEntries(
       keys.map((key, i) => [key, (state.check as unknown[])[i]]),
@@ -1646,23 +2344,23 @@ describe("S 라운드 — 무음 상태를 알아채고 되살린다", () => {
     expect(world.maxOpenMics).toBe(1);
   });
 
-  it("직접 입력을 켬 · 끔 · 다시 켬 가운데 하나라도 소리가 있으면 sure 다", async () => {
+  it("직접 입력을 켬 · 끔 · 다시 켬 가운데 하나라도 소리가 있으면 sure 이고, 한 번도 못 쟀으면 모름이다", async () => {
     for (const [levels, sure, again] of [
       [[0, 0.2], true, null],
       [[0, 0, 0.2], true, { level: "sound" }],
       [[0, 0, 0], false, { level: "silent" }],
-      [[null, null, null], false, { level: null }],
+      [[null, null, null], null, { level: null }],
     ] as const) {
       const world = new World();
       deadFrom(world, 10, () => false);
       world.peak = () =>
         world.directs === 1 ? 0.2 : (levels[world.directs - 2] ?? null);
       world.runner(ONLY_GA).start();
-      await world.run(20 * MINUTE, () => world.parts("state").length > 0);
-      const state = world.parts("state")[0] ?? expect.unreachable();
-      expect(state.sure).toBe(sure);
-      if (again === null) expect(state.again).toBeNull();
-      else expect(state.again).toMatchObject(again);
+      await world.run(20 * MINUTE, () => world.parts("input").length > 0);
+      const input = world.parts("input")[0] ?? expect.unreachable();
+      expect(input.sure).toBe(sure);
+      if (again === null) expect(input.again).toBeNull();
+      else expect(input.again).toMatchObject(again);
     }
   });
 
@@ -1747,7 +2445,7 @@ describe("S 라운드 — 무음 상태를 알아채고 되살린다", () => {
     await world.run(10 * MINUTE, () => world.parts("rung").length > 0);
     expect(world.parts("gate")).toHaveLength(5);
     expect(world.parts("state")).toMatchObject([
-      { where: "gate", how: "silent", alive: false, sure: true },
+      { where: "gate", how: "silent", alive: false, span: 3 },
     ]);
     for (const view of world.views.slice(from + 1)) {
       expect(sStatusText(view)).not.toContain(S_TEXT.playOutside);
@@ -1885,7 +2583,7 @@ describe("S 라운드 — 끝내 살아나지 않을 때", () => {
     world.peak = () => null;
     await world.run(60 * MINUTE, () => world.view?.step === "done");
     expect(world.parts("dead")).toMatchObject([
-      { sure: false, on: { level: null } },
+      { sure: null, on: { level: null } },
     ]);
     expect(world.parts("watch").length).toBeGreaterThan(5);
     expect(world.parts("end")).toMatchObject([{ end: "dead" }]);
@@ -2320,7 +3018,13 @@ describe("S 라운드 — 모든 길에서 마이크를 놓는다", () => {
 
   it("소스에 녹음(MediaRecorder)이 없다", () => {
     for (const file of [
-      ...["s-round.ts", "s-section.tsx", "s-keep.ts", "d-round.ts"],
+      ...[
+        "s-round.ts",
+        "s-section.tsx",
+        "s-keep.ts",
+        "d-round.ts",
+        "s-sound.ts",
+      ],
     ]) {
       const text = readFileSync(`src/app/dev/mic-probe/${file}`, "utf8");
       expect(text).not.toMatch(/new\s+MediaRecorder/);
@@ -2661,6 +3365,35 @@ describe("S 라운드 — 브라우저 잇기", () => {
     await turn(runnerDeps(host).port("na"));
     expect(fakes[1]?.listens).toBe(1);
     expect(fakes[1]?.discards).toBe(0);
+  });
+
+  it("(M-5) 소리 출력은 판마다 한 번만 닫아, 끝난 판의 늦은 답이 새 판의 소리 출력을 닫지 않는다", () => {
+    const made: { closed: number }[] = [];
+    class FakeContext {
+      state = "running";
+      currentTime = 0;
+      destination = {};
+      closed = 0;
+      constructor() {
+        made.push(this);
+      }
+      resume = async () => undefined;
+      close = async () => {
+        this.closed += 1;
+      };
+    }
+    Object.assign(window, { AudioContext: FakeContext });
+    vi.stubGlobal("fetch", async () => new Response(new ArrayBuffer(8)));
+    vi.stubGlobal("navigator", {});
+    const first = runnerDeps(host);
+    first.unlock({ device: false, ai: true });
+    first.close();
+    const second = runnerDeps(host);
+    second.unlock({ device: false, ai: true });
+    first.close();
+    expect(made.map((c) => c.closed)).toEqual([1, 0]);
+    second.close();
+    expect(made.map((c) => c.closed)).toEqual([1, 1]);
   });
 
   it("쪽 사건 · 장치 바뀜 · 권한 바뀜을 러너에 넘기고, 그만두면 듣지 않는다", async () => {

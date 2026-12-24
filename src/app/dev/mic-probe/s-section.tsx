@@ -3,6 +3,7 @@
 // 마이크 점검 쪽 'S 라운드'(혼자 도는 점검)의 화면 몫(브리프 2026-12-23-밤-수업-마이크/task-impl-probe-s). 요청자는 한 번만 누른다. 러너와 판정은
 // s-round.ts 에 있고, 여기서는 브라우저의 마이크 · 오디오 맥락 · 화면 꺼짐 막기 · sessionStorage 와 수업 코드의 접점을 잇는다.
 // 음성 설정은 정본 시드(seed/settings.json)에서 읽는다(쪽 몸이 설정을 넘기지 않는다). 이 쪽은 운영 빌드에서 빠진다(page.preview.tsx).
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { MicPage } from "@/components/session/session-discard";
 import {
@@ -11,11 +12,18 @@ import {
 } from "@/core/speech/discard-settings";
 import { speechSettingsFrom } from "@/core/speech/listen";
 import { speakRateOf } from "@/core/speech/pace";
+import { ttsClientSettingsOf, ttsSettingsFrom } from "@/core/tts/settings";
 import { createBrowserSpeech } from "@/lib/speech/browser";
+import type { AudioContextLike } from "@/lib/tts/web-audio";
 import settingsSeed from "../../../../seed/settings.json";
 import { readAudioSession } from "../speech-probe/probe-browser";
 import { type DMeterDeps, openDirect } from "./d-round";
-import { type ProbeEnv, UNLOCK_TEXT, UNLOCK_VOLUME } from "./probe-log";
+import {
+  A_AUDIO_URL,
+  type ProbeEnv,
+  UNLOCK_TEXT,
+  UNLOCK_VOLUME,
+} from "./probe-log";
 import { S_TEXT, sAgainText, sErrorText, sStatusText } from "./probe-text";
 import { SKeeper, type SKeeperDeps, sKeepOptionsOf } from "./s-keep";
 import {
@@ -23,6 +31,7 @@ import {
   lessonPort,
   openHold,
   S_LEVEL,
+  type SAiSound,
   type SDevices,
   SRunner,
   type SRunnerDeps,
@@ -31,6 +40,7 @@ import {
   sOptionsOf,
   sSavedOf,
 } from "./s-round";
+import { aiChatPort, createAiSound } from "./s-sound";
 import { errorFields, tryCall } from "./w-round";
 
 const SAVE_KEY = "momo.mic-probe.s-round";
@@ -40,6 +50,10 @@ const KEPT_KEY = "momo.mic-probe.s-kept";
 const RESUME_AFTER_MS = 500;
 /** 새 오디오 맥락이 도는지 보는 시간. */
 const AUDIO_CHECK_MS = 300;
+const PROBE_PATH = "/dev/mic-probe";
+/** 첫 듣기의 되풀이(hop)에서 잠깐 가 있는 화면과 거기 머무는 시간. */
+const AWAY_PATH = `${PROBE_PATH}/away`;
+const AWAY_MS = 1_000;
 
 const values = new Map<string, unknown>(
   settingsSeed.settings.map((row) => [row.key, row.value]),
@@ -136,6 +150,33 @@ export function watchBrowser(
   return () => over.abort();
 }
 
+/** 이 문서에서 연 인식 세션 · 직접 입력의 수. 화면을 옮겨도 이어진다. */
+const docCount = { sessions: 0, directs: 0 };
+/** AI 음성 길의 소리. 수업처럼 문서에 하나이고, 화면을 옮겨도 소리 출력이 이어진다. 소리 출력은 갈래 ma · ba 를 돌 때 처음 만든다. */
+let documentSound: SAiSound | null = null;
+function aiSound(): SAiSound {
+  documentSound ??= createAiSound({
+    ...timers,
+    createContext: () => {
+      const { AudioContext: Ctor } = window as unknown as {
+        AudioContext?: new () => AudioContextLike;
+      };
+      return Ctor === undefined ? undefined : new Ctor();
+    },
+    // 수업이 받는 것과 같은 형식(tts.audio_encoding)의 점검용 소리
+    load: async () => {
+      const response = await fetch(A_AUDIO_URL.mp3, {
+        credentials: "same-origin",
+      });
+      if (!response.ok) throw new Error(`http ${response.status}`);
+      return response.arrayBuffer();
+    },
+    startTimeoutMs: ttsSettingsFrom(setting).startTimeoutMs,
+    endExtraMs: speechSettingsFrom(setting).speakEndExtraMs,
+  });
+  return documentSound;
+}
+
 /** 쪽이 들고 있는 오디오 맥락 하나. 잠금만 풀고 재워 둔다(도는 채로 두면 수업과 소리 통로가 달라진다). */
 function soundKeeper() {
   let context: AudioContext | null = null;
@@ -160,7 +201,7 @@ function soundKeeper() {
     }, AUDIO_CHECK_MS);
     return () => timers.cancelLater(id);
   };
-  return { open, close };
+  return { open, close, state: () => context?.state ?? null };
 }
 
 /**
@@ -243,18 +284,40 @@ type SShared = {
 export function runnerDeps(
   host: () => SRoundHost,
   shared: SShared = { wake: wakeKeeper(), record: () => undefined },
-): SRunnerDeps & { close(): void } {
+  /** 다른 화면으로 옮긴다(Next 의 화면 이동). */
+  go: (href: string) => void = () => undefined,
+): SRunnerDeps & { close(moved?: boolean): void } {
   const speech = speechSettingsFrom(setting);
   const discard = discardSettingsFrom(setting);
   const rate = speakRateOf(S_LEVEL, speech);
+  const tts = ttsClientSettingsOf(ttsSettingsFrom(setting));
   const sound = soundKeeper();
+  const ai = aiSound();
   const meter = meterDeps();
   // 갈래 나의 쪽 상태. 넘기지 않으면 문서 하나에서 이어져, 앞 판이 무음이었을 때 둘째 판이 버림 층이 켜진 채 시작한다
   const page: MicPage = { silent: false };
+  /** 새로 불러오거나 돌아온 쪽이 이어 갈 상태. 저장할 수 없으면 거짓. */
+  let closed = false;
+  const saveThen = (state: string, leave: () => void) => {
+    try {
+      window.sessionStorage.setItem(
+        SAVE_KEY,
+        JSON.stringify({ at: Date.now(), state }),
+      );
+      leave();
+    } catch {
+      forgetSaved();
+      return false;
+    }
+    return true;
+  };
   return {
     ...timers,
     wall: () => Date.now(),
     rate,
+    aiGapMs: discard.gapMs,
+    ai,
+    doc: docCount,
     createRecognition: () => host().createRecognition(),
     speech: () => host().speech(),
     direct: (echo, on) => openDirect(echo, meter, on),
@@ -270,6 +333,7 @@ export function runnerDeps(
         discard,
         rate,
       };
+      if (arm === "ba") return aiChatPort({ ...parts, sound: ai, tts });
       return arm === "na"
         ? lessonPort({
             ...parts,
@@ -278,8 +342,10 @@ export function runnerDeps(
           })
         : chatPort(parts);
     },
-    unlock: () => {
-      sound.open();
+    unlock: (which) => {
+      if (which.ai) ai.wake();
+      else sound.open();
+      if (!which.device) return;
       host()
         .speech()
         ?.speak(
@@ -292,19 +358,9 @@ export function runnerDeps(
         );
     },
     awake: (on) => shared.wake("run", on),
-    reload: (state) => {
-      try {
-        window.sessionStorage.setItem(
-          SAVE_KEY,
-          JSON.stringify({ at: Date.now(), state }),
-        );
-        window.location.reload();
-      } catch {
-        forgetSaved();
-        return false;
-      }
-      return true;
-    },
+    reload: (state) => saveThen(state, () => window.location.reload()),
+    hop: (state) =>
+      saveThen(state, () => go(`${AWAY_PATH}${window.location.search}`)),
     forget: forgetSaved,
     env: () => {
       const env = host().env();
@@ -324,12 +380,20 @@ export function runnerDeps(
         ? null
         : { type: type ?? null, state: state ?? null };
     },
+    output: () => ai.state() ?? sound.state(),
     devices: inputDevices,
     send: (body, reply) => {
       tryCall(() => shared.record(body));
       host().send(body, reply);
     },
-    close: sound.close,
+    close: (moved = false) => {
+      // AI 음성의 소리 출력은 문서에 하나라 다음 판도 쓴다. 끝난 판의 늦은 답이 새 판의 것을 닫지 않게 판마다 한 번만 닫는다
+      if (closed) return;
+      closed = true;
+      sound.close();
+      // 다른 화면에 갔다 오는 동안에도 수업처럼 소리 출력을 그대로 둔다
+      if (!moved) ai.close();
+    },
   };
 }
 
@@ -355,7 +419,11 @@ export function useSRound(host: SRoundHost) {
   const [again, setAgain] = useState<number | null>(null);
   const hostRef = useRef(host);
   hostRef.current = host;
-  const live = useRef<{ runner: SRunner; close(): void } | null>(null);
+  const router = useRouter();
+  const live = useRef<{
+    runner: SRunner;
+    close(moved?: boolean): void;
+  } | null>(null);
   /** 개발 모드는 효과를 두 번 돌리므로 꺼낸 상태를 들고 있는다. */
   const saved = useRef<ReturnType<typeof sSavedOf> | undefined>(undefined);
   const keep = useRef<(SShared & { keeper: SKeeper }) | null>(null);
@@ -378,7 +446,11 @@ export function useSRound(host: SRoundHost) {
   /** 새 판 뒤에서 앞 판의 기록을 보내는 중인가. */
   const [together, setTogether] = useState(false);
   const make = useRef((from: ConstructorParameters<typeof SRunner>[2]) => {
-    const deps = runnerDeps(() => hostRef.current, keepOf.current());
+    const deps = runnerDeps(
+      () => hostRef.current,
+      keepOf.current(),
+      (href) => router.push(href),
+    );
     const runner = new SRunner(
       deps,
       (next) => {
@@ -411,8 +483,9 @@ export function useSRound(host: SRoundHost) {
     return () => {
       if (id !== null) window.clearTimeout(id);
       unwatch();
+      const moved = live.current?.runner.moving;
       live.current?.runner.leave();
-      tryCall(() => live.current?.close());
+      tryCall(() => live.current?.close(moved));
       live.current = null;
       keeper.close();
     };
@@ -428,6 +501,26 @@ export function useSRound(host: SRoundHost) {
     stop: () => live.current?.runner.stop(),
     press: () => live.current?.runner.press(),
   };
+}
+
+/** 첫 듣기의 되풀이(hop)에서 잠깐 가 있는 화면. 곧 점검 화면으로 돌아간다. */
+export function SAway() {
+  const router = useRouter();
+  useEffect(() => {
+    const id = window.setTimeout(
+      () => router.replace(`${PROBE_PATH}${window.location.search}`),
+      AWAY_MS,
+    );
+    return () => window.clearTimeout(id);
+  }, [router]);
+  return (
+    <main
+      data-testid="mic-probe-away"
+      className="mx-auto max-w-4xl bg-neutral-50 p-5 text-2xl text-neutral-900"
+    >
+      <p role="status">{S_TEXT.away}</p>
+    </main>
+  );
 }
 
 const primary =

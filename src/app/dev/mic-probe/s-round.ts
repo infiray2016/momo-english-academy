@@ -1,11 +1,16 @@
 // 마이크 점검 쪽(/dev/mic-probe)의 'S 라운드' — 혼자 도는 점검(브리프 2026-12-23-밤-수업-마이크/task-impl-probe-s · 13절 C292 보완 3). 한 번 누르면
 // 수업과 같은 꼴의 듣기를 수백 번 되풀이하고, 무음 상태(audiostart 만 오고 소리 없이 끝남)가 되면 되살리는 방법을 차례로 시도하며, 기록을 서버로 보낸다.
-// 차례: 소리 재기(gate — 바깥 말소리가 인식에 들리는가, 안 들리면 스스로 내는 소리를 재고, 그래도 없으면 기다림) → 본 되풀이(loop — 갈래 다섯을 묶음으로)
-// → 이어서 못 들으면 확인(confirm — 새 객체로 한 번 더 듣고, 들리면 거짓 무음으로 적고 본 되풀이로. 못 들으면 직접 입력 켬 · 끔) → 되살림(recover —
-// S_RUNGS 차례, 시도마다 듣기 두 번) → 살아나면 같은 갈래를 처음부터 · 끝내 못 살리면 지켜보기(dead — 2분마다 듣기 한 번. 직접 입력에도 소리가 없을 때만
-// 소리 재기로).
+// 차례: 소리 재기(gate — 바깥 말소리가 인식에 들리는가, 안 들리면 스스로 내는 소리를 재고, 그래도 없으면 기다림) → 첫 듣기의 되풀이(trip — 주소 값 fresh 는
+// 쪽을 새로 불러온 뒤, hop 은 다른 화면에 갔다 온 뒤. 기본은 없음) → 본 되풀이(loop — 갈래를 묶음으로) → 이어서 못 들으면 확인(confirm — 새 객체로 한 번 더
+// 듣고, 들리면 거짓 무음으로 적고 본 되풀이로) → 되살림(recover — S_RUNGS 차례, 시도마다 듣기 두 번) → 다시 들리면 같은 갈래를 처음부터 · 끝내 안 들리면
+// 지켜보기(dead — 2분마다 듣기 한 번. 직접 입력에도 소리가 없을 때만 소리 재기로).
+// - 무음의 세 상태(span, 13절 C301): 1 무음 발생 당시(직접 입력을 열지 않은 채. 같은 객체 · 새 객체로 다시 연 듣기까지) · 2 진단용 직접 입력을 연 동안 ·
+//   3 직접 입력을 닫고 다시 인식을 시작한 뒤. 직접 입력 자체가 오디오 상태를 바꿀 수 있어, 3 에서 다시 들린 것(late)은 1 에서 들린 것과 따로 센다.
+//   그래서 되살림의 same · new 가 끝난 뒤에야 직접 입력을 연다(direct 의 앞, 줄 input).
 // - 갈래: no 읽기 없이 곧바로 듣기(ga 와 읽기만 다르다 — 읽기가 듣기를 막는지 가르는 대조) · ga 보호 없는 말하기 수업(읽기 → 곧바로 start → 몇 초 뒤 stop) · na 고친 수업 코드(createSessionSpeech · sessionListen 그대로) · da 회화의
-//   버림 층(discardLayerFor 그대로) · ra 끊지 않는 듣기(continuous=false, stop · abort 를 부르지 않음).
+//   버림 층(discardLayerFor 그대로) · ra 끊지 않는 듣기(continuous=false, stop · abort 를 부르지 않음). 주소 값으로 줄 때만 도는 AI 음성 길 둘은 ma 인식
+//   세션 없이 소리를 낸 뒤 듣기 · ba 회화의 iPad AI 음성 길 그대로(s-sound.ts)다. 기기 음성 갈래가 함께 돌지 않으면 speechSynthesis 를 건드리지 않는다.
+//   기기 음성 갈래와 한 판에 섞으면 서로의 오디오 상태가 남아 견줄 수 없으므로 두 판(?arms=ma,ba · ?arms=ga,da)으로 나눠 돈다. 섞으면 적기만 한다(mixed).
 // - 직접 입력(getUserMedia)은 바로 뒤의 듣기를 막을 수 있다. 그런 기기로 보이면(gate) 그 판의 나머지에서, 주소 값 direct=0 이면 처음부터 열지 않는다.
 //   그 문서의 인식을 계속 막는 기기면 끈 채 쪽을 새로 불러온다. 직접 입력 없이도 둘째 듣기를 못 들으면 직접 입력 탓이 아니므로 판정을 거둔다.
 //   그때 '입력이 살아 있는가'(sure)는 재지 않은 것(null)이다.
@@ -36,6 +41,7 @@ import type {
   SpeechPort,
   SpeechTraceEntry,
 } from "@/lib/speech/types";
+import type { TtsAudioOutput, TtsPlayResult } from "@/lib/tts/web-audio";
 import { deviceLabelGroup } from "../speech-probe/probe-audio";
 import {
   type DEcho,
@@ -66,8 +72,20 @@ import {
 /** 시작 알림 뒤 끊을 때까지의 기본 시간. 무음 확인 듣기는 물음표 값으로 더 짧게 정해도 이만큼은 연다. */
 const S_HOLD_MS = 3_500;
 
+/** 기본으로 도는 갈래. */
 export const S_ARMS = ["no", "ga", "na", "da", "ra"] as const;
-export type SArm = (typeof S_ARMS)[number];
+/** 주소 값으로 줄 수 있는 갈래 전부. 기기 음성과 AI 음성의 짝(ga · ma, da · ba)이 나란하고, 끝 요약도 이 차례로 보인다. */
+export const S_ALL_ARMS = ["no", "ga", "ma", "na", "da", "ba", "ra"] as const;
+export type SArm = (typeof S_ALL_ARMS)[number];
+/** 받아 온 소리를 Web Audio 로 내는 갈래. */
+type SAiArm = "ma" | "ba";
+const isAiArm = (arm: SArm): arm is SAiArm => arm === "ma" || arm === "ba";
+/** 수업 코드의 접점으로 도는 갈래. */
+export type SPortArm = "na" | "da" | "ba";
+const isPortArm = (arm: string | undefined): arm is SPortArm =>
+  arm === "na" || arm === "da" || arm === "ba";
+/** 기기 음성으로 읽는 갈래(no 는 읽지 않는다). */
+const isDeviceArm = (arm: SArm) => !isAiArm(arm) && arm !== "no";
 
 /**
  * 되살리는 방법의 차례: same 같은 인식 객체를 그냥 다시 열기 · new 객체를 새로 만들기 · direct 직접 입력을 열었다 닫기 · hold 직접 입력을 연 채 듣기 ·
@@ -85,8 +103,21 @@ export const S_RUNGS = [
   "reload",
 ] as const;
 export type SRung = (typeof S_RUNGS)[number];
-/** 듣기 줄의 자리: 갈래 · 소리 재기(gate) · 스스로 내는 소리 재기(self) · 무음 확인(check) · 못 살린 뒤 지켜보기(watch) · 되살림 뒤 확인(r-…). */
-export type SWhere = SArm | "gate" | "self" | "check" | "watch" | `r-${SRung}`;
+/** 첫 듣기의 되풀이: fresh 쪽을 새로 불러온 뒤 · hop 다른 화면에 갔다 온 뒤(문서는 그대로). */
+export type STripKind = "fresh" | "hop";
+/**
+ * 듣기 줄의 자리: 갈래 · 소리 재기(gate) · 스스로 내는 소리 재기(self) · 첫 듣기(fresh · hop) · 무음 확인(check) · 못 살린 뒤 지켜보기(watch) · 되살림 뒤
+ * 확인(r-…) · 직접 입력을 끄고 돈 판의 끝(last).
+ */
+export type SWhere =
+  | SArm
+  | "gate"
+  | "self"
+  | STripKind
+  | "check"
+  | "watch"
+  | `r-${SRung}`
+  | "last";
 
 export type SOptions = {
   /** arms — 도는 갈래와 차례. */
@@ -104,6 +135,9 @@ export type SOptions = {
   src: "auto" | "out" | "self";
   /** direct — 직접 입력(getUserMedia)을 써도 되는가. 0 이면 한 번도 열지 않는다. */
   direct: boolean;
+  /** fresh · hop — 본 되풀이 앞에 쪽을 새로 불러오거나 다른 화면에 갔다 와 첫 듣기를 여는 수. */
+  fresh: number;
+  hop: number;
 };
 
 /** 주소의 물음표 값을 읽는다. 없거나 틀리면 기본값(한 번에 7초 남짓이라 30분에 250번쯤). */
@@ -117,7 +151,7 @@ export function sOptionsOf(search: string): SOptions {
   };
   const asked = (query.get("arms") ?? "").split(",");
   const arms = [...new Set(asked)].filter((a): a is SArm =>
-    (S_ARMS as readonly string[]).includes(a),
+    (S_ALL_ARMS as readonly string[]).includes(a),
   );
   const src = query.get("src");
   return {
@@ -130,6 +164,8 @@ export function sOptionsOf(search: string): SOptions {
     longMs: number("long", 4_000, 0, 120_000),
     src: src === "out" || src === "self" ? src : "auto",
     direct: query.get("direct") !== "0",
+    fresh: number("fresh", 0, 0, S_TRIPS_MAX),
+    hop: number("hop", 0, 0, S_TRIPS_MAX),
   };
 }
 
@@ -184,6 +220,14 @@ const S_PRESS_RETRY_MS = 30_000;
 const S_RELOAD_WAIT_MS = 15_000;
 /** 저장한 상태가 이보다 오래되면 잇지 않는다(나중에 연 쪽이 혼자 마이크를 열지 않게). */
 export const S_SAVE_FRESH_MS = 120_000;
+/** 첫 듣기의 되풀이: 상한 · 누름이 필요할 때 기다리는 상한 · 시작 알림이 이보다 늦거나 없으면 허용 창이 떠 있던 것으로 본다. */
+const S_TRIPS_MAX = 20;
+const S_TRIP_PRESS_MS = 60_000;
+const S_ASKED_MS = 3_000;
+/** AI 음성의 소리 출력이 깨지 않아 누름을 청할 때, 다른 갈래가 있으면 이만큼만 기다리고 AI 음성 갈래를 뺀다(없으면 S_WAIT_MAX_MS). */
+const S_VOICE_PRESS_MS = 60_000;
+/** 듣기 줄 하나에 싣는 소리 출력의 상태 바뀜 수(마지막 것부터). */
+const S_CHANGES_MAX = 6;
 const S_LINES_PER_BODY = 10;
 /** 가려졌다가 돌아온 뒤 표지를 달고 곧바로 보내는 듣기 수. */
 const S_SHOWN_MARKS = 3;
@@ -449,6 +493,8 @@ export type SPort = {
       read: SRead;
       over: boolean;
       failed: string | null;
+      /** 첫 듣기 앞에 낸 소리(AI 음성 길만). */
+      sound?: SSound | null;
     }) => void,
   ): () => void;
   /** 열린 버림을 닫고, 다 닫힌 뒤(늦어도 end 상한) 알린다. */
@@ -457,7 +503,7 @@ export type SPort = {
 };
 
 /** 음성 접점의 기록에서 듣기마다 잰 것만 모은다. 글은 길이로 바꾸고 버린다. */
-function foldTrace() {
+export function foldTrace() {
   const openDiscards = new Map<number, { at: number; slot: number }>();
   let pre: (number | null)[] = [];
   let facts: Gathering | null = null;
@@ -568,20 +614,21 @@ function readOf(spoken: SpeakOutcome, endAt: number): SRead {
 
 /** 수업과 같은 끝 규칙(4단계 한 문장 답). 4단계는 12-23 밤에 무음이 난 수업의 단계다. */
 export const S_LEVEL = 4;
-const ruleOf = (speech: SpeechSettings): EndRule =>
+export const ruleOf = (speech: SpeechSettings): EndRule =>
   endRuleFor(
     { area: "speaking", level: S_LEVEL, answer: "one-sentence" },
     speech,
   );
 
-/** 두 접점이 같이 쓰는 몫: 차례 하나의 시작 · 단추 · 그만두기 · 떠남. */
-function portOf(
+/** 접점들이 같이 쓰는 몫: 차례 하나의 시작 · 단추 · 그만두기 · 떠남. */
+export function portOf(
   parts: SPortParts,
   fold: ReturnType<typeof foldTrace>,
   own: {
     unlock(): void;
     speak(text: string): Promise<SpeakOutcome>;
     listen(text: string, hooks: TurnHooks): Promise<boolean>;
+    sound?(): SSound | null;
     leave(): void;
     dispose(): void;
   },
@@ -598,7 +645,8 @@ function portOf(
       };
       const settle = (read: SRead, over: boolean, failed: string | null) => {
         clear();
-        if (!off) done({ listens: fold.take(), read, over, failed });
+        const sound = own.sound?.() ?? null;
+        if (!off) done({ listens: fold.take(), read, over, failed, sound });
       };
       const run = async () => {
         const spoken = await own.speak(input.text);
@@ -772,32 +820,129 @@ export type SDevices = {
 /** 마지막 오류: 이름 · 난 자리(듣기 줄의 자리, 읽기 read, 직접 입력 direct) · 판을 시작한 뒤 초. */
 type SError = { code: string; where: SWhere | "read" | "direct"; t: number };
 
+// ---- AI 음성 길의 소리(만드는 곳은 s-sound.ts) ----
+
+/** 낸 소리 하나. 시각은 performance.now ms. */
+export type SPlayed = {
+  /** 소리를 내기 시작한 때(소리 출력의 시계가 실제로 나아간 때). 나지 않았으면 null. */
+  startAt: number | null;
+  endAt: number;
+  /** 수업 재생 모듈의 끝난 꼴 그대로 · no-file 은 소리 파일을 받지 못한 것이다. */
+  how: TtsPlayResult | "no-file";
+  /** 소리를 내는 동안 재생 시계가 나아간 ms. 0 이면 소리 출력이 죽어 있던 것이다. */
+  flowMs: number | null;
+  /** 소리를 내기 바로 앞의 소리 출력 상태. */
+  from: string | null;
+};
+/** 듣기 하나 앞의 소리: 낸 소리에 그 듣기까지의 일을 더한 것. */
+export type SSound = SPlayed & {
+  /** 소리를 내기 앞에 깨우는 데 걸린 ms(깨어 있었으면 0). */
+  wakeMs: number | null;
+  /** 버리는 듣기가 열린 동안 소리가 났는가. */
+  inside: boolean;
+  /** 듣기를 열 때의 소리 출력 상태. */
+  open: string | null;
+  /** 수업이면 기기 음성으로 바꾸며 쪽을 새로 불러왔을 까닭(없으면 null). */
+  sw: string | null;
+};
+
+/** 수업이면 이 소리 때문에 기기 음성으로 바꿨을 까닭(browser.ts 의 AI 음성 읽기: 풀지 못함 · 시작하지 않음). */
+export const switchWhyOf = (how: SPlayed["how"]) =>
+  how === "decode" || how === "start" ? how : null;
+
+export type SAiSound = {
+  /** 누름 안에서: 소리 출력을 만들어 깨우고 소리 파일을 미리 받는다. */
+  wake(): void;
+  /** 누름 밖에서 깨어 있는지 보고, 아니면 수업의 상한(tts.start_timeout_ms)까지 깨워 본다. 돌려준 함수로 그만둔다. */
+  ready(done: (awake: boolean, ms: number) => void): () => void;
+  /** 소리 출력의 상태. 아직 없으면 null. */
+  state(): string | null;
+  /** 소리를 한 번 낸다. 돌려준 함수로 멈춘다(그러면 done 을 부르지 않는다). */
+  play(on: { start?(): void; done(played: SPlayed): void }): () => void;
+  /** 상태 바뀜 알림(statechange)을 듣는다. */
+  watch(fn: (state: string) => void): () => void;
+  /** 이 문서의 소리 출력(수업의 층에 넘긴다). */
+  output(): TtsAudioOutput;
+  close(): void;
+};
+
+/** 소리 출력의 상태 바뀜 하나: 듣기 시작부터 ms(듣기 앞이면 음수) · 바뀐 상태. */
+type SChange = [ms: number, state: string];
 /**
- * 듣기 줄 하나(로그 줄의 칸 차례 그대로). start 는 인식의 start 알림까지 ms, readErr 는 앞 읽기의 오류 이름, readGap 은 그 읽기가 끝난 때부터 듣기를
- * 시작한 때까지 ms, shown 은 가려졌다가 돌아온 뒤 몇째 듣기인가(셋까지).
+ * 듣기 앞에 낸 AI 음성(ai 칸). say · said 는 소리가 시작 · 끝난 때(듣기 시작부터 ms 라 음수), how 는 끝난 꼴, flow 는 재생 시계가 나아간 ms, wake 는 깨우는
+ * 데 걸린 ms, in 은 버리는 듣기 안에서 났는가, at 은 소리 출력의 상태 [소리를 낼 때, 듣기를 열 때, 듣기가 끝난 때], sw 는 수업이면 기기 음성으로 바꿨을 까닭.
  */
-type SRow = (string | number | boolean | null | (number | null)[])[];
+type SAiCell = {
+  say: number | null;
+  said: number;
+  how: string;
+  flow: number | null;
+  wake: number | null;
+  in: boolean;
+  at: (string | null)[];
+  sw?: string;
+};
+/**
+ * 듣기 줄 하나(로그 줄의 칸 차례 그대로). start 는 인식의 start 알림까지 ms, readErr 는 앞 읽기의 오류 이름, readGap 은 그 읽기(소리)가 끝난 때부터 듣기를
+ * 시작한 때까지 ms, shown 은 가려졌다가 돌아온 뒤 몇째 듣기인가(셋까지), doc 은 이 문서에서 몇째 인식 세션인가(버리는 듣기도 센다. 이 점검이 연 것만),
+ * span 은 무음 확인 때부터의 세 상태(그 밖은 null. 무음이 이어진 본 되풀이의 줄도 확인 앞이라 null 이고, 그 줄들은 state 의 missed 에 있다), sess · out 은 듣기가 끝난 때의 audioSession(유형/상태) · 소리 출력의 상태, away 는 돌아온 뒤 첫 듣기에만 싣는 가려져
+ * 있던 초, ch 는 앞 듣기의 끝부터 이 듣기의 끝까지 온 소리 출력의 상태 바뀜, ai 는 이 듣기 앞에 낸 AI 음성이다.
+ */
+type SRow = (
+  | string
+  | number
+  | boolean
+  | null
+  | (number | null)[]
+  | SChange[]
+  | SAiCell
+)[];
 export const S_LINE_KEYS =
-  "n,where,i,t,gap,read,src,as,sound,speech,result,len,err,by,open,dur,heard,pre,start,readErr,readGap,shown";
+  "n,where,i,t,gap,read,src,as,sound,speech,result,len,err,by,open,dur,heard,pre,start,readErr,readGap,shown,doc,span,sess,out,away,ch,ai";
 /** 줄에서 '들렸는가'의 자리. */
 const S_HEARD_AT = S_LINE_KEYS.split(",").indexOf("heard");
 
+/** 무음의 세 상태(머리말). */
+type SSpan = 1 | 2 | 3;
+/** 어느 순간의 오디오 상태: audioSession(유형/상태) · 소리 출력. */
+type SAudioAt = { sess: string | null; out: string | null };
+/** 이 문서에서 연 수: 인식 세션 · 직접 입력. */
+type SDocCount = { sessions: number; directs: number };
+
 type SPhase =
   | { at: "gate"; after: boolean }
+  /** k 는 몇째, reloaded 는 이미 떠났다가 돌아온 뒤인가, from · waitedMs 는 이 되풀이를 시작한 때(본 되풀이의 시간에서 뺀다). */
+  | {
+      at: "trip";
+      kind: STripKind;
+      k: number;
+      of: number;
+      reloaded: boolean;
+      from: number;
+      waitedMs: number;
+    }
   | { at: "loop" }
   | {
       at: "confirm";
       where: SArm | "gate";
       how: "silent" | "other" | "lesson";
       /** 확인하기 전의 기록(확인 듣기도 줄을 남기므로 먼저 적어 둔다). */
-      seen?: { n: number; before: SRow[]; missed: SRow[] };
+      seen?: {
+        n: number;
+        before: SRow[];
+        missed: SRow[];
+        doc: SDocCount;
+        now: SAudioAt;
+      };
     }
   | { at: "recover"; rung: number; reloaded: boolean }
   /** since 는 지켜보기 시작한 벽시계(직접 입력에 소리가 있는지 아직 안 쟀으면 null), w 는 지켜본 듣기 수. */
-  | { at: "dead"; since: number | null; w: number };
+  | { at: "dead"; since: number | null; w: number }
+  /** 직접 입력을 끄고 돈 판을 끝내기 전에 한 번 잰다. */
+  | { at: "last"; end: SEnd };
 /**
  * 끝난 까닭: 다 돎 · 멈춤 · 쪽 떠남 · 소리는 있는데 인식이 끝내 안 살아남 · 소리가 끝내 없음 · 끝내 못 들었는데 직접 입력을 꺼 소리가 없던 것인지
- * 모름 · 마이크를 끝내 못 씀 · 안에서 오류.
+ * 모름 · 마이크를 끝내 못 씀 · AI 음성 갈래만 청했는데 소리 출력을 끝내 못 깨움 · 안에서 오류.
  */
 export type SEnd =
   | "done"
@@ -807,11 +952,15 @@ export type SEnd =
   | "no-sound"
   | "unheard"
   | "no-mic"
+  | "no-voice"
   | "error";
 type SFound = {
   where: SArm | "gate";
   n: number;
-  /** 직접 입력에는 소리가 있었는가(거짓이면 바깥 소리가 끊긴 것일 수 있다). 거짓 무음이거나 직접 입력을 끈 판이면 재지 않아 null. */
+  /**
+   * 직접 입력에는 소리가 있었는가(거짓이면 바깥 소리가 끊긴 것일 수 있다). 거짓 무음 · 직접 입력을 열기 전에 다시 들린 것 · 직접 입력을 끈 판 · 한 번도 재지
+   * 못한 것이면 null.
+   */
   sure: boolean | null;
   /**
    * 살린 방법. check 는 확인 듣기에 곧바로 들린 거짓 무음(또는 저절로 풀림) · unknown 은 해 보지 못한 되살림에서 들린 것 · watch 는 못 살린 뒤
@@ -820,17 +969,37 @@ type SFound = {
   back: SRung | "check" | "unknown" | "watch" | "later" | null;
   /** 다시 들렸을 때 결과까지 왔는가. 거짓이면 소리 알림만 온 것이다. 아직 못 살렸거나 later 면 null. */
   got: boolean | null;
+  /** 다시 들린 것이 직접 입력을 연 뒤인가(그러면 직접 입력이 상태를 바꿨을 수 있다). 아직이면 없다. */
+  late?: boolean;
+  /** 소리 재기에서 직접 입력을 연 뒤에 난 무음이라 저절로 난 것인지 알 수 없다. */
+  opened?: true;
+  /** 이 문서에서 직접 입력을 한 번도 열지 않은 채 난 무음이다. 없으면 이미 연 적이 있어 그것이 오디오 상태를 바꿔 두었을 수 있다. */
+  unopened?: true;
   /** 직접 입력이 그 문서의 인식을 계속 막은 것으로 보여 새로 불러온 자리다. 새로 불러와 살아나면 저절로 난 무음으로 세지 않는다. */
   made?: true;
 };
 /** 되살림 뒤 듣기를 무엇으로 했는가: rec 무음이 된 그 객체 · port 무음이 된 그 접점(갈래 나 · 다) · new 새로 연 객체. */
 type SVia = "rec" | "port" | "new";
 /** empty 는 소리 알림은 왔는데 결과가 한 번도 오지 않은 듣기다(못 들음 · 못 가름과 겹치지 않는다). */
-type SArmCounts = Partial<
-  Record<SArm, [tried: number, silent: number, other: number, empty: number]>
->;
+type SCounts = [tried: number, silent: number, other: number, empty: number];
+type SArmCounts = Partial<Record<SArm, SCounts>>;
+/** 첫 마이크의 네 상황(13절 C301): 수업 시작(fresh) · 화면 전환(hop) · 읽은 바로 뒤(tts 기기 음성 · ai AI 음성) · 사파리에 돌아옴(back). */
+export type SFirst = STripKind | "tts" | "ai" | "back";
+type SFirsts = Partial<Record<SFirst, SCounts>>;
+/** 다시 들린 것의 셈: 방법마다 [수, 그 가운데 결과는 없던 수]. */
+type SBack = Exclude<SFound["back"], "check" | null>;
+type SHeardAgain = Partial<Record<SBack, [count: number, empty: number]>>;
+/** 직접 입력을 끄고 돈 판의 끝에 잰 것: 앞뒤 듣기 · 직접 입력. */
+type SLast = { heard: boolean[]; got: boolean[]; direct: Level };
+/** 도중에 그만둔 첫 듣기의 되풀이: of 번 가운데 done 번만 쟀다. */
+export type STripOff = {
+  kind: STripKind;
+  done: number;
+  of: number;
+  why: "not-moved" | "press" | "no-start";
+};
 type SState = {
-  v: 3;
+  v: 4;
   run: string;
   options: SOptions;
   startedAt: number;
@@ -854,6 +1023,19 @@ type SState = {
   arms: SArmCounts;
   /** 읽기 없이 돈 듣기(읽기가 막혔거나 소리가 안 남). 수업 꼴이 아니므로 arms 에 섞지 않는다. */
   unread: SArmCounts;
+  firsts: SFirsts;
+  /** 돌아온 뒤 첫 듣기마다 가려져 있던 초. */
+  backs: number[];
+  /** 아직 돌지 않은 첫 듣기의 되풀이. */
+  trips: { kind: STripKind; of: number }[];
+  /** 지금 무음의 어느 상태인가. 무음이 아니면 null. */
+  span: SSpan | null;
+  last: SLast | null;
+  /** AI 음성 갈래를 뺐는가(소리 출력이 끝내 깨지 않음). */
+  voiceOff: boolean;
+  tripsOff: STripOff[];
+  /** 한 판에서 기기 음성과 AI 음성을 함께 냈는가. */
+  mixed: boolean;
   found: SFound[];
   /** empty 는 살아난 것 가운데 소리 알림만 오고 결과는 없던 수다. 없으면 0 이다. */
   rungs: Partial<Record<SRung, [tried: number, alive: number, empty?: number]>>;
@@ -868,7 +1050,8 @@ export function sSavedOf(raw: string | null, ageMs: number): SState | null {
   if (raw === null || ageMs > S_SAVE_FRESH_MS) return null;
   try {
     const state = JSON.parse(raw) as Partial<SState> | null;
-    return state?.v === 3 && state.phase?.at === "recover"
+    const at = state?.phase?.at;
+    return state?.v === 4 && (at === "recover" || at === "trip")
       ? (state as SState)
       : null;
   } catch {
@@ -878,7 +1061,7 @@ export function sSavedOf(raw: string | null, ageMs: number): SState | null {
 
 function freshState(options: SOptions, startedAt: number): SState {
   return {
-    v: 3,
+    v: 4,
     run: startedAt.toString(36),
     options,
     startedAt,
@@ -898,6 +1081,16 @@ function freshState(options: SOptions, startedAt: number): SState {
     tail: [],
     arms: {},
     unread: {},
+    firsts: {},
+    backs: [],
+    trips: (["fresh", "hop"] as const)
+      .map((kind) => ({ kind, of: options[kind] }))
+      .filter(({ of }) => of > 0),
+    span: null,
+    last: null,
+    voiceOff: false,
+    tripsOff: [],
+    mixed: false,
     found: [],
     rungs: {},
     seq: 0,
@@ -909,7 +1102,20 @@ function freshState(options: SOptions, startedAt: number): SState {
 
 export type SSummary = Pick<
   SState,
-  "arms" | "unread" | "rungs" | "self" | "direct" | "base" | "src" | "failed"
+  | "arms"
+  | "unread"
+  | "rungs"
+  | "firsts"
+  | "backs"
+  | "self"
+  | "direct"
+  | "base"
+  | "src"
+  | "last"
+  | "voiceOff"
+  | "tripsOff"
+  | "mixed"
+  | "failed"
 > & {
   end: SEnd;
   minutes: number;
@@ -920,12 +1126,21 @@ export type SSummary = Pick<
   unmeasured: number;
   falses: number;
   falsesEmpty: number;
+  /** 무음 뒤 다시 들린 것: 그 무음 뒤로 직접 입력을 열기 전 · 연 뒤. */
+  again: Record<"before" | "after", SHeardAgain>;
+  /** 그 문서에서 직접 입력을 한 번도 열지 않은 채 난 무음(states 가운데) · 그 가운데 끝까지 열지 않고 다시 들린 것(again.before 가운데). */
+  unopened: number;
+  unopenedAgain: number;
+  /** 소리 재기에서 직접 입력을 연 뒤에 난 무음(states 가운데). */
+  gated: number;
 };
 export type SView = {
-  /** gate 소리 재기 · self 스스로 내는 소리 재기 · loop 본 되풀이 · check 무음 확인 · recover 되살림 · dead 못 살려 지켜봄 · press 누름을 기다림 · paused 가려짐 · done 끝. */
+  /** gate 소리 재기 · self 스스로 내는 소리 재기 · trip 첫 듣기의 되풀이 · last 끝에 한 번 재기 · loop 본 되풀이 · check 무음 확인 · recover 되살림 · dead 못 살려 지켜봄 · press 누름을 기다림 · paused 가려짐 · done 끝. */
   step:
     | "gate"
     | "self"
+    | "trip"
+    | "last"
     | "loop"
     | "check"
     | "recover"
@@ -935,6 +1150,7 @@ export type SView = {
     | "done";
   arm: SArm | null;
   rung: SRung | null;
+  trip: { kind: STripKind; k: number; of: number } | null;
   listens: number;
   missed: number;
   /** 소리 알림만 오고 결과가 없던 듣기. */
@@ -961,6 +1177,12 @@ export type SRunnerDeps = STimers & {
   wall(): number;
   /** 읽기 빠르기(수업 단계의 설정값). */
   rate: number;
+  /** AI 음성 뒤 듣기를 열 때까지의 틈(수업의 speech.discard_gap_ms). */
+  aiGapMs: number;
+  /** AI 음성 길의 소리(문서에 하나). 갈래 ma · ba 를 돌 때만 쓴다. */
+  ai: SAiSound;
+  /** 이 문서에서 연 수. 판이 바뀌거나 다른 화면에 갔다 와도 이어지고, 쪽을 새로 불러오면 0 부터다. */
+  doc: SDocCount;
   createRecognition(): RoundRecognition | null;
   speech(): RoundSpeech | null;
   /** 직접 입력 재기(d-round 의 openDirect). */
@@ -969,19 +1191,23 @@ export type SRunnerDeps = STimers & {
   hold(done: (held: SHeld | null) => void): () => void;
   /** 오디오 맥락을 닫고 다시 만들기. 새 맥락이 돌면 참. */
   renewAudio(done: (running: boolean) => void): () => void;
-  /** 갈래 나 · 다의 접점. 못 만들면 null. */
-  port(arm: "na" | "da"): SPort | null;
-  /** 누름 안에서: 읽기와 오디오 맥락의 잠금 풀기. */
-  unlock(): void;
+  /** 수업 코드로 도는 갈래의 접점. 못 만들면 null. */
+  port(arm: SPortArm): SPort | null;
+  /** 누름 안에서 잠금 풀기: device 기기 음성 · ai AI 음성의 소리 출력(그러면 오디오 맥락을 따로 만들지 않는다). */
+  unlock(which: { device: boolean; ai: boolean }): void;
   /** 화면 꺼짐 막기. */
   awake(on: boolean): void;
   /** 상태를 저장하고 쪽을 새로 불러온다. 저장할 수 없으면 거짓. */
   reload(state: string): boolean;
+  /** 상태를 저장하고 다른 화면에 갔다 온다(문서는 그대로다). 저장할 수 없으면 거짓. */
+  hop(state: string): boolean;
   /** 저장한 상태를 지운다(멈췄거나 새로 불러오기가 일어나지 않았을 때 나중에 연 쪽이 혼자 잇지 않게). */
   forget(): void;
   env(): unknown;
   /** navigator.audioSession 의 유형 · 상태. 없는 브라우저면 null. */
   audioSession(): { type: string | null; state: string | null } | null;
+  /** 소리 출력(AudioContext)의 상태. 없으면 null. */
+  output(): string | null;
   /** 소리 입력 장치의 갈래(마이크를 열지 않는다). */
   devices(): Promise<SDevices>;
   send(body: string, reply: (ok: boolean) => void): void;
@@ -989,7 +1215,8 @@ export type SRunnerDeps = STimers & {
 
 /** 도는 것을 끊은 까닭. act 가 이것으로 거절한다. */
 class SHalt extends Error {
-  constructor(readonly why: SEnd | "hidden") {
+  /** moved 는 스스로 다른 화면으로 가서 이 러너가 물러나는 것이다(판은 이어진다). */
+  constructor(readonly why: SEnd | "hidden" | "moved") {
     super(why);
   }
 }
@@ -1010,7 +1237,17 @@ export class SRunner {
   private halted: SHalt | null = null;
   private started = false;
   private finished = false;
+  /** 스스로 쪽을 떠나는 중인가(새로 불러오기 · 다른 화면에 갔다 오기) · 그 가운데 문서가 그대로인 것인가. */
   private reloading = false;
+  private hopping = false;
+  /** 이 판이 AI 음성 갈래를 도는가 · 그것만 도는가. */
+  private readonly voiced: boolean;
+  private readonly voicedOnly: boolean;
+  /** 앞 듣기의 끝 뒤로 온 소리 출력의 상태 바뀜. */
+  private changes: { at: number; state: string }[] = [];
+  private unwatch: (() => void) | null = null;
+  /** 마지막으로 직접 입력을 연 동안의 오디오 상태. */
+  private during: SAudioAt | null = null;
   private onShow: (() => void) | null = null;
   private onPress: (() => void) | null = null;
   /** 갈래나 소리 재기에서 마지막으로 직접 연 객체(되살림 same 이 다시 여는 것). */
@@ -1033,6 +1270,7 @@ export class SRunner {
   private awayAt: number | null = null;
   /** 돌아온 뒤 끝낸 듣기 수. 돌아온 적이 없으면 null. */
   private shown: number | null = null;
+  private awaySec: number | null = null;
   private lines: SRow[] = [];
   private step: SView["step"] = "gate";
   private rung: SRung | null = null;
@@ -1046,14 +1284,25 @@ export class SRunner {
   ) {
     this.resumed = "v" in from;
     this.s = "v" in from ? from : freshState(from, deps.wall());
+    const { arms } = this.s.options;
+    this.voiced = arms.some(isAiArm);
+    this.voicedOnly = this.voiced && !arms.some(isDeviceArm);
+  }
+
+  /** 기기 음성. AI 음성 갈래만 도는 판은 수업처럼 건드리지 않는다(스스로 내는 소리를 잴 때는 빼고). */
+  private speech(): RoundSpeech | null {
+    return this.voicedOnly && this.s.src !== "self" ? null : this.deps.speech();
+  }
+  private unlock() {
+    this.deps.unlock({ device: !this.voicedOnly, ai: this.voiced });
   }
 
   /** 시작 단추. 그 누름 안에서 잠금을 풀고 첫 인식을 연다. */
   start() {
     if (this.started) return;
-    this.deps.unlock();
+    this.unlock();
     for (const arm of this.s.options.arms) this.portOf(arm)?.unlock();
-    this.deps.speech()?.cancel();
+    this.speech()?.cancel();
     this.begin();
   }
 
@@ -1067,7 +1316,7 @@ export class SRunner {
   press() {
     if (this.finished) return;
     this.s.presses += 1;
-    this.deps.unlock();
+    this.unlock();
     for (const port of this.ports.values()) port.unlock();
     this.readMiss = 0;
     this.readBlocked = false;
@@ -1079,10 +1328,16 @@ export class SRunner {
     this.halt("stop");
   }
 
+  /** 스스로 다른 화면에 갔다 오는 중인가. 이 러너는 물러나고 판은 돌아온 화면의 러너가 잇는다. */
+  get moving() {
+    return this.hopping;
+  }
+
   /** 쪽을 떠난다(스스로 새로 불러올 때는 아니다). persisted 는 pagehide 의 값이고, 화면에서만 빠질 때는 없다. */
   leave(persisted?: boolean) {
     if (persisted !== undefined) this.page("pagehide", { persisted });
-    if (!this.reloading) this.halt("left");
+    if (this.hopping) this.halt("moved");
+    else if (!this.reloading) this.halt("left");
   }
 
   /** 떠났던 쪽이 되살아났다(pageshow). 판은 떠날 때 이미 끝났다. */
@@ -1115,7 +1370,7 @@ export class SRunner {
 
   // ---- 끊기 ----
 
-  private halt(why: SEnd | "hidden") {
+  private halt(why: SHalt["why"]) {
     if (!this.started || this.finished) return;
     const halt = new SHalt(why);
     this.halted = halt;
@@ -1128,7 +1383,7 @@ export class SRunner {
   private release(all: boolean) {
     for (const off of this.held) off();
     this.held.clear();
-    this.deps.speech()?.cancel();
+    this.speech()?.cancel();
     for (const port of this.ports.values()) {
       if (all) port.dispose();
       else port.leave(() => undefined);
@@ -1174,12 +1429,26 @@ export class SRunner {
   private begin() {
     this.started = true;
     this.deps.awake(true);
+    if (this.voiced) {
+      this.unwatch = this.deps.ai.watch((state) =>
+        this.changes.push({ at: this.deps.now(), state }),
+      );
+    }
+    const { phase } = this.s;
     this.send(this.resumed ? "resume" : "begin", {
       at: new Date(this.deps.wall()).toISOString(),
+      ...(this.resumed
+        ? { after: phase.at === "trip" ? phase.kind : "rung" }
+        : {}),
       options: this.s.options,
       direct: this.s.direct,
       env: this.deps.env(),
     });
+    const { arms } = this.s.options;
+    if (!this.resumed && this.voiced && !this.voicedOnly) {
+      this.s.mixed = true;
+      this.note("voice-mixed", { arms });
+    }
     // 첫 인식은 시작 누름과 같은 호출 안에서 먼저 연다
     void this.main();
     this.devices("begin");
@@ -1195,6 +1464,11 @@ export class SRunner {
         if (!(thrown instanceof SHalt)) {
           end = "error";
           error = errorFields(thrown).code;
+        } else if (thrown.why === "moved") {
+          this.finished = true;
+          this.unwatch?.();
+          this.deps.awake(false);
+          return;
         } else if (thrown.why !== "hidden") end = thrown.why;
         else await this.hiddenWait();
       }
@@ -1219,25 +1493,40 @@ export class SRunner {
   }
 
   private async flow(): Promise<SEnd> {
+    const { s } = this;
     for (;;) {
-      const { phase, options } = this.s;
-      if (phase.at === "gate") {
-        if (!(await this.gate(phase.after))) {
-          return this.s.direct === "on" ? "no-sound" : "unheard";
-        }
-      } else if (phase.at === "confirm") await this.confirm(phase);
-      else if (phase.at === "recover") await this.recover(phase);
-      else if (phase.at === "dead") {
-        const end = await this.dead(phase);
-        if (end !== null) return end;
-      } else if (this.ranMs() >= options.minutes * S_MINUTE_MS) return "done";
-      else if (options.arms.length === 0) return "error";
-      else await this.loop();
+      if (s.phase.at === "last") {
+        await this.last();
+        return s.phase.end;
+      }
+      const end = await this.next();
+      if (end === null) continue;
+      // 직접 입력을 끄고 돈 판도 입력이 살아 있었는지 한 번은 잰다(주소 값으로 끈 판은 열지 않는다)
+      if (s.direct !== "clash") return end;
+      s.phase = { at: "last", end };
     }
+  }
+
+  /** 큰 차례 하나. 판이 끝났으면 그 까닭. */
+  private async next(): Promise<SEnd | null> {
+    const { phase, options, direct, voiceOff } = this.s;
+    if (phase.at === "gate") {
+      if (await this.gate(phase.after)) return null;
+      return direct === "on" ? "no-sound" : "unheard";
+    }
+    if (phase.at === "trip") await this.trip(phase);
+    else if (phase.at === "confirm") await this.confirm(phase);
+    else if (phase.at === "recover") await this.recover(phase);
+    else if (phase.at === "dead") return this.dead(phase);
+    else if (this.ranMs() >= options.minutes * S_MINUTE_MS) return "done";
+    else if (options.arms.length === 0) return voiceOff ? "no-voice" : "error";
+    else await this.loop();
+    return null;
   }
 
   private finish(end: SEnd, error: string | null) {
     this.finished = true;
+    this.unwatch?.();
     this.release(true);
     this.deps.awake(false);
     this.deps.forget();
@@ -1264,6 +1553,18 @@ export class SRunner {
       unmeasured: silences.filter((f) => f.sure === null).length,
       falses: falses.length,
       falsesEmpty: falses.filter((f) => f.got === false).length,
+      again: {
+        before: heardAgainOf(silences.filter((f) => !f.late)),
+        after: heardAgainOf(silences.filter((f) => f.late)),
+      },
+      gated: silences.filter((f) => f.opened).length,
+      unopened: silences.filter((f) => f.unopened).length,
+      unopenedAgain: silences.filter((f) => f.unopened && f.late === false)
+        .length,
+      ...{ voiceOff: s.voiceOff, tripsOff: s.tripsOff, mixed: s.mixed },
+      firsts: s.firsts,
+      backs: s.backs.slice(-S_LINES_PER_BODY),
+      last: s.last,
       arms: s.arms,
       unread: s.unread,
       rungs: s.rungs,
@@ -1289,7 +1590,19 @@ export class SRunner {
   /** 마지막 무음이 무엇으로 다시 들렸는가. */
   private revived(back: SFound["back"], got: boolean | null) {
     const last = this.s.found.at(-1);
-    if (last !== undefined) Object.assign(last, { back, got });
+    if (last === undefined) return;
+    Object.assign(last, { back, got, late: this.s.span !== 1 });
+  }
+
+  private audioAt(): SAudioAt {
+    const session = this.deps.audioSession();
+    return {
+      sess:
+        session === null
+          ? null
+          : `${session.type ?? "-"}/${session.state ?? "-"}`,
+      out: this.deps.output(),
+    };
   }
 
   // ---- 소리가 들리는지 ----
@@ -1349,6 +1662,7 @@ export class SRunner {
             ...{ where: "gate", n: s.n, sure: true, back: null, got: null },
             made: true,
           });
+          s.span = 3;
           // 앞의 방법들은 이 문서를 그대로 쓰므로 건너뛴다
           const rung = S_RUNGS.indexOf("reload");
           s.phase = { at: "recover", rung, reloaded: false };
@@ -1419,6 +1733,8 @@ export class SRunner {
     const { s } = this;
     this.to("self");
     s.src = "self";
+    // 스스로 내는 소리도 기기 음성이다
+    if (this.voiced) s.mixed = true;
     let heard = 0;
     try {
       for (let i = 1; i <= S_SELF_TRIES; i += 1) {
@@ -1444,13 +1760,23 @@ export class SRunner {
 
   private async loop() {
     const { s } = this;
+    s.span = null;
+    const trip = s.trips.shift();
+    if (trip !== undefined) {
+      const { waitedMs } = s;
+      s.phase = {
+        ...{ at: "trip", ...trip, k: 1, reloaded: false },
+        ...{ from: this.deps.wall(), waitedMs },
+      };
+      return;
+    }
     const arm = s.options.arms[s.arm];
     if (arm === undefined) {
       s.arm = 0;
       return;
     }
     this.to("loop");
-    const port = arm === "na" || arm === "da" ? this.portOf(arm) : undefined;
+    const port = this.portOf(arm);
     if (port === null) {
       this.note("no-port", { arm });
       s.options.arms = s.options.arms.filter((a) => a !== arm);
@@ -1460,8 +1786,14 @@ export class SRunner {
     if (s.i === 0) await this.quiet();
     await this.sleep(s.i % 3 === 2 ? s.options.longMs : s.options.shortMs);
     let over = false;
+    const wakeMs = isAiArm(arm) ? await this.wakeVoice() : null;
+    if (isAiArm(arm) && wakeMs === null) return;
     if (port !== undefined) {
-      over = (await this.portTurn(arm, port, arm, s.i + 1)).over;
+      over = (await this.portTurn(arm, port, arm, s.i + 1, wakeMs)).over;
+    } else if (arm === "ma") {
+      const { read, sound } = await this.playVoice(wakeMs);
+      await this.sleep(this.deps.aiGapMs);
+      await this.listen(arm, s.i + 1, { read, sound });
     } else {
       const read = arm === "no" ? null : await this.read();
       // 수업처럼 읽기를 비우고 곧바로 연다
@@ -1469,7 +1801,8 @@ export class SRunner {
       await this.listen(arm, s.i + 1, { natural: arm === "ra", read });
     }
     s.i += 1;
-    const need = arm === "na" ? S_SILENT_RUN_LESSON : S_SILENT_RUN;
+    const lesson = arm === "na" || arm === "ba";
+    const need = lesson ? S_SILENT_RUN_LESSON : S_SILENT_RUN;
     const silent = s.silentRun >= need;
     if (over || silent || s.otherRun >= S_OTHER_RUN) {
       const how = over ? "lesson" : silent ? "silent" : "other";
@@ -1502,6 +1835,7 @@ export class SRunner {
     port: SPort,
     where: SWhere,
     i: number,
+    wakeMs: number | null = null,
   ): Promise<{ over: boolean; heard: boolean; got: boolean }> {
     const { deps, s } = this;
     type Result = Parameters<Parameters<SPort["turn"]>[1]>[0];
@@ -1541,9 +1875,10 @@ export class SRunner {
     }
     this.failedAt("read", result.read.err);
     for (const [k, listen] of result.listens.entries()) {
-      // 읽기가 끝난 때부터의 ms 는 그 읽기 바로 뒤의 듣기에만 뜻이 있다
-      const { read } = result;
-      this.keep(where, i, listen, k === 0 ? read : { ...read, endAt: null });
+      // 읽기가 끝난 때부터의 ms 와 낸 소리는 그 읽기 바로 뒤의 듣기에만 뜻이 있다
+      const { read, sound } = result;
+      if (k > 0) this.keep(where, i, listen, { ...read, endAt: null });
+      else this.keep(where, i, listen, read, sound && { ...sound, wakeMs });
     }
     if (result.listens.some((l) => isDenied(l.error))) await this.needPress();
     const last = result.listens.at(-1);
@@ -1556,7 +1891,7 @@ export class SRunner {
 
   /** 갈래의 접점(문서마다 하나 — 수업처럼 이어 쓴다). 못 만들면 null, 접점이 없는 갈래면 undefined. */
   private portOf(arm: SArm): SPort | null | undefined {
-    if (arm !== "na" && arm !== "da") return undefined;
+    if (!isPortArm(arm)) return undefined;
     const kept = this.ports.get(arm);
     if (kept !== undefined) return kept;
     const made = this.deps.port(arm);
@@ -1587,28 +1922,34 @@ export class SRunner {
         n: s.n,
         before: s.tail.slice(Math.max(0, from - S_BEFORE), from),
         missed: s.tail.slice(from),
+        doc: { ...this.deps.doc },
+        now: this.audioAt(),
       };
     }
-    const { n, before, missed } = phase.seen;
+    const { n, before, missed, doc, now } = phase.seen;
     const { where, how } = phase;
     await this.quiet();
-    // 직접 입력을 열면 그것이 살렸을 수도 있으므로, 말소리의 쉬는 틈이 만든 거짓 무음은 그 전에 듣기로 가른다
+    // 소리 재기에서 난 무음은 그 사이에 이미 직접 입력을 열었다
+    const opened = where === "gate" && doc.directs > 0;
+    s.span = opened ? 3 : 1;
+    // 직접 입력을 열면 그것이 상태를 바꿀 수 있으므로, 말소리의 쉬는 틈이 만든 거짓 무음은 그 전에 듣기로 가른다
     const holdMs = Math.max(s.options.holdMs, S_HOLD_MS);
     const listen = await this.listen("check", 1, { holdMs });
     const check = s.tail.at(-1);
     const alive = listen.heard === "heard";
     const got = hasResult(listen);
-    const outside = alive ? NOT_MEASURED : await this.outside();
-    const { sure } = outside;
     s.found.push({
-      ...{ where, n, sure },
+      ...{ where, n, sure: null },
       ...(alive ? { back: "check", got } : { back: null, got: null }),
+      ...(opened ? { opened } : {}),
+      ...(doc.directs === 0 ? { unopened: true as const } : {}),
     });
-    this.send("state", {
-      ...{ k: s.found.length, where, how, n, alive, got, ...outside },
-      ...{ direct: s.direct, base: s.base },
-      ...{ keys: S_LINE_KEYS, check, before, missed },
-    });
+    // 무음이 난 당시의 상태만 싣는다. 직접 입력은 되살림의 same · new 뒤에 연다(줄 input)
+    this.sendFit("state", before, (kept) => ({
+      ...{ k: s.found.length, span: s.span, where, how, n, alive, got },
+      ...{ direct: s.direct, base: s.base, doc, ...now },
+      ...{ keys: S_LINE_KEYS, check, before: kept, missed },
+    }));
     if (!alive) {
       s.phase = { at: "recover", rung: 0, reloaded: false };
       return;
@@ -1621,14 +1962,16 @@ export class SRunner {
 
   /**
    * 직접 입력(켬 · 끔)에 소리가 들어오는가. 바깥 말소리의 쉬는 틈에 잰 것일 수 있어, 둘 다 조용하면 한 번 더 본다. 직접 입력을 끈 판이면 재지 않는다.
+   * 한 번도 재지 못했으면 sure 는 모름(null)이다.
    */
   private async outside() {
     if (this.s.direct !== "on") return NOT_MEASURED;
     const on = await this.direct("on");
     const off = await this.direct("off");
     const again = isSound(on) || isSound(off) ? null : await this.direct("on");
+    const all = [on, off, again];
     return {
-      sure: [on, off, again].some(isSound),
+      sure: all.some(isMeasured) ? all.some(isSound) : null,
       on: rowOf(on),
       off: rowOf(off),
       again: rowOf(again),
@@ -1646,13 +1989,27 @@ export class SRunner {
       const got: boolean[] = [];
       let did = true;
       let release: (() => void) | null = null;
-      let level: DMeasure | null = null;
+      let level: Level = null;
+      let { span } = s;
       const same = rung === "same" ? this.sameWay() : null;
       const via: SVia = same?.via ?? "new";
       try {
         if (rung === "direct") {
-          level = await this.direct("on");
-          did = level !== null && level.peak !== null;
+          // 여기서 처음으로 직접 입력을 연다(이 무음의 상태 둘)
+          const outside = await this.outside();
+          const { on, off, again } = outside;
+          level = on;
+          did = [on, off, again].some((m) => m?.level != null);
+          const last = s.found.at(-1);
+          if (last !== undefined) last.sure = outside.sure;
+          if (s.direct === "on") {
+            this.send("input", {
+              // 마이크를 받지 못했으면 연 것이 아니라 상태 하나 그대로다
+              ...{ k: s.found.length, span: s.span === 1 ? 1 : 2 },
+              ...{ ...outside, base: s.base },
+              ...{ during: this.during, after: this.audioAt() },
+            });
+          }
         } else if (rung === "hold" && s.direct !== "on") {
           did = false;
         } else if (rung === "hold") {
@@ -1663,17 +2020,26 @@ export class SRunner {
           if (held !== null) {
             release = held.release;
             this.held.add(release);
-            level = await this.measured((on) => held.level(on));
+            const { doc } = this.deps;
+            const directs = doc.directs + 1;
+            level = rowOf(await this.measured((on) => held.level(on)));
+            doc.directs = directs;
+            // 재기는 끝났지만 마이크는 아직 열려 있다
+            if (s.span !== null) s.span = 2;
           }
         } else if (rung === "audio") {
-          did = await this.act((done) => this.deps.renewAudio(done));
+          // AI 음성 판의 소리 출력은 수업처럼 판이 끝날 때까지 닫지 않는다
+          did = this.voiced
+            ? false
+            : await this.act((done) => this.deps.renewAudio(done));
         } else if (rung === "rest45" || rung === "rest90") {
           await this.sleep(S_REST_MS[rung]);
         } else if (rung === "reload" && !phase.reloaded) {
           did = await this.reload(phase);
         }
         // 못 한 방법은 재지 않는다. 오디오 맥락은 새것이 돌지 않아도 닫기는 했으므로 잰다
-        for (let i = 1; i <= S_TRIALS && (did || rung === "audio"); i += 1) {
+        const tries = did || (rung === "audio" && !this.voiced) ? S_TRIALS : 0;
+        for (let i = 1; i <= tries; i += 1) {
           await this.sleep(S_TRIAL_GAP_MS);
           if (same?.via === "port") {
             const port = this.portOf(same.arm);
@@ -1685,10 +2051,14 @@ export class SRunner {
             continue;
           }
           const natural = rung === "natural";
-          const read = natural ? await this.read() : null;
+          const spoken = !natural
+            ? {}
+            : this.voicedOnly
+              ? await this.playVoice(null)
+              : { read: await this.read() };
           const listen = await this.listen(`r-${rung}`, i, {
             natural,
-            read,
+            ...spoken,
             ...(same?.via === "rec" ? { rec: same.rec } : {}),
           });
           heard.push(listen.heard === "heard");
@@ -1701,6 +2071,8 @@ export class SRunner {
           release();
           this.held.delete(release);
         }
+        span = s.span;
+        if (span === 2) s.span = 3;
       }
       // 끝에 들렸어야 산 것이다(한 번 들리고 도로 무음이 되기도 한다)
       const alive = heard.at(-1) === true;
@@ -1717,8 +2089,9 @@ export class SRunner {
       }
       this.flush();
       this.send("rung", {
-        ...{ k: s.found.length, rung, did, via, heard, got, alive },
-        level: rowOf(level),
+        ...{ k: s.found.length, span, rung, did, via, heard, got, alive },
+        level,
+        ...(rung === "hold" && did ? { during: this.during } : {}),
       });
       if (!alive) continue;
       this.revived(did ? rung : "unknown", got.some(Boolean));
@@ -1734,11 +2107,11 @@ export class SRunner {
 
   /** 무음이 된 그 길: 접점 갈래면 그 접점, 직접 연 갈래면 그 객체. 둘 다 없으면 새 객체다. */
   private sameWay():
-    | { via: "port"; arm: SArm }
+    | { via: "port"; arm: SPortArm }
     | { via: "rec"; rec: RoundRecognition }
     | { via: "new" } {
     const where = this.s.found.at(-1)?.where;
-    if (where === "na" || where === "da") {
+    if (isPortArm(where)) {
       return this.ports.has(where)
         ? { via: "port", arm: where }
         : { via: "new" };
@@ -1767,7 +2140,7 @@ export class SRunner {
       this.to("check");
       const outside = await this.outside();
       this.send("dead", {
-        ...{ k, ...outside, direct: s.direct, base: s.base },
+        ...{ k, span: s.span, ...outside, direct: s.direct, base: s.base },
       });
       if (isQuiet(outside)) return noSound();
       phase.since = deps.wall();
@@ -1792,7 +2165,7 @@ export class SRunner {
       this.flush();
       this.send("watch", {
         ...{ k, w: phase.w, after, heard, got, alive, ...outside },
-        direct: s.direct,
+        ...{ direct: s.direct, span: s.span },
       });
       if (alive) {
         this.revived("watch", got.some(Boolean));
@@ -1808,71 +2181,222 @@ export class SRunner {
   private async reload(
     phase: Extract<SPhase, { at: "recover" }>,
   ): Promise<boolean> {
-    this.flush();
-    await this.quiet();
-    this.release(true);
-    phase.reloaded = true;
     this.s.reloads += 1;
-    this.reloading = true;
-    if (this.deps.reload(JSON.stringify(this.s))) {
-      await this.sleep(S_RELOAD_WAIT_MS);
-    }
-    this.reloading = false;
-    this.deps.forget();
-    phase.reloaded = false;
+    await this.depart(phase, "reload");
     this.s.reloads -= 1;
     return false;
   }
 
+  /** 상태를 저장하고 쪽을 떠난다. 돌아왔다면 떠나지 못한 것이다(떠나면 이 러너는 여기서 끝난다). */
+  private async depart(phase: { reloaded: boolean }, how: "reload" | "hop") {
+    this.flush();
+    await this.quiet();
+    this.release(true);
+    phase.reloaded = true;
+    this.reloading = true;
+    this.hopping = how === "hop";
+    if (this.deps[how](JSON.stringify(this.s))) {
+      await this.sleep(S_RELOAD_WAIT_MS);
+    }
+    this.reloading = false;
+    this.hopping = false;
+    this.deps.forget();
+    phase.reloaded = false;
+  }
+
+  // ---- 첫 듣기의 되풀이 · 끝에 한 번 재기 ----
+
+  /** 쪽을 새로 불러오거나 다른 화면에 갔다 온 뒤의 첫 듣기 하나. 직접 입력을 열지 않는다. */
+  private async trip(phase: Extract<SPhase, { at: "trip" }>) {
+    const { s, deps } = this;
+    const { kind, k, of } = phase;
+    this.to("trip");
+    const leave = () => {
+      s.waitedMs = phase.waitedMs + deps.wall() - phase.from;
+      s.silentRun = 0;
+      s.otherRun = 0;
+      s.phase = { at: "loop" };
+    };
+    const quit = (why: STripOff["why"], done: number) => {
+      this.note("trip-off", { kind, k, why });
+      s.tripsOff.push({ kind, done, of, why });
+      leave();
+    };
+    if (!phase.reloaded) {
+      await this.depart(phase, kind === "fresh" ? "reload" : "hop");
+      quit("not-moved", k - 1);
+      return;
+    }
+    let listen = await this.listenOnce(kind, k);
+    const press = isDenied(listen.error);
+    if (press) {
+      this.note("press-needed", { why: "mic", kind, k });
+      if (await this.askPress(S_TRIP_PRESS_MS)) {
+        listen = await this.listenOnce(kind, k);
+      }
+    }
+    const { startMs, asMs, heard } = listen;
+    this.first(kind, listen);
+    this.flush();
+    this.send("first", {
+      ...{ kind, k, of, start: startMs, as: asMs, heard },
+      ...{ got: hasResult(listen), press },
+      // 허용 창이 떴는지는 알 수 없어, 시작 알림이 늦거나 없던 것으로 어림한다
+      asked: !press && (startMs ?? asMs ?? S_ASKED_MS) >= S_ASKED_MS,
+    });
+    // 시작 알림이 끝내 없으면 허용 창에 답할 사람이 없는 것일 수 있다. 쪽을 또 떠나도 같으므로 본 되풀이로 간다
+    if (isDenied(listen.error) || (startMs ?? asMs) === null) {
+      quit(press ? "press" : "no-start", k);
+    } else if (k < of) {
+      s.silentRun = 0;
+      s.otherRun = 0;
+      s.phase = { ...phase, k: k + 1, reloaded: false };
+    } else leave();
+  }
+
+  /** 듣기 → 직접 입력 → 듣기 한 묶음. */
+  private async last() {
+    const { s } = this;
+    this.to("last");
+    await this.quiet();
+    const first = await this.listenOnce("last", 1);
+    const direct = rowOf(
+      await this.measured((on) => this.deps.direct("on", on)),
+    );
+    const second = await this.listenOnce("last", 2);
+    const both = [first, second];
+    s.last = {
+      heard: both.map((l) => l.heard === "heard"),
+      got: both.map(hasResult),
+      direct,
+    };
+    this.flush();
+    this.send("last", s.last);
+  }
+
+  // ---- AI 음성 ----
+
+  /**
+   * 소리 출력이 깨어 있게 한다. 걸린 ms 를 돌려준다. 깨지 않으면 누름을 청하고, 그동안 스스로 돌아오는지도 본다(상태 바뀜 알림과 30초마다, 상한이 된 때).
+   * 상한까지 깨지 않으면 AI 음성 갈래만 빼고 null 이다(나머지는 이어 간다).
+   */
+  private async wakeVoice(): Promise<number | null> {
+    const { s, deps } = this;
+    const { ai } = deps;
+    const rest = s.options.arms.filter((arm) => !isAiArm(arm));
+    const cap = rest.length > 0 ? S_VOICE_PRESS_MS : S_WAIT_MAX_MS;
+    const from = deps.now();
+    /** 처음으로 깨지 않은 것을 안 때 · 그 뒤로 눌렀는가. */
+    let asleepAt: number | null = null;
+    let pressed = false;
+    for (;;) {
+      const [awake, ms] = await this.act<[boolean, number]>((done) =>
+        ai.ready((...got) => done(got)),
+      );
+      if (awake && asleepAt === null) return ms;
+      const took = Math.round(deps.now() - from);
+      if (awake) {
+        this.note("voice-awake", { state: ai.state(), ms: took, pressed });
+        return took;
+      }
+      if (asleepAt === null) {
+        asleepAt = deps.now();
+        this.note("voice-asleep", { state: ai.state(), ms, pressed });
+      }
+      const left = asleepAt + cap - deps.now();
+      // 소리 출력을 만들 수도 없는 브라우저면 눌러도 같다
+      if (left > 0 && ai.state() !== null) {
+        const wait = Math.min(left, S_PRESS_RETRY_MS);
+        const back = (go: () => void) =>
+          ai.watch((state) => {
+            if (state === "running") go();
+          });
+        pressed = (await this.askPress(wait, back)) || pressed;
+        continue;
+      }
+      const off = s.options.arms.filter(isAiArm);
+      this.note("voice-off", { arms: off });
+      const before = s.options.arms.slice(0, s.arm);
+      s.arm = before.filter((arm) => !isAiArm(arm)).length;
+      s.options.arms = rest;
+      s.voiceOff = true;
+      s.i = 0;
+      s.redo = false;
+      return null;
+    }
+  }
+
+  private async playVoice(
+    wakeMs: number | null,
+  ): Promise<{ read: SRead; sound: SSound }> {
+    const { ai } = this.deps;
+    const played = await this.act<SPlayed>((done) => ai.play({ done }));
+    const ok = played.how === "ended" || played.how === "no-end";
+    const err = played.how === "ended" ? null : played.how;
+    this.failedAt("read", err);
+    const sw = switchWhyOf(played.how);
+    return {
+      read: { ok, err, endAt: played.endAt },
+      sound: { ...played, ...{ wakeMs, inside: false, open: null, sw } },
+    };
+  }
+
   // ---- 듣기 · 읽기 · 직접 입력 하나 ----
 
+  /** 듣기 하나. 마이크가 거절되면 누름을 청하고 다시 연다. */
   private async listen(
     where: SWhere,
     i: number,
-    {
-      natural = false,
-      read = null,
-      rec: given,
-      holdMs = this.s.options.holdMs,
-    }: {
-      natural?: boolean;
-      read?: SRead | null;
-      rec?: RoundRecognition;
-      holdMs?: number;
-    } = {},
+    how: SHow = {},
   ): Promise<SListen> {
     for (;;) {
-      const rec = given ?? this.deps.createRecognition();
-      if (rec === null) throw new Error("no-recognition");
-      if (isArm(where) || where === "gate") this.lastRec = rec;
-      const startWaitMs = this.firstListen
-        ? this.resumed
-          ? S_RESUMED_START_WAIT_MS
-          : S_FIRST_START_WAIT_MS
-        : S_START_WAIT_MS;
-      this.firstListen = false;
-      const listen = await this.act<SListen>((done) =>
-        openListen(
-          {
-            rec,
-            natural,
-            holdMs,
-            startWaitMs,
-            live: () => this.speakOver(),
-          },
-          this.deps,
-          done,
-        ),
-      );
-      this.hush();
-      this.keep(where, i, listen, read);
+      const listen = await this.listenOnce(where, i, how);
       if (!isDenied(listen.error)) return listen;
       await this.needPress();
     }
   }
 
+  private async listenOnce(
+    where: SWhere,
+    i: number,
+    {
+      natural = false,
+      read = null,
+      sound = null,
+      rec: given,
+      holdMs = this.s.options.holdMs,
+    }: SHow = {},
+  ): Promise<SListen> {
+    const rec = given ?? this.deps.createRecognition();
+    if (rec === null) throw new Error("no-recognition");
+    if (isArm(where) || where === "gate") this.lastRec = rec;
+    const startWaitMs = this.firstListen
+      ? this.resumed
+        ? S_RESUMED_START_WAIT_MS
+        : S_FIRST_START_WAIT_MS
+      : S_START_WAIT_MS;
+    this.firstListen = false;
+    const open = this.deps.output();
+    const listen = await this.act<SListen>((done) =>
+      openListen(
+        {
+          rec,
+          natural,
+          holdMs,
+          startWaitMs,
+          live: () => this.speakOver(),
+        },
+        this.deps,
+        done,
+      ),
+    );
+    this.hush();
+    this.keep(where, i, listen, read, sound && { ...sound, open });
+    return listen;
+  }
+
   private async read(): Promise<SRead> {
-    const speech = this.deps.speech();
+    const speech = this.speech();
     if (speech === null || this.readBlocked) {
       const err = speech === null ? "unsupported" : "skipped";
       return { ok: false, err, endAt: null };
@@ -1923,15 +2447,32 @@ export class SRunner {
   private async measured(
     open: (on: DMeterEvents) => () => void,
   ): Promise<DMeasure> {
-    const measure = await this.act<DMeasure>((done) =>
-      open({
-        live: () => this.speakOver(),
-        done: (measure) => {
-          this.hush();
-          done(measure);
-        },
-      }),
-    );
+    const { s, deps } = this;
+    const { span } = s;
+    let live = false;
+    let measure: DMeasure | null = null;
+    this.during = null;
+    if (span !== null) s.span = 2;
+    try {
+      measure = await this.act<DMeasure>((done) =>
+        open({
+          live: () => {
+            live = true;
+            this.during = this.audioAt();
+            this.speakOver();
+          },
+          done: (measure) => {
+            this.hush();
+            done(measure);
+          },
+        }),
+      );
+    } finally {
+      // 마이크를 받지 못했으면 연 것이 아니다. 재다가 끊겼으면 연 것으로 본다
+      const opened = live || measure?.readyState != null;
+      if (opened) deps.doc.directs += 1;
+      if (span !== null) s.span = opened ? 3 : span;
+    }
     this.failedAt("direct", measure.error);
     if (measure.peak !== null) this.opened = true;
     if (measure.peak !== null && !this.listed) {
@@ -1944,7 +2485,7 @@ export class SRunner {
   /** 원천이 스스로 내는 소리일 때만: 듣는 동안 읽는다. */
   private speakOver() {
     if (this.s.src !== "self") return;
-    this.deps.speech()?.speak(
+    this.speech()?.speak(
       { text: W_ROUND_SENTENCE, rate: this.deps.rate },
       {
         start: () => undefined,
@@ -1954,34 +2495,51 @@ export class SRunner {
     );
   }
   private hush() {
-    if (this.s.src === "self") this.deps.speech()?.cancel();
+    if (this.s.src === "self") this.speech()?.cancel();
   }
 
   /** 마이크가 거절됐다. 누르거나 30초가 지나면 다시 해 본다. 상한까지 안 되면 끝낸다. */
   private async needPress() {
-    const { s, deps } = this;
-    const from = deps.wall();
+    const from = this.deps.wall();
     if (this.deniedSince === null) {
       this.deniedSince = from;
       this.note("press-needed", { why: "mic" });
     }
     if (from - this.deniedSince >= S_WAIT_MAX_MS) throw new SHalt("no-mic");
+    await this.askPress(S_PRESS_RETRY_MS);
+  }
+
+  /** 누름을 청하고 상한까지 기다린다. 눌렀으면 참. watch 가 알리면 누름 없이도 그만 기다린다(거짓). */
+  private async askPress(
+    capMs: number,
+    watch: (go: () => void) => () => void = () => () => undefined,
+  ): Promise<boolean> {
+    const { s, deps } = this;
+    const from = deps.wall();
     const step = this.step;
     this.to("press");
+    let pressed: boolean;
     try {
-      await this.act<void>((done) => {
-        const id = deps.later(done, S_PRESS_RETRY_MS);
-        this.onPress = () => {
+      pressed = await this.act<boolean>((done) => {
+        const clear = () => {
           deps.cancelLater(id);
-          done();
+          off();
         };
-        return () => deps.cancelLater(id);
+        const end = (byHand: boolean) => {
+          clear();
+          done(byHand);
+        };
+        const id = deps.later(() => end(false), capMs);
+        const off = watch(() => end(false));
+        this.onPress = () => end(true);
+        return clear;
       });
     } finally {
       this.onPress = null;
       s.waitedMs += deps.wall() - from;
     }
     this.to(step);
+    return pressed;
   }
 
   // ---- 줄 · 로그 · 화면 ----
@@ -1990,12 +2548,26 @@ export class SRunner {
     return this.deps.wall() - this.s.startedAt - this.s.waitedMs;
   }
 
-  private keep(where: SWhere, i: number, listen: SListen, read: SRead | null) {
-    const { s } = this;
+  private keep(
+    where: SWhere,
+    i: number,
+    listen: SListen,
+    read: SRead | null,
+    sound: SSound | null = null,
+  ) {
+    const { s, deps } = this;
+    deps.doc.sessions += 1 + listen.pre.length;
+    const { sess, out } = this.audioAt();
+    const since = (at: number) => Math.round(at - listen.startAt);
+    const changes = this.changes.slice(-S_CHANGES_MAX);
+    this.changes = [];
     s.n += 1;
     this.failedAt(where, listen.error);
     const marked = this.shown !== null && this.shown < S_SHOWN_MARKS;
     if (marked) this.shown = (this.shown ?? 0) + 1;
+    const back = marked && this.shown === 1 ? this.awaySec : null;
+    // 들린 확인 듣기는 무음이 아니었다
+    const span = where === "check" && listen.heard === "heard" ? null : s.span;
     const readEnd = read?.endAt ?? null;
     const gap =
       this.lastEndAt === null
@@ -2025,6 +2597,21 @@ export class SRunner {
       read?.err ?? null,
       readEnd === null ? null : Math.round(listen.startAt - readEnd),
       marked ? this.shown : null,
+      deps.doc.sessions,
+      span,
+      sess,
+      out,
+      back,
+      changes.length > 0
+        ? changes.map((c): SChange => [since(c.at), c.state])
+        : null,
+      sound && {
+        say: sound.startAt === null ? null : since(sound.startAt),
+        said: since(sound.endAt),
+        ...{ how: sound.how, flow: sound.flowMs, wake: sound.wakeMs },
+        ...{ in: sound.inside, at: [sound.from, sound.open, out] },
+        ...(sound.sw === null ? {} : { sw: sound.sw }),
+      },
     ];
     s.tail = [...s.tail, row].slice(-S_TAIL_MAX);
     if (!isDenied(listen.error)) this.deniedSince = null;
@@ -2037,18 +2624,24 @@ export class SRunner {
     } else s.otherRun += 1;
     if (isArm(where)) {
       const counts = read?.ok === false ? s.unread : s.arms;
-      const [tried, silent, other, empty] = counts[where] ?? [0, 0, 0, 0];
-      const noResult = listen.heard === "heard" && !hasResult(listen);
-      counts[where] = [
-        tried + 1,
-        silent + (listen.heard === "silent" ? 1 : 0),
-        other + (listen.heard === "other" ? 1 : 0),
-        empty + (noResult ? 1 : 0),
-      ];
+      counts[where] = countedWith(counts[where], listen);
+      // 읽기나 소리가 끝까지 난 바로 뒤의 듣기
+      if (read?.ok && readEnd !== null) {
+        this.first(isAiArm(where) ? "ai" : "tts", listen);
+      }
+    }
+    if (back !== null) {
+      s.backs.push(back);
+      this.first("back", listen);
     }
     this.lines.push(row);
     if (marked || this.lines.length >= S_LINES_PER_BODY) this.flush();
     this.render();
+  }
+
+  private first(kind: SFirst, listen: SListen) {
+    const { firsts } = this.s;
+    firsts[kind] = countedWith(firsts[kind], listen);
   }
 
   private flush() {
@@ -2067,6 +2660,19 @@ export class SRunner {
       return;
     }
     this.send("lines", more);
+  }
+
+  /** 앞 듣기 줄(before)을 오래된 것부터 덜어 상한 안으로 보낸다. */
+  private sendFit(
+    part: string,
+    before: SRow[],
+    more: (before: SRow[]) => Record<string, unknown>,
+  ) {
+    let kept = before;
+    while (kept.length > 0 && !fitsLogBody(this.bodyOf(part, more(kept)))) {
+      kept = kept.slice(1);
+    }
+    this.send(part, more(kept));
   }
 
   private note(note: string, more: Record<string, unknown> = {}) {
@@ -2090,10 +2696,12 @@ export class SRunner {
     if (leaving && !this.away) this.awayAt = now;
     this.away = leaving;
     const since = leaving ? null : this.awayAt;
+    const away = since === null ? null : Math.round((now - since) / 1_000);
+    if (event === "visible") this.awaySec = away;
     this.send("page", {
-      ...{ event, ...more },
-      away: since === null ? null : Math.round((now - since) / 1_000),
+      ...{ event, ...more, away },
       session: this.deps.audioSession(),
+      out: this.deps.output(),
     });
   }
 
@@ -2140,11 +2748,15 @@ export class SRunner {
   private render() {
     const { s } = this;
     const counted = [...Object.values(s.arms), ...Object.values(s.unread)];
-    const { lastError } = s;
+    const { lastError, phase } = s;
     this.onView({
       step: this.step,
       arm: s.options.arms[s.arm] ?? null,
       rung: this.rung,
+      trip:
+        phase.at === "trip"
+          ? { kind: phase.kind, k: phase.k, of: phase.of }
+          : null,
       listens: s.n,
       missed: counted.reduce((sum, [, silent]) => sum + silent, 0),
       empty: counted.reduce((sum, [, , , empty]) => sum + empty, 0),
@@ -2164,17 +2776,48 @@ export class SRunner {
   }
 }
 
+/** 듣기 하나를 여는 꼴. sound 는 그 앞에 낸 AI 음성이다. */
+type SHow = {
+  natural?: boolean;
+  read?: SRead | null;
+  sound?: SSound | null;
+  rec?: RoundRecognition;
+  holdMs?: number;
+};
 const isArm = (where: SWhere): where is SArm =>
-  (S_ARMS as readonly string[]).includes(where);
+  (S_ALL_ARMS as readonly string[]).includes(where);
 const hasResult = (listen: SListen) => listen.resultMs !== null;
+function countedWith(
+  [tried, silent, other, empty]: SCounts = [0, 0, 0, 0],
+  listen: SListen,
+): SCounts {
+  const noResult = listen.heard === "heard" && !hasResult(listen);
+  return [
+    tried + 1,
+    silent + (listen.heard === "silent" ? 1 : 0),
+    other + (listen.heard === "other" ? 1 : 0),
+    empty + (noResult ? 1 : 0),
+  ];
+}
+/** 다시 들린 무음을 방법마다 센다. */
+function heardAgainOf(found: SFound[]): SHeardAgain {
+  const counts: SHeardAgain = {};
+  for (const { back, got } of found) {
+    if (back === null || back === "check") continue;
+    const [count, empty] = counts[back] ?? [0, 0];
+    counts[back] = [count + 1, empty + (got === false ? 1 : 0)];
+  }
+  return counts;
+}
 /** 얼마나 들었는가: 2 결과까지 옴 · 1 소리 알림만 · 0 못 들음. */
 const rankOf = (listen: SListen) =>
   hasResult(listen) ? 2 : listen.heard === "heard" ? 1 : 0;
+const isMeasured = (m: DMeasure | null) => m !== null && m.peak !== null;
 const isSound = (m: DMeasure | null) =>
   m !== null && m.peak !== null && dLevelOf(m.peak) === "sound";
 /** 직접 입력을 재지 않았다(인식이 들었거나, 직접 입력을 끈 판이다). */
 const NOT_MEASURED = { sure: null, on: null, off: null, again: null };
-type Level = Pick<ReturnType<typeof levelRow>, "level"> | null;
+type Level = ReturnType<typeof levelRow> | null;
 /** 직접 입력을 쟀는데 소리가 없었는가. 하나도 재지 못했으면 모르는 것이므로 거짓이다. */
 const isQuiet = (outside: {
   sure: boolean | null;

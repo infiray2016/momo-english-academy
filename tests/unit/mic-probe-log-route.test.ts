@@ -108,6 +108,14 @@ describe("마이크 점검 로그 끝점", () => {
         ...{ part: "end", direct: "clash", arms: { no: [9, 0, 0, 9] } },
         lastError: { code: "audio-capture", where: "ga", t: 40 },
       },
+      // 무음의 세 상태 · AI 음성 · 첫 듣기의 되풀이(2026-12-24)
+      { part: "input", k: 1, span: 2, sure: null, during: { out: "running" } },
+      { part: "first", kind: "hop", k: 1, of: 3, got: true, asked: false },
+      { part: "last", heard: [true, false], got: [true, false], direct: null },
+      {
+        ...{ part: "lines", keys: "ch,ai" },
+        lines: [[[[500, "interrupted"]], { say: -1_800, said: -1_000 }]],
+      },
     ]) {
       log.mockClear();
       const body = { ...row, ...more };

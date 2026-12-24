@@ -20,7 +20,17 @@ import {
   type Strategy,
   V_COMPARE_LABEL,
 } from "./probe-log";
-import type { SArm, SEnd, SRung, SSummary, SView } from "./s-round";
+import {
+  S_ALL_ARMS,
+  type SArm,
+  type SEnd,
+  type SFirst,
+  type SRung,
+  type SSummary,
+  type STripKind,
+  type STripOff,
+  type SView,
+} from "./s-round";
 import type { VHold, VSaid, VSilent, VVerdict } from "./v-round";
 
 export const MIC_TEXT = {
@@ -504,7 +514,7 @@ export function dEntryText(entry: DEntry): string {
 export const S_TEXT = {
   title: "혼자 도는 점검",
   guide:
-    "한 번만 누르면 30분쯤 혼자 듣기를 되풀이해요. 먼저 옆에 있는 다른 기기로 영어 말소리를 계속 틀어 주세요. '시작'을 누르고, 마이크를 써도 되는지 물으면 '허용'을 눌러요. 그다음에는 화면을 켜 둔 채 그대로 두면 돼요. 녹음하지 않고, 들은 말도 남기지 않아요.",
+    "한 번만 누르면 30분쯤 혼자 듣기를 되풀이해요. 먼저 옆에 있는 다른 기기로 영어 말소리를 계속 틀어 주세요. '시작'을 누르고, 마이크를 써도 되는지 물으면 '허용'을 눌러요. 그다음에는 화면을 켜 둔 채 그대로 두면 돼요. 기기 음성과 AI 음성은 섞지 않고 두 판으로 나눠서 재요. 녹음하지 않고, 들은 말도 남기지 않아요.",
   start: "시작",
   stop: "멈춤",
   sendTogether: "지난 기록도 함께 보내고 있어요.",
@@ -520,8 +530,13 @@ export const S_TEXT = {
   sent: "기록은 보냈어요.",
   directClash:
     "직접 입력을 연 뒤의 듣기가 이어서 못 들어서, 그 뒤로는 직접 입력을 쓰지 않았어요.",
+  away: "다른 화면에 잠깐 와 있어요. 곧 점검 화면으로 돌아가요.",
+  last: "마지막으로 직접 입력을 한 번 재고 있어요.",
   neverHeard:
     "말소리가 들린 적이 없어서, 처음부터 소리가 없었던 것일 수도 있어요.",
+  mixed:
+    "한 판에서 기기 음성과 AI 음성을 함께 내서, 두 음성의 결과를 견줄 수 없어요.",
+  voiceOff: "AI 음성은 소리 출력이 깨지 않아 뺐어요",
   selfCompare:
     "이 기기가 스스로 내는 소리로 돌아서, 읽지 않는 갈래와 견줄 수 없어요.",
   pressHere: "여기를 한 번 눌러 주세요",
@@ -534,6 +549,20 @@ export const S_ARM_TEXT: Record<SArm, string> = {
   na: "고친 수업",
   da: "회화",
   ra: "끊지 않는 듣기",
+  ma: "AI 음성 뒤 듣기",
+  ba: "AI 음성 회화",
+};
+const S_TRIP_TEXT: Record<STripKind, string> = {
+  fresh: "쪽을 새로 열고 첫 듣기를 재고 있어요",
+  hop: "다른 화면에 갔다 와서 첫 듣기를 재고 있어요",
+};
+/** 첫 마이크의 상황(끝 요약의 차례 그대로). */
+const S_FIRST_TEXT: Record<SFirst, string> = {
+  fresh: "수업 시작",
+  tts: "기기 음성 직후",
+  ai: "AI 음성 직후",
+  hop: "화면 전환 직후",
+  back: "사파리에 돌아온 직후",
 };
 const S_RUNG_TEXT: Record<SRung, string> = {
   same: "그냥 다시 열기",
@@ -546,6 +575,12 @@ const S_RUNG_TEXT: Record<SRung, string> = {
   rest90: "90초 쉬기",
   reload: "쪽 새로 불러오기",
 };
+const S_BACK_TEXT = {
+  ...S_RUNG_TEXT,
+  watch: "그대로 두고 기다리기",
+  later: "소리를 다시 기다리기",
+  unknown: "알 수 없음",
+};
 const S_END_TEXT: Record<SEnd, string> = {
   done: "끝났어요.",
   stop: "멈췄어요.",
@@ -555,6 +590,7 @@ const S_END_TEXT: Record<SEnd, string> = {
   unheard:
     "영어 말소리를 끝내 듣지 못해서 멈췄어요. 소리가 없었는지 인식이 안 된 것인지는 몰라요.",
   "no-mic": "마이크를 쓸 수 없어서 멈췄어요. 마이크를 허용해 주세요.",
+  "no-voice": "AI 음성 소리를 낼 수 없어서 멈췄어요.",
   error: "점검 도구에 문제가 생겨서 멈췄어요.",
 };
 
@@ -569,12 +605,18 @@ export function sStatusText(view: SView): string {
         : S_TEXT.playOutside;
     case "self":
       return S_TEXT.self;
+    case "trip":
+      return view.trip === null
+        ? count
+        : `${S_TRIP_TEXT[view.trip.kind]}(${view.trip.k}/${view.trip.of}).`;
+    case "last":
+      return S_TEXT.last;
     case "loop":
       return `${view.arm === null ? "" : `${S_ARM_TEXT[view.arm]} · `}${count}`;
     case "check":
       return `${S_TEXT.check} ${count}`;
     case "recover":
-      return `되살리는 중${view.rung === null ? "" : `(${S_RUNG_TEXT[view.rung]})`} · ${count}`;
+      return `다시 들리는지 보는 중${view.rung === null ? "" : `(${S_RUNG_TEXT[view.rung]})`} · ${count}`;
     case "dead":
       return [
         S_TEXT.dead,
@@ -607,41 +649,128 @@ export function sErrorText({ lastError }: SView): string | null {
 /** 소리 알림만 오고 결과는 없던 수. 없으면 붙이지 않는다. */
 const emptyText = (count = 0) => (count > 0 ? `(결과는 없음 ${count}번)` : "");
 
-/** 끝 요약 한 줄. */
+type Counts = readonly [
+  tried: number,
+  silent: number,
+  other: number,
+  empty: number,
+];
+/** 듣기의 셈 한 마디. 가를 수 없던 것(시작 알림 없음 · 오류)은 있을 때만 붙인다. */
+function countsText([tried, silent, other, empty]: Counts): string {
+  const heard = tried - silent - other - empty;
+  const rest = other > 0 ? `, 알 수 없음 ${other}번` : "";
+  return `${tried}번 중 들림 ${heard}번, 못 들음 ${silent}번, 결과 없음 ${empty}번${rest}`;
+}
+
+/** 갈래의 셈. 기기 음성과 AI 음성의 짝이 나란하게 정한 차례로 보인다. */
+function armTexts(
+  counts: SSummary["arms"],
+  text: (arm: string, counts: string) => string,
+): string[] {
+  return S_ALL_ARMS.flatMap((arm) => {
+    const row = counts[arm];
+    return row === undefined ? [] : [text(S_ARM_TEXT[arm], countsText(row))];
+  });
+}
+
+/** 첫 마이크의 상황마다 한 마디. 한 번도 없던 상황은 '없었음'이다. */
+function firstTexts({ firsts, backs }: SSummary): string[] {
+  return (Object.keys(S_FIRST_TEXT) as SFirst[]).map((kind) => {
+    const row = firsts[kind];
+    if (row === undefined) return `${S_FIRST_TEXT[kind]} 첫 마이크: 없었음`;
+    const away =
+      kind === "back" ? `(가려져 있던 시간 ${backs.join("초, ")}초)` : "";
+    return `${S_FIRST_TEXT[kind]} 첫 마이크: ${countsText(row)}${away}`;
+  });
+}
+
+/** 무음 뒤 다시 들린 것을 방법마다. 없으면 빈 목록이다. */
+function againTexts(label: string, again: SSummary["again"]["before"]) {
+  const each = Object.entries(again).map(
+    ([back, [count, empty]]) =>
+      `${S_BACK_TEXT[back as keyof typeof S_BACK_TEXT]} ${count}번${emptyText(empty)}`,
+  );
+  return each.length === 0 ? [] : [`${label}: ${each.join(", ")}`];
+}
+
+/** 직접 입력을 끄고 돈 판의 끝에 잰 것. */
+function lastTexts({ last }: SSummary): string[] {
+  if (last === null) return [];
+  const level = last.direct?.level ?? null;
+  const input =
+    level === null
+      ? "재지 못함"
+      : level === "silent"
+        ? "소리 없음"
+        : level === "faint"
+          ? "소리가 너무 작아 가르지 못함"
+          : "소리 있음";
+  const [before, after] = last.heard.map((heard) =>
+    heard ? "들림" : "못 들음",
+  );
+  return [
+    `끝에 한 번 더 잰 직접 입력: ${input}(앞 듣기 ${before}, 뒤 듣기 ${after})`,
+  ];
+}
+
+const S_TRIP_OFF_TEXT: Record<STripOff["why"], string> = {
+  "not-moved": "화면을 옮기지 못함",
+  press: "마이크에 누름이 필요함",
+  "no-start": "마이크가 시작했다는 알림이 없음",
+};
+
+/** 무음의 수. 그 문서에서 직접 입력을 이미 연 적이 있으면 그것이 상태를 바꿔 두었을 수 있어 갈라 적는다. */
+function statesText({ states, unopened }: SSummary): string {
+  if (states === 0) return `무음 상태 ${states}번`;
+  return `무음 상태 ${states}번(그 문서에서 직접 입력을 이미 연 적이 있는 것 ${states - unopened}번, 한 번도 열지 않은 것 ${unopened}번)`;
+}
+
+/** 끝 요약 한 줄. 직접 입력을 연 뒤에 다시 들린 것은 직접 입력이 바꾼 것일 수 있어 따로 적는다(13절 C301). */
 export function sSummaryText(summary: SSummary): string {
-  const arms = Object.entries(summary.arms).map(
-    ([arm, [tried, silent, , empty]]) =>
-      `${S_ARM_TEXT[arm as SArm]} ${tried}번 중 못 들음 ${silent}번, 결과 없음 ${empty}번`,
-  );
-  const unread = Object.entries(summary.unread).map(
-    ([arm, [tried, silent, , empty]]) =>
-      `${S_ARM_TEXT[arm as SArm]}(읽기 없이 ${tried}번 중 못 들음 ${silent}번, 결과 없음 ${empty}번)`,
-  );
-  const alive = Object.entries(summary.rungs)
-    .filter(([, [, lived]]) => lived > 0)
-    .map(
-      ([rung, [, lived, empty]]) =>
-        `${S_RUNG_TEXT[rung as SRung]} ${lived}번${emptyText(empty)}`,
-    );
+  const { arms, unread, again } = summary;
+  // 말소리를 들은 적이 있거나 본 되풀이까지 갔으면 '처음부터 소리가 없었다'고 하지 않는다
+  const looped = Object.keys({ ...arms, ...unread }).length > 0;
   return [
     `${S_END_TEXT[summary.end]}${summary.end === "dead" && summary.failed === 0 ? ` ${S_TEXT.sent}` : ""} ${summary.minutes}분 동안 듣기 ${summary.listens}번`,
-    ...arms,
-    ...unread,
-    `무음 상태 ${summary.states}번`,
+    ...armTexts(arms, (arm, counts) => `${arm} ${counts}`),
+    ...armTexts(unread, (arm, counts) => `${arm}(읽기 없이 ${counts})`),
+    ...firstTexts(summary),
+    ...summary.tripsOff.map(
+      ({ kind, done, of, why }) =>
+        `${S_FIRST_TEXT[kind]} 첫 마이크는 ${of}번 가운데 ${done}번만 재고 그만둠(${S_TRIP_OFF_TEXT[why]})`,
+    ),
+    ...(summary.voiceOff ? [S_TEXT.voiceOff] : []),
+    statesText(summary),
     ...(summary.unmeasured > 0
       ? [`소리가 들어오는지 재지 않은 무음 ${summary.unmeasured}번`]
+      : []),
+    ...(summary.gated > 0
+      ? [
+          `직접 입력을 연 뒤에 나서 저절로 난 것인지 알 수 없는 무음 ${summary.gated}번`,
+        ]
       : []),
     ...(summary.falses > 0
       ? [`잘못 본 무음 ${summary.falses}번${emptyText(summary.falsesEmpty)}`]
       : []),
-    ...(alive.length > 0 ? [`살린 방법: ${alive.join(", ")}`] : []),
+    ...againTexts(
+      "이 무음 뒤 직접 입력을 열기 전에 다시 들림",
+      again.before,
+    ).map((text) =>
+      summary.unopenedAgain > 0
+        ? `${text}(그 가운데 그 문서에서 직접 입력을 한 번도 열지 않은 무음 ${summary.unopenedAgain}번)`
+        : text,
+    ),
+    ...againTexts("진단 뒤에 들림", again.after),
     ...(summary.direct === "clash" ? [S_TEXT.directClash] : []),
+    ...lastTexts(summary),
     ...(summary.end === "dead" &&
     summary.direct === "on" &&
     summary.src === "out" &&
-    summary.base === null
+    summary.base === null &&
+    !looped
       ? [S_TEXT.neverHeard]
       : []),
+    ...(summary.mixed ? [S_TEXT.mixed] : []),
     ...(summary.src === "self" ? [S_TEXT.selfCompare] : []),
     ...(summary.failed > 0 ? [`기록 보내기 실패 ${summary.failed}번`] : []),
   ].join(" · ");
