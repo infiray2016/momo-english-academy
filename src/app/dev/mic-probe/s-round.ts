@@ -10,10 +10,16 @@
 // - 갈래: no 읽기 없이 곧바로 듣기(ga 와 읽기만 다르다 — 읽기가 듣기를 막는지 가르는 대조) · ga 보호 없는 말하기 수업(읽기 → 곧바로 start → 몇 초 뒤 stop) · na 고친 수업 코드(createSessionSpeech · sessionListen 그대로) · da 회화의
 //   버림 층(discardLayerFor 그대로) · ra 끊지 않는 듣기(continuous=false, stop · abort 를 부르지 않음). 주소 값으로 줄 때만 도는 AI 음성 길 둘은 ma 인식
 //   세션 없이 소리를 낸 뒤 듣기 · ba 회화의 iPad AI 음성 길 그대로(s-sound.ts)다. 기기 음성 갈래가 함께 돌지 않으면 speechSynthesis 를 건드리지 않는다.
-//   기기 음성 갈래와 한 판에 섞으면 서로의 오디오 상태가 남아 견줄 수 없으므로 두 판(?arms=ma,ba · ?arms=ga,da)으로 나눠 돈다. 섞으면 적기만 한다(mixed).
+//   기기 음성 갈래와 한 판에 섞으면 서로의 오디오 상태가 남아 견줄 수 없으므로 두 판으로 나눠 돈다. 섞으면 적기만 한다(mixed).
+//   권하는 주소: ?arms=ma,ba&hop=3&src=out&direct=late · ?arms=ga,da&hop=3&src=out&direct=late
 // - 직접 입력(getUserMedia)은 바로 뒤의 듣기를 막을 수 있다. 그런 기기로 보이면(gate) 그 판의 나머지에서, 주소 값 direct=0 이면 처음부터 열지 않는다.
 //   그 문서의 인식을 계속 막는 기기면 끈 채 쪽을 새로 불러온다. 직접 입력 없이도 둘째 듣기를 못 들으면 직접 입력 탓이 아니므로 판정을 거둔다.
 //   그때 '입력이 살아 있는가'(sure)는 재지 않은 것(null)이다.
+// - 주소 값 direct=late 는 수업처럼 직접 입력을 열지 않고 돌다가, 되살림의 direct · hold 단과 판의 끝(last)에만 연다. direct 단에서 소리가 없었으면
+//   무음으로 세지 않고(quiet) 소리 재기로 돌아간다. 소리 재기에서 소리를 잴 수 없으므로 듣기 둘이 다 들린 회차가 연달아 나와야 통과한다.
+//   읽는 법: 무음의 판정에는 sure 만 쓴다. unmeasured 와 rungs · again.before 의 same · new 에는 말소리가 작아 드문드문 들린 것이 섞일 수 있다.
+//   quiets 가 있으면 input 줄의 peak · muted 를 함께 읽는다(peak 0 이나 muted 는 조용한 방이 아니라 막힌 마이크일 수 있다).
+//   quiets 가 한 번 난 문서는 이미 직접 입력을 연 문서다. 그 뒤의 unopened 0 을 '나지 않았다'로 읽지 않는다.
 // - 듣기 줄 밖에 쪽 사건(page) · 입력 장치의 갈래(devices — 이름의 원문은 담지 않는다)도 줄로 남긴다.
 // - 진행 상태(SState)는 JSON 으로 옮길 수 있는 값뿐이다. 쪽을 새로 불러오는 되살림이 sessionStorage 를 거쳐 이어 간다.
 // - React · DOM 없는 모듈이고 마이크 · 인식 · 읽기 · 시계 · 저장소는 deps 로 받아 단위 시험(tests/unit/mic-probe-round-s.test.ts)이 가짜로 돌린다.
@@ -133,8 +139,8 @@ export type SOptions = {
   longMs: number;
   /** src — 소리의 원천: auto 바깥 소리, 없으면 스스로 내는 소리 · out 바깥 소리만 · self 스스로 내는 소리부터. */
   src: "auto" | "out" | "self";
-  /** direct — 직접 입력(getUserMedia)을 써도 되는가. 0 이면 한 번도 열지 않는다. */
-  direct: boolean;
+  /** direct — 직접 입력(getUserMedia)을 써도 되는가. 0 이면 한 번도 열지 않고, late 면 무음이 굳어진 뒤와 판의 끝에만 연다. */
+  direct: boolean | "late";
   /** fresh · hop — 본 되풀이 앞에 쪽을 새로 불러오거나 다른 화면에 갔다 와 첫 듣기를 여는 수. */
   fresh: number;
   hop: number;
@@ -154,6 +160,7 @@ export function sOptionsOf(search: string): SOptions {
     (S_ALL_ARMS as readonly string[]).includes(a),
   );
   const src = query.get("src");
+  const direct = query.get("direct");
   return {
     arms: arms.length > 0 ? arms : [...S_ARMS],
     size: number("n", 10, 1, 200),
@@ -163,7 +170,7 @@ export function sOptionsOf(search: string): SOptions {
     shortMs: number("short", 300, 0, 60_000),
     longMs: number("long", 4_000, 0, 120_000),
     src: src === "out" || src === "self" ? src : "auto",
-    direct: query.get("direct") !== "0",
+    direct: direct === "late" ? direct : direct !== "0",
     fresh: number("fresh", 0, 0, S_TRIPS_MAX),
     hop: number("hop", 0, 0, S_TRIPS_MAX),
   };
@@ -208,6 +215,12 @@ const S_GATE_CLASH = 2;
 const S_GATE_LOST = 3;
 /** 인식은 듣는데 직접 입력을 못 쟀을 때 더 재 보는 수. 넘으면 직접 입력 없이 시작한다. */
 const S_GATE_UNMEASURED = 2;
+/** direct=late 의 소리 재기: 듣기 둘이 모두 들린 회차가 이만큼 연달아 나와야 통과한다(우연히 들린 한 회차를 거른다). */
+const S_GATE_LATE_RUN = 2;
+/** direct=late 의 소리 재기: 앞 듣기만 들린 회차가 이만큼 이어지면 곧바로 다시 연 듣기만 못 듣는 기기로 보고 본 되풀이로 간다. */
+const S_GATE_LATE_DROPS = 4;
+/** direct=late 의 소리 재기: 들리다가 못 들은 것이 이만큼이면 소리를 조금 키워 달라고 한다. */
+const S_GATE_FADES = 2;
 const S_SELF_TRIES = 3;
 const S_SELF_NEED = 2;
 const S_TRIALS = 2;
@@ -797,8 +810,8 @@ export function chatPort(parts: SPortParts): SPort | null {
 
 // ---- 진행 상태 ----
 
-/** 이 판에서 직접 입력(getUserMedia)을 쓰는가: on 씀 · clash 뒤의 듣기를 막아서 끔 · off 주소 값으로 끔. */
-export type SDirect = "on" | "clash" | "off";
+/** 이 판에서 직접 입력(getUserMedia)을 쓰는가: on 씀 · clash 뒤의 듣기를 막아서 끔 · off 주소 값으로 끔 · late 주소 값으로 무음 뒤와 끝에만 씀. */
+export type SDirect = "on" | "clash" | "off" | "late";
 /** 소리 입력 장치의 갈래: 내장 · 블루투스 · 유선 · 모름(허용 전이라 이름이 비었을 때도). */
 export type SDeviceGroup = "builtin" | "bluetooth" | "wired" | "unknown";
 /** 유선으로 볼 이름. iOS 의 유선 헤드셋은 상표 없이 '헤드셋 마이크'로만 보인다(deviceLabelGroup 은 블루투스로 묶는다). */
@@ -938,7 +951,7 @@ type SPhase =
   | { at: "recover"; rung: number; reloaded: boolean }
   /** since 는 지켜보기 시작한 벽시계(직접 입력에 소리가 있는지 아직 안 쟀으면 null), w 는 지켜본 듣기 수. */
   | { at: "dead"; since: number | null; w: number }
-  /** 직접 입력을 끄고 돈 판을 끝내기 전에 한 번 잰다. */
+  /** 직접 입력을 끄고(또는 무음 뒤에만 열고) 돈 판을 끝내기 전에 한 번 잰다. */
   | { at: "last"; end: SEnd };
 /**
  * 끝난 까닭: 다 돎 · 멈춤 · 쪽 떠남 · 소리는 있는데 인식이 끝내 안 살아남 · 소리가 끝내 없음 · 끝내 못 들었는데 직접 입력을 꺼 소리가 없던 것인지
@@ -977,6 +990,8 @@ type SFound = {
   unopened?: true;
   /** 직접 입력이 그 문서의 인식을 계속 막은 것으로 보여 새로 불러온 자리다. 새로 불러와 살아나면 저절로 난 무음으로 세지 않는다. */
   made?: true;
+  /** 직접 입력에도 소리가 없어(작아서 가르지 못한 것도) 무음으로 세지 않는다. direct=late 판에만 있다. */
+  quiet?: true;
 };
 /** 되살림 뒤 듣기를 무엇으로 했는가: rec 무음이 된 그 객체 · port 무음이 된 그 접점(갈래 나 · 다) · new 새로 연 객체. */
 type SVia = "rec" | "port" | "new";
@@ -1005,6 +1020,8 @@ type SState = {
   startedAt: number;
   /** 되풀이하지 않은 시간(소리 · 누름 기다림 · 가려짐). */
   waitedMs: number;
+  /** 이 판이 소리 재기에서 기다린 시간의 합. direct=late 판에만 있다(가려져 있던 시간은 들지 않는다). */
+  gateMs?: number;
   phase: SPhase;
   src: "out" | "self";
   self: [heard: number, tried: number] | null;
@@ -1069,7 +1086,7 @@ function freshState(options: SOptions, startedAt: number): SState {
     phase: { at: "gate", after: false },
     src: "out",
     self: null,
-    direct: options.direct ? "on" : "off",
+    direct: options.direct === "late" ? "late" : options.direct ? "on" : "off",
     base: null,
     lastError: null,
     arm: 0,
@@ -1133,6 +1150,8 @@ export type SSummary = Pick<
   unopenedAgain: number;
   /** 소리 재기에서 직접 입력을 연 뒤에 난 무음(states 가운데). */
   gated: number;
+  /** 직접 입력에도 소리가 없어 무음으로 세지 않은 것(states 밖). direct=late 판에만 있다. */
+  quiets?: number;
 };
 export type SView = {
   /** gate 소리 재기 · self 스스로 내는 소리 재기 · trip 첫 듣기의 되풀이 · last 끝에 한 번 재기 · loop 본 되풀이 · check 무음 확인 · recover 되살림 · dead 못 살려 지켜봄 · press 누름을 기다림 · paused 가려짐 · done 끝. */
@@ -1160,6 +1179,10 @@ export type SView = {
   total: number;
   /** 스스로 내는 소리는 안 들려 쓰지 않는다. */
   selfOff: boolean;
+  /** 소리 재기에서 바깥 소리를 키워 달라고 할 까닭(direct=late): quiet 직접 입력에도 소리가 없었음 · unsteady 들리다 말다 함. */
+  outside: "quiet" | "unsteady" | null;
+  /** 마이크 권한이 '허용'이 아니다(direct=late). 아무도 없을 때 직접 입력의 허용 창이 뜰 수 있다. */
+  askMic: boolean;
   /** 직접 입력을 허락받지 못해 소리를 잴 수 없다(소리 재기에서 마지막으로 잰 것 기준). */
   micRefused: boolean;
   /** 읽기가 막혀 누름이 필요하다(되풀이는 읽기 없이 이어진다). */
@@ -1259,6 +1282,9 @@ export class SRunner {
   private deniedSince: number | null = null;
   private readBlocked = false;
   private micRefused = false;
+  /** direct=late 의 이번 소리 재기에서 들리다가 못 들은 수. */
+  private fades = 0;
+  private askMic = false;
   /** 직접 입력을 연 뒤의 장치 줄을 보냈는가(허용 뒤에야 이름의 갈래가 보인다). */
   private listed = false;
   /** 이 문서에서: 직접 입력을 열어 쟀는가 · 그 전의 소리 재기에 결과가 왔고 그 뒤로 아직 안 왔는가 · 그 뒤로 이어서 결과 없는 듣기 수. */
@@ -1347,7 +1373,15 @@ export class SRunner {
 
   /** 도는 동안 마이크 권한이 바뀌었다. */
   permission(state: string) {
-    if (this.running()) this.note("mic-permission", { state });
+    if (!this.running()) return;
+    this.note("mic-permission", { state });
+    this.askFor(state);
+    this.render();
+  }
+
+  /** direct=late 는 무음 뒤나 끝에야 직접 입력을 여므로, 권한이 '허용'이 아니면 미리 알린다. */
+  private askFor(permission: unknown) {
+    this.askMic = this.s.direct === "late" && permission !== "granted";
   }
 
   devicesChanged() {
@@ -1435,6 +1469,8 @@ export class SRunner {
       );
     }
     const { phase } = this.s;
+    const env = this.deps.env();
+    this.askFor((env as { micPermission?: unknown } | null)?.micPermission);
     this.send(this.resumed ? "resume" : "begin", {
       at: new Date(this.deps.wall()).toISOString(),
       ...(this.resumed
@@ -1442,7 +1478,7 @@ export class SRunner {
         : {}),
       options: this.s.options,
       direct: this.s.direct,
-      env: this.deps.env(),
+      env,
     });
     const { arms } = this.s.options;
     if (!this.resumed && this.voiced && !this.voicedOnly) {
@@ -1502,7 +1538,7 @@ export class SRunner {
       const end = await this.next();
       if (end === null) continue;
       // 직접 입력을 끄고 돈 판도 입력이 살아 있었는지 한 번은 잰다(주소 값으로 끈 판은 열지 않는다)
-      if (s.direct !== "clash") return end;
+      if (s.direct !== "clash" && s.direct !== "late") return end;
       s.phase = { at: "last", end };
     }
   }
@@ -1558,6 +1594,9 @@ export class SRunner {
         after: heardAgainOf(silences.filter((f) => f.late)),
       },
       gated: silences.filter((f) => f.opened).length,
+      ...(s.direct === "late"
+        ? { quiets: s.found.filter((f) => f.quiet).length }
+        : {}),
       unopened: silences.filter((f) => f.unopened).length,
       unopenedAgain: silences.filter((f) => f.unopened && f.late === false)
         .length,
@@ -1580,10 +1619,10 @@ export class SRunner {
     };
   }
 
-  /** 저절로 난 무음 상태(거짓 무음, 직접 입력이 만들었고 새로 불러와 풀린 것은 뺀다). */
+  /** 저절로 난 무음 상태(거짓 무음, 소리가 없던 것, 직접 입력이 만들었고 새로 불러와 풀린 것은 뺀다). */
   private silences() {
     return this.s.found.filter(
-      (f) => f.back !== "check" && !(f.made && f.back === "reload"),
+      (f) => f.back !== "check" && !f.quiet && !(f.made && f.back === "reload"),
     );
   }
 
@@ -1611,9 +1650,14 @@ export class SRunner {
   private async gate(after: boolean): Promise<boolean> {
     const { s, deps } = this;
     const from = deps.wall();
-    const waitedMs = s.waitedMs;
+    const { waitedMs, gateMs = 0 } = s;
     let odd = 0;
     let drops = 0;
+    const late = s.direct === "late";
+    /** direct=late: 듣기 둘이 모두 들린 회차가 이어진 수 · 앞 듣기가 들렸는가. */
+    let both = 0;
+    let before = false;
+    this.fades = 0;
     // 직접 입력에는 소리가 있으면 소리를 틀어 달라고 하지 않는다
     const step = () => (odd > 0 ? "check" : "gate");
     // 못 살린 뒤 돌아온 자리에서 다시 들렸다
@@ -1641,13 +1685,22 @@ export class SRunner {
         }
         // 직접 입력에 소리가 없던 때는 말소리가 끊긴 것일 수 있어 아래의 둘을 보지 않는다
         const fair = direct === null || isSound(direct);
-        const dropped = fair && rankOf(first) > rankOf(second);
+        // direct=late 는 우연히 들린 것을 거르려고 앞 듣기만 들린 회차를 더 오래 본다
+        const dropped = late
+          ? heard[0] === true && heard[1] !== true
+          : fair && rankOf(first) > rankOf(second);
         const losing = isSound(direct) && this.lost > 0;
+        both = heard.every(Boolean) ? both + 1 : 0;
+        for (const now of late ? heard : []) {
+          if (before && !now) this.fades += 1;
+          before = now;
+        }
         // 직접 입력의 기준값이 없으면 나중에 무음 상태와 끊긴 소리를 가를 수 없다. 허락을 늦게 눌렀을 수 있어 몇 번 더 재 본다
         const pass =
           heard.every(Boolean) &&
           !dropped &&
           !losing &&
+          (!late || both >= S_GATE_LATE_RUN) &&
           (direct === null || direct.peak !== null || k >= S_GATE_UNMEASURED);
         this.send("gate", { k, heard, got, direct: rowOf(direct), pass });
         if (pass) {
@@ -1673,7 +1726,7 @@ export class SRunner {
           s.direct = "clash";
           this.note("direct-clash", { gates: drops });
           drops = 0;
-        } else if (drops >= S_GATE_CLASH) {
+        } else if (drops >= (late ? S_GATE_LATE_DROPS : S_GATE_CLASH)) {
           // 소리는 들리므로 기다리지 않는다. 다시 연 듣기만 못 듣는 것은 본 되풀이의 셈과 확인이 가른다
           if (s.direct === "clash") {
             s.direct = "on";
@@ -1696,11 +1749,11 @@ export class SRunner {
           s.phase = { at: "confirm", where: "gate", how };
           return true;
         }
-        const before = s.options.src === "self" ? 1 : S_GATE_BEFORE_SELF;
+        const tries = s.options.src === "self" ? 1 : S_GATE_BEFORE_SELF;
         if (
           s.options.src !== "out" &&
           s.self === null &&
-          k + 1 >= before &&
+          k + 1 >= tries &&
           !heard.some(Boolean)
         ) {
           if (await this.selfTest()) {
@@ -1708,7 +1761,9 @@ export class SRunner {
             return true;
           }
         }
-        if (deps.wall() - from >= S_WAIT_MAX_MS) return false;
+        // direct=late 는 소리 재기로 여러 번 돌아올 수 있어 앞서 기다린 시간을 합쳐 견준다
+        const already = late ? gateMs : 0;
+        if (already + deps.wall() - from >= S_WAIT_MAX_MS) return false;
         this.to(step());
         await this.sleep(
           k < S_GATE_SLOW_AFTER ? S_GATE_GAP_MS : S_GATE_SLOW_GAP_MS,
@@ -1717,6 +1772,7 @@ export class SRunner {
     } finally {
       // 이 안에서 누름을 기다린 시간(needPress)도 이미 들어 있으므로 더하지 않고 다시 셈한다
       s.waitedMs = waitedMs + deps.wall() - from;
+      if (late) s.gateMs = gateMs + deps.wall() - from;
     }
   }
 
@@ -1962,13 +2018,16 @@ export class SRunner {
 
   /**
    * 직접 입력(켬 · 끔)에 소리가 들어오는가. 바깥 말소리의 쉬는 틈에 잰 것일 수 있어, 둘 다 조용하면 한 번 더 본다. 직접 입력을 끈 판이면 재지 않는다.
-   * 한 번도 재지 못했으면 sure 는 모름(null)이다.
+   * 한 번도 재지 못했으면 sure 는 모름(null)이다. rung 은 되살림의 direct 단에서 부른 것이고, direct=late 는 그때만 연다.
    */
-  private async outside() {
-    if (this.s.direct !== "on") return NOT_MEASURED;
-    const on = await this.direct("on");
-    const off = await this.direct("off");
-    const again = isSound(on) || isSound(off) ? null : await this.direct("on");
+  private async outside(rung = false) {
+    const { direct } = this.s;
+    if (direct !== "on" && !(rung && direct === "late")) return NOT_MEASURED;
+    const open = (echo: DEcho) =>
+      this.measured((on) => this.deps.direct(echo, on));
+    const on = await open("on");
+    const off = await open("off");
+    const again = isSound(on) || isSound(off) ? null : await open("on");
     const all = [on, off, again];
     return {
       sure: all.some(isMeasured) ? all.some(isSound) : null,
@@ -1980,6 +2039,7 @@ export class SRunner {
 
   private async recover(phase: Extract<SPhase, { at: "recover" }>) {
     const { s } = this;
+    const opens = s.direct === "on" || s.direct === "late";
     for (; phase.rung < S_RUNGS.length; phase.rung += 1) {
       const rung = S_RUNGS[phase.rung];
       if (rung === undefined) break;
@@ -1996,13 +2056,13 @@ export class SRunner {
       try {
         if (rung === "direct") {
           // 여기서 처음으로 직접 입력을 연다(이 무음의 상태 둘)
-          const outside = await this.outside();
+          const outside = await this.outside(true);
           const { on, off, again } = outside;
           level = on;
           did = [on, off, again].some((m) => m?.level != null);
           const last = s.found.at(-1);
           if (last !== undefined) last.sure = outside.sure;
-          if (s.direct === "on") {
+          if (opens) {
             this.send("input", {
               // 마이크를 받지 못했으면 연 것이 아니라 상태 하나 그대로다
               ...{ k: s.found.length, span: s.span === 1 ? 1 : 2 },
@@ -2010,7 +2070,11 @@ export class SRunner {
               ...{ during: this.during, after: this.audioAt() },
             });
           }
-        } else if (rung === "hold" && s.direct !== "on") {
+          if (s.direct === "late" && isQuiet(outside)) {
+            this.quietOutside();
+            return;
+          }
+        } else if (rung === "hold" && !opens) {
           did = false;
         } else if (rung === "hold") {
           const held = await this.act<SHeld | null>((done) =>
@@ -2103,6 +2167,27 @@ export class SRunner {
     this.rung = null;
     this.backToLoop();
     s.phase = { at: "dead", since: null, w: 0 };
+  }
+
+  /** 직접 입력에도 소리가 없었다(direct=late): 무음으로 세지 않고, 거짓 무음처럼 같은 묶음을 잇되 소리 재기부터 다시 한다. */
+  private quietOutside() {
+    const { s } = this;
+    const last = s.found.at(-1);
+    if (last !== undefined) last.quiet = true;
+    // 소리가 없는 채 해 본 앞의 두 방법은 되살리는 방법의 셈에서 뺀다(rung 줄은 남는다)
+    for (const rung of ["same", "new"] as const) {
+      const [tried = 0, ...rest] = s.rungs[rung] ?? [];
+      if (tried > 1) s.rungs[rung] = [tried - 1, ...rest] as [number, number];
+      else delete s.rungs[rung];
+    }
+    this.rung = null;
+    s.span = null;
+    s.silentRun = 0;
+    s.otherRun = 0;
+    if (s.i >= s.options.size) this.nextArm();
+    // 시간이 이미 다 됐으면 소리를 기다리지 않고 끝낸다
+    const over = this.ranMs() >= s.options.minutes * S_MINUTE_MS;
+    s.phase = over ? { at: "loop" } : { at: "gate", after: false };
   }
 
   /** 무음이 된 그 길: 접점 갈래면 그 접점, 직접 연 갈래면 그 객체. 둘 다 없으면 새 객체다. */
@@ -2439,7 +2524,7 @@ export class SRunner {
     return { ok: err === null, err, endAt };
   }
 
-  /** 직접 입력 한 번. 끈 판이면 열지 않고 null 이다. */
+  /** 직접 입력 한 번. 끈 판이거나 무음 뒤에만 여는 판이면 열지 않고 null 이다. */
   private async direct(echo: DEcho): Promise<DMeasure | null> {
     if (this.s.direct !== "on") return null;
     return this.measured((on) => this.deps.direct(echo, on));
@@ -2764,6 +2849,15 @@ export class SRunner {
       minutes: Math.floor(this.ranMs() / S_MINUTE_MS),
       total: s.options.minutes,
       selfOff: s.self !== null && s.self[0] < S_SELF_NEED,
+      outside:
+        phase.at !== "gate"
+          ? null
+          : this.fades >= S_GATE_FADES
+            ? "unsteady"
+            : s.found.at(-1)?.quiet
+              ? "quiet"
+              : null,
+      askMic: this.askMic,
       micRefused: this.micRefused,
       readBlocked: this.readBlocked,
       lastError: lastError && {

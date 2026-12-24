@@ -514,14 +514,21 @@ export function dEntryText(entry: DEntry): string {
 export const S_TEXT = {
   title: "혼자 도는 점검",
   guide:
-    "한 번만 누르면 30분쯤 혼자 듣기를 되풀이해요. 먼저 옆에 있는 다른 기기로 영어 말소리를 계속 틀어 주세요. '시작'을 누르고, 마이크를 써도 되는지 물으면 '허용'을 눌러요. 그다음에는 화면을 켜 둔 채 그대로 두면 돼요. 기기 음성과 AI 음성은 섞지 않고 두 판으로 나눠서 재요. 녹음하지 않고, 들은 말도 남기지 않아요.",
+    "한 번만 누르면 30분쯤 혼자 듣기를 되풀이해요. 먼저 옆에 있는 다른 기기로 영어 말소리를 보통 말하는 크기로 계속 틀어 주세요. '시작'을 누르고, 마이크를 써도 되는지 물으면 '허용'을 눌러요. 그다음에는 화면을 켜 둔 채 그대로 두면 돼요. 기기 음성과 AI 음성은 섞지 않고 두 판으로 나눠서 재요. 녹음하지 않고, 들은 말도 남기지 않아요.",
   start: "시작",
   stop: "멈춤",
   sendTogether: "지난 기록도 함께 보내고 있어요.",
   playOutside:
     "옆에서 영어 말소리를 틀어 주세요. 소리가 들리면 저절로 시작해요.",
+  quietOutside:
+    "말소리가 작거나 들리지 않아요. 옆 기기의 소리를 키워 주세요. 소리가 들리면 저절로 이어서 해요.",
+  unsteady:
+    "말소리가 들리다 말다 해요. 옆 기기의 소리를 조금 키워 주세요. 잘 들리면 저절로 시작해요.",
   allowMic:
     "마이크를 쓰려면 허용이 필요해요. 이 사이트의 마이크를 '허용'으로 바꿔 주세요.",
+  askMic:
+    "점검하는 동안 마이크를 묻는 창이 다시 뜰 수 있어요. 사파리의 이 사이트 설정에서 마이크를 '허용'으로 바꾼 뒤 이 쪽을 다시 열어 주세요.",
+  maybeFaint: "재지 못한 것은 말소리가 작았던 것일 수 있어요",
   selfOff: "이 기기가 스스로 내는 소리는 안 들려서 쓰지 않아요.",
   self: "이 기기가 스스로 내는 소리가 들리는지 재고 있어요.",
   check: "소리를 못 듣는 것 같아서 확인하고 있어요.",
@@ -594,6 +601,13 @@ const S_END_TEXT: Record<SEnd, string> = {
   error: "점검 도구에 문제가 생겨서 멈췄어요.",
 };
 
+/** 소리 재기에서 옆 기기의 소리를 청하는 글. */
+const S_PLAY_TEXT = {
+  none: S_TEXT.playOutside,
+  quiet: S_TEXT.quietOutside,
+  unsteady: S_TEXT.unsteady,
+};
+
 /** 지금 상태 한 줄. */
 export function sStatusText(view: SView): string {
   const count = `듣기 ${view.listens}번 · 못 들음 ${view.missed}번 · 결과 없음 ${view.empty}번 · 무음 상태 ${view.states}번 · ${view.minutes}/${view.total}분`;
@@ -601,8 +615,8 @@ export function sStatusText(view: SView): string {
     case "gate":
       if (view.micRefused) return S_TEXT.allowMic;
       return view.selfOff
-        ? `${S_TEXT.playOutside} ${S_TEXT.selfOff}`
-        : S_TEXT.playOutside;
+        ? `${S_PLAY_TEXT[view.outside ?? "none"]} ${S_TEXT.selfOff}`
+        : S_PLAY_TEXT[view.outside ?? "none"];
     case "self":
       return S_TEXT.self;
     case "trip":
@@ -693,7 +707,7 @@ function againTexts(label: string, again: SSummary["again"]["before"]) {
   return each.length === 0 ? [] : [`${label}: ${each.join(", ")}`];
 }
 
-/** 직접 입력을 끄고 돈 판의 끝에 잰 것. */
+/** 직접 입력을 끄고(또는 무음 뒤에만 열고) 돈 판의 끝에 잰 것. */
 function lastTexts({ last }: SSummary): string[] {
   if (last === null) return [];
   const level = last.direct?.level ?? null;
@@ -725,13 +739,39 @@ function statesText({ states, unopened }: SSummary): string {
   return `무음 상태 ${states}번(그 문서에서 직접 입력을 이미 연 적이 있는 것 ${states - unopened}번, 한 번도 열지 않은 것 ${unopened}번)`;
 }
 
+/** 끝에 잰 직접 입력에 소리가 있었는가(작아서 가르지 못한 것은 없는 것으로 본다). 재지 못했으면 null. */
+function lastSound({ last }: SSummary): boolean | null {
+  const level = last?.direct?.level ?? null;
+  return level === null ? null : level === "sound";
+}
+
+/** direct=late 의 무음의 수. 소리를 재지 못한 것은 말소리가 작았던 것일 수 있어 소리가 있던 것과 갈라 적는다. */
+function lateStatesTexts(summary: SSummary): string[] {
+  const { sure, unmeasured, quiets = 0 } = summary;
+  const faint = quiets > 0 || lastSound(summary) === false;
+  return [
+    `소리가 있던 무음 ${sure}번`,
+    `소리를 재지 못해 알 수 없는 것 ${unmeasured}번`,
+    ...(unmeasured > 0 && faint ? [S_TEXT.maybeFaint] : []),
+  ];
+}
+
+/** 끝난 까닭. direct=late 는 끝에 직접 입력을 재므로, 소리가 없었는지 모른다는 말을 잰 값에 맞춘다. */
+function endText(summary: SSummary): string {
+  const sound = lastSound(summary);
+  if (summary.end !== "unheard" || summary.direct !== "late" || sound === null)
+    return S_END_TEXT[summary.end];
+  return `영어 말소리를 끝내 듣지 못해서 멈췄어요. 끝에 재 보니 ${sound ? "소리는 들어오고 있었어요." : "말소리가 작거나 들리지 않았어요."}`;
+}
+
 /** 끝 요약 한 줄. 직접 입력을 연 뒤에 다시 들린 것은 직접 입력이 바꾼 것일 수 있어 따로 적는다(13절 C301). */
 export function sSummaryText(summary: SSummary): string {
   const { arms, unread, again } = summary;
+  const late = summary.direct === "late";
   // 말소리를 들은 적이 있거나 본 되풀이까지 갔으면 '처음부터 소리가 없었다'고 하지 않는다
   const looped = Object.keys({ ...arms, ...unread }).length > 0;
   return [
-    `${S_END_TEXT[summary.end]}${summary.end === "dead" && summary.failed === 0 ? ` ${S_TEXT.sent}` : ""} ${summary.minutes}분 동안 듣기 ${summary.listens}번`,
+    `${endText(summary)}${summary.end === "dead" && summary.failed === 0 ? ` ${S_TEXT.sent}` : ""} ${summary.minutes}분 동안 듣기 ${summary.listens}번`,
     ...armTexts(arms, (arm, counts) => `${arm} ${counts}`),
     ...armTexts(unread, (arm, counts) => `${arm}(읽기 없이 ${counts})`),
     ...firstTexts(summary),
@@ -740,9 +780,14 @@ export function sSummaryText(summary: SSummary): string {
         `${S_FIRST_TEXT[kind]} 첫 마이크는 ${of}번 가운데 ${done}번만 재고 그만둠(${S_TRIP_OFF_TEXT[why]})`,
     ),
     ...(summary.voiceOff ? [S_TEXT.voiceOff] : []),
-    statesText(summary),
-    ...(summary.unmeasured > 0
+    ...(late ? lateStatesTexts(summary) : [statesText(summary)]),
+    ...(!late && summary.unmeasured > 0
       ? [`소리가 들어오는지 재지 않은 무음 ${summary.unmeasured}번`]
+      : []),
+    ...(summary.quiets
+      ? [
+          `말소리가 작거나 들리지 않아 무음으로 세지 않은 것 ${summary.quiets}번`,
+        ]
       : []),
     ...(summary.gated > 0
       ? [
@@ -753,10 +798,13 @@ export function sSummaryText(summary: SSummary): string {
       ? [`잘못 본 무음 ${summary.falses}번${emptyText(summary.falsesEmpty)}`]
       : []),
     ...againTexts(
-      "이 무음 뒤 직접 입력을 열기 전에 다시 들림",
+      // direct=late 에서 직접 입력을 열기 전에 다시 들린 것은 모두 소리를 재지 못한 것이다
+      late
+        ? "알 수 없는 것이 다시 들린 때"
+        : "이 무음 뒤 직접 입력을 열기 전에 다시 들림",
       again.before,
     ).map((text) =>
-      summary.unopenedAgain > 0
+      !late && summary.unopenedAgain > 0
         ? `${text}(그 가운데 그 문서에서 직접 입력을 한 번도 열지 않은 무음 ${summary.unopenedAgain}번)`
         : text,
     ),

@@ -560,6 +560,14 @@ export function SSection({
           {sStatusText(view)}
         </p>
       )}
+      {holds && view?.askMic && (
+        <p
+          data-testid="mic-round-s-ask-mic"
+          className="text-xl leading-relaxed"
+        >
+          {S_TEXT.askMic}
+        </p>
+      )}
       {errorText !== null && (
         <p data-testid="mic-round-s-error" className="text-lg leading-relaxed">
           {errorText}
