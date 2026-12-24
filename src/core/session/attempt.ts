@@ -75,9 +75,12 @@ const spareSlot = { slot: z.literal("spare").optional() };
 const techError = { techError: z.literal("speak_fail").optional() };
 /**
  * 말로 답하는 활동의 듣기 요약(13절 C292 (4) — 회화 턴과 같은 꼴, 글 없음). 기록일 뿐이라 판정 · 점수 · 이어 할 자리에 쓰지 않는다. 그 앞에 저장된
- * 시도에는 없다.
+ * 시도에는 없다. 꼴이 맞지 않으면(이 코드가 모르는 칸 포함) 요약만 비우고 시도는 읽는다 — 이 꼴은 저장된 시도를 읽을 때도 쓰므로, 요약 때문에
+ * 점수와 이어 할 자리가 사라지지 않게(13절 C301 보완 1).
  */
-const listenSummary = { clientListen: ClientListenSchema.optional() };
+const listenSummary = {
+  clientListen: ClientListenSchema.optional().catch(undefined),
+};
 /** 읽기 혼자 문항 · 짝의 첫 답 전 도움(지문 · 짝 글 읽어 주기 누름 · 뜻을 연 낱말, 델타 spec 설계 9 — 라-2 가 채운다). */
 const ReadingAidSchema = z.strictObject({
   readAloud: z.literal(true).optional(),

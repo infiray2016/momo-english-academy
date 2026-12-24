@@ -71,14 +71,14 @@ import {
 /**
  * 한국어 질문 요청. 질문 글자 수 상한은 회화 턴의 아이 글과 같다(TALK_TEXT_MAX). 연 힌트 단 수는 회화 턴 요청의 hint.opened 와 같은 믿음
  * 수준이고 같은 상한(HINT_TIERS_MAX)을 쓴다(plan 정한 것 6 · 검토 rev-b4b I-1 — 큰 수가 호출 앞 반복을 묶지 않게). 서버가 지금 질문 자리의
- * 단 수로 자른다. 듣기 요약은 글 없는 꼴이다(C149).
+ * 단 수로 자른다. 듣기 요약은 글 없는 꼴이고(C149), 꼴이 맞지 않으면 요약만 비우고 질문은 받는다(C301 보완 1).
  */
 export const KoHelpRequestSchema = z.strictObject({
   sessionId: z.uuid(),
   clientAttemptId: z.string().min(1).max(CLIENT_ATTEMPT_ID_MAX),
   question: z.string().trim().min(1).max(TALK_TEXT_MAX),
   hint: z.strictObject({ opened: z.int().min(0).max(HINT_TIERS_MAX) }),
-  clientListen: ClientListenSchema.optional(),
+  clientListen: ClientListenSchema.optional().catch(undefined),
 });
 export type KoHelpRequest = z.infer<typeof KoHelpRequestSchema>;
 
