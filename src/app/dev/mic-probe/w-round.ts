@@ -48,6 +48,8 @@ export type RoundRecognition = {
   start(): void;
   stop(): void;
   abort(): void;
+  /** 인식이 시작됨(소리 받기 audiostart 앞). S 라운드만 듣는다. */
+  onstart?: (() => void) | null;
   onaudiostart: (() => void) | null;
   onsoundstart: (() => void) | null;
   onspeechstart: (() => void) | null;

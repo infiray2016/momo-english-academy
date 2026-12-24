@@ -79,6 +79,8 @@ export type DMeasure = {
   muted: boolean | null;
   /** 소리 처리기(AudioContext)의 상태. */
   ctx: string | null;
+  /** 쓰인 마이크의 갈래(DMeterDeps.groupOf 를 준 때만 — S 라운드). 이름의 원문은 담지 않는다. */
+  device?: string;
   error: string | null;
 };
 type Common = {
@@ -521,6 +523,7 @@ export function dRoundLogOf(entries: readonly DEntry[], env: ProbeEnv): string {
 type Track = {
   readonly readyState: string;
   readonly muted: boolean;
+  readonly label?: string;
   getSettings(): { echoCancellation?: unknown };
   stop(): void;
 };
@@ -553,6 +556,8 @@ export type DMeterDeps = Timers & {
       }) => Promise<Stream>)
     | null;
   createContext: (() => Context) | null;
+  /** 마이크 이름을 갈래로 바꾼다. 없으면 이름을 읽지 않는다. */
+  groupOf?: (label: string) => string;
 };
 export type DMeterEvents = {
   /** 재기 시작했다(이때부터 'apple' 을 말한다). */
@@ -596,9 +601,13 @@ export function openDirect(
   ) => {
     if (over) return;
     let applied: unknown;
+    let device: string | undefined;
     // 읽다 던져도 아래에서 마이크를 놓는다
     tryCall(() => {
       applied = track?.getSettings().echoCancellation;
+    });
+    tryCall(() => {
+      if (track !== undefined) device = deps.groupOf?.(track.label ?? "");
     });
     const measure: DMeasure = {
       ...level,
@@ -608,6 +617,7 @@ export function openDirect(
       readyState: track?.readyState ?? null,
       muted: muted ?? track?.muted ?? null,
       ctx: context?.state ?? null,
+      ...(device === undefined ? {} : { device }),
     };
     release();
     on.done(measure);

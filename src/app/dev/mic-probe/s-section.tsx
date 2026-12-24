@@ -13,22 +13,25 @@ import { speechSettingsFrom } from "@/core/speech/listen";
 import { speakRateOf } from "@/core/speech/pace";
 import { createBrowserSpeech } from "@/lib/speech/browser";
 import settingsSeed from "../../../../seed/settings.json";
+import { readAudioSession } from "../speech-probe/probe-browser";
 import { type DMeterDeps, openDirect } from "./d-round";
 import { type ProbeEnv, UNLOCK_TEXT, UNLOCK_VOLUME } from "./probe-log";
-import { S_TEXT, sAgainText, sStatusText } from "./probe-text";
+import { S_TEXT, sAgainText, sErrorText, sStatusText } from "./probe-text";
 import { SKeeper, type SKeeperDeps, sKeepOptionsOf } from "./s-keep";
 import {
   chatPort,
   lessonPort,
   openHold,
   S_LEVEL,
+  type SDevices,
   SRunner,
   type SRunnerDeps,
   type SView,
+  sDeviceGroupOf,
   sOptionsOf,
   sSavedOf,
 } from "./s-round";
-import { tryCall } from "./w-round";
+import { errorFields, tryCall } from "./w-round";
 
 const SAVE_KEY = "momo.mic-probe.s-round";
 /** 마지막 판의 기록(localStorage — 탭 · 사파리 종료를 넘어 남음). */
@@ -61,7 +64,76 @@ function meterDeps(): DMeterDeps {
       typeof window.AudioContext === "function"
         ? () => new window.AudioContext()
         : null,
+    groupOf: sDeviceGroupOf,
   };
+}
+
+/** 소리 입력 장치의 수와 갈래. 이름은 여기서 갈래로 바꾸고 버린다. 마이크를 열지 않으므로 허용 전에는 모름으로 나온다. */
+async function inputDevices(): Promise<SDevices> {
+  const none = (error: string) => ({ count: null, groups: [], error });
+  const media = navigator.mediaDevices as MediaDevices | undefined;
+  if (typeof media?.enumerateDevices !== "function") return none("unsupported");
+  try {
+    const all = await media.enumerateDevices();
+    const inputs = all.filter((d) => d.kind === "audioinput");
+    return {
+      count: inputs.length,
+      groups: inputs.map((d) => sDeviceGroupOf(d.label)),
+      error: null,
+    };
+  } catch (error) {
+    return none(errorFields(error).code);
+  }
+}
+
+/** 쪽 · 장치 · 권한의 사건을 도는 러너에 넘긴다. shown 은 쪽이 다시 보일 때 러너 다음에 부른다. 돌려준 함수로 그만 듣는다. */
+export function watchBrowser(
+  runner: () =>
+    | Pick<
+        SRunner,
+        "hide" | "show" | "leave" | "pageShow" | "permission" | "devicesChanged"
+      >
+    | undefined,
+  shown: () => void,
+): () => void {
+  const over = new AbortController();
+  const { signal } = over;
+  const media = navigator.mediaDevices as MediaDevices | undefined;
+  document.addEventListener(
+    "visibilitychange",
+    () => {
+      if (document.hidden) runner()?.hide();
+      else {
+        runner()?.show();
+        shown();
+      }
+    },
+    { signal },
+  );
+  window.addEventListener("pagehide", (e) => runner()?.leave(e.persisted), {
+    signal,
+  });
+  window.addEventListener("pageshow", (e) => runner()?.pageShow(e.persisted), {
+    signal,
+  });
+  media?.addEventListener?.("devicechange", () => runner()?.devicesChanged(), {
+    signal,
+  });
+  // 이 이름을 모르는 브라우저는 거절하거나 던진다
+  tryCall(() => {
+    const { permissions } = navigator as { permissions?: Permissions };
+    void permissions
+      ?.query({ name: "microphone" as PermissionName })
+      .then((status) => {
+        status.addEventListener(
+          "change",
+          () => runner()?.permission(status.state),
+          { signal },
+        );
+      })
+      .catch(() => undefined);
+  });
+  return () => over.abort();
 }
 
 /** 쪽이 들고 있는 오디오 맥락 하나. 잠금만 풀고 재워 둔다(도는 채로 두면 수업과 소리 통로가 달라진다). */
@@ -246,6 +318,13 @@ export function runnerDeps(
             navigationType: env.navigationType,
           };
     },
+    audioSession: () => {
+      const { type, state } = readAudioSession();
+      return type === undefined && state === undefined
+        ? null
+        : { type: type ?? null, state: state ?? null };
+    },
+    devices: inputDevices,
     send: (body, reply) => {
       tryCall(() => shared.record(body));
       host().send(body, reply);
@@ -325,20 +404,13 @@ export function useSRound(host: SRoundHost) {
     const { keeper } = keepOf.current();
     // 이어 갈 판이 있으면 그 판이 끝난 뒤에 다시 보낸다
     keeper.open(from === null);
-    const onVisibility = () => {
-      if (document.hidden) live.current?.runner.hide();
-      else {
-        live.current?.runner.show();
-        keeper.show();
-      }
-    };
-    const onLeave = () => live.current?.runner.leave();
-    document.addEventListener("visibilitychange", onVisibility);
-    window.addEventListener("pagehide", onLeave);
+    const unwatch = watchBrowser(
+      () => live.current?.runner,
+      () => keeper.show(),
+    );
     return () => {
       if (id !== null) window.clearTimeout(id);
-      document.removeEventListener("visibilitychange", onVisibility);
-      window.removeEventListener("pagehide", onLeave);
+      unwatch();
       live.current?.runner.leave();
       tryCall(() => live.current?.close());
       live.current = null;
@@ -374,6 +446,7 @@ export function SSection({
   canListen: boolean;
 }) {
   const { view, holds, again, together } = round;
+  const errorText = view === null ? null : sErrorText(view);
   const needsPress =
     holds && view !== null && (view.step === "press" || view.readBlocked);
   return (
@@ -392,6 +465,11 @@ export function SSection({
           className="font-bold text-2xl leading-relaxed"
         >
           {sStatusText(view)}
+        </p>
+      )}
+      {errorText !== null && (
+        <p data-testid="mic-round-s-error" className="text-lg leading-relaxed">
+          {errorText}
         </p>
       )}
       {holds && together && (

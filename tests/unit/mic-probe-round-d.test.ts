@@ -744,6 +744,7 @@ function meterHarness(options: MeterOptions = {}) {
   const track = {
     readyState: "live",
     muted: options.muted ?? false,
+    label: "가나다의 AirPods",
     getSettings: () => {
       if (options.settingsThrow === true) throw new Error("settings");
       return { echoCancellation: options.applied };
@@ -838,6 +839,26 @@ describe("D 라운드 — 직접 입력 재기", () => {
     });
     expect(h.calls).toMatchObject({ stopped: 1, closed: 1, disconnected: 2 });
     expect(h.clock.pending).toBe(0);
+  });
+  it("마이크 이름은 갈래로 바꾸는 함수를 준 때만 갈래로 남기고, 원문은 남기지 않는다", async () => {
+    const measured = async (groupOf?: (label: string) => string) => {
+      const h = meterHarness({ level: 0.3 });
+      if (groupOf !== undefined) h.deps.groupOf = groupOf;
+      h.start("on");
+      h.release();
+      await flush();
+      h.clock.advance(5_000);
+      return h.done[0] ?? expect.unreachable();
+    };
+    expect(await measured()).not.toHaveProperty("device");
+    const seen: string[] = [];
+    const m = await measured((label) => {
+      seen.push(label);
+      return "bluetooth";
+    });
+    expect(seen).toEqual(["가나다의 AirPods"]);
+    expect(m.device).toBe("bluetooth");
+    expect(JSON.stringify(m)).not.toContain("가나다");
   });
   it("켬은 echoCancellation 을 켜서 청하고, 재는 동안 음소거된 적이 있으면 남긴다", async () => {
     const h = meterHarness({ muted: true, applied: true });

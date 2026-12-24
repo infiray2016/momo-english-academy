@@ -163,6 +163,12 @@ describe("S 라운드 기록 — 기기에 남김", () => {
     expect(next).toMatchObject({ run: "r2", rows: [{ run: "r2" }] });
   });
 
+  it("끝난 판에 쪽 사건 줄이 더 와도 끝난 판이다", () => {
+    expect(keptOf(["begin", "end", "page"])).toMatchObject({
+      ...{ ended: true, run: "r1" },
+    });
+  });
+
   it("상한을 넘으면 lines 의 오래된 것부터 버리고, 처음과 끝 줄은 남기며, 버린 수를 적는다", () => {
     const parts = ["begin", "gate", "lines", "state", "lines", "rung", "end"];
     const kept = (max: number) => keptOf(parts, max, 1_000);

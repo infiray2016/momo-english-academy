@@ -95,4 +95,24 @@ describe("마이크 점검 로그 끝점", () => {
     expect(String(line)).not.toContain("apple");
     expect(String(line)).not.toContain("secret");
   });
+
+  it("마이크 점검 로그 끝점: S 라운드의 새 줄(쪽 사건 · 장치 갈래 · 권한 · 직접 입력의 쓰임)은 칸이 그대로 지나간다", async () => {
+    const row = { kind: "roundS", run: "r1", seq: 3, t: 41, failed: 0 };
+    const session = { type: "auto", state: "interrupted" };
+    for (const more of [
+      { part: "page", event: "pageshow", persisted: true, away: 12, session },
+      { part: "devices", why: "change", count: 1, groups: ["bluetooth"] },
+      { part: "note", note: "mic-permission", state: "denied" },
+      { part: "gate", direct: { level: "sound", device: "wired" } },
+      {
+        ...{ part: "end", direct: "clash", arms: { no: [9, 0, 0, 9] } },
+        lastError: { code: "audio-capture", where: "ga", t: 40 },
+      },
+    ]) {
+      log.mockClear();
+      const body = { ...row, ...more };
+      expect((await POST(request(JSON.stringify(body)))).status).toBe(204);
+      expect(JSON.parse(String(log.mock.calls[0]?.[1]))).toEqual(body);
+    }
+  });
 });

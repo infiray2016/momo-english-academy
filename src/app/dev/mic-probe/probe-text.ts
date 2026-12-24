@@ -518,11 +518,18 @@ export const S_TEXT = {
   dead: "마이크 인식이 살아나지 않았어요.",
   deadWatch: "저절로 살아나는지 2분마다 한 번씩 들어 보고 있어요.",
   sent: "기록은 보냈어요.",
+  directClash:
+    "직접 입력을 연 뒤의 듣기가 이어서 못 들어서, 그 뒤로는 직접 입력을 쓰지 않았어요.",
+  neverHeard:
+    "말소리가 들린 적이 없어서, 처음부터 소리가 없었던 것일 수도 있어요.",
+  selfCompare:
+    "이 기기가 스스로 내는 소리로 돌아서, 읽지 않는 갈래와 견줄 수 없어요.",
   pressHere: "여기를 한 번 눌러 주세요",
   paused: "화면이 가려져서 쉬고 있어요. 이 화면을 다시 보면 이어서 해요.",
 } as const;
 
 export const S_ARM_TEXT: Record<SArm, string> = {
+  no: "읽기 없는 듣기",
   ga: "보호 없는 수업",
   na: "고친 수업",
   da: "회화",
@@ -545,13 +552,15 @@ const S_END_TEXT: Record<SEnd, string> = {
   left: "쪽을 떠나서 멈췄어요.",
   dead: S_TEXT.dead,
   "no-sound": "영어 말소리가 끝내 안 들려서 멈췄어요.",
+  unheard:
+    "영어 말소리를 끝내 듣지 못해서 멈췄어요. 소리가 없었는지 인식이 안 된 것인지는 몰라요.",
   "no-mic": "마이크를 쓸 수 없어서 멈췄어요. 마이크를 허용해 주세요.",
   error: "점검 도구에 문제가 생겨서 멈췄어요.",
 };
 
 /** 지금 상태 한 줄. */
 export function sStatusText(view: SView): string {
-  const count = `듣기 ${view.listens}번 · 못 들음 ${view.missed}번 · 무음 상태 ${view.states}번 · ${view.minutes}/${view.total}분`;
+  const count = `듣기 ${view.listens}번 · 못 들음 ${view.missed}번 · 결과 없음 ${view.empty}번 · 무음 상태 ${view.states}번 · ${view.minutes}/${view.total}분`;
   switch (view.step) {
     case "gate":
       if (view.micRefused) return S_TEXT.allowMic;
@@ -585,26 +594,55 @@ export function sStatusText(view: SView): string {
 export const sAgainText = (count: number) =>
   `지난 점검 기록을 다시 보냈어요(${count}줄)`;
 
+/** 마지막 오류의 이름과 시각 한 줄. 없으면 null. */
+export function sErrorText({ lastError }: SView): string | null {
+  if (lastError === null) return null;
+  const at = new Date(lastError.at);
+  const time = [at.getHours(), at.getMinutes(), at.getSeconds()]
+    .map((part) => String(part).padStart(2, "0"))
+    .join(":");
+  return `마지막 오류: ${lastError.code} (${time})`;
+}
+
+/** 소리 알림만 오고 결과는 없던 수. 없으면 붙이지 않는다. */
+const emptyText = (count = 0) => (count > 0 ? `(결과는 없음 ${count}번)` : "");
+
 /** 끝 요약 한 줄. */
 export function sSummaryText(summary: SSummary): string {
   const arms = Object.entries(summary.arms).map(
-    ([arm, [tried, silent]]) =>
-      `${S_ARM_TEXT[arm as SArm]} ${tried}번 중 못 들음 ${silent}번`,
+    ([arm, [tried, silent, , empty]]) =>
+      `${S_ARM_TEXT[arm as SArm]} ${tried}번 중 못 들음 ${silent}번, 결과 없음 ${empty}번`,
   );
   const unread = Object.entries(summary.unread).map(
-    ([arm, [tried, silent]]) =>
-      `${S_ARM_TEXT[arm as SArm]}(읽기 없이 ${tried}번 중 못 들음 ${silent}번)`,
+    ([arm, [tried, silent, , empty]]) =>
+      `${S_ARM_TEXT[arm as SArm]}(읽기 없이 ${tried}번 중 못 들음 ${silent}번, 결과 없음 ${empty}번)`,
   );
   const alive = Object.entries(summary.rungs)
     .filter(([, [, lived]]) => lived > 0)
-    .map(([rung, [, lived]]) => `${S_RUNG_TEXT[rung as SRung]} ${lived}번`);
+    .map(
+      ([rung, [, lived, empty]]) =>
+        `${S_RUNG_TEXT[rung as SRung]} ${lived}번${emptyText(empty)}`,
+    );
   return [
     `${S_END_TEXT[summary.end]}${summary.end === "dead" && summary.failed === 0 ? ` ${S_TEXT.sent}` : ""} ${summary.minutes}분 동안 듣기 ${summary.listens}번`,
     ...arms,
     ...unread,
     `무음 상태 ${summary.states}번`,
-    ...(summary.falses > 0 ? [`잘못 본 무음 ${summary.falses}번`] : []),
+    ...(summary.unmeasured > 0
+      ? [`소리가 들어오는지 재지 않은 무음 ${summary.unmeasured}번`]
+      : []),
+    ...(summary.falses > 0
+      ? [`잘못 본 무음 ${summary.falses}번${emptyText(summary.falsesEmpty)}`]
+      : []),
     ...(alive.length > 0 ? [`살린 방법: ${alive.join(", ")}`] : []),
+    ...(summary.direct === "clash" ? [S_TEXT.directClash] : []),
+    ...(summary.end === "dead" &&
+    summary.direct === "on" &&
+    summary.src === "out" &&
+    summary.base === null
+      ? [S_TEXT.neverHeard]
+      : []),
+    ...(summary.src === "self" ? [S_TEXT.selfCompare] : []),
     ...(summary.failed > 0 ? [`기록 보내기 실패 ${summary.failed}번`] : []),
   ].join(" · ");
 }

@@ -105,6 +105,7 @@ const DROP_RANK: Record<string, number> = {
   gate: 1,
   mid: 1,
   note: 1,
+  devices: 1,
   begin: 3,
   end: 3,
 };
@@ -152,7 +153,8 @@ export function sKeptWith(
     {
       ...from,
       lastAt: now,
-      ended: row.part === "end",
+      // 끝 줄 뒤에 쪽 사건 줄(되살아난 쪽)이 더 올 수 있다
+      ended: from.ended || row.part === "end",
       rows: [...from.rows, row],
     },
     max,
