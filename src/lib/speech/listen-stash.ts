@@ -1,7 +1,7 @@
 // 되살림 직전의 듣기 요약을 이 브라우저의 기기 저장소에 잠깐 두는 길(13절 C292 되살림 기록). 듣기 요약은 화면 메모리에 있다가 다음 턴과 함께 가는데,
 // 기기 음성으로 바꾸며 쪽을 새로 불러오거나 '이 탭을 닫고 새로 열기' 안내로 탭을 닫으면 사라진다. 그 두 때에만 두었다가 같은 세션의 다음 기록에
 // 붙인다. 기기 알림(server/alerts/device)은 종류마다 학습일에 한 번만 남아 둘째 보고가 버려지므로 쓰지 않는다.
-// 열쇠는 하나(세션 하나 몫)이고 처음 둔 때 · 듣기의 길이 · 종류 · 셈 · 단계만 담는다. 글 · 소리는 담지 않는다. 하루가 지난 값은 버린다. 저장소 접근이
+// 열쇠는 하나(세션 하나 몫)이고 처음 둔 때 · 듣기의 길이 · 종류 · 셈 · 단계 · 무음을 가르는 칸(13절 C301 보완 1)만 담는다. 글 · 소리는 담지 않는다. 하루가 지난 값은 버린다. 저장소 접근이
 // 던지면 삼킨다(기록만 잃고 수업은 이어진다).
 import { z } from "zod";
 import {
@@ -21,7 +21,11 @@ export type ListenStashStore = Pick<
 >;
 type Deps = { store?: ListenStashStore | undefined; now?: number };
 
-/** 두는 칸: 결과 종류 · 끝난 까닭 · 길이 · audiostart 까지 · 소리 여부, 그리고 못 들은 듣기의 수업 길 · 셈 · 단계. */
+/**
+ * 두는 칸: 결과 종류 · 끝난 까닭 · 길이 · audiostart 까지 · 소리 여부, 못 들은 듣기의 수업 길 · 셈 · 단계 · 끝난 때의 소리 출력, 그리고 무음이 난
+ * 자리와 그때의 인식기 상태를 가르는 칸. 이 길로 가는 것은 무음이 이어진 듣기라 그 칸이 가장 필요하다.
+ */
+const MARK_CELLS = ["fn", "sn", "sc", "hm", "os", "ov", "be"] as const;
 const StashedEntrySchema = z.strictObject({
   ...ClientListenEntrySchema.pick({
     o: true,
@@ -29,10 +33,17 @@ const StashedEntrySchema = z.strictObject({
     d: true,
     as: true,
     snd: true,
+    fn: true,
+    sn: true,
+    sc: true,
+    hm: true,
+    os: true,
+    ov: true,
+    be: true,
   }).shape,
   tv: z
     .strictObject(
-      IosVoiceNoteSchema.pick({ p: true, dn: true, dr: true }).shape,
+      IosVoiceNoteSchema.pick({ p: true, dn: true, dr: true, ae: true }).shape,
     )
     .optional(),
 });
@@ -56,6 +67,9 @@ function stashedOf(e: ClientListenEntry): StashedEntry {
     d: e.d,
     ...(e.as === undefined ? {} : { as: e.as }),
     snd: e.snd,
+    ...Object.fromEntries(
+      MARK_CELLS.flatMap((k) => (e[k] === undefined ? [] : [[k, e[k]]])),
+    ),
     ...(e.tv === undefined
       ? {}
       : {
@@ -63,6 +77,7 @@ function stashedOf(e: ClientListenEntry): StashedEntry {
             p: e.tv.p,
             ...(e.tv.dn === undefined ? {} : { dn: e.tv.dn }),
             ...(e.tv.dr === undefined ? {} : { dr: e.tv.dr }),
+            ...(e.tv.ae === undefined ? {} : { ae: e.tv.ae }),
           },
         }),
   };

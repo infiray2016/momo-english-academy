@@ -860,6 +860,11 @@ export function SessionFrame({ view }: { view: SessionView }) {
   useLayoutEffect(() => {
     sessionSpeech.current?.enter(spokenNow);
   }, [spokenNow]);
+  // 듣기 기록에 활동이 바뀐 것을 알린다(13절 C301 보완 1 — 화면과 듣기는 바뀌지 않는다)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 활동이 바뀔 때마다
+  useLayoutEffect(() => {
+    sessionSpeech.current?.scene();
+  }, [current]);
   // 막힘 판 · 쉬는 안내 · 새로 열기 안내는 떠남이다(열린 버림을 닫는다 — 돌아오면 다음 읽기나 누름이 다시 연다)
   useEffect(() => {
     if (blocked !== undefined || resting || micReopen)

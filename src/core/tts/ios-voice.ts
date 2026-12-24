@@ -75,6 +75,8 @@ export type IosVoiceNote = {
   dn?: number;
   /** 못 들은 듣기 뒤의 되살림 단계(셈만 오른 때는 없다). */
   dr?: IosReviveStage;
+  /** 못 들은 듣기가 끝난 때의 소리 출력 상태(dn 과 함께만 — 13절 C301 보완 1). */
+  ae?: IosAudioState;
 };
 
 // ── 범위 판정(spec 설계 1 · 설계 6 (나)) ──

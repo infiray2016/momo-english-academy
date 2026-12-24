@@ -335,6 +335,8 @@ export type ChildSend = {
   confirmSkipped?: boolean;
   /** 아이가 말을 멈춘 때(performance.now() — 인식 결과가 온 때 − 끝 조용함, '모름' 단추는 누른 때). 체감 대기의 시작(C23). */
   listenEndedAt: number;
+  /** 인식 확인의 시각과 끝난 방식(performance.now — 듣기 기록의 시간 묶음 tm 에만 쓴다). from 은 확인이 뜬 때이고 바로 보냈으면 없다. */
+  confirmTime?: { from?: number; to: number; end: "timer" | "send" | "skip" };
   /** 이야기 방식: 후보 수를 넘긴 듣기의 인식기 칸(말 입력만 — spec 설계 11). 없으면 칸 없음. */
   recognizer?: TalkRecognizerBody;
 };
@@ -959,6 +961,21 @@ export function ChildTurn(props: ChildTurnProps) {
     });
   }
 
+  /** 인식 확인이 뜬 때(tm 의 c0). */
+  const confirmFrom = useRef<number | undefined>(undefined);
+  function confirmTimeOf(
+    end: "timer" | "send",
+  ): Pick<ChildSend, "confirmTime"> {
+    const from = confirmFrom.current;
+    return {
+      confirmTime: {
+        ...(from === undefined ? {} : { from }),
+        to: performance.now(),
+        end,
+      },
+    };
+  }
+
   /** 말 입력에 실을 인식기 칸(후보 수를 넘긴 차례의 듣기만 — 다른 후보 글은 이 요청 본문에만, spec 설계 11). */
   function recognizerPart(): { recognizer?: TalkRecognizerBody } {
     if (props.alternatives === undefined) return {};
@@ -1090,12 +1107,22 @@ export function ChildTurn(props: ChildTurnProps) {
         ...recognizerPart(),
       };
       if (plan.autoSend) {
-        send({ ...payload, confirmSkipped: true });
+        send({
+          ...payload,
+          confirmSkipped: true,
+          confirmTime: { to: performance.now(), end: "skip" },
+        });
         return "heard";
       }
       setConfirm({ text, bigRetry: plan.bigRetry });
+      confirmFrom.current = performance.now();
       confirmTimer.current = window.setTimeout(
-        () => send({ ...payload, confirmSkipped: false }),
+        () =>
+          send({
+            ...payload,
+            confirmSkipped: false,
+            ...confirmTimeOf("timer"),
+          }),
         plan.waitMs,
       );
       return "heard";
@@ -1530,6 +1557,7 @@ export function ChildTurn(props: ChildTurnProps) {
                   input: { mode: "speech", text: confirm.text },
                   listenEndSeconds: (rule.endSilenceMs ?? 0) / MS_PER_SECOND,
                   confirmSkipped: false,
+                  ...confirmTimeOf("send"),
                   ...recognizerPart(),
                 });
               }}

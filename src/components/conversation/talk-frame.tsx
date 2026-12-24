@@ -85,6 +85,7 @@ import type { ChatOpen } from "@/core/conversation/chat-turn-plan";
 import {
   CLIENT_LISTENS_MAX,
   type ClientListen,
+  fitTalkRequestBody,
 } from "@/core/conversation/client-listen";
 import {
   type KoAskNotice,
@@ -169,7 +170,7 @@ import type {
   SpeakOptions,
   SpeakOutcome,
   SpeechPort,
-  SpeechTraceEntry,
+  SpeechTraceSink,
 } from "@/lib/speech/types";
 import {
   chatExplainOfRaw,
@@ -1483,7 +1484,7 @@ export function talkVoiceChainOf({
   lead: TalkLead | null;
   /** 닫힌 수업을 다시 연 때(정리만 보인다). 들을 것이 없으므로 '시작!'에 마이크를 열지 않는다. */
   closed?: boolean;
-  onTrace: (entry: SpeechTraceEntry) => void;
+  onTrace: SpeechTraceSink;
   /** 바꾼 뒤에도 못 들은 듣기가 이어짐(되살림 차례의 끝 — 13절 C292 (3)). */
   onStuck?: () => void;
   switcherOf?: (sessionId: string) => IosSwitch;
@@ -2126,6 +2127,10 @@ function TalkLessonFrameBody({
     pauseMs: view.settings.speech.sentencePauseMs,
     englishName: view.englishName,
     tts: queueTts,
+    // 맞장구는 그 차례의 답이 아니라 첫 소리로 세지 않는다
+    onSoundStart: (item) => {
+      if (item.w !== "wait") listenLog.turnAt("a", performance.now());
+    },
     onStarted: (item) => {
       const sound =
         item.koKey === undefined ? undefined : koSounds.current.get(item.koKey);
@@ -2225,6 +2230,8 @@ function TalkLessonFrameBody({
   }
   /** 아이의 입력 한 갈래(누름 처리의 첫 줄에서). */
   function quietInput(input: ChatQuietInput) {
+    // 아이가 누른 뒤의 소리 · 글은 그 차례의 기다림이 아니다(tm)
+    listenLog.turnClose();
     quietEvent({ type: "input", now: performance.now(), input });
   }
   /** 대화 기록 칸의 붙어 있음이 바뀜(넘김으로 맨 아래를 떠남 · 돌아옴). 이야기 방식 차례가 없으면(기존 두 방식) 사건을 넣지 않는다. */
@@ -3082,6 +3089,9 @@ function TalkLessonFrameBody({
     quiet?: "timer" | "resume",
   ) {
     const plan = submitPlanOf(body, send);
+    // 시간 묶음(tm): 쉬었다 다시 보낸 차례는 버리고, 아이 말 없는 요청이면 앞 차례를 그만 잰다
+    if ("lead" in body) listenLog.turnClose();
+    else if (send === "again") listenLog.turnDrop(body.clientAttemptId);
     // 아이 차례가 바뀐다 — 그 차례의 한국어 문답은 비운다(숨김 · 실패 셈은 수업 동안 이어진다)
     koResetTurn();
     abortInflight();
@@ -3156,6 +3166,7 @@ function TalkLessonFrameBody({
     const firstLine = () => {
       if (!first) return;
       first = false;
+      listenLog.turnAt("r", performance.now());
       if (plan.measurePerceived)
         perceived.current = perceivedWaitOf(
           listenEndedAt.current,
@@ -3303,6 +3314,7 @@ function TalkLessonFrameBody({
           first = true;
           resetForAttempt();
           sentAt = performance.now();
+          listenLog.turnAt("s", sentAt);
           setWaitingSince(sentAt);
         },
       });
@@ -3392,14 +3404,14 @@ function TalkLessonFrameBody({
     setKoWaitingSince(performance.now());
     serverWait(true);
     // 새 질문은 새 시도 id. 같은 id 로 다시 보내는 때는 응답 실패 · 끊김뿐이다(plan '접점 다 · 라 보충' — 서버가 저장된 답을 돌려준다)
-    const body = {
+    const body = fitTalkRequestBody({
       sessionId: view.sessionId,
       clientAttemptId: crypto.randomUUID(),
       question,
       hint: { opened: hintOpened },
       // 이 질문까지의 듣기 요약(한국어 듣기는 언어 칸 lg 가 있다 — 다음 영어 턴의 요약에 섞이지 않게 여기서 꺼낸다, 코드 검토 묶음 3 O-2)
       clientListen: takeClientListen(),
-    };
+    });
     const send = () => sendTalkKoHelp(body, { signal: controller.signal });
     let reply = await send();
     for (
@@ -3565,7 +3577,7 @@ function TalkLessonFrameBody({
     setLog((l) =>
       talkLogAppend(l, childLogEntryOf(teacherTurnNo.current, send.input)),
     );
-    const body: TalkTurnBody = {
+    const body = fitTalkRequestBody<TalkTurnBody>({
       sessionId: view.sessionId,
       clientAttemptId: crypto.randomUUID(),
       input: send.input,
@@ -3584,9 +3596,21 @@ function TalkLessonFrameBody({
       ...(send.recognizer === undefined ? {} : { recognizer: send.recognizer }),
       // 그 아이 차례에서 받은 한국어 도움(없으면 칸 자체가 없다 — AC-N26)
       ...koHelpTurnPartOf(koEntries.current),
-    };
+    });
     perceived.current = undefined;
     listenEndedAt.current = send.listenEndedAt;
+    // 앞 차례의 시간 묶음은 위 요약에 실렸다 — 이 차례를 새로 잰다
+    const confirm = send.confirmTime;
+    listenLog.turnSent({
+      id: body.clientAttemptId,
+      ...(send.input.mode === "dont_know" && send.input.nospeech !== true
+        ? { dontKnowAt: send.listenEndedAt }
+        : {}),
+      ...(confirm === undefined ? {} : { confirmEnd: confirm.end }),
+      ...(confirm?.from === undefined
+        ? {}
+        : { confirmFrom: confirm.from, confirmTo: confirm.to }),
+    });
     void submit(body);
   }
 
@@ -3816,6 +3840,11 @@ function TalkLessonFrameBody({
   }, [layer, stage]);
 
   const inPrep = phase === "prep" && prep !== null;
+  // 듣기 기록에 토막이 바뀐 것을 알린다(sc — 13절 C301 보완 1, 화면과 듣기는 바뀌지 않는다)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 토막이 바뀔 때마다
+  useEffect(() => {
+    listenLog.scene();
+  }, [stage, segment, inPrep]);
   // 수업 안 한국어로 묻기: 인사 · 대화 · 더 이야기하기 토막의 아이 차례(마무리 물음 · 제안 턴은 아님 — 서버 koAskTurnOpenOf 와 같은 자리)
   const koTurn =
     koSet.on &&
@@ -4188,6 +4217,7 @@ function TalkLessonFrameBody({
                     () => {},
                   );
                 }}
+                onFirstDrawn={() => listenLog.turnAt("g", performance.now())}
                 onAllTyped={(done) => {
                   setTypedDone(done);
                   setTypedLines(lessonShownEnglishOf(bubble).length);

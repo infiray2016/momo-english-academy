@@ -35,6 +35,8 @@ export const CLIENT_SPEAKS_MAX = 1000;
 export const CLIENT_UNHEARD_MAX = 1000;
 /** 인식기 후보 수(na) 상한(기술 값 — 꼴 검사, 화면이 여는 maxAlternatives 는 설정값 talk.chat_alternatives). 화면은 이 값으로 잘라 보낸다. */
 export const CLIENT_ALTERNATIVES_MAX = 100;
+/** 듣기 · 인식 세션의 차례(fn · sn) 상한(기술 값 — 꼴 검사). 화면은 이 값으로 잘라 보낸다. */
+export const CLIENT_ORDER_MAX = 10_000;
 
 /**
  * 듣기 결과 종류: result · no-result · stalled · deaf(마이크 안 잡힘 — audiostart 가 빨리 오고 소리 · 결과 없음, 잠정 11-06) · error:<코드> ·
@@ -53,7 +55,17 @@ export const LISTEN_SYNTH_STATES = ["speaking", "pending", "idle"] as const;
 /** 듣기 앞 마지막 읽기의 끝 까닭(te): 끝 알림 · 감시 상한 · 끊김(interrupted · canceled) · 그 밖 오류. */
 export const LISTEN_SPEAK_ENDS = ["end", "timeout", "cancel", "error"] as const;
 
+/** 듣기가 끝난 까닭(by). stall-after-stop 은 멈춘 뒤 끝 알림이 오지 않아 모은 글로 끝낸 듣기다. */
+export const LISTEN_ENDED_BYS = [
+  "silence",
+  "button",
+  "cap",
+  "browser",
+  "stall-after-stop",
+] as const;
+
 const ms = z.int().min(0).max(MS_MAX);
+const order = z.int().min(1).max(CLIENT_ORDER_MAX);
 const discardCount = z.int().min(0).max(DISCARD_COUNT_MAX);
 
 /**
@@ -111,15 +123,50 @@ export const IosVoiceNoteSchema = z.strictObject({
   dn: z.int().min(1).max(CLIENT_UNHEARD_MAX).optional(),
   /** 그 뒤의 되살림 단계: recover(회복) · switch(기기 음성으로 바꿈) · guide(새로 열기 안내). 셈만 올랐으면 없다. */
   dr: z.enum(IOS_REVIVE_STAGES).optional(),
+  /** 못 들은 듣기가 끝난 때의 소리 출력 상태(dn 과 함께만, 2026-12-24 에 더함 — 13절 C301 보완 1). 소리 출력이 없는 바뀐 수업은 없다. */
+  ae: z.enum(IOS_AUDIO_STATES).optional(),
 });
+
+// ── 차례의 시간 묶음(tm — 13절 C301 보완 1). 옛 체감 대기 칸(prevPerceivedWaitMs)과 재는 식이 달라 둘을 섞어 읽지 않는다 ──
+/** 재는 식의 판(v). 식을 바꾸면 올린다. */
+export const TURN_TIME_VERSION = 1;
+/** 인식 확인이 끝난 방식(ch): 시간이 지나 저절로 · '보내기' 누름 · 확인 없이 바로 보냄. */
+export const TURN_CONFIRM_ENDS = ["timer", "send", "skip"] as const;
+/**
+ * 아이 차례 하나의 시간 묶음. 기준(0)은 듣기를 끝낸 때다: 단추를 누른 때, 자동으로 멈춘 때, 또는 '잘 모르겠어요'를 누른 때. 말을 마친 때는 잴 수
+ * 없어 칸이 없다. 값은 모두 기준 뒤의 ms(lr 만 기준 앞)이고, 재지 못한 칸은 비운다. 다음 기록의 듣기 항목에 실려 가므로 어느 차례의 것인지는 실린
+ * 자리가 아니라 id 로 안다.
+ */
+export const TurnTimeSchema = z.strictObject({
+  v: z.literal(TURN_TIME_VERSION),
+  /** 그 차례의 시도 id(clientAttemptId). */
+  id: z.uuid(),
+  /** 듣기가 끝난 까닭(듣기 요약의 by 와 같은 값, dont_know 는 '잘 모르겠어요' 단추). */
+  by: z.enum([...LISTEN_ENDED_BYS, "dont_know"]).optional(),
+  /** 마지막으로 인식 글이 바뀐 때 → 기준(ms). */
+  lr: ms.optional(),
+  /** 기준 → 듣기 결과가 정해진 때. */
+  e: ms.optional(),
+  /** 기준 → 인식 확인이 뜬 때 · 끝난 때, 그리고 끝난 방식. */
+  c0: ms.optional(),
+  c1: ms.optional(),
+  ch: z.enum(TURN_CONFIRM_ENDS).optional(),
+  /** 기준 → 서버를 부른 때(연결이 끊겨 다시 보냈으면 마지막 부름). */
+  s: ms.optional(),
+  /** 기준 → 첫 문장 줄을 받은 때. */
+  r: ms.optional(),
+  /** 기준 → 첫 글자가 화면에 그려진 때(새 체감 대기). */
+  g: ms.optional(),
+  /** 기준 → 선생님의 첫 소리(맞장구 뺌). 아이가 그 전에 누르면 없다. */
+  a: ms.optional(),
+});
+export type TurnTime = z.infer<typeof TurnTimeSchema>;
 
 export const ClientListenEntrySchema = z.strictObject({
   /** 결과 종류. */
   o: z.string().regex(LISTEN_RESULT_PATTERN),
   /** 끝난 까닭(들음은 판정의 endedBy, 그 밖은 단추 · 상한 · 브라우저). 끊김 · 멈춤에는 없다. */
-  by: z
-    .enum(["silence", "button", "cap", "browser", "stall-after-stop"])
-    .optional(),
+  by: z.enum(LISTEN_ENDED_BYS).optional(),
   /** 듣기 길이(시작 → 끝 ms). */
   d: ms,
   /** 첫 객체 start → audiostart(ms). 오지 않았으면 없다. */
@@ -170,6 +217,29 @@ export const ClientListenEntrySchema = z.strictObject({
   // ── 아래 칸은 2026-12-14 에 더함(iPad AI 음성 켜기 plan 접점 표 'tv 칸' — 범위 안 · 바뀐 수업의 진짜에만, 범위 밖과 옛 기록에는 없다) ──
   /** iPad Google 음성 칸(수업 길 · 소리 출력 상태 · 시계 흐름 · 바꾼 까닭). 글은 없다. */
   tv: IosVoiceNoteSchema.optional(),
+  // ── 아래 여덟 칸은 2026-12-24 에 더함(13절 C301 보완 1 — 옛 기록에는 없다). 앞의 넷은 무음이 난 자리를, 뒤의 셋은 그때 인식기의 상태를 가른다 ──
+  /** 이 수업 화면에서 몇 번째 진짜 듣기인가(1 부터). */
+  fn: order.optional(),
+  /**
+   * 이 문서에서 몇 번째로 연 인식 세션인가(버림 · 마이크 확인 포함, 1 부터 — 이 듣기의 첫 객체).
+   * 버림도 세므로 새로 연 문서의 첫 진짜 듣기도 2 이상일 수 있다(iPad AI 음성 수업은 첫 인사 앞에 버림을 연다). 다른 화면에서 옮겨 왔는지는 앞 수업의 마지막 값에서 이어지는지로 가른다(작은 수로 돌아갔으면 새로 연 문서다).
+   */
+  sn: order.optional(),
+  /** 앞 듣기를 연 뒤 활동이나 토막이 바뀌었는가(참일 때만). */
+  sc: z.literal(true).optional(),
+  /** 앞 듣기를 연 뒤 쪽이 가려져 있던 길이의 합(ms). 가려진 적이 없으면 없다. */
+  hm: ms.optional(),
+  /** 첫 start 호출 → 그 객체의 시작 알림(onstart, ms). 오지 않았으면 없다. */
+  os: ms.optional(),
+  /** 이 문서의 바로 앞 인식 객체가 end 를 내기 전에 시작했는가(참일 때만). */
+  ov: z.literal(true).optional(),
+  /**
+   * 마지막 객체의 stop 호출 → end(ms). 멈추지 않았거나 end 가 오지 않았으면 없다.
+   * 앱이 abort 해서 온 end 도 들어간다. by 가 stall-after-stop 이거나 o 가 stalled 인 항목의 값은 기기가 끝낸 시간이 아니라 앱의 감시 시간이다.
+   */
+  be: ms.optional(),
+  /** 앞서 보낸 아이 차례의 시간 묶음(이 듣기의 것이 아니다 — id 로 맞춘다). */
+  tm: TurnTimeSchema.optional(),
 });
 export type ClientListenEntry = z.infer<typeof ClientListenEntrySchema>;
 
@@ -231,4 +301,31 @@ export function clientListenRowOf(
       : undefined;
   if (clientListen === undefined && src === undefined) return null;
   return { ...(clientListen ?? {}), ...(src ? { src } : {}) };
+}
+
+/**
+ * 회화 턴 · 한국어 물음 요청 본문의 크기 상한(바이트, 기술 값 — 두 입구 api/talk/turn · api/talk/ko-help 의 BODY_MAX_CHARS 와 같다). 넘으면 서버가 읽기
+ * 전에 거절한다.
+ */
+export const TALK_REQUEST_BODY_MAX = 4000;
+
+/**
+ * 듣기 요약 때문에 요청이 거절되지 않게, 본문이 상한 안에 들 때까지 오래된 듣기부터 뺀다(순수 — 말하기 시도의 withListenSummary 와 같은 뜻). 상한 안이면
+ * 그대로다.
+ */
+export function fitTalkRequestBody<T extends { clientListen?: ClientListen }>(
+  body: T,
+): T {
+  const size = (value: T) =>
+    new TextEncoder().encode(JSON.stringify(value)).length;
+  let out = body;
+  while (size(out) > TALK_REQUEST_BODY_MAX) {
+    const summary = out.clientListen;
+    if (summary === undefined || summary.listens.length === 0) return out;
+    out = {
+      ...out,
+      clientListen: { ...summary, listens: summary.listens.slice(1) },
+    };
+  }
+  return out;
 }

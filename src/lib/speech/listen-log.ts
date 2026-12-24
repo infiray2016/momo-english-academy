@@ -4,11 +4,13 @@
 // 이름 가림). window 를 읽지 않는다(단위 시험이 돈다). 버리는 듣기(iPad 버리는 듣기 spec 설계 5)는 버림 객체의 end 만 pe 의 앞 객체로 보고,
 // 층이 남긴 discard-note 를 다음 진짜 요약의 dc 로 붙인다. 버림의 소리 · 결과 사건은 진짜 칸에 넣지 않는다. iPad Google 음성(iPad AI 음성
 // 켜기 spec 설계 9)은 감싸개가 남긴 voice-note 를 같은 꼴로 다음 진짜 요약의 tv 로 붙인다. 못 들은 듣기의 셈 · 되살림 단계(dn · dr — 13절 C292)는
-// 듣기가 끝난 뒤에 남으므로 방금 끝난 진짜 요약의 tv 에 더한다.
+// 듣기가 끝난 뒤에 남으므로 방금 끝난 진짜 요약의 tv 에 더한다. 무음이 난 자리와 그때의 인식기 상태를 가르는 칸(fn · sn · sc · hm · os · ov · be)과
+// 아이 차례의 시간 묶음(tm)은 13절 C301 보완 1 이다. 인식 글은 '글이 바뀌었는가'를 가르는 동안만 들고 있다가 듣기가 끝나면 버린다.
 import {
   CLIENT_ALTERNATIVES_MAX,
   CLIENT_LISTEN_MS_MAX,
   CLIENT_LISTENS_MAX,
+  CLIENT_ORDER_MAX,
   CLIENT_SPEAKS_MAX,
   CLIENT_UNHEARD_MAX,
   type ClientListenEntry,
@@ -16,6 +18,8 @@ import {
   type DiscardNote,
   LISTEN_LANG_PATTERN,
   LISTEN_RESULT_PATTERN,
+  TURN_TIME_VERSION,
+  type TurnTime,
 } from "@/core/conversation/client-listen";
 import type { EndedBy, ListenOutcome } from "@/core/speech/listen";
 import {
@@ -24,7 +28,7 @@ import {
   IOS_SWITCH_WHYS,
   type IosVoiceNote,
 } from "@/core/tts/ios-voice";
-import type { SpeechTraceEntry } from "./types";
+import type { OpenedSession, SpeechTraceEntry } from "./types";
 
 /** 남겨 두는 사건 수 상한(기술 값 — 오래된 것부터 버림. 한 기록 사이의 듣기 CLIENT_LISTENS_MAX 개를 넉넉히 덮는다). */
 const KEPT_MAX = 2000;
@@ -42,6 +46,11 @@ export function clampListenMs(ms: number): number {
 /** 셈(np · n)을 서버 꼴(0 ~ DISCARD_COUNT_MAX 정수)에 맞춘다. */
 function clampCount(n: number): number {
   return Math.min(DISCARD_COUNT_MAX, Math.max(0, Math.round(n)));
+}
+
+/** 차례(fn · sn)를 서버 꼴(1 ~ CLIENT_ORDER_MAX 정수)에 맞춘다. */
+function clampOrder(n: number): number {
+  return Math.min(CLIENT_ORDER_MAX, Math.max(1, Math.round(n)));
 }
 
 /**
@@ -72,11 +81,14 @@ const SWITCH_WHYS: ReadonlySet<string> = new Set(IOS_SWITCH_WHYS);
 const REVIVE_STAGES: ReadonlySet<string> = new Set(IOS_REVIVE_STAGES);
 
 /**
- * 감싸개가 남긴 voice-note 에서 접점 표 칸(p · ac · ck · sw · dn · dr)만 옮긴다(순수). 섞여 온 다른 칸(글 등)과 목록 밖 값은 버린다 — 서버 꼴이 목록 밖
+ * 감싸개가 남긴 voice-note 에서 접점 표 칸(p · ac · ck · sw · dn · dr · ae)만 옮긴다(순수). 섞여 온 다른 칸(글 등)과 목록 밖 값은 버린다 — 서버 꼴이 목록 밖
  * 값을 받지 않아 턴 요청 · 따라 말하기 저장이 통째로 거절되지 않게(noteOf 와 같은 뜻). p 가 목록 밖이면 칸째 없다. ck 는 ac 가 running 일
  * 때만 옮긴다.
  */
-function voiceNoteOf(tv: IosVoiceNote): IosVoiceNote | undefined {
+function voiceNoteOf(
+  tv: IosVoiceNote,
+  ae: IosVoiceNote["ae"],
+): IosVoiceNote | undefined {
   if (tv.p !== "ai" && tv.p !== "device") return undefined;
   const out: IosVoiceNote = { p: tv.p };
   if (tv.ac !== undefined && AUDIO_STATES.has(tv.ac)) out.ac = tv.ac;
@@ -85,9 +97,11 @@ function voiceNoteOf(tv: IosVoiceNote): IosVoiceNote | undefined {
   if (tv.sw !== undefined && SWITCH_WHYS.has(tv.sw)) out.sw = tv.sw;
   if (tv.dn !== undefined && Number.isFinite(tv.dn))
     out.dn = Math.min(CLIENT_UNHEARD_MAX, Math.max(1, Math.round(tv.dn)));
-  // dr 은 센 듣기에만 뜻이 있다
+  // dr · ae 는 센 듣기에만 뜻이 있다
   if (out.dn !== undefined && tv.dr !== undefined && REVIVE_STAGES.has(tv.dr))
     out.dr = tv.dr;
+  if (out.dn !== undefined && ae !== undefined && AUDIO_STATES.has(ae))
+    out.ae = ae;
   return out;
 }
 
@@ -131,13 +145,29 @@ type Kept =
       listen: number;
       capMs: number | undefined;
       lang?: string;
+      /** 앞 듣기를 연 뒤 쪽이 가려져 있던 길이의 합(hm). */
+      hiddenMs?: number;
+      /** 이 기록에서 몇 번째 듣기인가(fn) · 앞 듣기를 연 뒤 장면이 바뀌었는가(sc). */
+      order?: number;
+      moved?: boolean;
     }
-  | { at: number; k: "start-call"; listen: number; synth?: SynthState }
+  | {
+      at: number;
+      k: "start-call";
+      listen: number;
+      recognizer: number;
+      synth?: SynthState;
+      /** 이 문서의 몇 번째 인식 세션인가 · 앞 세션과 겹쳤는가(sn · ov). */
+      opened?: Pick<OpenedSession, "no" | "overlap">;
+    }
+  | { at: number; k: "stop-call"; listen: number; recognizer: number }
+  | { at: number; k: "rec-start"; listen: number; recognizer: number }
   | { at: number; k: "audio"; listen: number }
   | { at: number; k: "sound"; listen: number }
-  | { at: number; k: "result"; listen: number }
+  /** changed 는 앞 결과와 글이 달라졌는가(tm 의 lr — 글은 남기지 않는다). */
+  | { at: number; k: "result"; listen: number; changed?: true }
   /** 인식 객체 end(pe — 앞 객체 end 뒤 경과). 버림 객체의 end 는 듣기 번호가 없다(그 듣기의 사건으로 세지 않게). */
-  | { at: number; k: "rec-end"; listen?: number }
+  | { at: number; k: "rec-end"; listen?: number; recognizer?: number }
   /** 버리는 듣기 층이 진짜 앞에 남긴 '그 앞 버림' 칸(다음 진짜 요약의 dc). */
   | { at: number; k: "note"; dc: DiscardNote }
   /** iPad Google 음성 감싸개가 진짜 앞에 남긴 칸(다음 진짜 요약의 tv). */
@@ -196,24 +226,33 @@ function keptOf(entry: SpeechTraceEntry): Kept | undefined {
         listen: entry.listen,
         capMs: entry.rule.capMs,
         ...(entry.rule.lang === undefined ? {} : { lang: entry.rule.lang }),
+        ...(entry.hiddenMs === undefined ? {} : { hiddenMs: entry.hiddenMs }),
       };
-    case "recognizer-call":
-      return entry.call === "start"
-        ? {
-            at,
-            k: "start-call",
-            listen: entry.listen,
-            ...(entry.synth ? { synth: entry.synth } : {}),
-          }
-        : undefined;
+    case "recognizer-call": {
+      const { listen, recognizer } = entry;
+      if (entry.call === "stop")
+        return { at, k: "stop-call", listen, recognizer };
+      if (entry.call !== "start") return undefined;
+      return {
+        at,
+        k: "start-call",
+        listen,
+        recognizer,
+        ...(entry.synth ? { synth: entry.synth } : {}),
+      };
+    }
     case "recognizer-event": {
       const type = entry.event.type;
+      const { recognizer } = entry;
+      if (type === "start")
+        return { at, k: "rec-start", listen: entry.listen, recognizer };
       if (type === "audiostart")
         return { at, k: "audio", listen: entry.listen };
       if (type === "soundstart" || type === "speechstart")
         return { at, k: "sound", listen: entry.listen };
       if (type === "result") return { at, k: "result", listen: entry.listen };
-      if (type === "end") return { at, k: "rec-end", listen: entry.listen };
+      if (type === "end")
+        return { at, k: "rec-end", listen: entry.listen, recognizer };
       return undefined;
     }
     case "button":
@@ -252,7 +291,7 @@ function keptOf(entry: SpeechTraceEntry): Kept | undefined {
     case "discard-note":
       return { at, k: "note", dc: noteOf(entry.dc) };
     case "voice-note": {
-      const tv = voiceNoteOf(entry.tv);
+      const tv = voiceNoteOf(entry.tv, entry.ae);
       if (tv === undefined) return undefined;
       return { at, k: tv.dn === undefined ? "voice" : "unheard", tv };
     }
@@ -435,6 +474,61 @@ function unheardAfter(
   return undefined;
 }
 
+/** 듣기가 끝난 까닭(by, 순수). 끊김 · 멈춤처럼 까닭을 적지 않는 끝이면 없음. */
+function endedByOf(
+  mine: readonly Kept[],
+  begin: Extract<Kept, { k: "begin" }>,
+  done: Extract<Kept, { k: "done" }>,
+): ClientListenEntry["by"] {
+  if (done.by !== undefined) return done.by;
+  if (done.o !== "no-result" && !done.o.startsWith("error:")) return undefined;
+  if (mine.some((e) => e.k === "button")) return "button";
+  return begin.capMs !== undefined &&
+    clampListenMs(done.at - begin.at) >= begin.capMs
+    ? "cap"
+    : "browser";
+}
+
+/** 이 듣기의 마지막 인식 객체를 처음 멈춘 때(순수). 멈추지 않았으면 없음. */
+function lastStopOf(
+  mine: readonly Kept[],
+): Extract<Kept, { k: "stop-call" }> | undefined {
+  const last = mine.findLast((e) => e.k === "start-call")?.recognizer;
+  return mine.find((e) => e.k === "stop-call" && e.recognizer === last) as
+    | Extract<Kept, { k: "stop-call" }>
+    | undefined;
+}
+
+/** 무음이 난 자리와 그때의 인식기 상태를 가르는 칸(순수 — 13절 C301 보완 1). 재지 못한 칸은 비운다. */
+function markCellsOf(
+  mine: readonly Kept[],
+  begin: Extract<Kept, { k: "begin" }>,
+): Pick<ClientListenEntry, "fn" | "sn" | "sc" | "hm" | "os" | "ov" | "be"> {
+  const start = mine.find((e) => e.k === "start-call");
+  const startedAt = mine.find(
+    (e) => e.k === "rec-start" && e.recognizer === start?.recognizer,
+  )?.at;
+  const stop = lastStopOf(mine);
+  const endedAt = mine.find(
+    (e) => e.k === "rec-end" && e.recognizer === stop?.recognizer,
+  )?.at;
+  return {
+    ...(begin.order === undefined ? {} : { fn: clampOrder(begin.order) }),
+    ...(start?.opened === undefined ? {} : { sn: clampOrder(start.opened.no) }),
+    ...(begin.moved === true ? { sc: true } : {}),
+    ...(begin.hiddenMs === undefined
+      ? {}
+      : { hm: clampListenMs(begin.hiddenMs) }),
+    ...(start !== undefined && startedAt !== undefined && startedAt >= start.at
+      ? { os: clampListenMs(startedAt - start.at) }
+      : {}),
+    ...(start?.opened?.overlap === true ? { ov: true } : {}),
+    ...(stop !== undefined && endedAt !== undefined && endedAt >= stop.at
+      ? { be: clampListenMs(endedAt - stop.at) }
+      : {}),
+  };
+}
+
 /** 끝난 듣기 하나의 요약(순수). */
 function summaryOf(
   kept: readonly Kept[],
@@ -451,15 +545,7 @@ function summaryOf(
   const audioAt = first("audio");
   const soundAt = first("sound");
   const resultAt = first("result");
-  const pressed = first("button") !== undefined;
-  let by: ClientListenEntry["by"];
-  if (done.by !== undefined) by = done.by;
-  else if (done.o === "no-result" || done.o.startsWith("error:"))
-    by = pressed
-      ? "button"
-      : begin.capMs !== undefined && d >= begin.capMs
-        ? "cap"
-        : "browser";
+  const by = endedByOf(mine, begin, done);
   const tc = speakRelationOf(kept, begin.at);
   const te = speakEndOf(kept, begin.at, done.at);
   const prevEndAt =
@@ -506,14 +592,81 @@ function summaryOf(
           int: info.int,
           ...(info.mx === true ? { mx: true } : {}),
         }),
+    ...markCellsOf(mine, begin),
+  };
+}
+
+/** 아이 차례 하나를 보낸 때 틀이 넘기는 것(시각은 performance.now). */
+export type TurnSent = {
+  /** 그 차례의 시도 id. */
+  id: string;
+  /** '잘 모르겠어요'를 누른 때(그 단추로 보낸 차례만). 있으면 기준이 이 누름이고, 없으면 방금 끝난 듣기다. */
+  dontKnowAt?: number;
+  /** 인식 확인이 뜬 때와 끝난 때(확인이 있던 차례만). */
+  confirmFrom?: number;
+  confirmTo?: number;
+  confirmEnd?: TurnTime["ch"];
+};
+
+/** 도는 차례의 시간 묶음: 기준 시각과 지금까지 잰 칸. closed 뒤의 때는 적지 않는다. */
+type TurnClock = { base: number; tm: TurnTime; closed: boolean };
+
+/** 기준 뒤의 ms. 기준보다 앞이면 잴 수 없는 값이라 없음. */
+function sinceOf(base: number, at: number | undefined): number | undefined {
+  return at === undefined || at < base ? undefined : clampListenMs(at - base);
+}
+
+/**
+ * 방금 끝난 듣기에서 시간 묶음의 기준과 듣기 쪽 칸(by · lr · e)을 정한다(순수). 기준은 단추로 끝났으면 누른 때, 앱이 스스로 멈췄으면 마지막 객체를 멈춘 때,
+ * 브라우저가 끝냈으면 끝난 때다. 끝난 듣기가 없으면 없음.
+ */
+function turnBaseOf(
+  kept: readonly Kept[],
+): { base: number; cells: Pick<TurnTime, "by" | "lr" | "e"> } | undefined {
+  const done = kept.findLast((e) => e.k === "done");
+  const begin = kept.find(
+    (e) => e.k === "begin" && e.listen === done?.listen,
+  ) as Extract<Kept, { k: "begin" }> | undefined;
+  if (done === undefined || begin === undefined) return undefined;
+  const mine = kept.filter((e) => "listen" in e && e.listen === begin.listen);
+  const by = endedByOf(mine, begin, done);
+  const endedAt =
+    by === "button"
+      ? mine.find((e) => e.k === "button")?.at
+      : by === "browser"
+        ? undefined
+        : lastStopOf(mine)?.at;
+  const base = Math.min(done.at, endedAt ?? done.at);
+  const changedAt = mine.findLast(
+    (e) => e.k === "result" && e.changed === true && e.at <= base,
+  )?.at;
+  return {
+    base,
+    cells: {
+      ...(by === undefined ? {} : { by }),
+      ...(changedAt === undefined
+        ? {}
+        : { lr: clampListenMs(base - changedAt) }),
+      e: clampListenMs(done.at - base),
+    },
   };
 }
 
 export type ListenLog = {
   /** 음성 접점의 기록 사건 하나(createBrowserSpeech 의 onTrace). */
-  record(entry: SpeechTraceEntry): void;
+  record(entry: SpeechTraceEntry, opened?: OpenedSession): void;
   /** 지난번 꺼낸 뒤 끝난 듣기의 요약을 차례대로 꺼낸다(최근 CLIENT_LISTENS_MAX 개). */
   take(): ClientListenEntry[];
+  /** 활동이나 토막이 바뀜(다음 듣기의 sc). */
+  scene(): void;
+  /** 아이 차례를 보냄: 앞 차례의 시간 묶음을 닫고 새 묶음을 잰다. 앞 차례 묶음을 실어 보내는 take 보다 뒤에 부른다. */
+  turnSent(turn: TurnSent): void;
+  /** 그 차례의 때 하나: 서버를 부름(s) · 첫 줄을 받음(r) · 첫 글자가 그려짐(g) · 선생님 첫 소리(a). g · a 는 r 뒤 처음 것만 적는다. */
+  turnAt(cell: "s" | "r" | "g" | "a", at: number): void;
+  /** 그 차례를 더 재지 않는다(아이가 누름 · 아이 말 없는 요청). 이미 잰 칸은 남는다. */
+  turnClose(): void;
+  /** 그 차례의 묶음을 버린다(쉬었다 다시 보냄 — 기다린 시간이 섞인 값이 된다). */
+  turnDrop(id: string): void;
 };
 
 /** 듣기 사건 기록 하나(회화 틀이 세션 동안 하나). */
@@ -521,10 +674,72 @@ export function createListenLog(): ListenLog {
   let kept: Kept[] = [];
   /** 이 번호까지의 듣기는 꺼냈다. */
   let takenThrough = 0;
+  let begins = 0;
+  /** 장면이 바뀐 수와, 앞 듣기를 연 때의 그 수. */
+  let scenes = 0;
+  let sceneAtBegin: number | undefined;
+  /** 지금 듣기에서 마지막으로 온 인식 글(글이 바뀐 때를 가르는 데만 쓰고 듣기가 끝나면 버린다). */
+  let heardText = "";
+  let clock: TurnClock | undefined;
+  /** 다 잰 묶음 가운데 아직 싣지 못한 것(그 기록에 듣기 항목이 없었음). */
+  let turns: TurnTime[] = [];
+
+  function turnClose() {
+    if (clock) clock.closed = true;
+  }
+
+  /** 사건 하나를 남기기 전에 앞뒤가 있어야 아는 칸을 채운다. */
+  function stepped(
+    k: Kept,
+    entry: SpeechTraceEntry,
+    opened: OpenedSession | undefined,
+  ): Kept {
+    if (k.k === "start-call" && opened !== undefined)
+      return { ...k, opened: { no: opened.no, overlap: opened.overlap } };
+    if (k.k === "begin") {
+      begins += 1;
+      const moved = sceneAtBegin !== undefined && sceneAtBegin !== scenes;
+      sceneAtBegin = scenes;
+      heardText = "";
+      turnClose();
+      return { ...k, order: begins, ...(moved ? { moved } : {}) };
+    }
+    if (k.k === "done") heardText = "";
+    if (k.k === "hidden") turnClose();
+    if (
+      k.k === "result" &&
+      entry.kind === "recognizer-event" &&
+      entry.event.type === "result"
+    ) {
+      const text = entry.event.results.map((r) => r.transcript).join(" ");
+      if (text === heardText) return k;
+      heardText = text;
+      return { ...k, changed: true };
+    }
+    return k;
+  }
+
+  /** 잰 묶음을 뒤 항목부터 하나씩 붙인다. 항목이 모자라면 앞선 묶음을 다음 기록까지 들고 있는다. */
+  function withTurns(entries: ClientListenEntry[]): ClientListenEntry[] {
+    if (clock) turns.push(clock.tm);
+    clock = undefined;
+    turns = turns.slice(-CLIENT_LISTENS_MAX);
+    const room = Math.min(entries.length, turns.length);
+    if (room === 0) return entries;
+    const carried = turns.slice(-room);
+    turns = turns.slice(0, -room);
+    const from = entries.length - room;
+    return entries.map((entry, i) => {
+      const tm = carried[i - from];
+      return tm === undefined ? entry : { ...entry, tm };
+    });
+  }
+
   return {
-    record(entry) {
-      const k = keptOf(entry);
-      if (k === undefined) return;
+    record(entry, opened) {
+      const plain = keptOf(entry);
+      if (plain === undefined) return;
+      const k = stepped(plain, entry, opened);
       kept.push(k);
       if (kept.length > KEPT_MAX) kept = kept.slice(kept.length - KEPT_MAX);
     },
@@ -539,7 +754,52 @@ export function createListenLog(): ListenLog {
         if (begin) out.push(summaryOf(kept, begin, e));
         takenThrough = Math.max(takenThrough, e.listen);
       }
-      return out.slice(-CLIENT_LISTENS_MAX);
+      return withTurns(out.slice(-CLIENT_LISTENS_MAX));
+    },
+    scene() {
+      scenes += 1;
+    },
+    turnSent(turn) {
+      if (clock) turns.push(clock.tm);
+      clock = undefined;
+      const from =
+        turn.dontKnowAt === undefined
+          ? turnBaseOf(kept)
+          : { base: turn.dontKnowAt, cells: { by: "dont_know" as const } };
+      if (from === undefined) return;
+      const c0 = sinceOf(from.base, turn.confirmFrom);
+      const c1 = sinceOf(from.base, turn.confirmTo);
+      clock = {
+        base: from.base,
+        closed: false,
+        tm: {
+          v: TURN_TIME_VERSION,
+          id: turn.id,
+          ...from.cells,
+          ...(c0 === undefined ? {} : { c0 }),
+          ...(c1 === undefined ? {} : { c1 }),
+          ...(turn.confirmEnd === undefined ? {} : { ch: turn.confirmEnd }),
+        },
+      };
+    },
+    turnAt(cell, at) {
+      if (!clock || clock.closed) return;
+      const { base, tm } = clock;
+      if (cell === "s") {
+        // 첫 줄까지 받은 뒤 끊겨 다시 보냈다: 앞 부름의 칸과 섞이므로 버린다
+        if (tm.r !== undefined) {
+          clock = undefined;
+          return;
+        }
+      } else if (tm[cell] !== undefined) return;
+      else if (cell !== "r" && tm.r === undefined) return;
+      const value = sinceOf(base, at);
+      if (value !== undefined) clock.tm = { ...tm, [cell]: value };
+    },
+    turnClose,
+    turnDrop(id) {
+      if (clock?.tm.id === id) clock = undefined;
+      turns = turns.filter((t) => t.id !== id);
     },
   };
 }

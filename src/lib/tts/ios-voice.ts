@@ -250,8 +250,21 @@ export function iosVoicePort(
     return s.why !== null && !s.closing;
   };
 
-  function note(tv: IosVoiceNote) {
-    trace({ at: now(), kind: "voice-note", tv });
+  function note(tv: IosVoiceNote, ae?: IosAudioState) {
+    trace({
+      at: now(),
+      kind: "voice-note",
+      tv,
+      ...(ae === undefined ? {} : { ae }),
+    });
+  }
+
+  /** 지금 소리 출력 상태(기록 칸 ac · ae). 소리 출력이 없거나 목록 밖 값이면 없음. */
+  function audioStateOf(): IosAudioState | undefined {
+    const raw = doc?.output.state();
+    return (IOS_AUDIO_STATES as readonly string[]).includes(raw ?? "")
+      ? (raw as IosAudioState)
+      : undefined;
   }
 
   /**
@@ -260,10 +273,7 @@ export function iosVoicePort(
    * (기록을 읽는 사람이 '시계 멈춤'으로 잘못 읽지 않게 — 컨트롤러 판정).
    */
   function aiNote(): IosVoiceNote {
-    const raw = doc?.output.state();
-    const ac = (IOS_AUDIO_STATES as readonly string[]).includes(raw ?? "")
-      ? (raw as IosAudioState)
-      : undefined;
+    const ac = audioStateOf();
     const clock = doc?.output.clock();
     const at = now();
     const ck =
@@ -281,9 +291,12 @@ export function iosVoicePort(
     };
   }
 
-  /** 못 들은 듣기의 셈 · 되살림 단계를 그 듣기가 끝난 때 남긴다(기록 dn · dr — 듣기 기록이 방금 끝난 듣기에 붙인다). */
+  /** 못 들은 듣기의 셈 · 되살림 단계를 그 듣기가 끝난 때 남긴다(기록 dn · dr · ae — 듣기 기록이 방금 끝난 듣기에 붙인다). */
   function noteUnheard(n: number, stage: IosReviveStage | undefined) {
-    note({ p: path, dn: n, ...(stage === undefined ? {} : { dr: stage }) });
+    note(
+      { p: path, dn: n, ...(stage === undefined ? {} : { dr: stage }) },
+      audioStateOf(),
+    );
   }
 
   /** 진짜 하나에서 본 것을 모은다: 화면 알림을 그대로 넘기면서 소리 · 글 · audiostart 를 적고, 첫 누름 때 열려 있던 길이를 잰다. */

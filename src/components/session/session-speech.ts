@@ -42,7 +42,7 @@ import type {
   ListenHandle,
   SpeakOptions,
   SpeechPort,
-  SpeechTraceEntry,
+  SpeechTraceSink,
 } from "@/lib/speech/types";
 
 /** 활동 조각이 듣기에 쓰는 마이크 보호. 켜지 않은 기기면 틀이 넘기지 않는다. */
@@ -72,6 +72,8 @@ export type SessionSpeech = {
   mic: SessionMic | undefined;
   /** 활동이 바뀜: 말로 답하는 활동인가. 새 조각의 읽기가 나가기 전에 부른다. */
   enter(spoken: boolean): void;
+  /** 활동 하나가 바뀜(말하는 활동끼리도) — 듣기 기록의 sc 에만 쓴다. */
+  scene(): void;
   /** 떠남(끝내기 · 홈 · 막힘 · 쉼) · '버림부터'로 돌림: 열린 버림을 닫는다. */
   leave(): void;
   /** 지난번 꺼낸 뒤 끝난 듣기의 요약(회화와 같은 꼴, 글 없음). */
@@ -81,7 +83,7 @@ export type SessionSpeech = {
 
 export type SessionSpeechOptions = {
   /** 음성 접점을 만든다(틀은 createBrowserSpeech, 시험은 가짜). */
-  create(onTrace: (entry: SpeechTraceEntry) => void): SpeechPort;
+  create(onTrace: SpeechTraceSink): SpeechPort;
   speech: SpeechSettings;
   discard: DiscardSettings;
   /** speech.discard_session — 말하는 활동에서 버림 층을 켜는 때. */
@@ -225,6 +227,7 @@ export function createSessionSpeech(
     port,
     mic,
     enter: (spoken) => gate?.enter(spoken),
+    scene: log.scene,
     leave: () => gate?.leave(),
     takeListens: log.take,
     dispose: () => port.dispose(),
