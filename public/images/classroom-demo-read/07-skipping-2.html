@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>7. 이미 아는 것은 건너뛰기, 틀리거나 도움을 받는 판 - 모모 AI 교실 시안, 글로 읽는 판</title>
+<style>body{max-width:860px;margin:0 auto;padding:24px 18px 80px;font:17px/1.7 system-ui,"Apple SD Gothic Neo",sans-serif;color:#262626;background:#fffffb;word-break:keep-all;overflow-wrap:break-word}
+a{color:#1d5d8f}h1{font-size:28px;line-height:1.35}h2{margin-top:52px;padding-top:14px;border-top:3px solid #262626;font-size:23px}h3{margin:34px 0 8px;font-size:19px}
+.note{padding:12px 18px;background:#f4ecd9;border-radius:10px}.note p{margin:4px 0}
+table{border-collapse:collapse;width:100%}th,td{padding:7px 10px;border:1px solid #cfc6b2;text-align:left;vertical-align:top}
+dl{margin:0;display:grid;grid-template-columns:8.5em 1fr;gap:4px 14px}dt{color:#5a4c3c}dd{margin:0;min-width:0}dd p,dd ul{margin:0}dd ul{padding-left:1.2em}
+.did{font-weight:700}.same{color:#6b6458}.stuck{color:#a3271f;font-weight:700}img{display:block;max-width:100%;height:auto;margin:8px 0 12px;border:1px solid #cfc6b2}
+@media(max-width:600px){dl{grid-template-columns:1fr}dt{margin-top:8px}}</style>
+</head>
+<body>
+<header class="note">
+<p>모모 AI 교실 시안을 자동으로 눌러 가며, 그때 화면에 보이는 글을 받아 적은 문서입니다.</p>
+<p>선생님의 말과 반응은 모두 미리 준비한 대본(Mock)입니다. 실제 AI 도, 실제 마이크도 연결되어 있지 않습니다.</p>
+<p>누르고 적은 것은 도구가 정해진 순서대로 한 것입니다. 실제 학습자가 한 기록이 아닙니다.</p>
+<p>그림은 글꼴을 내려받지 않고 찍어서, 글자 모양이 실제 화면과 다릅니다.</p>
+<p>받아 적은 때: 2026-12-26 06:05(한국 시각) · 시안 파일의 sha256 앞 16자: d1719c04d2dddecd</p>
+</header>
+<main>
+<nav><p><a href="index.html">처음 쪽</a> · <a href="07-skipping.html">7. 이미 아는 것은 건너뛰기</a> · <a href="07-skipping-3.html">다음 판: 규칙을 물어보고 맞혀서 건너뛰지 않는 판</a></p></nav>
+<h1>7. 이미 아는 것은 건너뛰기: 틀리거나 도움을 받는 판</h1>
+<h2 id="skipping-helped">틀리거나 도움을 받는 판</h2>
+<p>첫 문제를 두 번 틀려 건너뛰지 않는 길로 가고, 이어진 연습도 틀립니다.</p>
+
+<table>
+<thead><tr><th>걸음</th><th>차례</th><th>선생님의 첫 말</th><th>도구가 한 행동</th></tr></thead>
+<tbody>
+<tr><td><a href="#skipping-helped-1">1</a></td><td>check-1</td><td>아는 내용일 수 있어서, 설명하기 전에 두 문제를 먼저 볼게요.</td><td>'work' 단추를 눌렀습니다.</td></tr>
+<tr><td><a href="#skipping-helped-2">2</a></td><td>check-1</td><td>아는 내용일 수 있어서, 설명하기 전에 두 문제를 먼저 볼게요.</td><td>'이걸로 할래요' 단추를 눌렀습니다.</td></tr>
+<tr><td><a href="#skipping-helped-3">3</a></td><td>slow-1</td><td>주어가 The driver, 한 사람이에요.</td><td>'work' 단추를 눌렀습니다.</td></tr>
+<tr><td><a href="#skipping-helped-4">4</a></td><td>slow-1</td><td>주어가 The driver, 한 사람이에요.</td><td>'이걸로 할래요' 단추를 눌렀습니다.</td></tr>
+<tr><td><a href="#skipping-helped-5">5</a></td><td>slow-1-show</td><td lang="en">I work at night.</td><td>'확인했어요' 단추를 눌렀습니다.</td></tr>
+<tr><td><a href="#skipping-helped-6">6</a></td><td>practice</td><td>한 사람이면 끝에 s 를 붙이는데, study 는 y 가 ies 로 바뀌어 studies 예요.</td><td>'fly' 단추를 눌렀습니다.</td></tr>
+<tr><td><a href="#skipping-helped-7">7</a></td><td>practice</td><td>한 사람이면 끝에 s 를 붙이는데, study 는 y 가 ies 로 바뀌어 studies 예요.</td><td>'이걸로 할래요' 단추를 눌렀습니다.</td></tr>
+<tr><td><a href="#skipping-helped-8">8</a></td><td>practice-show</td><td lang="en">The pilot flies to Busan every day.</td><td>장면이 끝나 더 누르지 않았습니다.</td></tr>
+</tbody>
+</table>
+<section id="skipping-helped-1">
+<h3>걸음 1 · 차례 check-1</h3>
+<dl>
+<dt>윗줄</dt><dd><p>읽기</p><p>오늘 배울 것 주어가 한 사람일 때 달라지는 낱말의 꼴을 확인해요.</p><p>지금 알맞은 말 고르기</p></dd>
+<dt>선생님의 말</dt><dd><p>아는 내용일 수 있어서, 설명하기 전에 두 문제를 먼저 볼게요.</p><p>할 일</p><p>빈칸에 들어갈 말을 골라요.</p></dd>
+<dt>책상 종이</dt><dd><p><b>알맞은 말 고르기</b></p><p>빈칸에 들어갈 말을 골라요.</p><p lang="en">The driver ____ at night.</p><p>그 운전사는 밤에 일해요.</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: work / works / 이걸로 할래요 (주 단추, 꺼져 있음)</li><li>말풍선: 듣기</li><li>아래 줄: 선생님께 말해요</li></ul></dd>
+<dt>아래 띠</dt><dd><p>시안 도구 · 시안: 준비된 대본으로 움직입니다. 실제 AI 연결이 아닙니다</p></dd>
+<dt>검증 모드에 적힌 판단(학습자 화면에는 없음)</dt><dd><p>선생님이 본 것: 기초를 어디까지 아는지 아직 모릅니다.</p><p>고른 방법: 설명 없이 문제로 먼저 확인합니다.</p><p>까닭: 아는 내용을 처음부터 설명하지 않습니다.</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">'work' 단추를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="skipping-helped-2">
+<h3>걸음 2 · 차례 check-1</h3>
+<dl>
+<dt>윗줄</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>선생님의 말</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>책상 종이</dt><dd><p><b>알맞은 말 고르기</b></p><p>빈칸에 들어갈 말을 골라요.</p><p lang="en">The driver [work] at night.</p><p>그 운전사는 밤에 일해요.</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: work (눌린 상태, 표시: 고른 답) / works / 이걸로 할래요 (주 단추)</li><li class="same">말풍선, 아래 줄: 앞 걸음과 같음</li></ul></dd>
+<dt>아래 띠</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>검증 모드에 적힌 판단(학습자 화면에는 없음)</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">'이걸로 할래요' 단추를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="skipping-helped-3">
+<h3>걸음 3 · 차례 slow-1</h3>
+<img src="shots/07-skipping-slow-1.jpg" width="1180" height="820" loading="lazy" alt="차례 slow-1. 선생님의 말: 주어가 The driver, 한 사람이에요. · 한 사람일 때 쓰는 꼴이 들어가요. · 할 일 · 빈칸에 들어갈 말을 골라요.">
+<dl>
+<dt>윗줄</dt><dd><p>읽기</p><p>오늘 배울 것 주어가 한 사람일 때 달라지는 낱말의 꼴을 확인해요.</p><p>지금 알맞은 말 고르기</p></dd>
+<dt>선생님의 말</dt><dd><p>주어가 The driver, 한 사람이에요.</p><p>한 사람일 때 쓰는 꼴이 들어가요.</p><p>할 일</p><p>빈칸에 들어갈 말을 골라요.</p></dd>
+<dt>책상 종이</dt><dd><p><b>알맞은 말 고르기</b></p><p>빈칸에 들어갈 말을 골라요.</p><p lang="en">The driver [work] at night.</p><p>그 운전사는 밤에 일해요.</p><p>(표시: 다시 봐요)</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: work (눌린 상태, 표시: 고른 답) / works / 이걸로 할래요 (주 단추, 꺼져 있음)</li><li>말풍선: 듣기</li><li>아래 줄: 선생님께 말해요</li></ul></dd>
+<dt>아래 띠</dt><dd><p>시안 도구 · 시안: 준비된 대본으로 움직입니다. 실제 AI 연결이 아닙니다</p></dd>
+<dt>검증 모드에 적힌 판단(학습자 화면에는 없음)</dt><dd><p>선생님이 본 것: 첫 확인 문제를 틀렸습니다.</p><p>고른 방법: 주어를 짚어 주고 다시 고르게 합니다.</p><p>까닭: 건너뛰지 않고 이 목표를 차례로 봅니다.</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">'work' 단추를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="skipping-helped-4">
+<h3>걸음 4 · 차례 slow-1</h3>
+<dl>
+<dt>윗줄</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>선생님의 말</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>책상 종이</dt><dd><p><b>알맞은 말 고르기</b></p><p>빈칸에 들어갈 말을 골라요.</p><p lang="en">The driver [work] at night.</p><p>그 운전사는 밤에 일해요.</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: work (눌린 상태, 표시: 고른 답) / works / 이걸로 할래요 (주 단추)</li><li class="same">말풍선, 아래 줄: 앞 걸음과 같음</li></ul></dd>
+<dt>아래 띠</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>검증 모드에 적힌 판단(학습자 화면에는 없음)</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">'이걸로 할래요' 단추를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="skipping-helped-5">
+<h3>걸음 5 · 차례 slow-1-show</h3>
+<img src="shots/07-skipping-slow-1-show.jpg" width="1180" height="820" loading="lazy" alt="차례 slow-1-show. 선생님의 말: I work at night. He works at night. · 나는 밤에 일해요. 그는 밤에 일해요. · 주어가 I 나 you 가 아닌 한 사람이면 끝에 s 를 붙여요.">
+<dl>
+<dt>윗줄</dt><dd><p>읽기</p><p>오늘 배울 것 주어가 한 사람일 때 달라지는 낱말의 꼴을 확인해요.</p><p>지금 알맞은 말 고르기</p></dd>
+<dt>선생님의 말</dt><dd><p lang="en">I work at night. He works at night.</p><p>나는 밤에 일해요. 그는 밤에 일해요.</p><p>주어가 I 나 you 가 아닌 한 사람이면 끝에 s 를 붙여요.</p></dd>
+<dt>책상 종이</dt><dd><p><b>알맞은 말 고르기</b></p><p>지나온 할 일</p><p>빈칸에 들어갈 말을 골라요.</p><p lang="en">The driver [work] at night.</p><p>그 운전사는 밤에 일해요.</p><p>(표시: 다시 봐요)</p><p>선생님과 같이 본 문장</p><p lang="en">I work at night. He works at night.</p><p>나는 밤에 일해요. 그는 밤에 일해요.</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: 문장마다 '듣기' 자리 1곳</li><li>말풍선: I work at night. He works at night. 나는 밤에 일해요. 그는 밤에 일해요. / 듣기</li><li>선생님 쪽: 확인했어요 (주 단추)</li><li>아래 줄: 선생님께 말해요</li></ul></dd>
+<dt>아래 띠</dt><dd><p>시안 도구 · 시안: 준비된 대본으로 움직입니다. 실제 AI 연결이 아닙니다</p></dd>
+<dt>검증 모드에 적힌 판단(학습자 화면에는 없음)</dt><dd><p>선생님이 본 것: 두 번 틀렸습니다.</p><p>고른 방법: 주어만 다른 두 문장으로 규칙을 말합니다.</p><p>까닭: 이 학습자에게는 규칙을 바로 말하는 편이 빠릅니다.</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">'확인했어요' 단추를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="skipping-helped-6">
+<h3>걸음 6 · 차례 practice</h3>
+<img src="shots/07-skipping-practice.jpg" width="1180" height="820" loading="lazy" alt="차례 practice. 선생님의 말: 한 사람이면 끝에 s 를 붙이는데, study 는 y 가 ies 로 바뀌어 studies 예요. · 이번 낱말도 study 와 같은 규칙이에요. · 할 일 · 빈칸에 들어갈 말을 골라요.">
+<dl>
+<dt>윗줄</dt><dd><p>읽기</p><p>오늘 배울 것 주어가 한 사람일 때 달라지는 낱말의 꼴을 확인해요.</p><p>지금 알맞은 말 고르기</p></dd>
+<dt>선생님의 말</dt><dd><p>한 사람이면 끝에 s 를 붙이는데, study 는 y 가 ies 로 바뀌어 studies 예요.</p><p>이번 낱말도 study 와 같은 규칙이에요.</p><p>할 일</p><p>빈칸에 들어갈 말을 골라요.</p></dd>
+<dt>책상 종이</dt><dd><p><b>알맞은 말 고르기</b></p><p>빈칸에 들어갈 말을 골라요.</p><p lang="en">The pilot ____ to Busan every day.</p><p>그 조종사는 날마다 부산으로 비행해요.</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: fly / flies / 이걸로 할래요 (주 단추, 꺼져 있음)</li><li>말풍선: 듣기</li><li>아래 줄: 선생님께 말해요</li><li>윗줄: 지나온 종이</li></ul></dd>
+<dt>아래 띠</dt><dd><p>시안 도구 · 시안: 준비된 대본으로 움직입니다. 실제 AI 연결이 아닙니다</p></dd>
+<dt>검증 모드에 적힌 판단(학습자 화면에는 없음)</dt><dd><p>선생님이 본 것: 확인 문제에서 막혔거나 묻기 판의 도움을 받았습니다.</p><p>고른 방법: 두 규칙을 한 줄로 말하고 새 문장으로 연습을 하나 더 합니다.</p><p>까닭: 목표를 바꾸기에는 아직 이릅니다.</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">'fly' 단추를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="skipping-helped-7">
+<h3>걸음 7 · 차례 practice</h3>
+<dl>
+<dt>윗줄</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>선생님의 말</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>책상 종이</dt><dd><p><b>알맞은 말 고르기</b></p><p>빈칸에 들어갈 말을 골라요.</p><p lang="en">The pilot [fly] to Busan every day.</p><p>그 조종사는 날마다 부산으로 비행해요.</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: fly (눌린 상태, 표시: 고른 답) / flies / 이걸로 할래요 (주 단추)</li><li class="same">말풍선, 아래 줄, 윗줄: 앞 걸음과 같음</li></ul></dd>
+<dt>아래 띠</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>검증 모드에 적힌 판단(학습자 화면에는 없음)</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">'이걸로 할래요' 단추를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="skipping-helped-8">
+<h3>걸음 8 · 차례 practice-show</h3>
+<img src="shots/07-skipping-practice-show.jpg" width="1180" height="820" loading="lazy" alt="차례 practice-show. 선생님의 말: The pilot flies to Busan every day. · 그 조종사는 날마다 부산으로 비행해요. · 한 사람이라 fly 가 flies 로 바뀌었어요. 다음에는 이 꼴이 나오는 글을 읽어 볼게요.">
+<dl>
+<dt>윗줄</dt><dd><p>읽기</p><p>오늘 배울 것 주어가 한 사람일 때 달라지는 낱말의 꼴을 확인해요.</p><p>지금 알맞은 말 고르기</p></dd>
+<dt>선생님의 말</dt><dd><p lang="en">The pilot flies to Busan every day.</p><p>그 조종사는 날마다 부산으로 비행해요.</p><p>한 사람이라 fly 가 flies 로 바뀌었어요. 다음에는 이 꼴이 나오는 글을 읽어 볼게요.</p></dd>
+<dt>책상 종이</dt><dd><p><b>알맞은 말 고르기</b></p><p>지나온 할 일</p><p>빈칸에 들어갈 말을 골라요.</p><p lang="en">The pilot [fly] to Busan every day.</p><p>그 조종사는 날마다 부산으로 비행해요.</p><p>(표시: 다시 봐요)</p><p>선생님과 같이 본 문장</p><p lang="en">The pilot flies to Busan every day.</p><p>그 조종사는 날마다 부산으로 비행해요.</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: 문장마다 '듣기' 자리 1곳</li><li>말풍선: The pilot flies to Busan every day. 그 조종사는 날마다 부산으로 비행해요. / 듣기</li><li>아래 줄: 선생님께 말해요</li><li>윗줄: 지나온 종이</li><li>장면 끝 안내: 처음부터 다시 / 다음 장면: 혼자 해 보기</li></ul></dd>
+<dt>장면 끝 안내</dt><dd><p>장면이 끝났습니다</p></dd>
+<dt>아래 띠</dt><dd><p>시안 도구 · 시안: 준비된 대본으로 움직입니다. 실제 AI 연결이 아닙니다</p></dd>
+<dt>검증 모드에 적힌 판단(학습자 화면에는 없음)</dt><dd><p>선생님이 본 것: 새 낱말에서 다시 막혔습니다.</p><p>고른 방법: 답을 보여 주고 읽기로 바꿉니다.</p><p>까닭: 고르기를 더 하는 것보다 글에서 보는 편이 낫습니다.</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">장면이 끝나 더 누르지 않았습니다.</dd>
+</dl>
+</section>
+<nav><p><a href="index.html">처음 쪽</a> · <a href="07-skipping.html">7. 이미 아는 것은 건너뛰기</a> · <a href="07-skipping-3.html">다음 판: 규칙을 물어보고 맞혀서 건너뛰지 않는 판</a></p></nav>
+</main>
+</body>
+</html>

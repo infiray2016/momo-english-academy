@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1. 수업 시작, 아무거나 맡기고 답을 두 번 틀리는 판 - 모모 AI 교실 시안, 글로 읽는 판</title>
+<style>body{max-width:860px;margin:0 auto;padding:24px 18px 80px;font:17px/1.7 system-ui,"Apple SD Gothic Neo",sans-serif;color:#262626;background:#fffffb;word-break:keep-all;overflow-wrap:break-word}
+a{color:#1d5d8f}h1{font-size:28px;line-height:1.35}h2{margin-top:52px;padding-top:14px;border-top:3px solid #262626;font-size:23px}h3{margin:34px 0 8px;font-size:19px}
+.note{padding:12px 18px;background:#f4ecd9;border-radius:10px}.note p{margin:4px 0}
+table{border-collapse:collapse;width:100%}th,td{padding:7px 10px;border:1px solid #cfc6b2;text-align:left;vertical-align:top}
+dl{margin:0;display:grid;grid-template-columns:8.5em 1fr;gap:4px 14px}dt{color:#5a4c3c}dd{margin:0;min-width:0}dd p,dd ul{margin:0}dd ul{padding-left:1.2em}
+.did{font-weight:700}.same{color:#6b6458}.stuck{color:#a3271f;font-weight:700}img{display:block;max-width:100%;height:auto;margin:8px 0 12px;border:1px solid #cfc6b2}
+@media(max-width:600px){dl{grid-template-columns:1fr}dt{margin-top:8px}}</style>
+</head>
+<body>
+<header class="note">
+<p>모모 AI 교실 시안을 자동으로 눌러 가며, 그때 화면에 보이는 글을 받아 적은 문서입니다.</p>
+<p>선생님의 말과 반응은 모두 미리 준비한 대본(Mock)입니다. 실제 AI 도, 실제 마이크도 연결되어 있지 않습니다.</p>
+<p>누르고 적은 것은 도구가 정해진 순서대로 한 것입니다. 실제 학습자가 한 기록이 아닙니다.</p>
+<p>그림은 글꼴을 내려받지 않고 찍어서, 글자 모양이 실제 화면과 다릅니다.</p>
+<p>받아 적은 때: 2026-12-26 06:05(한국 시각) · 시안 파일의 sha256 앞 16자: d1719c04d2dddecd</p>
+</header>
+<main>
+<nav><p><a href="index.html">처음 쪽</a> · <a href="01-start.html">1. 수업 시작</a> · <a href="01-start-4.html">다음 판: 축구 이야기에서 한 번에 찾는 판</a></p></nav>
+<h1>1. 수업 시작: 아무거나 맡기고 답을 두 번 틀리는 판</h1>
+<h2 id="start-any-cat">아무거나 맡기고 답을 두 번 틀리는 판</h2>
+<p>'아무거나 괜찮아요'를 누른 뒤 고양이 이야기를 고르고, 답이 아닌 문장을 두 번 골라 선생님이 답을 보여 주는 곳까지 갑니다.</p>
+
+<table>
+<thead><tr><th>걸음</th><th>차례</th><th>선생님의 첫 말</th><th>도구가 한 행동</th></tr></thead>
+<tbody>
+<tr><td><a href="#start-any-cat-1">1</a></td><td>hello</td><td>안녕하세요, 미나예요.</td><td>'아무거나 괜찮아요' 단추를 눌렀습니다.</td></tr>
+<tr><td><a href="#start-any-cat-2">2</a></td><td>any</td><td>그럼 두 가지만 말해 볼게요.</td><td>'고양이요' 단추를 눌렀습니다.</td></tr>
+<tr><td><a href="#start-any-cat-3">3</a></td><td>cat</td><td>그럼 코코라는 고양이 이야기를 펼게요.</td><td>'다 읽었어요' 단추를 눌렀습니다.</td></tr>
+<tr><td><a href="#start-any-cat-4">4</a></td><td>cat-find</td><td>코코가 형 옆에 앉아 있었죠.</td><td>글에서 문장 'She drinks water.' 자리를 눌렀습니다.</td></tr>
+<tr><td><a href="#start-any-cat-5">5</a></td><td>cat-find</td><td>코코가 형 옆에 앉아 있었죠.</td><td>'이 문장이에요' 단추를 눌렀습니다.</td></tr>
+<tr><td><a href="#start-any-cat-6">6</a></td><td>cat-hint</td><td>지금 찾는 건 '봐요'라는 말이에요.</td><td>글에서 문장 'My brother eats breakfast.' 자리를 눌렀습니다.</td></tr>
+<tr><td><a href="#start-any-cat-7">7</a></td><td>cat-hint</td><td>지금 찾는 건 '봐요'라는 말이에요.</td><td>'이 문장이에요' 단추를 눌렀습니다.</td></tr>
+<tr><td><a href="#start-any-cat-8">8</a></td><td>cat-show</td><td lang="en">She looks at the egg.</td><td>'네, 봤어요' 단추를 눌렀습니다.</td></tr>
+<tr><td><a href="#start-any-cat-9">9</a></td><td>cat-s</td><td>이 문장의 looks 끝에 s 가 붙어 있어요.</td><td>장면이 끝나 더 누르지 않았습니다.</td></tr>
+</tbody>
+</table>
+<section id="start-any-cat-1">
+<h3>걸음 1 · 차례 hello</h3>
+<dl>
+<dt>윗줄</dt><dd><p>수업</p><p>오늘 배울 것 다른 사람이 하는 일을 영어로 읽고, 누가 무엇을 하는지 찾아요.</p><p>지금 인사하기</p></dd>
+<dt>선생님의 말</dt><dd><p>안녕하세요, 미나예요. 오늘도 같이 해 봐요.</p><p>오늘은 다른 사람이 하는 일을 영어로 읽어 볼 거예요.</p><p>글은 같이 골라요. 어떤 이야기가 좋아요?</p></dd>
+<dt>책상 종이</dt><dd><p>책상에 종이가 없음</p></dd>
+<dt>쓰는 칸</dt><dd><p>하고 싶은 말 적기 (비어 있음, 안내 글: 직접 적어요)</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>말풍선: 듣기</li><li>선생님 쪽: 고양이가 나오는 이야기요 / 축구 이야기요 / 아무거나 괜찮아요 / 보내기 (꺼져 있음)</li><li>아래 줄: 선생님께 말해요</li></ul></dd>
+<dt>아래 띠</dt><dd><p>시안 도구 · 시안: 준비된 대본으로 움직입니다. 실제 AI 연결이 아닙니다</p></dd>
+<dt>검증 모드에 적힌 판단(학습자 화면에는 없음)</dt><dd><p>선생님이 본 것: 아직 학습자에 대해 새로 본 것이 없습니다.</p><p>고른 방법: 목표를 한 문장으로 말하고 글의 소재를 학습자가 고르게 합니다.</p><p>까닭: 첫 물음은 틀릴 수 없는 것이어야 말을 꺼내기 쉽습니다.</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">'아무거나 괜찮아요' 단추를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="start-any-cat-2">
+<h3>걸음 2 · 차례 any</h3>
+<img src="shots/01-start-any.jpg" width="1180" height="820" loading="lazy" alt="차례 any. 선생님의 말: 그럼 두 가지만 말해 볼게요. · 달걀을 쳐다보는 고양이랑, 공을 물고 가는 개가 있어요. 누가 더 궁금해요?">
+<dl>
+<dt>윗줄</dt><dd><p>수업</p><p>오늘 배울 것 다른 사람이 하는 일을 영어로 읽고, 누가 무엇을 하는지 찾아요.</p><p>지금 인사하기</p></dd>
+<dt>학습자의 말</dt><dd><p>내가 한 말</p><p>아무거나 괜찮아요</p></dd>
+<dt>선생님의 말</dt><dd><p>그럼 두 가지만 말해 볼게요.</p><p>달걀을 쳐다보는 고양이랑, 공을 물고 가는 개가 있어요. 누가 더 궁금해요?</p></dd>
+<dt>책상 종이</dt><dd><p>책상에 종이가 없음</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>말풍선: 듣기</li><li>선생님 쪽: 고양이요 / 개요</li><li>아래 줄: 선생님께 말해요</li></ul></dd>
+<dt>아래 띠</dt><dd><p>시안 도구 · 시안: 준비된 대본으로 움직입니다. 실제 AI 연결이 아닙니다</p></dd>
+<dt>검증 모드에 적힌 판단(학습자 화면에는 없음)</dt><dd><p>선생님이 본 것: 소재를 정하지 않았습니다.</p><p>고른 방법: 두 글의 재미있는 대목을 한마디씩 말해 다시 고르게 합니다.</p><p>까닭: 선택지를 줄이면 고르기 쉽습니다.</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">'고양이요' 단추를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="start-any-cat-3">
+<h3>걸음 3 · 차례 cat</h3>
+<dl>
+<dt>윗줄</dt><dd><p>수업</p><p>오늘 배울 것 다른 사람이 하는 일을 영어로 읽고, 누가 무엇을 하는지 찾아요.</p><p>지금 이야기 읽기</p></dd>
+<dt>학습자의 말</dt><dd><p>내가 한 말 고양이요</p></dd>
+<dt>선생님의 말</dt><dd><p>그럼 코코라는 고양이 이야기를 펼게요.</p><p>모두 다섯 문장이에요.</p><p>할 일</p><p>천천히 읽어요. 모르는 낱말은 눌러 봐요.</p></dd>
+<dt>책상 종이</dt><dd><p><b>이야기 읽기</b></p><p>천천히 읽어요. 모르는 낱말은 눌러 봐요.</p><p lang="en">Coco's Morning</p><p lang="en">My cat Coco wakes up early.</p><p lang="en">She drinks water.</p><p lang="en">My brother eats breakfast.</p><p lang="en">Coco sits next to him.</p><p lang="en">She looks at the egg.</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: 글 속의 낱말 단추: wakes up, early., breakfast., next to, looks at / 다 읽었어요 (주 단추) / 문장마다 '듣고 뜻 보기' 자리 5곳</li><li>말풍선: 듣기</li><li>아래 줄: 선생님께 말해요</li></ul></dd>
+<dt>아래 띠</dt><dd><p>시안 도구 · 시안: 준비된 대본으로 움직입니다. 실제 AI 연결이 아닙니다</p></dd>
+<dt>검증 모드에 적힌 판단(학습자 화면에는 없음)</dt><dd><p>선생님이 본 것: 고양이 이야기를 골랐습니다.</p><p>고른 방법: 고양이가 나오는 다섯 문장짜리 글을 올립니다.</p><p>까닭: 긴 문장에서 멈추는 학습자라 문장을 짧게 했습니다.</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">'다 읽었어요' 단추를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="start-any-cat-4">
+<h3>걸음 4 · 차례 cat-find</h3>
+<dl>
+<dt>윗줄</dt><dd><p>수업</p><p>오늘 배울 것 다른 사람이 하는 일을 영어로 읽고, 누가 무엇을 하는지 찾아요.</p><p>지금 답 찾기</p></dd>
+<dt>선생님의 말</dt><dd><p>코코가 형 옆에 앉아 있었죠.</p><p>할 일</p><p>코코는 무엇을 보고 있어요? 답이 있는 문장을 눌러요.</p></dd>
+<dt>책상 종이</dt><dd><p><b>답 찾기</b></p><p>코코는 무엇을 보고 있어요? 답이 있는 문장을 눌러요.</p><p lang="en">Coco's Morning</p><p lang="en">My cat Coco wakes up early.</p><p lang="en">She drinks water.</p><p lang="en">My brother eats breakfast.</p><p lang="en">Coco sits next to him.</p><p lang="en">She looks at the egg.</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: 글 속의 낱말 단추: wakes up, early., breakfast., next to, looks at / 이 문장이에요 (주 단추, 꺼져 있음) / 문장마다 '고르기' 자리 5곳</li><li>말풍선: 듣기</li><li>아래 줄: 선생님께 말해요</li><li>윗줄: 지나온 종이</li></ul></dd>
+<dt>아래 띠</dt><dd><p>시안 도구 · 시안: 준비된 대본으로 움직입니다. 실제 AI 연결이 아닙니다</p></dd>
+<dt>검증 모드에 적힌 판단(학습자 화면에는 없음)</dt><dd><p>선생님이 본 것: '다 읽었어요'를 눌렀습니다. 실제로 읽었는지는 아직 모릅니다.</p><p>고른 방법: 이야기의 내용을 묻고 근거 문장을 고르게 합니다.</p><p>까닭: 첫 활동은 읽은 것을 떠올리는 정도로 가볍게 합니다.</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">글에서 문장 'She drinks water.' 자리를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="start-any-cat-5">
+<h3>걸음 5 · 차례 cat-find</h3>
+<dl>
+<dt>윗줄</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>선생님의 말</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>책상 종이</dt><dd><p><b>답 찾기</b></p><p>코코는 무엇을 보고 있어요? 답이 있는 문장을 눌러요.</p><p lang="en">Coco's Morning</p><p lang="en">My cat Coco wakes up early.</p><p lang="en">She drinks water. (표시: 고른 문장)</p><p lang="en">My brother eats breakfast.</p><p lang="en">Coco sits next to him.</p><p lang="en">She looks at the egg.</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: 글 속의 낱말 단추: wakes up, early., breakfast., next to, looks at / 이 문장이에요 (주 단추) / 문장마다 '고르기' 자리 5곳 (눌린 문장: She drinks water.)</li><li class="same">말풍선, 아래 줄, 윗줄: 앞 걸음과 같음</li></ul></dd>
+<dt>아래 띠</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>검증 모드에 적힌 판단(학습자 화면에는 없음)</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">'이 문장이에요' 단추를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="start-any-cat-6">
+<h3>걸음 6 · 차례 cat-hint</h3>
+<img src="shots/01-start-cat-hint.jpg" width="1180" height="820" loading="lazy" alt="차례 cat-hint. 선생님의 말: 지금 찾는 건 '봐요'라는 말이에요. · 영어로는 looks 예요. 글에 한 번 나와요. · 할 일 · 코코는 무엇을 보고 있어요? 답이 있는 문장을 눌러요.">
+<dl>
+<dt>윗줄</dt><dd><p>수업</p><p>오늘 배울 것 다른 사람이 하는 일을 영어로 읽고, 누가 무엇을 하는지 찾아요.</p><p>지금 답 찾기</p></dd>
+<dt>선생님의 말</dt><dd><p>지금 찾는 건 '봐요'라는 말이에요.</p><p>영어로는 looks 예요. 글에 한 번 나와요.</p><p>할 일</p><p>코코는 무엇을 보고 있어요? 답이 있는 문장을 눌러요.</p></dd>
+<dt>책상 종이</dt><dd><p><b>답 찾기</b></p><p>코코는 무엇을 보고 있어요? 답이 있는 문장을 눌러요.</p><p lang="en">Coco's Morning</p><p lang="en">My cat Coco wakes up early.</p><p lang="en">She drinks water. (표시: 다시 봐요)</p><p lang="en">My brother eats breakfast.</p><p lang="en">Coco sits next to him.</p><p lang="en">She looks at the egg.</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: 글 속의 낱말 단추: wakes up, early., breakfast., next to, looks at / 이 문장이에요 (주 단추, 꺼져 있음) / 문장마다 '고르기' 자리 5곳 (눌린 문장: She drinks water.)</li><li>말풍선: 듣기</li><li>아래 줄: 선생님께 말해요</li><li>윗줄: 지나온 종이</li></ul></dd>
+<dt>아래 띠</dt><dd><p>시안 도구 · 시안: 준비된 대본으로 움직입니다. 실제 AI 연결이 아닙니다</p></dd>
+<dt>검증 모드에 적힌 판단(학습자 화면에는 없음)</dt><dd><p>선생님이 본 것: 다른 문장을 골랐습니다.</p><p>고른 방법: 찾을 낱말 하나를 알려 주고 문장은 스스로 찾게 합니다.</p><p>까닭: 글 전체를 다시 읽는 것보다 할 일이 작습니다.</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">글에서 문장 'My brother eats breakfast.' 자리를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="start-any-cat-7">
+<h3>걸음 7 · 차례 cat-hint</h3>
+<dl>
+<dt>윗줄</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>선생님의 말</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>책상 종이</dt><dd><p><b>답 찾기</b></p><p>코코는 무엇을 보고 있어요? 답이 있는 문장을 눌러요.</p><p lang="en">Coco's Morning</p><p lang="en">My cat Coco wakes up early.</p><p lang="en">She drinks water.</p><p lang="en">My brother eats breakfast. (표시: 고른 문장)</p><p lang="en">Coco sits next to him.</p><p lang="en">She looks at the egg.</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: 글 속의 낱말 단추: wakes up, early., breakfast., next to, looks at / 이 문장이에요 (주 단추) / 문장마다 '고르기' 자리 5곳 (눌린 문장: My brother eats breakfast.)</li><li class="same">말풍선, 아래 줄, 윗줄: 앞 걸음과 같음</li></ul></dd>
+<dt>아래 띠</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>검증 모드에 적힌 판단(학습자 화면에는 없음)</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">'이 문장이에요' 단추를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="start-any-cat-8">
+<h3>걸음 8 · 차례 cat-show</h3>
+<img src="shots/01-start-cat-show.jpg" width="1180" height="820" loading="lazy" alt="차례 cat-show. 선생님의 말: She looks at the egg. · 코코는 달걀을 봐요. · 맨 끝 문장이에요. 달걀을 먹고 싶은가 봐요.">
+<dl>
+<dt>윗줄</dt><dd><p>수업</p><p>오늘 배울 것 다른 사람이 하는 일을 영어로 읽고, 누가 무엇을 하는지 찾아요.</p><p>지금 답 찾기</p></dd>
+<dt>선생님의 말</dt><dd><p lang="en">She looks at the egg.</p><p>코코는 달걀을 봐요.</p><p>맨 끝 문장이에요. 달걀을 먹고 싶은가 봐요.</p></dd>
+<dt>책상 종이</dt><dd><p><b>답 찾기</b></p><p>지나온 할 일</p><p>코코는 무엇을 보고 있어요? 답이 있는 문장을 눌러요.</p><p lang="en">Coco's Morning</p><p lang="en">My cat Coco wakes up early.</p><p lang="en">She drinks water.</p><p lang="en">My brother eats breakfast. (표시: 다시 봐요)</p><p lang="en">Coco sits next to him.</p><p lang="en">She looks at the egg. (문장에 형광펜)</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: 글 속의 낱말 단추: wakes up, early., breakfast., next to, looks at / 문장마다 '고르기' 자리 5곳 (눌린 문장: My brother eats breakfast.)</li><li>말풍선: She looks at the egg. 코코는 달걀을 봐요. / 듣기</li><li>선생님 쪽: 네, 봤어요 (주 단추)</li><li>아래 줄: 선생님께 말해요</li><li>윗줄: 지나온 종이</li></ul></dd>
+<dt>아래 띠</dt><dd><p>시안 도구 · 시안: 준비된 대본으로 움직입니다. 실제 AI 연결이 아닙니다</p></dd>
+<dt>검증 모드에 적힌 판단(학습자 화면에는 없음)</dt><dd><p>선생님이 본 것: 두 번째에도 다른 문장을 골랐습니다.</p><p>고른 방법: 문장을 짚어 함께 보고 넘어갑니다.</p><p>까닭: 첫 활동에서 오래 붙잡지 않습니다.</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">'네, 봤어요' 단추를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="start-any-cat-9">
+<h3>걸음 9 · 차례 cat-s</h3>
+<dl>
+<dt>윗줄</dt><dd><p>수업</p><p>오늘 배울 것 다른 사람이 하는 일을 영어로 읽고, 누가 무엇을 하는지 찾아요.</p><p>지금 답 찾기</p></dd>
+<dt>선생님의 말</dt><dd><p>이 문장의 looks 끝에 s 가 붙어 있어요.</p><p>이 s 가 왜 붙는지 오늘 같이 알아봐요.</p></dd>
+<dt>책상 종이</dt><dd><p><b>답 찾기</b></p><p>지나온 할 일</p><p>코코는 무엇을 보고 있어요? 답이 있는 문장을 눌러요.</p><p lang="en">Coco's Morning</p><p lang="en">My cat Coco wakes up early.</p><p lang="en">She drinks water.</p><p lang="en">My brother eats breakfast. (표시: 다시 봐요)</p><p lang="en">Coco sits next to him.</p><p lang="en">She looks at the egg. (형광펜: looks at)</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: 글 속의 낱말 단추: wakes up, early., breakfast., next to, looks at / 문장마다 '고르기' 자리 5곳 (눌린 문장: My brother eats breakfast.)</li><li>말풍선: 듣기</li><li>아래 줄: 선생님께 말해요</li><li>윗줄: 지나온 종이</li><li>장면 끝 안내: 처음부터 다시 / 다음 장면: 읽기 수업</li></ul></dd>
+<dt>장면 끝 안내</dt><dd><p>장면이 끝났습니다</p></dd>
+<dt>아래 띠</dt><dd><p>시안 도구 · 시안: 준비된 대본으로 움직입니다. 실제 AI 연결이 아닙니다</p></dd>
+<dt>검증 모드에 적힌 판단(학습자 화면에는 없음)</dt><dd><p>선생님이 본 것: 근거 문장을 보았습니다.</p><p>고른 방법: 같은 문장에서 오늘 볼 s 를 짚습니다.</p><p>까닭: 규칙을 말하기 전에 궁금해지게 합니다.</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">장면이 끝나 더 누르지 않았습니다.</dd>
+</dl>
+</section>
+<nav><p><a href="index.html">처음 쪽</a> · <a href="01-start.html">1. 수업 시작</a> · <a href="01-start-4.html">다음 판: 축구 이야기에서 한 번에 찾는 판</a></p></nav>
+</main>
+</body>
+</html>

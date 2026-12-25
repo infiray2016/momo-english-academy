@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2. 읽기 수업, 첫 물음의 근거 문장을 끝내 못 찾는 판(갈래 3) - 모모 AI 교실 시안, 글로 읽는 판</title>
+<style>body{max-width:860px;margin:0 auto;padding:24px 18px 80px;font:17px/1.7 system-ui,"Apple SD Gothic Neo",sans-serif;color:#262626;background:#fffffb;word-break:keep-all;overflow-wrap:break-word}
+a{color:#1d5d8f}h1{font-size:28px;line-height:1.35}h2{margin-top:52px;padding-top:14px;border-top:3px solid #262626;font-size:23px}h3{margin:34px 0 8px;font-size:19px}
+.note{padding:12px 18px;background:#f4ecd9;border-radius:10px}.note p{margin:4px 0}
+table{border-collapse:collapse;width:100%}th,td{padding:7px 10px;border:1px solid #cfc6b2;text-align:left;vertical-align:top}
+dl{margin:0;display:grid;grid-template-columns:8.5em 1fr;gap:4px 14px}dt{color:#5a4c3c}dd{margin:0;min-width:0}dd p,dd ul{margin:0}dd ul{padding-left:1.2em}
+.did{font-weight:700}.same{color:#6b6458}.stuck{color:#a3271f;font-weight:700}img{display:block;max-width:100%;height:auto;margin:8px 0 12px;border:1px solid #cfc6b2}
+@media(max-width:600px){dl{grid-template-columns:1fr}dt{margin-top:8px}}</style>
+</head>
+<body>
+<header class="note">
+<p>모모 AI 교실 시안을 자동으로 눌러 가며, 그때 화면에 보이는 글을 받아 적은 문서입니다.</p>
+<p>선생님의 말과 반응은 모두 미리 준비한 대본(Mock)입니다. 실제 AI 도, 실제 마이크도 연결되어 있지 않습니다.</p>
+<p>누르고 적은 것은 도구가 정해진 순서대로 한 것입니다. 실제 학습자가 한 기록이 아닙니다.</p>
+<p>그림은 글꼴을 내려받지 않고 찍어서, 글자 모양이 실제 화면과 다릅니다.</p>
+<p>받아 적은 때: 2026-12-26 06:05(한국 시각) · 시안 파일의 sha256 앞 16자: d1719c04d2dddecd</p>
+</header>
+<main>
+<nav><p><a href="index.html">처음 쪽</a> · <a href="02-reading.html">2. 읽기 수업</a> · <a href="02-reading-9.html">다음 판: 둘째 물음의 답을 끝내 함께 보는 판(갈래 3)</a></p></nav>
+<h1>2. 읽기 수업: 첫 물음의 근거 문장을 끝내 못 찾는 판(갈래 3)</h1>
+<h2 id="reading-bus-evidence">첫 물음의 근거 문장을 끝내 못 찾는 판(갈래 3)</h2>
+<p>첫 물음을 한 번 틀린 뒤 맞히지만 근거 문장을 세 번 틀립니다. 둘째 물음은 한 번에 맞힙니다. 다시 살펴보기에서 '이제 알겠어요'를 누릅니다.</p>
+
+<table>
+<thead><tr><th>걸음</th><th>차례</th><th>선생님의 첫 말</th><th>도구가 한 행동</th></tr></thead>
+<tbody>
+<tr><td><a href="#reading-bus-evidence-1">1</a></td><td>read</td><td>형이 아침에 하는 일을 적은 글이에요.</td><td>'다 읽었어요' 단추를 눌렀습니다.</td></tr>
+<tr><td><a href="#reading-bus-evidence-2">2</a></td><td>bus</td><td>그럼 글에 나온 일을 물어볼게요.</td><td>'걸어서' 단추를 눌렀습니다.</td></tr>
+<tr><td><a href="#reading-bus-evidence-3">3</a></td><td>bus</td><td>그럼 글에 나온 일을 물어볼게요.</td><td>'이걸로 할래요' 단추를 눌렀습니다.</td></tr>
+<tr><td><a href="#reading-bus-evidence-4">4</a></td><td>bus-narrow</td><td>그렇게 간다는 말은 글에 없어요.</td><td>'버스를 타고' 단추를 눌렀습니다.</td></tr>
+<tr><td><a href="#reading-bus-evidence-5">5</a></td><td>bus-narrow</td><td>그렇게 간다는 말은 글에 없어요.</td><td>'이걸로 할래요' 단추를 눌렀습니다.</td></tr>
+<tr><td><a href="#reading-bus-evidence-6">6</a></td><td>bus-where</td><td>버스를 타고 간다고 답했네요.</td><td>글에서 문장 'My brother wakes up early.' 자리를 눌렀습니다.</td></tr>
+<tr><td><a href="#reading-bus-evidence-7">7</a></td><td>bus-where</td><td>버스를 타고 간다고 답했네요.</td><td>'이 문장이에요' 단추를 눌렀습니다.</td></tr>
+<tr><td><a href="#reading-bus-evidence-8">8</a></td><td>bus-where-narrow</td><td>지금 누른 문장에는 무엇을 타는지 나오지 않아요.</td><td>글에서 문장 'He arrives at school early.' 자리를 눌렀습니다.</td></tr>
+<tr><td><a href="#reading-bus-evidence-9">9</a></td><td>bus-where-narrow</td><td>지금 누른 문장에는 무엇을 타는지 나오지 않아요.</td><td>'이 문장이에요' 단추를 눌렀습니다.</td></tr>
+<tr><td><a href="#reading-bus-evidence-10">10</a></td><td>bus-where-mark</td><td>'학교' school 이 나오는 두 문장에 표시했어요.</td><td>글에서 문장 'My brother wakes up early.' 자리를 눌렀습니다.</td></tr>
+<tr><td><a href="#reading-bus-evidence-11">11</a></td><td>bus-where-mark</td><td>'학교' school 이 나오는 두 문장에 표시했어요.</td><td>'이 문장이에요' 단추를 눌렀습니다.</td></tr>
+<tr><td><a href="#reading-bus-evidence-12">12</a></td><td>bus-where-show</td><td lang="en">He takes the bus to school.</td><td>'다음 물음도 볼게요' 단추를 눌렀습니다.</td></tr>
+<tr><td><a href="#reading-bus-evidence-13">13</a></td><td>drink-next</td><td>이번에는 아침에 마시는 거예요.</td><td>'우유' 단추를 눌렀습니다.</td></tr>
+<tr><td><a href="#reading-bus-evidence-14">14</a></td><td>drink-next</td><td>이번에는 아침에 마시는 거예요.</td><td>'이걸로 할래요' 단추를 눌렀습니다.</td></tr>
+<tr><td><a href="#reading-bus-evidence-15">15</a></td><td>look-find</td><td>형은 우유를 마시고, 주스는 내가 마시죠.</td><td>'drinks' 단추를 눌렀습니다.</td></tr>
+<tr><td><a href="#reading-bus-evidence-16">16</a></td><td>look-found</td><td>네, drinks 예요.</td><td>'이야기로 돌아갈게요' 단추를 눌렀습니다.</td></tr>
+<tr><td><a href="#reading-bus-evidence-17">17</a></td><td>again-bus</td><td>문제는 그만 내고, 아까 멈췄던 버스 문장을 한 번 더 읽어요.</td><td>'이제 알겠어요' 단추를 눌렀습니다.</td></tr>
+<tr><td><a href="#reading-bus-evidence-18">18</a></td><td>again-done</td><td>그래요.</td><td>장면이 끝나 더 누르지 않았습니다.</td></tr>
+</tbody>
+</table>
+<section id="reading-bus-evidence-1">
+<h3>걸음 1 · 차례 read</h3>
+<dl>
+<dt>윗줄</dt><dd><p>읽기</p><p>오늘 배울 것 형의 아침 이야기를 읽고, 누가 무엇을 하는지 알아봐요.</p><p>지금 이야기 읽기</p></dd>
+<dt>선생님의 말</dt><dd><p>형이 아침에 하는 일을 적은 글이에요. 고양이도 한 번 나와요.</p><p>읽는 동안 저는 기다릴게요.</p><p>할 일</p><p>문장을 누르면 들려요. 모르는 낱말을 누르면 뜻이 나와요.</p></dd>
+<dt>책상 종이</dt><dd><p><b>이야기 읽기</b></p><p>문장을 누르면 들려요. 모르는 낱말을 누르면 뜻이 나와요.</p><p lang="en">My Brother's Morning</p><p lang="en">My brother wakes up early.</p><p lang="en">I drink juice.</p><p lang="en">My brother drinks milk.</p><p lang="en">He eats an egg, too.</p><p lang="en">He takes the bus to school.</p><p lang="en">He arrives at school early.</p><p lang="en">My cat sleeps on his bed.</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: 글 속의 낱말 단추: wakes up, early., drink, drinks, too., takes, arrives, early. / 다 읽었어요 (주 단추) / 문장마다 '듣고 뜻 보기' 자리 7곳</li><li>말풍선: 듣기</li><li>아래 줄: 선생님께 말해요</li></ul></dd>
+<dt>아래 띠</dt><dd><p>시안 도구 · 시안: 준비된 대본으로 움직입니다. 실제 AI 연결이 아닙니다</p></dd>
+<dt>검증 모드에 적힌 판단(학습자 화면에는 없음)</dt><dd><p>선생님이 본 것: 글을 처음 봅니다.</p><p>고른 방법: 읽는 동안 말을 걸지 않고, 물으면 그때 답합니다.</p><p>까닭: 스스로 읽을 시간을 줍니다.</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">'다 읽었어요' 단추를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="reading-bus-evidence-2">
+<h3>걸음 2 · 차례 bus</h3>
+<dl>
+<dt>윗줄</dt><dd><p>읽기</p><p>오늘 배울 것 형의 아침 이야기를 읽고, 누가 무엇을 하는지 알아봐요.</p><p>지금 내용 이해하기</p></dd>
+<dt>선생님의 말</dt><dd><p>그럼 글에 나온 일을 물어볼게요. 글은 그대로 두고 봐도 돼요.</p><p>지금 물음</p><p>형은 학교에 어떻게 가나요?</p></dd>
+<dt>책상 종이</dt><dd><p><b>읽고 답하기</b></p><p>지금 물음 형은 학교에 어떻게 가나요?</p><p lang="en">My Brother's Morning</p><p lang="en">My brother wakes up early.</p><p lang="en">I drink juice.</p><p lang="en">My brother drinks milk.</p><p lang="en">He eats an egg, too.</p><p lang="en">He takes the bus to school.</p><p lang="en">He arrives at school early.</p><p lang="en">My cat sleeps on his bed.</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: 글 속의 낱말 단추: wakes up, early., drink, drinks, too., takes, arrives, early. / 걸어서 / 버스를 타고 / 자동차로 / 이걸로 할래요 (주 단추, 꺼져 있음) / 문장마다 '듣기' 자리 7곳</li><li>말풍선: 듣기</li><li>아래 줄: 선생님께 말해요</li><li>윗줄: 지나온 종이</li></ul></dd>
+<dt>아래 띠</dt><dd><p>시안 도구 · 시안: 준비된 대본으로 움직입니다. 실제 AI 연결이 아닙니다</p></dd>
+<dt>검증 모드에 적힌 판단(학습자 화면에는 없음)</dt><dd><p>선생님이 본 것: 글을 펴 보았습니다. 읽었는지, 내용을 어떻게 받아들였는지는 확인되지 않았습니다.</p><p>고른 방법: 내용을 묻고, 글의 어디에도 표시하지 않습니다.</p><p>까닭: 글을 읽어야 답할 수 있는 물음입니다. 미리 강조하면 읽지 않고도 맞힐 수 있습니다.</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">'걸어서' 단추를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="reading-bus-evidence-3">
+<h3>걸음 3 · 차례 bus</h3>
+<dl>
+<dt>윗줄</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>선생님의 말</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>책상 종이</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: 글 속의 낱말 단추: wakes up, early., drink, drinks, too., takes, arrives, early. / 걸어서 (눌린 상태, 표시: 고른 답) / 버스를 타고 / 자동차로 / 이걸로 할래요 (주 단추) / 문장마다 '듣기' 자리 7곳</li><li class="same">말풍선, 아래 줄, 윗줄: 앞 걸음과 같음</li></ul></dd>
+<dt>아래 띠</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>검증 모드에 적힌 판단(학습자 화면에는 없음)</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">'이걸로 할래요' 단추를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="reading-bus-evidence-4">
+<h3>걸음 4 · 차례 bus-narrow</h3>
+<dl>
+<dt>윗줄</dt><dd><p>읽기</p><p>오늘 배울 것 형의 아침 이야기를 읽고, 누가 무엇을 하는지 알아봐요.</p><p>지금 내용 이해하기</p></dd>
+<dt>선생님의 말</dt><dd><p>그렇게 간다는 말은 글에 없어요. 다시 읽어 볼까요?</p><p>He 는 앞에 나온 형이에요. 형이 학교에 가는 문장을 찾아 읽어 봐요.</p><p>지금 물음</p><p>형은 학교에 어떻게 가나요?</p></dd>
+<dt>책상 종이</dt><dd><p><b>읽고 답하기</b></p><p>지금 물음 형은 학교에 어떻게 가나요?</p><p lang="en">My Brother's Morning</p><p lang="en">My brother wakes up early.</p><p lang="en">I drink juice.</p><p lang="en">My brother drinks milk.</p><p lang="en">He eats an egg, too.</p><p lang="en">He takes the bus to school.</p><p lang="en">He arrives at school early.</p><p lang="en">My cat sleeps on his bed.</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: 글 속의 낱말 단추: wakes up, early., drink, drinks, too., takes, arrives, early. / 걸어서 (눌린 상태, 표시: 다시 봐요, 점선 테두리) / 버스를 타고 / 자동차로 / 이걸로 할래요 (주 단추, 꺼져 있음) / 문장마다 '듣기' 자리 7곳</li><li>말풍선: 듣기</li><li>아래 줄: 선생님께 말해요</li><li>윗줄: 지나온 종이</li></ul></dd>
+<dt>아래 띠</dt><dd><p>시안 도구 · 시안: 준비된 대본으로 움직입니다. 실제 AI 연결이 아닙니다</p></dd>
+<dt>검증 모드에 적힌 판단(학습자 화면에는 없음)</dt><dd><p>선생님이 본 것: 글의 내용과 다른 답을 골랐습니다.</p><p>고른 방법: 무엇을 다시 읽을지 말로만 좁힙니다. 글에는 표시하지 않습니다.</p><p>까닭: 답을 알려 주지 않고 글로 돌아가 다시 읽게 합니다.</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">'버스를 타고' 단추를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="reading-bus-evidence-5">
+<h3>걸음 5 · 차례 bus-narrow</h3>
+<dl>
+<dt>윗줄</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>선생님의 말</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>책상 종이</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: 글 속의 낱말 단추: wakes up, early., drink, drinks, too., takes, arrives, early. / 걸어서 / 버스를 타고 (눌린 상태, 표시: 고른 답) / 자동차로 / 이걸로 할래요 (주 단추) / 문장마다 '듣기' 자리 7곳</li><li class="same">말풍선, 아래 줄, 윗줄: 앞 걸음과 같음</li></ul></dd>
+<dt>아래 띠</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>검증 모드에 적힌 판단(학습자 화면에는 없음)</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">'이걸로 할래요' 단추를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="reading-bus-evidence-6">
+<h3>걸음 6 · 차례 bus-where</h3>
+<dl>
+<dt>윗줄</dt><dd><p>읽기</p><p>오늘 배울 것 형의 아침 이야기를 읽고, 누가 무엇을 하는지 알아봐요.</p><p>지금 근거 찾기</p></dd>
+<dt>선생님의 말</dt><dd><p>버스를 타고 간다고 답했네요. 어느 문장에서 보았어요?</p><p>할 일</p><p>답을 알려 주는 문장을 찾아 눌러요.</p></dd>
+<dt>책상 종이</dt><dd><p><b>근거 찾기</b></p><p>답을 알려 주는 문장을 찾아 눌러요.</p><p lang="en">My Brother's Morning</p><p lang="en">My brother wakes up early.</p><p lang="en">I drink juice.</p><p lang="en">My brother drinks milk.</p><p lang="en">He eats an egg, too.</p><p lang="en">He takes the bus to school.</p><p lang="en">He arrives at school early.</p><p lang="en">My cat sleeps on his bed.</p><p>형은 학교에 어떻게 가나요? · 내 답 · 버스를 타고</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: 글 속의 낱말 단추: wakes up, early., drink, drinks, too., takes, arrives, early. / 이 문장이에요 (주 단추, 꺼져 있음) / 문장마다 '고르기' 자리 7곳</li><li>말풍선: 듣기</li><li>아래 줄: 선생님께 말해요</li><li>윗줄: 지나온 종이</li></ul></dd>
+<dt>아래 띠</dt><dd><p>시안 도구 · 시안: 준비된 대본으로 움직입니다. 실제 AI 연결이 아닙니다</p></dd>
+<dt>검증 모드에 적힌 판단(학습자 화면에는 없음)</dt><dd><p>선생님이 본 것: 말로 좁혀 준 뒤나, 이 물음을 푸는 동안 선생님께 물어본 뒤에 알맞은 답을 골랐습니다.</p><p>고른 방법: 그 답을 알려 주는 문장을 글에서 한 번 찾게 합니다.</p><p>까닭: 도움이 답을 고르는 데서 그치지 않고 글의 문장으로 이어지는지 봅니다. 묻지 않고 한 번에 고른 때에는 시키지 않습니다.</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">글에서 문장 'My brother wakes up early.' 자리를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="reading-bus-evidence-7">
+<h3>걸음 7 · 차례 bus-where</h3>
+<dl>
+<dt>윗줄</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>선생님의 말</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>책상 종이</dt><dd><p><b>근거 찾기</b></p><p>답을 알려 주는 문장을 찾아 눌러요.</p><p lang="en">My Brother's Morning</p><p lang="en">My brother wakes up early. (표시: 고른 문장)</p><p lang="en">I drink juice.</p><p lang="en">My brother drinks milk.</p><p lang="en">He eats an egg, too.</p><p lang="en">He takes the bus to school.</p><p lang="en">He arrives at school early.</p><p lang="en">My cat sleeps on his bed.</p><p>형은 학교에 어떻게 가나요? · 내 답 · 버스를 타고</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: 글 속의 낱말 단추: wakes up, early., drink, drinks, too., takes, arrives, early. / 이 문장이에요 (주 단추) / 문장마다 '고르기' 자리 7곳 (눌린 문장: My brother wakes up early.)</li><li class="same">말풍선, 아래 줄, 윗줄: 앞 걸음과 같음</li></ul></dd>
+<dt>아래 띠</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>검증 모드에 적힌 판단(학습자 화면에는 없음)</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">'이 문장이에요' 단추를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="reading-bus-evidence-8">
+<h3>걸음 8 · 차례 bus-where-narrow</h3>
+<dl>
+<dt>윗줄</dt><dd><p>읽기</p><p>오늘 배울 것 형의 아침 이야기를 읽고, 누가 무엇을 하는지 알아봐요.</p><p>지금 근거 찾기</p></dd>
+<dt>선생님의 말</dt><dd><p>지금 누른 문장에는 무엇을 타는지 나오지 않아요.</p><p>버스는 영어로도 소리가 비슷해요. 그 낱말을 찾아봐요.</p><p>할 일</p><p>답을 알려 주는 문장을 찾아 눌러요.</p></dd>
+<dt>책상 종이</dt><dd><p><b>근거 찾기</b></p><p>답을 알려 주는 문장을 찾아 눌러요.</p><p lang="en">My Brother's Morning</p><p lang="en">My brother wakes up early. (표시: 다시 봐요)</p><p lang="en">I drink juice.</p><p lang="en">My brother drinks milk.</p><p lang="en">He eats an egg, too.</p><p lang="en">He takes the bus to school.</p><p lang="en">He arrives at school early.</p><p lang="en">My cat sleeps on his bed.</p><p>형은 학교에 어떻게 가나요? · 내 답 · 버스를 타고</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: 글 속의 낱말 단추: wakes up, early., drink, drinks, too., takes, arrives, early. / 이 문장이에요 (주 단추, 꺼져 있음) / 문장마다 '고르기' 자리 7곳 (눌린 문장: My brother wakes up early.)</li><li>말풍선: 듣기</li><li>아래 줄: 선생님께 말해요</li><li>윗줄: 지나온 종이</li></ul></dd>
+<dt>아래 띠</dt><dd><p>시안 도구 · 시안: 준비된 대본으로 움직입니다. 실제 AI 연결이 아닙니다</p></dd>
+<dt>검증 모드에 적힌 판단(학습자 화면에는 없음)</dt><dd><p>선생님이 본 것: 답과 이어지지 않는 문장을 골랐습니다.</p><p>고른 방법: 무엇을 다시 읽을지 말로만 좁힙니다. 글에는 표시하지 않습니다.</p><p>까닭: 답을 알려 주지 않고 글로 돌아가 다시 읽게 합니다.</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">글에서 문장 'He arrives at school early.' 자리를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="reading-bus-evidence-9">
+<h3>걸음 9 · 차례 bus-where-narrow</h3>
+<dl>
+<dt>윗줄</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>선생님의 말</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>책상 종이</dt><dd><p><b>근거 찾기</b></p><p>답을 알려 주는 문장을 찾아 눌러요.</p><p lang="en">My Brother's Morning</p><p lang="en">My brother wakes up early.</p><p lang="en">I drink juice.</p><p lang="en">My brother drinks milk.</p><p lang="en">He eats an egg, too.</p><p lang="en">He takes the bus to school.</p><p lang="en">He arrives at school early. (표시: 고른 문장)</p><p lang="en">My cat sleeps on his bed.</p><p>형은 학교에 어떻게 가나요? · 내 답 · 버스를 타고</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: 글 속의 낱말 단추: wakes up, early., drink, drinks, too., takes, arrives, early. / 이 문장이에요 (주 단추) / 문장마다 '고르기' 자리 7곳 (눌린 문장: He arrives at school early.)</li><li class="same">말풍선, 아래 줄, 윗줄: 앞 걸음과 같음</li></ul></dd>
+<dt>아래 띠</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>검증 모드에 적힌 판단(학습자 화면에는 없음)</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">'이 문장이에요' 단추를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="reading-bus-evidence-10">
+<h3>걸음 10 · 차례 bus-where-mark</h3>
+<dl>
+<dt>윗줄</dt><dd><p>읽기</p><p>오늘 배울 것 형의 아침 이야기를 읽고, 누가 무엇을 하는지 알아봐요.</p><p>지금 근거 찾기</p></dd>
+<dt>선생님의 말</dt><dd><p>'학교' school 이 나오는 두 문장에 표시했어요.</p><p>그중에 타고 가는 것이 있는 쪽을 봐요.</p><p>할 일</p><p>답을 알려 주는 문장을 찾아 눌러요.</p></dd>
+<dt>책상 종이</dt><dd><p><b>근거 찾기</b></p><p>답을 알려 주는 문장을 찾아 눌러요.</p><p lang="en">My Brother's Morning</p><p lang="en">My brother wakes up early.</p><p lang="en">I drink juice.</p><p lang="en">My brother drinks milk.</p><p lang="en">He eats an egg, too.</p><p lang="en">He takes the bus to school. (형광펜: school)</p><p lang="en">He arrives at school early. (형광펜: school, 표시: 다시 봐요)</p><p lang="en">My cat sleeps on his bed.</p><p>형은 학교에 어떻게 가나요? · 내 답 · 버스를 타고</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: 글 속의 낱말 단추: wakes up, early., drink, drinks, too., takes, arrives, early. / 이 문장이에요 (주 단추, 꺼져 있음) / 문장마다 '고르기' 자리 7곳 (눌린 문장: He arrives at school early.)</li><li>말풍선: 듣기</li><li>아래 줄: 선생님께 말해요</li><li>윗줄: 지나온 종이</li></ul></dd>
+<dt>아래 띠</dt><dd><p>시안 도구 · 시안: 준비된 대본으로 움직입니다. 실제 AI 연결이 아닙니다</p></dd>
+<dt>검증 모드에 적힌 판단(학습자 화면에는 없음)</dt><dd><p>선생님이 본 것: 말로 좁혀 준 뒤에도 다른 것을 골랐습니다.</p><p>고른 방법: 글의 한 부분에만 표시합니다.</p><p>까닭: 표시는 말로 되지 않을 때에만 씁니다.</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">글에서 문장 'My brother wakes up early.' 자리를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="reading-bus-evidence-11">
+<h3>걸음 11 · 차례 bus-where-mark</h3>
+<dl>
+<dt>윗줄</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>선생님의 말</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>책상 종이</dt><dd><p><b>근거 찾기</b></p><p>답을 알려 주는 문장을 찾아 눌러요.</p><p lang="en">My Brother's Morning</p><p lang="en">My brother wakes up early. (표시: 고른 문장)</p><p lang="en">I drink juice.</p><p lang="en">My brother drinks milk.</p><p lang="en">He eats an egg, too.</p><p lang="en">He takes the bus to school. (형광펜: school)</p><p lang="en">He arrives at school early. (형광펜: school)</p><p lang="en">My cat sleeps on his bed.</p><p>형은 학교에 어떻게 가나요? · 내 답 · 버스를 타고</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: 글 속의 낱말 단추: wakes up, early., drink, drinks, too., takes, arrives, early. / 이 문장이에요 (주 단추) / 문장마다 '고르기' 자리 7곳 (눌린 문장: My brother wakes up early.)</li><li class="same">말풍선, 아래 줄, 윗줄: 앞 걸음과 같음</li></ul></dd>
+<dt>아래 띠</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>검증 모드에 적힌 판단(학습자 화면에는 없음)</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">'이 문장이에요' 단추를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="reading-bus-evidence-12">
+<h3>걸음 12 · 차례 bus-where-show</h3>
+<img src="shots/02-reading-bus-where-show.jpg" width="1180" height="820" loading="lazy" alt="차례 bus-where-show. 선생님의 말: He takes the bus to school. · 형은 버스를 타고 학교에 가요. · bus 가 '버스'예요. 답을 알려 주는 문장은 여기였어요.">
+<dl>
+<dt>윗줄</dt><dd><p>읽기</p><p>오늘 배울 것 형의 아침 이야기를 읽고, 누가 무엇을 하는지 알아봐요.</p><p>지금 근거 찾기</p></dd>
+<dt>선생님의 말</dt><dd><p lang="en">He takes the bus to school.</p><p>형은 버스를 타고 학교에 가요.</p><p>bus 가 '버스'예요. 답을 알려 주는 문장은 여기였어요.</p></dd>
+<dt>책상 종이</dt><dd><p><b>근거 찾기</b></p><p>지나온 할 일 답을 알려 주는 문장을 찾아 눌러요.</p><p lang="en">My Brother's Morning</p><p lang="en">My brother wakes up early. (표시: 다시 봐요)</p><p lang="en">I drink juice.</p><p lang="en">My brother drinks milk.</p><p lang="en">He eats an egg, too.</p><p lang="en">He takes the bus to school. (문장에 형광펜)</p><p lang="en">He arrives at school early.</p><p lang="en">My cat sleeps on his bed.</p><p>형은 학교에 어떻게 가나요? · 내 답 · 버스를 타고</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: 글 속의 낱말 단추: wakes up, early., drink, drinks, too., takes, arrives, early. / 문장마다 '고르기' 자리 7곳 (눌린 문장: My brother wakes up early.)</li><li>말풍선: He takes the bus to school. 형은 버스를 타고 학교에 가요. / 듣기</li><li>선생님 쪽: 다음 물음도 볼게요 (주 단추)</li><li>아래 줄: 선생님께 말해요</li><li>윗줄: 지나온 종이</li></ul></dd>
+<dt>아래 띠</dt><dd><p>시안 도구 · 시안: 준비된 대본으로 움직입니다. 실제 AI 연결이 아닙니다</p></dd>
+<dt>검증 모드에 적힌 판단(학습자 화면에는 없음)</dt><dd><p>선생님이 본 것: 세 번 다른 것을 골랐습니다.</p><p>고른 방법: 근거 문장을 짚어 함께 읽고 다음으로 갑니다.</p><p>까닭: 같은 물음을 더 되풀이하지 않습니다.</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">'다음 물음도 볼게요' 단추를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="reading-bus-evidence-13">
+<h3>걸음 13 · 차례 drink-next</h3>
+<dl>
+<dt>윗줄</dt><dd><p>읽기</p><p>오늘 배울 것 형의 아침 이야기를 읽고, 누가 무엇을 하는지 알아봐요.</p><p>지금 내용 이해하기</p></dd>
+<dt>선생님의 말</dt><dd><p>이번에는 아침에 마시는 거예요.</p><p>지금 물음</p><p>형은 무엇을 마시나요?</p></dd>
+<dt>책상 종이</dt><dd><p><b>읽고 답하기</b></p><p>지금 물음 형은 무엇을 마시나요?</p><p lang="en">My Brother's Morning</p><p lang="en">My brother wakes up early.</p><p lang="en">I drink juice.</p><p lang="en">My brother drinks milk.</p><p lang="en">He eats an egg, too.</p><p lang="en">He takes the bus to school.</p><p lang="en">He arrives at school early.</p><p lang="en">My cat sleeps on his bed.</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: 글 속의 낱말 단추: wakes up, early., drink, drinks, too., takes, arrives, early. / 주스 / 우유 / 물 / 이걸로 할래요 (주 단추, 꺼져 있음) / 문장마다 '듣기' 자리 7곳</li><li>말풍선: 듣기</li><li>아래 줄: 선생님께 말해요</li><li>윗줄: 지나온 종이</li></ul></dd>
+<dt>아래 띠</dt><dd><p>시안 도구 · 시안: 준비된 대본으로 움직입니다. 실제 AI 연결이 아닙니다</p></dd>
+<dt>검증 모드에 적힌 판단(학습자 화면에는 없음)</dt><dd><p>선생님이 본 것: 학교에 가는 문장을 찾았거나 함께 보았습니다.</p><p>고른 방법: 닮은 두 문장 가운데 형의 문장을 읽어야 하는 물음으로 갑니다.</p><p>까닭: 마시는 문장이 둘이라, 누가 하는 일인지까지 읽어야 답할 수 있습니다.</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">'우유' 단추를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="reading-bus-evidence-14">
+<h3>걸음 14 · 차례 drink-next</h3>
+<dl>
+<dt>윗줄</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>선생님의 말</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>책상 종이</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: 글 속의 낱말 단추: wakes up, early., drink, drinks, too., takes, arrives, early. / 주스 / 우유 (눌린 상태, 표시: 고른 답) / 물 / 이걸로 할래요 (주 단추) / 문장마다 '듣기' 자리 7곳</li><li class="same">말풍선, 아래 줄, 윗줄: 앞 걸음과 같음</li></ul></dd>
+<dt>아래 띠</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>검증 모드에 적힌 판단(학습자 화면에는 없음)</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">'이걸로 할래요' 단추를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="reading-bus-evidence-15">
+<h3>걸음 15 · 차례 look-find</h3>
+<dl>
+<dt>윗줄</dt><dd><p>읽기</p><p>오늘 배울 것 형의 아침 이야기를 읽고, 누가 무엇을 하는지 알아봐요.</p><p>지금 잠깐 견주기</p></dd>
+<dt>선생님의 말</dt><dd><p>형은 우유를 마시고, 주스는 내가 마시죠.</p><p>마시는 사람이 달라지면 낱말도 한 곳이 달라져요.</p><p>할 일</p><p>형 문장에서 '마셔요'가 어떻게 달라졌는지 그 낱말을 눌러요.</p></dd>
+<dt>책상 종이</dt><dd><p><b>두 문장 견주기 · 잠깐 보는 종이</b></p><p>형 문장에서 '마셔요'가 어떻게 달라졌는지 그 낱말을 눌러요.</p><p>내가 마셔요</p><p lang="en">I drink juice.</p><p>나는 주스를 마셔요.</p><p>형이 마셔요</p><p lang="en">My brother drinks milk.</p><p>우리 형은 우유를 마셔요.</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: 글 속의 낱말 단추: I, drink, juice., My, brother, drinks, milk. / 문장마다 '듣기' 자리 2곳</li><li>말풍선: 듣기</li><li>아래 줄: 선생님께 말해요</li><li>윗줄: 지나온 종이</li></ul></dd>
+<dt>아래 띠</dt><dd><p>시안 도구 · 시안: 준비된 대본으로 움직입니다. 실제 AI 연결이 아닙니다</p></dd>
+<dt>검증 모드에 적힌 판단(학습자 화면에는 없음)</dt><dd><p>선생님이 본 것: 마시는 문장이 둘인데, 묻지 않고 한 번에 형의 것을 골랐습니다.</p><p>고른 방법: 달라진 낱말을 학습자가 먼저 짚게 합니다. 한 번 누르면 바로 반응하고, 도장은 찍지 않습니다.</p><p>까닭: 맞고 틀림을 적는 문제가 아니라 살펴보기입니다. 다른 곳을 눌러도 바로 보여 줍니다.</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">'drinks' 단추를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="reading-bus-evidence-16">
+<h3>걸음 16 · 차례 look-found</h3>
+<dl>
+<dt>윗줄</dt><dd><p>읽기</p><p>오늘 배울 것 형의 아침 이야기를 읽고, 누가 무엇을 하는지 알아봐요.</p><p>지금 잠깐 견주기</p></dd>
+<dt>선생님의 말</dt><dd><p>네, drinks 예요. 형 한 사람이 마시니까 끝에 s 가 붙었어요.</p></dd>
+<dt>책상 종이</dt><dd><p><b>두 문장 견주기 · 잠깐 보는 종이</b></p><p>지나온 할 일</p><p>형 문장에서 '마셔요'가 어떻게 달라졌는지 그 낱말을 눌러요.</p><p>내가 마셔요</p><p lang="en">I drink juice. (강조된 낱말: drink)</p><p>나는 주스를 마셔요.</p><p>형이 마셔요</p><p lang="en">My brother drinks milk. (강조된 낱말: drinks)</p><p>우리 형은 우유를 마셔요.</p><p>(표시: 맞아요)</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: 글 속의 낱말 단추: I, drink, juice., My, brother, drinks(눌린 상태), milk. (꺼져 있음) / 문장마다 '듣기' 자리 2곳</li><li>말풍선: 듣기</li><li>선생님 쪽: 이야기로 돌아갈게요 (주 단추)</li><li>아래 줄: 선생님께 말해요</li><li>윗줄: 지나온 종이</li></ul></dd>
+<dt>아래 띠</dt><dd><p>시안 도구 · 시안: 준비된 대본으로 움직입니다. 실제 AI 연결이 아닙니다</p></dd>
+<dt>검증 모드에 적힌 판단(학습자 화면에는 없음)</dt><dd><p>선생님이 본 것: 달라진 낱말을 짚었습니다.</p><p>고른 방법: 왜 달라졌는지 한 줄로만 말합니다.</p><p>까닭: 꼴 연습이 글 읽기를 대신하지 않도록 짧게 보고 이야기로 돌아갑니다.</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">'이야기로 돌아갈게요' 단추를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="reading-bus-evidence-17">
+<h3>걸음 17 · 차례 again-bus</h3>
+<dl>
+<dt>윗줄</dt><dd><p>읽기</p><p>오늘 배울 것 형의 아침 이야기를 읽고, 누가 무엇을 하는지 알아봐요.</p><p>지금 다시 살펴보기</p></dd>
+<dt>선생님의 말</dt><dd><p>문제는 그만 내고, 아까 멈췄던 버스 문장을 한 번 더 읽어요.</p><p>문장을 누르면 소리로 다시 들려요.</p></dd>
+<dt>책상 종이</dt><dd><p><b>선생님 쪽지 · 다시 살펴보기</b></p><p>He 는 앞에 나온 형이에요.</p><p>takes the bus 는 '버스를 탄다'예요.</p><p lang="en">He takes the bus to school.</p><p>형은 버스를 타고 학교에 가요.</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: 문장마다 '듣기' 자리 1곳</li><li>말풍선: 듣기</li><li>선생님 쪽: 이제 알겠어요 / 아직 헷갈려요</li><li>아래 줄: 선생님께 말해요</li><li>윗줄: 지나온 종이</li></ul></dd>
+<dt>아래 띠</dt><dd><p>시안 도구 · 시안: 준비된 대본으로 움직입니다. 실제 AI 연결이 아닙니다</p></dd>
+<dt>검증 모드에 적힌 판단(학습자 화면에는 없음)</dt><dd><p>선생님이 본 것: 버스를 묻는 물음이나 그 근거 찾기에서 세 번 다른 것을 골라 그 문장을 함께 보았습니다.</p><p>고른 방법: 문제를 더 내지 않고, 멈췄던 문장을 뜻과 함께 한 번 더 읽습니다.</p><p>까닭: 같은 곳에서 문제를 더 풀게 하기보다 그 문장을 편하게 다시 봅니다. 이해 수준을 정한 것이 아니라 다음에 해 볼 것을 고른 것입니다. 실제 AI 시제품에서는 도움을 받은 횟수만 보지 않고, 아이의 설명과 도움을 받은 뒤의 행동까지 함께 봅니다.</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">'이제 알겠어요' 단추를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="reading-bus-evidence-18">
+<h3>걸음 18 · 차례 again-done</h3>
+<dl>
+<dt>윗줄</dt><dd><p>읽기</p><p>오늘 배울 것 형의 아침 이야기를 읽고, 누가 무엇을 하는지 알아봐요.</p><p>지금 다시 살펴보기</p></dd>
+<dt>학습자의 말</dt><dd><p>내가 한 말 이제 알겠어요</p></dd>
+<dt>선생님의 말</dt><dd><p>그래요. 다음 글에서 이 말이 나오면 그때 또 같이 봐요.</p><p>이 이야기는 여기까지 읽을게요.</p></dd>
+<dt>책상 종이</dt><dd><p><b>선생님 쪽지 · 다시 살펴보기</b></p><p>He 는 앞에 나온 형이에요.</p><p>takes the bus 는 '버스를 탄다'예요.</p><p lang="en">He takes the bus to school.</p><p>형은 버스를 타고 학교에 가요.</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: 문장마다 '듣기' 자리 1곳</li><li>말풍선: 듣기</li><li>아래 줄: 선생님께 말해요</li><li>윗줄: 지나온 종이</li><li>장면 끝 안내: 처음부터 다시 / 다음 장면: 쓰기 수업</li></ul></dd>
+<dt>장면 끝 안내</dt><dd><p>장면이 끝났습니다</p></dd>
+<dt>아래 띠</dt><dd><p>시안 도구 · 시안: 준비된 대본으로 움직입니다. 실제 AI 연결이 아닙니다</p></dd>
+<dt>검증 모드에 적힌 판단(학습자 화면에는 없음)</dt><dd><p>선생님이 본 것: '이제 알겠어요'를 골랐습니다.</p><p>고른 방법: 그 말을 그대로 받고 마칩니다. 확인 문제를 내지 않습니다.</p><p>까닭: 스스로 그렇게 말했다는 것만 봅니다. 이해 수준으로 적지 않습니다.</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">장면이 끝나 더 누르지 않았습니다.</dd>
+</dl>
+</section>
+<nav><p><a href="index.html">처음 쪽</a> · <a href="02-reading.html">2. 읽기 수업</a> · <a href="02-reading-9.html">다음 판: 둘째 물음의 답을 끝내 함께 보는 판(갈래 3)</a></p></nav>
+</main>
+</body>
+</html>
