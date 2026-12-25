@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>9. 회화 수업, 틀리거나 도움을 받는 판 - 모모 AI 교실 시안, 글로 읽는 판</title>
+<style>body{max-width:860px;margin:0 auto;padding:24px 18px 80px;font:17px/1.7 system-ui,"Apple SD Gothic Neo",sans-serif;color:#262626;background:#fffffb;word-break:keep-all;overflow-wrap:break-word}
+a{color:#1d5d8f}h1{font-size:28px;line-height:1.35}h2{margin-top:52px;padding-top:14px;border-top:3px solid #262626;font-size:23px}h3{margin:34px 0 8px;font-size:19px}
+.note{padding:12px 18px;background:#f4ecd9;border-radius:10px}.note p{margin:4px 0}
+table{border-collapse:collapse;width:100%}th,td{padding:7px 10px;border:1px solid #cfc6b2;text-align:left;vertical-align:top}
+dl{margin:0;display:grid;grid-template-columns:8.5em 1fr;gap:4px 14px}dt{color:#5a4c3c}dd{margin:0;min-width:0}dd p,dd ul{margin:0}dd ul{padding-left:1.2em}
+.did{font-weight:700}.same{color:#6b6458}.stuck{color:#a3271f;font-weight:700}img{display:block;max-width:100%;height:auto;margin:8px 0 12px;border:1px solid #cfc6b2}
+@media(max-width:600px){dl{grid-template-columns:1fr}dt{margin-top:8px}}</style>
+</head>
+<body>
+<header class="note">
+<p>모모 AI 교실 시안을 자동으로 눌러 가며, 그때 화면에 보이는 글을 받아 적은 문서입니다.</p>
+<p>선생님의 말과 반응은 모두 미리 준비한 대본(Mock)입니다. 실제 AI 도, 실제 마이크도 연결되어 있지 않습니다.</p>
+<p>누르고 적은 것은 도구가 정해진 순서대로 한 것입니다. 실제 학습자가 한 기록이 아닙니다.</p>
+<p>그림은 글꼴을 내려받지 않고 찍어서, 글자 모양이 실제 화면과 다릅니다.</p>
+<p>받아 적은 때: 2026-12-25 23:00(한국 시각) · 시안 파일의 sha256 앞 16자: c48fcb801bdbdab5</p>
+</header>
+<main>
+<nav><p><a href="index.html">처음 쪽</a> · <a href="09-talk.html">9. 회화 수업</a> · <a href="09-talk-3.html">다음 판: 친구가 노래한다고 말하는 판</a></p></nav>
+<h1>9. 회화 수업: 틀리거나 도움을 받는 판</h1>
+<h2 id="talk-helped">틀리거나 도움을 받는 판</h2>
+<p>힌트를 펴 보고도 말이 나오지 않은 것을 두 번 고르고, 다시 말해 달라고 물은 뒤, 글로도 답합니다.</p>
+
+<table>
+<thead><tr><th>걸음</th><th>차례</th><th>선생님의 첫 말</th><th>도구가 한 행동</th></tr></thead>
+<tbody>
+<tr><td><a href="#talk-helped-1">1</a></td><td>open</td><td lang="en">He sings in the kitchen every morning.</td><td>'힌트' 단추를 눌렀습니다.</td></tr>
+<tr><td><a href="#talk-helped-2">2</a></td><td>open</td><td lang="en">He sings in the kitchen every morning.</td><td>'말하기' 그림 단추를 눌렀습니다.</td></tr>
+<tr><td><a href="#talk-helped-3">3</a></td><td>open</td><td lang="en">He sings in the kitchen every morning.</td><td>흉내 마이크 판에서 '아무 말도 못 함' 단추를 눌렀습니다.</td></tr>
+<tr><td><a href="#talk-helped-4">4</a></td><td>quiet</td><td lang="en">It's okay.</td><td>'선생님께 말해요' 단추를 눌렀습니다.</td></tr>
+<tr><td><a href="#talk-helped-5">5</a></td><td>quiet</td><td>편하게 물어보세요.</td><td>'다시 말해 주세요' 단추를 눌렀습니다.</td></tr>
+<tr><td><a href="#talk-helped-6">6</a></td><td>quiet</td><td>하던 이야기로 돌아가면 제가 한 말이 그대로 있어요.</td><td>'하던 것으로 돌아가요' 단추를 눌렀습니다.</td></tr>
+<tr><td><a href="#talk-helped-7">7</a></td><td>quiet</td><td lang="en">It's okay.</td><td>'말하기' 그림 단추를 눌렀습니다.</td></tr>
+<tr><td><a href="#talk-helped-8">8</a></td><td>quiet</td><td lang="en">It's okay.</td><td>흉내 마이크 판에서 '아직 말이 안 나옴' 단추를 눌렀습니다.</td></tr>
+<tr><td><a href="#talk-helped-9">9</a></td><td>listen-only</td><td lang="en">Noah cooks well, too.</td><td>'글로 답하기' 단추를 눌렀습니다.</td></tr>
+<tr><td><a href="#talk-helped-10">10</a></td><td>listen-only</td><td lang="en">Noah cooks well, too.</td><td>쓰는 칸에 'I like pizza.'라고 적었습니다.</td></tr>
+<tr><td><a href="#talk-helped-11">11</a></td><td>listen-only</td><td lang="en">Noah cooks well, too.</td><td>'보내기' 단추를 눌렀습니다.</td></tr>
+<tr><td><a href="#talk-helped-12">12</a></td><td>eat-pizza</td><td lang="en">Noah eats five pieces.</td><td>'말하기' 그림 단추를 눌렀습니다.</td></tr>
+<tr><td><a href="#talk-helped-13">13</a></td><td>eat-pizza</td><td lang="en">Noah eats five pieces.</td><td>흉내 마이크 판에서 '노아가 가수인지 되물음' 단추를 눌렀습니다.</td></tr>
+<tr><td><a href="#talk-helped-14">14</a></td><td>answer-noah</td><td lang="en">He sings on the bus, too.</td><td>장면이 끝나 더 누르지 않았습니다.</td></tr>
+</tbody>
+</table>
+<section id="talk-helped-1">
+<h3>걸음 1 · 차례 open</h3>
+<dl>
+<dt>윗줄</dt><dd><p>회화</p><p>오늘 배울 것 내 친구가 어떤 사람인지 영어로 이야기해요.</p><p>지금 이야기하기</p></dd>
+<dt>선생님의 말</dt><dd><p lang="en">He sings in the kitchen every morning.</p><p>아침마다 부엌에서 노래해요.</p><p lang="en">What does your friend do?</p><p>친구는 뭘 해요?</p></dd>
+<dt>책상 종이</dt><dd><p><b>이야기 나누기</b></p><p>미나 · Hi! My friend Noah is a good singer.</p><p>안녕하세요! 제 친구 노아는 노래를 잘해요.</p><p>마이크를 누르고 말해요</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: 힌트 / 말하기 (그림 단추) / 글로 답하기</li><li>말풍선: He sings in the kitchen every morning. 아침마다 부엌에서 노래해요. / What does your friend do? 친구는 뭘 해요?</li><li>아래 줄: 선생님께 말해요</li></ul></dd>
+<dt>아래 띠</dt><dd><p>시안 도구 · 시안: 준비된 대본으로 움직입니다. 실제 AI 연결이 아닙니다. 실제 마이크가 아닙니다. 들린 말은 판에서 고릅니다</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">'힌트' 단추를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="talk-helped-2">
+<h3>걸음 2 · 차례 open</h3>
+<dl>
+<dt>윗줄</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>선생님의 말</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>책상 종이</dt><dd><p><b>이야기 나누기</b></p><p>미나 · Hi! My friend Noah is a good singer.</p><p>안녕하세요! 제 친구 노아는 노래를 잘해요.</p><p lang="en">My friend plays games.</p><p>내 친구는 게임을 해요.</p><p>마이크를 누르고 말해요</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: 말하기 (그림 단추) / 글로 답하기 / 문장마다 '듣기' 자리 1곳</li><li class="same">말풍선, 아래 줄: 앞 걸음과 같음</li></ul></dd>
+<dt>아래 띠</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">'말하기' 그림 단추를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="talk-helped-3">
+<h3>걸음 3 · 차례 open</h3>
+<dl>
+<dt>윗줄</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>선생님의 말</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>책상 종이</dt><dd><p><b>이야기 나누기</b></p><p>미나 · Hi! My friend Noah is a good singer.</p><p>안녕하세요! 제 친구 노아는 노래를 잘해요.</p><p lang="en">My friend plays games.</p><p>내 친구는 게임을 해요.</p><p>듣고 있어요</p><p>시안 실제 마이크가 아니에요. 들린 것으로 칠 말을 골라요.</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: 듣는 중, 누르면 멈춤 (글 없는 단추) / 문장마다 '듣기' 자리 1곳</li><li>흉내 마이크 판: 친구가 게임을 한다고 말함 / 친구도 노래한다고 말함 / 그림 이야기를 했는데 끝소리가 안 들림 / 아무 말도 못 함 / 마이크를 쓸 수 없음</li><li class="same">말풍선, 아래 줄: 앞 걸음과 같음</li></ul></dd>
+<dt>아래 띠</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">흉내 마이크 판에서 '아무 말도 못 함' 단추를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="talk-helped-4">
+<h3>걸음 4 · 차례 quiet</h3>
+<img src="shots/09-talk-quiet.jpg" width="1180" height="820" loading="lazy" alt="차례 quiet. 선생님의 말: It's okay. Take your time. · 괜찮아요. 천천히 해요. · Is your friend funny or quiet? · 친구는 재미있어요, 조용해요?">
+<dl>
+<dt>윗줄</dt><dd><p>회화</p><p>오늘 배울 것 내 친구가 어떤 사람인지 영어로 이야기해요.</p><p>지금 이야기하기</p></dd>
+<dt>선생님의 말</dt><dd><p lang="en">It's okay. Take your time.</p><p>괜찮아요. 천천히 해요.</p><p lang="en">Is your friend funny or quiet?</p><p>친구는 재미있어요, 조용해요?</p></dd>
+<dt>책상 종이</dt><dd><p><b>이야기 나누기</b></p><p>나눈 이야기가 여기에 적혀요.</p><p>마이크를 누르고 말해요</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: 힌트 / 말하기 (그림 단추) / 글로 답하기</li><li>말풍선: It's okay. Take your time. 괜찮아요. 천천히 해요. / Is your friend funny or quiet? 친구는 재미있어요, 조용해요?</li><li>아래 줄: 선생님께 말해요</li></ul></dd>
+<dt>아래 띠</dt><dd><p>시안 도구 · 시안: 준비된 대본으로 움직입니다. 실제 AI 연결이 아닙니다. 실제 마이크가 아닙니다. 들린 말은 판에서 고릅니다</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">'선생님께 말해요' 단추를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="talk-helped-5">
+<h3>걸음 5 · 차례 quiet</h3>
+<dl>
+<dt>윗줄</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>선생님의 말</dt><dd><p>편하게 물어보세요. 하던 것은 그대로 둘게요.</p></dd>
+<dt>책상 종이</dt><dd><p><b>이야기 나누기 · 하던 것</b></p><p>나눈 이야기가 여기에 적혀요.</p><p>마이크를 누르고 말해요</p></dd>
+<dt>쓰는 칸</dt><dd><p>선생님께 할 말 (비어 있음, 안내 글: 말하거나 적어요)</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: 힌트 / 말하기 (그림 단추, 꺼져 있음) / 글로 답하기</li><li>물음 판: 말하기 (그림 단추) / 보내기 (꺼져 있음) / 선생님은요? / 다른 얘기 해요 / 영어로 어떻게 말해요? / 다시 말해 주세요 / 잘 모르겠어요 / 이제 그만할래요</li><li>아래 줄: 물음 닫기 (펼친 상태)</li></ul></dd>
+<dt>아래 띠</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">'다시 말해 주세요' 단추를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="talk-helped-6">
+<h3>걸음 6 · 차례 quiet</h3>
+<dl>
+<dt>윗줄</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>학습자의 말</dt><dd><p>내가 한 말</p><p>다시 말해 주세요</p></dd>
+<dt>선생님의 말</dt><dd><p>하던 이야기로 돌아가면 제가 한 말이 그대로 있어요. 영어 문장을 누르면 다시 들려줄게요.</p></dd>
+<dt>책상 종이</dt><dd><p><b>이야기 나누기 · 하던 것</b></p><p>미나 · It's okay. Take your time.</p><p>괜찮아요. 천천히 해요.</p><p>미나 · Is your friend funny or quiet?</p><p>친구는 재미있어요, 조용해요?</p><p>나</p><p>글로</p><p>다시 말해 주세요</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: 힌트</li><li>말풍선: 듣기</li><li>선생님 쪽: 하던 것으로 돌아가요 / 더 물어볼래요</li></ul></dd>
+<dt>아래 띠</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">'하던 것으로 돌아가요' 단추를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="talk-helped-7">
+<h3>걸음 7 · 차례 quiet</h3>
+<dl>
+<dt>윗줄</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>선생님의 말</dt><dd><p lang="en">It's okay. Take your time.</p><p>괜찮아요. 천천히 해요.</p><p lang="en">Is your friend funny or quiet?</p><p>친구는 재미있어요, 조용해요?</p></dd>
+<dt>책상 종이</dt><dd><p><b>이야기 나누기</b></p><p>미나 · It's okay. Take your time.</p><p>괜찮아요. 천천히 해요.</p><p>미나 · Is your friend funny or quiet?</p><p>친구는 재미있어요, 조용해요?</p><p>나</p><p>글로</p><p>다시 말해 주세요</p><p>마이크를 누르고 말해요</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: 힌트 / 말하기 (그림 단추) / 글로 답하기</li><li>말풍선: It's okay. Take your time. 괜찮아요. 천천히 해요. / Is your friend funny or quiet? 친구는 재미있어요, 조용해요?</li><li>아래 줄: 선생님께 말해요</li></ul></dd>
+<dt>아래 띠</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">'말하기' 그림 단추를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="talk-helped-8">
+<h3>걸음 8 · 차례 quiet</h3>
+<dl>
+<dt>윗줄</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>선생님의 말</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>책상 종이</dt><dd><p><b>이야기 나누기</b></p><p>미나 · It's okay. Take your time.</p><p>괜찮아요. 천천히 해요.</p><p>미나 · Is your friend funny or quiet?</p><p>친구는 재미있어요, 조용해요?</p><p>나</p><p>글로</p><p>다시 말해 주세요</p><p>듣고 있어요</p><p>시안 실제 마이크가 아니에요. 들린 것으로 칠 말을 골라요.</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: 힌트 / 듣는 중, 누르면 멈춤 (글 없는 단추)</li><li>흉내 마이크 판: 재미있다고 말함 / 조용하다고 말함 / 아직 말이 안 나옴</li><li class="same">말풍선, 아래 줄: 앞 걸음과 같음</li></ul></dd>
+<dt>아래 띠</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">흉내 마이크 판에서 '아직 말이 안 나옴' 단추를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="talk-helped-9">
+<h3>걸음 9 · 차례 listen-only</h3>
+<img src="shots/09-talk-listen-only.jpg" width="1180" height="820" loading="lazy" alt="차례 listen-only. 선생님의 말: Noah cooks well, too. He makes good pizza. · 노아는 요리도 잘해요. 피자를 맛있게 만들어요. · Do you like pizza? · 피자 좋아해요?">
+<dl>
+<dt>윗줄</dt><dd><p>회화</p><p>오늘 배울 것 내 친구가 어떤 사람인지 영어로 이야기해요.</p><p>지금 이야기하기</p></dd>
+<dt>선생님의 말</dt><dd><p lang="en">Noah cooks well, too. He makes good pizza.</p><p>노아는 요리도 잘해요. 피자를 맛있게 만들어요.</p><p lang="en">Do you like pizza?</p><p>피자 좋아해요?</p></dd>
+<dt>책상 종이</dt><dd><p><b>이야기 나누기</b></p><p>미나 · It's okay. Take your time.</p><p>괜찮아요. 천천히 해요.</p><p>미나 · Is your friend funny or quiet?</p><p>친구는 재미있어요, 조용해요?</p><p>나</p><p>글로</p><p>다시 말해 주세요</p><p>미나 · That's fine. I can talk more!</p><p>그래도 괜찮아요. 제가 더 이야기할게요!</p><p>마이크를 누르고 말해요</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: 힌트 / 말하기 (그림 단추) / 글로 답하기</li><li>말풍선: Noah cooks well, too. He makes good pizza. 노아는 요리도 잘해요. 피자를 맛있게 만들어요. / Do you like pizza? 피자 좋아해요?</li><li>아래 줄: 선생님께 말해요</li></ul></dd>
+<dt>아래 띠</dt><dd><p>시안 도구 · 시안: 준비된 대본으로 움직입니다. 실제 AI 연결이 아닙니다. 실제 마이크가 아닙니다. 들린 말은 판에서 고릅니다</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">'글로 답하기' 단추를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="talk-helped-10">
+<h3>걸음 10 · 차례 listen-only</h3>
+<dl>
+<dt>윗줄</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>선생님의 말</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>책상 종이</dt><dd><p><b>이야기 나누기</b></p><p>미나 · It's okay. Take your time.</p><p>괜찮아요. 천천히 해요.</p><p>미나 · Is your friend funny or quiet?</p><p>친구는 재미있어요, 조용해요?</p><p>나</p><p>글로</p><p>다시 말해 주세요</p><p>미나 · That's fine. I can talk more!</p><p>그래도 괜찮아요. 제가 더 이야기할게요!</p></dd>
+<dt>쓰는 칸</dt><dd><p>글로 답하기 (비어 있음, 안내 글: 여기에 적어요)</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: 힌트 / 보내기 (꺼져 있음) / 마이크로 말하기 (그림 단추)</li><li class="same">말풍선, 아래 줄: 앞 걸음과 같음</li></ul></dd>
+<dt>아래 띠</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">쓰는 칸에 'I like pizza.'라고 적었습니다.</dd>
+</dl>
+</section>
+<section id="talk-helped-11">
+<h3>걸음 11 · 차례 listen-only</h3>
+<dl>
+<dt>윗줄</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>선생님의 말</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>책상 종이</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>쓰는 칸</dt><dd><p>글로 답하기 (적힌 글: I like pizza.)</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: 힌트 / 보내기 / 마이크로 말하기 (그림 단추)</li><li class="same">말풍선, 아래 줄: 앞 걸음과 같음</li></ul></dd>
+<dt>아래 띠</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">'보내기' 단추를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="talk-helped-12">
+<h3>걸음 12 · 차례 eat-pizza</h3>
+<img src="shots/09-talk-eat-pizza.jpg" width="1180" height="820" loading="lazy" alt="차례 eat-pizza. 선생님의 말: Noah eats five pieces. I eat two! · 노아는 다섯 조각을 먹어요. 저는 두 조각이요! · Do you have a question for me? · 저한테 물어보고 싶은 거 있어요?">
+<dl>
+<dt>윗줄</dt><dd><p>회화</p><p>오늘 배울 것 내 친구가 어떤 사람인지 영어로 이야기해요.</p><p>지금 이야기하기</p></dd>
+<dt>선생님의 말</dt><dd><p lang="en">Noah eats five pieces. I eat two!</p><p>노아는 다섯 조각을 먹어요. 저는 두 조각이요!</p><p lang="en">Do you have a question for me?</p><p>저한테 물어보고 싶은 거 있어요?</p></dd>
+<dt>책상 종이</dt><dd><p><b>이야기 나누기</b></p><p>(밀어야 보임: 미나 · It's okay. Take your time. / 괜찮아요. 천천히 해요. / 미나 · Is your friend funny or quiet? / 친구는 재미있어요, 조용해요? / 나 / 글로 / 다시 말해 주세요)</p><p>미나 · That's fine. I can talk more!</p><p>그래도 괜찮아요. 제가 더 이야기할게요!</p><p>미나 · Noah cooks well, too. He makes good pizza.</p><p>노아는 요리도 잘해요. 피자를 맛있게 만들어요.</p><p>미나 · Do you like pizza?</p><p>피자 좋아해요?</p><p>나</p><p>글로</p><p lang="en">I like pizza.</p><p>미나 · Pizza is always a good idea.</p><p>피자는 언제 먹어도 좋죠.</p><p>마이크를 누르고 말해요</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: 힌트 / 말하기 (그림 단추) / 글로 답하기</li><li>말풍선: Noah eats five pieces. I eat two! 노아는 다섯 조각을 먹어요. 저는 두 조각이요! / Do you have a question for me? 저한테 물어보고 싶은 거 있어요?</li><li>아래 줄: 선생님께 말해요</li></ul></dd>
+<dt>아래 띠</dt><dd><p>시안 도구 · 시안: 준비된 대본으로 움직입니다. 실제 AI 연결이 아닙니다. 실제 마이크가 아닙니다. 들린 말은 판에서 고릅니다</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">'말하기' 그림 단추를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="talk-helped-13">
+<h3>걸음 13 · 차례 eat-pizza</h3>
+<dl>
+<dt>윗줄</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>선생님의 말</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>책상 종이</dt><dd><p><b>이야기 나누기</b></p><p>(밀어야 보임: 미나 · It's okay. Take your time. / 괜찮아요. 천천히 해요. / 미나 · Is your friend funny or quiet? / 친구는 재미있어요, 조용해요? / 나 / 글로 / 다시 말해 주세요)</p><p>미나 · That's fine. I can talk more!</p><p>그래도 괜찮아요. 제가 더 이야기할게요!</p><p>미나 · Noah cooks well, too. He makes good pizza.</p><p>노아는 요리도 잘해요. 피자를 맛있게 만들어요.</p><p>미나 · Do you like pizza?</p><p>피자 좋아해요?</p><p>나</p><p>(밀어야 보임: 글로)</p><p lang="en">I like pizza.</p><p>(밀어야 보임: 미나 · Pizza is always a good idea. / 피자는 언제 먹어도 좋죠.)</p><p>듣고 있어요</p><p>시안 실제 마이크가 아니에요. 들린 것으로 칠 말을 골라요.</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: 힌트 / 듣는 중, 누르면 멈춤 (글 없는 단추)</li><li>흉내 마이크 판: 고양이를 좋아하는지 물음 / 노아가 가수인지 되물음 / 없다고 말함</li><li class="same">말풍선, 아래 줄: 앞 걸음과 같음</li></ul></dd>
+<dt>아래 띠</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">흉내 마이크 판에서 '노아가 가수인지 되물음' 단추를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="talk-helped-14">
+<h3>걸음 14 · 차례 answer-noah</h3>
+<img src="shots/09-talk-answer-noah.jpg" width="1180" height="820" loading="lazy" alt="차례 answer-noah. 선생님의 말: He sings on the bus, too. · 버스에서도 노래해요. · It's fun to talk with you. See you! · 이야기하니까 재미있네요. 또 봐요!">
+<dl>
+<dt>윗줄</dt><dd><p>회화</p><p>오늘 배울 것 내 친구가 어떤 사람인지 영어로 이야기해요.</p><p>지금 이야기하기</p></dd>
+<dt>선생님의 말</dt><dd><p lang="en">He sings on the bus, too.</p><p>버스에서도 노래해요.</p><p lang="en">It's fun to talk with you. See you!</p><p>이야기하니까 재미있네요. 또 봐요!</p></dd>
+<dt>책상 종이</dt><dd><p><b>이야기 나누기</b></p><p>(밀어야 보임: 미나 · It's okay. Take your time. / 괜찮아요. 천천히 해요. / 미나 · Is your friend funny or quiet? / 친구는 재미있어요, 조용해요? / 나 / 글로 / 다시 말해 주세요 / 미나 · That's fine. I can talk more! / 그래도 괜찮아요. 제가 더 이야기할게요! / 미나 · Noah cooks well, too. He makes good pizza.)</p><p>노아는 요리도 잘해요. 피자를 맛있게 만들어요.</p><p>미나 · Do you like pizza?</p><p>피자 좋아해요?</p><p>나</p><p>글로</p><p lang="en">I like pizza.</p><p>미나 · Pizza is always a good idea.</p><p>피자는 언제 먹어도 좋죠.</p><p>미나 · Noah eats five pieces. I eat two!</p><p>노아는 다섯 조각을 먹어요. 저는 두 조각이요!</p><p>미나 · Do you have a question for me?</p><p>저한테 물어보고 싶은 거 있어요?</p><p>나 · Is Noah a real singer?</p><p>미나 · No, he isn't. He is a bus driver.</p><p>아니요, 사실은 버스 운전사예요.</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>말풍선: He sings on the bus, too. 버스에서도 노래해요. / It's fun to talk with you. See you! 이야기하니까 재미있네요. 또 봐요!</li><li>아래 줄: 선생님께 말해요</li><li>장면 끝 안내: 처음부터 다시 / 다음 장면: 수업 마무리</li></ul></dd>
+<dt>장면 끝 안내</dt><dd><p>장면이 끝났습니다</p></dd>
+<dt>아래 띠</dt><dd><p>시안 도구 · 시안: 준비된 대본으로 움직입니다. 실제 AI 연결이 아닙니다. 실제 마이크가 아닙니다. 들린 말은 판에서 고릅니다</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">장면이 끝나 더 누르지 않았습니다.</dd>
+</dl>
+</section>
+<nav><p><a href="index.html">처음 쪽</a> · <a href="09-talk.html">9. 회화 수업</a> · <a href="09-talk-3.html">다음 판: 친구가 노래한다고 말하는 판</a></p></nav>
+</main>
+</body>
+</html>

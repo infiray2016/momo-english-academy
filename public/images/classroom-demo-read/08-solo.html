@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>8. 혼자 해 보기 - 모모 AI 교실 시안, 글로 읽는 판</title>
+<style>body{max-width:860px;margin:0 auto;padding:24px 18px 80px;font:17px/1.7 system-ui,"Apple SD Gothic Neo",sans-serif;color:#262626;background:#fffffb;word-break:keep-all;overflow-wrap:break-word}
+a{color:#1d5d8f}h1{font-size:28px;line-height:1.35}h2{margin-top:52px;padding-top:14px;border-top:3px solid #262626;font-size:23px}h3{margin:34px 0 8px;font-size:19px}
+.note{padding:12px 18px;background:#f4ecd9;border-radius:10px}.note p{margin:4px 0}
+table{border-collapse:collapse;width:100%}th,td{padding:7px 10px;border:1px solid #cfc6b2;text-align:left;vertical-align:top}
+dl{margin:0;display:grid;grid-template-columns:8.5em 1fr;gap:4px 14px}dt{color:#5a4c3c}dd{margin:0;min-width:0}dd p,dd ul{margin:0}dd ul{padding-left:1.2em}
+.did{font-weight:700}.same{color:#6b6458}.stuck{color:#a3271f;font-weight:700}img{display:block;max-width:100%;height:auto;margin:8px 0 12px;border:1px solid #cfc6b2}
+@media(max-width:600px){dl{grid-template-columns:1fr}dt{margin-top:8px}}</style>
+</head>
+<body>
+<header class="note">
+<p>모모 AI 교실 시안을 자동으로 눌러 가며, 그때 화면에 보이는 글을 받아 적은 문서입니다.</p>
+<p>선생님의 말과 반응은 모두 미리 준비한 대본(Mock)입니다. 실제 AI 도, 실제 마이크도 연결되어 있지 않습니다.</p>
+<p>누르고 적은 것은 도구가 정해진 순서대로 한 것입니다. 실제 학습자가 한 기록이 아닙니다.</p>
+<p>그림은 글꼴을 내려받지 않고 찍어서, 글자 모양이 실제 화면과 다릅니다.</p>
+<p>받아 적은 때: 2026-12-25 23:00(한국 시각) · 시안 파일의 sha256 앞 16자: c48fcb801bdbdab5</p>
+</header>
+<main>
+<nav><p><a href="index.html">처음 쪽</a> · <a href="all.html">모든 장면을 모은 쪽</a> · <a href="09-talk.html">다음 장면: 9. 회화 수업</a></p></nav>
+<h1>8. 혼자 해 보기</h1>
+<p>읽기 · 초등 5학년 · 눌러 보는 시안: <a href="../classroom-demo.html#solo">#solo</a></p>
+<p>시안 도구의 장면 목록에 적힌 '해 볼 것':</p>
+<ul>
+<li>문제를 푸는 중에 '질문 남기기'를 눌러 보세요. 남긴 질문은 세 문제를 모두 낸 뒤에 답해요.</li>
+<li>'힌트 주세요'라고 써 보세요. 혼자 해 보기에서는 힌트를 주지 않아요.</li>
+<li>모두 낸 뒤의 종이에서 혼자 낸 답과 선생님과 다시 본 문제가 따로 보이는지 확인하세요.</li>
+</ul>
+<p>이 장면의 차례 12개 가운데 12개를 지났습니다.</p>
+<h2 id="solo-smooth">막힘 없이 가는 판</h2>
+<p>세 문제를 혼자 풀어 모두 맞게 냅니다.</p>
+
+<table>
+<thead><tr><th>걸음</th><th>차례</th><th>선생님의 첫 말</th><th>도구가 한 행동</th></tr></thead>
+<tbody>
+<tr><td><a href="#solo-smooth-1">1</a></td><td>intro</td><td>지금부터 세 문제는 혼자 풀어요.</td><td>'시작할게요' 단추를 눌렀습니다.</td></tr>
+<tr><td><a href="#solo-smooth-2">2</a></td><td>solo-1</td><td>혼자 푸는 시간이에요.</td><td>글에서 문장 'My brother eats the soup.' 자리를 눌렀습니다.</td></tr>
+<tr><td><a href="#solo-smooth-3">3</a></td><td>solo-1</td><td>혼자 푸는 시간이에요.</td><td>'이 문장이에요' 단추를 눌렀습니다.</td></tr>
+<tr><td><a href="#solo-smooth-4">4</a></td><td>solo-2</td><td>혼자 푸는 시간이에요.</td><td>글에서 문장 'He goes to the library in the evening.' 자리를 눌렀습니다.</td></tr>
+<tr><td><a href="#solo-smooth-5">5</a></td><td>solo-2</td><td>혼자 푸는 시간이에요.</td><td>'이 문장이에요' 단추를 눌렀습니다.</td></tr>
+<tr><td><a href="#solo-smooth-6">6</a></td><td>solo-3</td><td>혼자 푸는 시간이에요.</td><td>'goes' 단추를 눌렀습니다.</td></tr>
+<tr><td><a href="#solo-smooth-7">7</a></td><td>solo-3</td><td>혼자 푸는 시간이에요.</td><td>'이걸로 할래요' 단추를 눌렀습니다.</td></tr>
+<tr><td><a href="#solo-smooth-8">8</a></td><td>submitted</td><td>세 문제를 끝까지 혼자 냈네요.</td><td>'같이 볼래요' 단추를 눌렀습니다.</td></tr>
+<tr><td><a href="#solo-smooth-9">9</a></td><td>all-right</td><td>세 문제를 모두 풀었어요.</td><td>'아니요, 됐어요' 단추를 눌렀습니다.</td></tr>
+<tr><td><a href="#solo-smooth-10">10</a></td><td>finish</td><td>혼자 해 보기는 여기까지예요.</td><td>장면이 끝나 더 누르지 않았습니다.</td></tr>
+</tbody>
+</table>
+<section id="solo-smooth-1">
+<h3>걸음 1 · 차례 intro</h3>
+<img src="shots/08-solo-intro.jpg" width="1180" height="820" loading="lazy" alt="차례 intro. 선생님의 말: 지금부터 세 문제는 혼자 풀어요. 저는 옆에서 보고만 있을게요. · 푸는 동안에는 답을 짚어 주지 않아요. 궁금한 것은 질문으로 남겨 두면, 모두 낸 뒤에 답할게요.">
+<dl>
+<dt>윗줄</dt><dd><p>읽기</p><p>오늘 배울 것 처음 보는 글에서 누가, 무엇을, 어디서 하는지 혼자 찾아요.</p><p>지금 혼자 해 보기 전</p></dd>
+<dt>선생님의 말</dt><dd><p>지금부터 세 문제는 혼자 풀어요. 저는 옆에서 보고만 있을게요.</p><p>푸는 동안에는 답을 짚어 주지 않아요. 궁금한 것은 질문으로 남겨 두면, 모두 낸 뒤에 답할게요.</p></dd>
+<dt>책상 종이</dt><dd><p>책상에 종이가 없음</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>말풍선: 듣기</li><li>선생님 쪽: 시작할게요 (주 단추)</li><li>아래 줄: 선생님께 말해요</li></ul></dd>
+<dt>아래 띠</dt><dd><p>시안 도구 · 시안: 준비된 대본으로 움직입니다. 실제 AI 연결이 아닙니다</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">'시작할게요' 단추를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="solo-smooth-2">
+<h3>걸음 2 · 차례 solo-1</h3>
+<img src="shots/08-solo-solo-1.jpg" width="1180" height="820" loading="lazy" alt="차례 solo-1. 선생님의 말: 혼자 푸는 시간이에요. 답은 짚어 주지 않아요. 궁금한 것은 질문으로 남겨요.">
+<dl>
+<dt>윗줄</dt><dd><p>읽기</p><p>오늘 배울 것 처음 보는 글에서 누가, 무엇을, 어디서 하는지 혼자 찾아요.</p><p>지금 혼자 해 보기</p></dd>
+<dt>선생님의 말</dt><dd><p>혼자 푸는 시간이에요. 답은 짚어 주지 않아요. 궁금한 것은 질문으로 남겨요.</p></dd>
+<dt>선생님 이름표</dt><dd><p>미나 선생님</p><p>지켜보고 있어요</p></dd>
+<dt>책상 종이</dt><dd><p><b>혼자 해 보기 · 3문제 가운데 1번째</b></p><p>형은 아침에 무엇을 먹어요? 답이 있는 문장을 눌러요.</p><p lang="en">A Busy Day</p><p lang="en">In the morning, Dad makes soup and eggs.</p><p lang="en">I eat an egg.</p><p lang="en">My brother eats the soup.</p><p lang="en">He goes to the park in the afternoon.</p><p lang="en">He plays soccer there.</p><p lang="en">He goes to the library in the evening.</p><p lang="en">At night, my brother is very tired.</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: 이 문장이에요 (주 단추, 꺼져 있음) / 문장마다 '고르기' 자리 7곳</li><li>아래 줄: 질문 남기기</li></ul></dd>
+<dt>아래 띠</dt><dd><p>시안 도구 · 시안: 준비된 대본으로 움직입니다. 실제 AI 연결이 아닙니다</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">글에서 문장 'My brother eats the soup.' 자리를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="solo-smooth-3">
+<h3>걸음 3 · 차례 solo-1</h3>
+<dl>
+<dt>윗줄</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>선생님의 말</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>선생님 이름표</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>책상 종이</dt><dd><p><b>혼자 해 보기 · 3문제 가운데 1번째</b></p><p>형은 아침에 무엇을 먹어요? 답이 있는 문장을 눌러요.</p><p lang="en">A Busy Day</p><p lang="en">In the morning, Dad makes soup and eggs.</p><p lang="en">I eat an egg.</p><p lang="en">My brother eats the soup. (표시: 고른 문장)</p><p lang="en">He goes to the park in the afternoon.</p><p lang="en">He plays soccer there.</p><p lang="en">He goes to the library in the evening.</p><p lang="en">At night, my brother is very tired.</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: 이 문장이에요 (주 단추) / 문장마다 '고르기' 자리 7곳 (눌린 문장: My brother eats the soup.)</li><li class="same">아래 줄: 앞 걸음과 같음</li></ul></dd>
+<dt>아래 띠</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">'이 문장이에요' 단추를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="solo-smooth-4">
+<h3>걸음 4 · 차례 solo-2</h3>
+<img src="shots/08-solo-solo-2.jpg" width="1180" height="820" loading="lazy" alt="차례 solo-2. 선생님의 말: 혼자 푸는 시간이에요. 답은 짚어 주지 않아요. 궁금한 것은 질문으로 남겨요.">
+<dl>
+<dt>윗줄</dt><dd><p>읽기</p><p>오늘 배울 것 처음 보는 글에서 누가, 무엇을, 어디서 하는지 혼자 찾아요.</p><p>지금 혼자 해 보기</p></dd>
+<dt>선생님의 말</dt><dd><p>혼자 푸는 시간이에요. 답은 짚어 주지 않아요. 궁금한 것은 질문으로 남겨요.</p></dd>
+<dt>선생님 이름표</dt><dd><p>미나 선생님</p><p>지켜보고 있어요</p></dd>
+<dt>책상 종이</dt><dd><p><b>혼자 해 보기 · 3문제 가운데 2번째</b></p><p>형은 저녁에 어디에 가요? 답이 있는 문장을 눌러요.</p><p lang="en">A Busy Day</p><p lang="en">In the morning, Dad makes soup and eggs.</p><p lang="en">I eat an egg.</p><p lang="en">My brother eats the soup.</p><p lang="en">He goes to the park in the afternoon.</p><p lang="en">He plays soccer there.</p><p lang="en">He goes to the library in the evening.</p><p lang="en">At night, my brother is very tired.</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: 이 문장이에요 (주 단추, 꺼져 있음) / 문장마다 '고르기' 자리 7곳</li><li>아래 줄: 질문 남기기</li><li>윗줄: 지나온 종이</li></ul></dd>
+<dt>아래 띠</dt><dd><p>시안 도구 · 시안: 준비된 대본으로 움직입니다. 실제 AI 연결이 아닙니다</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">글에서 문장 'He goes to the library in the evening.' 자리를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="solo-smooth-5">
+<h3>걸음 5 · 차례 solo-2</h3>
+<dl>
+<dt>윗줄</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>선생님의 말</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>선생님 이름표</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>책상 종이</dt><dd><p><b>혼자 해 보기 · 3문제 가운데 2번째</b></p><p>형은 저녁에 어디에 가요? 답이 있는 문장을 눌러요.</p><p lang="en">A Busy Day</p><p lang="en">In the morning, Dad makes soup and eggs.</p><p lang="en">I eat an egg.</p><p lang="en">My brother eats the soup.</p><p lang="en">He goes to the park in the afternoon.</p><p lang="en">He plays soccer there.</p><p lang="en">He goes to the library in the evening.</p><p>(표시: 고른 문장)</p><p lang="en">At night, my brother is very tired.</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: 이 문장이에요 (주 단추) / 문장마다 '고르기' 자리 7곳 (눌린 문장: He goes to the library in the evening.)</li><li class="same">아래 줄, 윗줄: 앞 걸음과 같음</li></ul></dd>
+<dt>아래 띠</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">'이 문장이에요' 단추를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="solo-smooth-6">
+<h3>걸음 6 · 차례 solo-3</h3>
+<img src="shots/08-solo-solo-3.jpg" width="1180" height="820" loading="lazy" alt="차례 solo-3. 선생님의 말: 혼자 푸는 시간이에요. 답은 짚어 주지 않아요. 궁금한 것은 질문으로 남겨요.">
+<dl>
+<dt>윗줄</dt><dd><p>읽기</p><p>오늘 배울 것 처음 보는 글에서 누가, 무엇을, 어디서 하는지 혼자 찾아요.</p><p>지금 혼자 해 보기</p></dd>
+<dt>선생님의 말</dt><dd><p>혼자 푸는 시간이에요. 답은 짚어 주지 않아요. 궁금한 것은 질문으로 남겨요.</p></dd>
+<dt>선생님 이름표</dt><dd><p>미나 선생님</p><p>지켜보고 있어요</p></dd>
+<dt>책상 종이</dt><dd><p><b>혼자 해 보기 · 3문제 가운데 3번째</b></p><p>빈칸에 들어갈 말을 골라요.</p><p lang="en">My sister ____ to the zoo in the morning.</p><p>우리 누나는 아침에 동물원에 가요.</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: go / goes / 이걸로 할래요 (주 단추, 꺼져 있음)</li><li>아래 줄: 질문 남기기</li><li>윗줄: 지나온 종이</li></ul></dd>
+<dt>아래 띠</dt><dd><p>시안 도구 · 시안: 준비된 대본으로 움직입니다. 실제 AI 연결이 아닙니다</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">'goes' 단추를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="solo-smooth-7">
+<h3>걸음 7 · 차례 solo-3</h3>
+<dl>
+<dt>윗줄</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>선생님의 말</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>선생님 이름표</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>책상 종이</dt><dd><p><b>혼자 해 보기 · 3문제 가운데 3번째</b></p><p>빈칸에 들어갈 말을 골라요.</p><p lang="en">My sister [goes] to the zoo in the morning.</p><p>우리 누나는 아침에 동물원에 가요.</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: go / goes (눌린 상태, 표시: 고른 답) / 이걸로 할래요 (주 단추)</li><li class="same">아래 줄, 윗줄: 앞 걸음과 같음</li></ul></dd>
+<dt>아래 띠</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">'이걸로 할래요' 단추를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="solo-smooth-8">
+<h3>걸음 8 · 차례 submitted</h3>
+<img src="shots/08-solo-submitted.jpg" width="1180" height="820" loading="lazy" alt="차례 submitted. 선생님의 말: 세 문제를 끝까지 혼자 냈네요. 이제 다시 같이 볼 수 있어요. · 혼자 낸 답은 종이에 그대로 적어 두었어요.">
+<dl>
+<dt>윗줄</dt><dd><p>읽기</p><p>오늘 배울 것 처음 보는 글에서 누가, 무엇을, 어디서 하는지 혼자 찾아요.</p><p>지금 같이 돌아보기</p></dd>
+<dt>선생님의 말</dt><dd><p>세 문제를 끝까지 혼자 냈네요. 이제 다시 같이 볼 수 있어요.</p><p>혼자 낸 답은 종이에 그대로 적어 두었어요.</p></dd>
+<dt>책상 종이</dt><dd><p><b>혼자 낸 답 돌아보기</b></p><p>혼자 낸 답</p><p>1. 형은 아침에 무엇을 먹어요?</p><p lang="en">My brother eats the soup.</p><p>2. 형은 저녁에 어디에 가요?</p><p lang="en">He goes to the library in the evening.</p><p>3. 우리 누나는 아침에 동물원에 가요.</p><p lang="en">goes</p><p>선생님과 다시 본 문제</p><p>아직 없어요.</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: 같이 볼래요 (주 단추)</li><li>말풍선: 듣기</li><li>아래 줄: 선생님께 말해요</li><li>윗줄: 지나온 종이</li></ul></dd>
+<dt>아래 띠</dt><dd><p>시안 도구 · 시안: 준비된 대본으로 움직입니다. 실제 AI 연결이 아닙니다</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">'같이 볼래요' 단추를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="solo-smooth-9">
+<h3>걸음 9 · 차례 all-right</h3>
+<img src="shots/08-solo-all-right.jpg" width="1180" height="820" loading="lazy" alt="차례 all-right. 선생님의 말: 세 문제를 모두 풀었어요. · 둘째 문제에는 형이 간 곳이 두 군데 나왔는데, 저녁에 간 곳을 골랐네요. · 더 보고 싶은 문제가 있어요?">
+<dl>
+<dt>윗줄</dt><dd><p>읽기</p><p>오늘 배울 것 처음 보는 글에서 누가, 무엇을, 어디서 하는지 혼자 찾아요.</p><p>지금 같이 돌아보기</p></dd>
+<dt>선생님의 말</dt><dd><p>세 문제를 모두 풀었어요.</p><p>둘째 문제에는 형이 간 곳이 두 군데 나왔는데, 저녁에 간 곳을 골랐네요.</p><p>더 보고 싶은 문제가 있어요?</p></dd>
+<dt>책상 종이</dt><dd><p><b>혼자 낸 답 돌아보기</b></p><p>혼자 낸 답</p><p>1. 형은 아침에 무엇을 먹어요?</p><p lang="en">My brother eats the soup.</p><p>2. 형은 저녁에 어디에 가요?</p><p lang="en">He goes to the library in the evening.</p><p>3. 우리 누나는 아침에 동물원에 가요.</p><p lang="en">goes</p><p>선생님과 다시 본 문제</p><p>아직 없어요.</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>말풍선: 듣기</li><li>선생님 쪽: 둘째 문제를 다시 볼래요 / 아니요, 됐어요</li><li>아래 줄: 선생님께 말해요</li><li>윗줄: 지나온 종이</li></ul></dd>
+<dt>아래 띠</dt><dd><p>시안 도구 · 시안: 준비된 대본으로 움직입니다. 실제 AI 연결이 아닙니다</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">'아니요, 됐어요' 단추를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="solo-smooth-10">
+<h3>걸음 10 · 차례 finish</h3>
+<img src="shots/08-solo-finish.jpg" width="1180" height="820" loading="lazy" alt="차례 finish. 선생님의 말: 혼자 해 보기는 여기까지예요. 이제 다시 물어보면 바로 답해 줄게요.">
+<dl>
+<dt>윗줄</dt><dd><p>읽기</p><p>오늘 배울 것 처음 보는 글에서 누가, 무엇을, 어디서 하는지 혼자 찾아요.</p><p>지금 같이 돌아보기</p></dd>
+<dt>학습자의 말</dt><dd><p>내가 한 말</p><p>아니요, 됐어요</p></dd>
+<dt>선생님의 말</dt><dd><p>혼자 해 보기는 여기까지예요. 이제 다시 물어보면 바로 답해 줄게요.</p></dd>
+<dt>책상 종이</dt><dd><p><b>혼자 낸 답 돌아보기</b></p><p>혼자 낸 답</p><p>1. 형은 아침에 무엇을 먹어요?</p><p lang="en">My brother eats the soup.</p><p>2. 형은 저녁에 어디에 가요?</p><p lang="en">He goes to the library in the evening.</p><p>3. 우리 누나는 아침에 동물원에 가요.</p><p lang="en">goes</p><p>선생님과 다시 본 문제</p><p>아직 없어요.</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>말풍선: 듣기</li><li>아래 줄: 선생님께 말해요</li><li>윗줄: 지나온 종이</li><li>장면 끝 안내: 처음부터 다시 / 다음 장면: 회화 수업</li></ul></dd>
+<dt>장면 끝 안내</dt><dd><p>장면이 끝났습니다</p></dd>
+<dt>아래 띠</dt><dd><p>시안 도구 · 시안: 준비된 대본으로 움직입니다. 실제 AI 연결이 아닙니다</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">장면이 끝나 더 누르지 않았습니다.</dd>
+</dl>
+</section>
+<h2 id="solo-helped">틀리거나 도움을 받는 판</h2>
+<p>푸는 중에 힌트를 달라고 하고 질문도 하나 남긴 뒤, 두 문제를 틀리게 내고 선생님과 다시 봅니다.</p>
+
+<table>
+<thead><tr><th>걸음</th><th>차례</th><th>선생님의 첫 말</th><th>도구가 한 행동</th></tr></thead>
+<tbody>
+<tr><td><a href="#solo-helped-1">1</a></td><td>intro</td><td>지금부터 세 문제는 혼자 풀어요.</td><td>'시작할게요' 단추를 눌렀습니다.</td></tr>
+<tr><td><a href="#solo-helped-2">2</a></td><td>solo-1</td><td>혼자 푸는 시간이에요.</td><td>'질문 남기기' 단추를 눌렀습니다.</td></tr>
+<tr><td><a href="#solo-helped-3">3</a></td><td>solo-1</td><td>궁금한 것을 질문으로 남겨요.</td><td>쓰는 칸에 '힌트 주세요'라고 적었습니다.</td></tr>
+<tr><td><a href="#solo-helped-4">4</a></td><td>solo-1</td><td>궁금한 것을 질문으로 남겨요.</td><td>'남기기' 단추를 눌렀습니다.</td></tr>
+<tr><td><a href="#solo-helped-5">5</a></td><td>solo-1</td><td>혼자 해 보기에서는 힌트를 주지 않아요.</td><td>'풀던 문제로 돌아가요' 단추를 눌렀습니다.</td></tr>
+<tr><td><a href="#solo-helped-6">6</a></td><td>solo-1</td><td>혼자 푸는 시간이에요.</td><td>글에서 문장 'My brother eats the soup.' 자리를 눌렀습니다.</td></tr>
+<tr><td><a href="#solo-helped-7">7</a></td><td>solo-1</td><td>혼자 푸는 시간이에요.</td><td>'이 문장이에요' 단추를 눌렀습니다.</td></tr>
+<tr><td><a href="#solo-helped-8">8</a></td><td>solo-2</td><td>혼자 푸는 시간이에요.</td><td>'질문 남기기' 단추를 눌렀습니다.</td></tr>
+<tr><td><a href="#solo-helped-9">9</a></td><td>solo-2</td><td>궁금한 것을 질문으로 남겨요.</td><td>'library 가 무슨 뜻이에요?' 단추를 눌렀습니다.</td></tr>
+<tr><td><a href="#solo-helped-10">10</a></td><td>solo-2</td><td>질문을 남겨 두었어요.</td><td>'풀던 문제로 돌아가요' 단추를 눌렀습니다.</td></tr>
+<tr><td><a href="#solo-helped-11">11</a></td><td>solo-2</td><td>혼자 푸는 시간이에요.</td><td>글에서 문장 'He goes to the park in the afternoon.' 자리를 눌렀습니다.</td></tr>
+<tr><td><a href="#solo-helped-12">12</a></td><td>solo-2</td><td>혼자 푸는 시간이에요.</td><td>'이 문장이에요' 단추를 눌렀습니다.</td></tr>
+<tr><td><a href="#solo-helped-13">13</a></td><td>solo-3</td><td>혼자 푸는 시간이에요.</td><td>'go' 단추를 눌렀습니다.</td></tr>
+<tr><td><a href="#solo-helped-14">14</a></td><td>solo-3</td><td>혼자 푸는 시간이에요.</td><td>'이걸로 할래요' 단추를 눌렀습니다.</td></tr>
+<tr><td><a href="#solo-helped-15">15</a></td><td>solo-3</td><td>남겨 둔 질문이에요.</td><td>'이어서 해요' 단추를 눌렀습니다.</td></tr>
+<tr><td><a href="#solo-helped-16">16</a></td><td>submitted</td><td>세 문제를 끝까지 혼자 냈네요.</td><td>'같이 볼래요' 단추를 눌렀습니다.</td></tr>
+<tr><td><a href="#solo-helped-17">17</a></td><td>some-wrong</td><td>다시 볼 문제가 있어요.</td><td>'저녁에 간 곳' 단추를 눌렀습니다.</td></tr>
+<tr><td><a href="#solo-helped-18">18</a></td><td>review-2</td><td>evening 이 저녁이에요.</td><td>'다른 문제도 볼래요' 단추를 눌렀습니다.</td></tr>
+<tr><td><a href="#solo-helped-19">19</a></td><td>pick-more</td><td>그래요.</td><td>'go 와 goes' 단추를 눌렀습니다.</td></tr>
+<tr><td><a href="#solo-helped-20">20</a></td><td>review-3</td><td>내가 가면 go, 누나가 가면 goes 예요.</td><td>'이제 됐어요' 단추를 눌렀습니다.</td></tr>
+<tr><td><a href="#solo-helped-21">21</a></td><td>finish</td><td>혼자 해 보기는 여기까지예요.</td><td>장면이 끝나 더 누르지 않았습니다.</td></tr>
+</tbody>
+</table>
+<section id="solo-helped-1">
+<h3>걸음 1 · 차례 intro</h3>
+<dl>
+<dt>윗줄</dt><dd><p>읽기</p><p>오늘 배울 것 처음 보는 글에서 누가, 무엇을, 어디서 하는지 혼자 찾아요.</p><p>지금 혼자 해 보기 전</p></dd>
+<dt>선생님의 말</dt><dd><p>지금부터 세 문제는 혼자 풀어요. 저는 옆에서 보고만 있을게요.</p><p>푸는 동안에는 답을 짚어 주지 않아요. 궁금한 것은 질문으로 남겨 두면, 모두 낸 뒤에 답할게요.</p></dd>
+<dt>책상 종이</dt><dd><p>책상에 종이가 없음</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>말풍선: 듣기</li><li>선생님 쪽: 시작할게요 (주 단추)</li><li>아래 줄: 선생님께 말해요</li></ul></dd>
+<dt>아래 띠</dt><dd><p>시안 도구 · 시안: 준비된 대본으로 움직입니다. 실제 AI 연결이 아닙니다</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">'시작할게요' 단추를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="solo-helped-2">
+<h3>걸음 2 · 차례 solo-1</h3>
+<dl>
+<dt>윗줄</dt><dd><p>읽기</p><p>오늘 배울 것 처음 보는 글에서 누가, 무엇을, 어디서 하는지 혼자 찾아요.</p><p>지금 혼자 해 보기</p></dd>
+<dt>선생님의 말</dt><dd><p>혼자 푸는 시간이에요. 답은 짚어 주지 않아요. 궁금한 것은 질문으로 남겨요.</p></dd>
+<dt>선생님 이름표</dt><dd><p>미나 선생님</p><p>지켜보고 있어요</p></dd>
+<dt>책상 종이</dt><dd><p><b>혼자 해 보기 · 3문제 가운데 1번째</b></p><p>형은 아침에 무엇을 먹어요? 답이 있는 문장을 눌러요.</p><p lang="en">A Busy Day</p><p lang="en">In the morning, Dad makes soup and eggs.</p><p lang="en">I eat an egg.</p><p lang="en">My brother eats the soup.</p><p lang="en">He goes to the park in the afternoon.</p><p lang="en">He plays soccer there.</p><p lang="en">He goes to the library in the evening.</p><p lang="en">At night, my brother is very tired.</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: 이 문장이에요 (주 단추, 꺼져 있음) / 문장마다 '고르기' 자리 7곳</li><li>아래 줄: 질문 남기기</li></ul></dd>
+<dt>아래 띠</dt><dd><p>시안 도구 · 시안: 준비된 대본으로 움직입니다. 실제 AI 연결이 아닙니다</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">'질문 남기기' 단추를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="solo-helped-3">
+<h3>걸음 3 · 차례 solo-1</h3>
+<dl>
+<dt>윗줄</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>선생님의 말</dt><dd><p>궁금한 것을 질문으로 남겨요. 문제를 모두 낸 뒤에 하나씩 답할게요.</p></dd>
+<dt>책상 종이</dt><dd><p><b>혼자 해 보기 · 3문제 가운데 1번째 · 하던 것</b></p><p>형은 아침에 무엇을 먹어요? 답이 있는 문장을 눌러요.</p><p lang="en">A Busy Day</p><p lang="en">In the morning, Dad makes soup and eggs.</p><p lang="en">I eat an egg.</p><p lang="en">My brother eats the soup.</p><p lang="en">He goes to the park in the afternoon.</p><p lang="en">He plays soccer there.</p><p lang="en">He goes to the library in the evening.</p><p lang="en">At night, my brother is very tired.</p></dd>
+<dt>쓰는 칸</dt><dd><p>남길 질문 (비어 있음, 안내 글: 말하거나 적어요)</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: 문장마다 '고르기' 자리 7곳</li><li>물음 판: 말하기 (그림 단추) / 남기기 (꺼져 있음) / soup 가 무슨 뜻이에요? / 잘 모르겠어요</li><li>아래 줄: 질문 닫기 (펼친 상태)</li></ul></dd>
+<dt>아래 띠</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">쓰는 칸에 '힌트 주세요'라고 적었습니다.</dd>
+</dl>
+</section>
+<section id="solo-helped-4">
+<h3>걸음 4 · 차례 solo-1</h3>
+<dl>
+<dt>윗줄</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>선생님의 말</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>책상 종이</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>쓰는 칸</dt><dd><p>남길 질문 (적힌 글: 힌트 주세요)</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>물음 판: 말하기 (그림 단추) / 남기기 / soup 가 무슨 뜻이에요? / 잘 모르겠어요</li><li class="same">책상 종이, 아래 줄: 앞 걸음과 같음</li></ul></dd>
+<dt>아래 띠</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">'남기기' 단추를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="solo-helped-5">
+<h3>걸음 5 · 차례 solo-1</h3>
+<dl>
+<dt>윗줄</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>선생님의 말</dt><dd><p>혼자 해 보기에서는 힌트를 주지 않아요. 지금 생각한 대로 골라도 괜찮아요. 모두 낸 뒤에 같이 볼 수 있어요.</p></dd>
+<dt>책상 종이</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>선생님 쪽: 풀던 문제로 돌아가요</li><li class="same">책상 종이: 앞 걸음과 같음</li></ul></dd>
+<dt>아래 띠</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">'풀던 문제로 돌아가요' 단추를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="solo-helped-6">
+<h3>걸음 6 · 차례 solo-1</h3>
+<dl>
+<dt>윗줄</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>선생님의 말</dt><dd><p>혼자 푸는 시간이에요. 답은 짚어 주지 않아요. 궁금한 것은 질문으로 남겨요.</p></dd>
+<dt>선생님 이름표</dt><dd><p>미나 선생님</p><p>지켜보고 있어요</p></dd>
+<dt>책상 종이</dt><dd><p><b>혼자 해 보기 · 3문제 가운데 1번째</b></p><p>형은 아침에 무엇을 먹어요? 답이 있는 문장을 눌러요.</p><p lang="en">A Busy Day</p><p lang="en">In the morning, Dad makes soup and eggs.</p><p lang="en">I eat an egg.</p><p lang="en">My brother eats the soup.</p><p lang="en">He goes to the park in the afternoon.</p><p lang="en">He plays soccer there.</p><p lang="en">He goes to the library in the evening.</p><p lang="en">At night, my brother is very tired.</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: 이 문장이에요 (주 단추, 꺼져 있음) / 문장마다 '고르기' 자리 7곳</li><li>아래 줄: 질문 남기기</li></ul></dd>
+<dt>아래 띠</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">글에서 문장 'My brother eats the soup.' 자리를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="solo-helped-7">
+<h3>걸음 7 · 차례 solo-1</h3>
+<dl>
+<dt>윗줄</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>선생님의 말</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>선생님 이름표</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>책상 종이</dt><dd><p><b>혼자 해 보기 · 3문제 가운데 1번째</b></p><p>형은 아침에 무엇을 먹어요? 답이 있는 문장을 눌러요.</p><p lang="en">A Busy Day</p><p lang="en">In the morning, Dad makes soup and eggs.</p><p lang="en">I eat an egg.</p><p lang="en">My brother eats the soup. (표시: 고른 문장)</p><p lang="en">He goes to the park in the afternoon.</p><p lang="en">He plays soccer there.</p><p lang="en">He goes to the library in the evening.</p><p lang="en">At night, my brother is very tired.</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: 이 문장이에요 (주 단추) / 문장마다 '고르기' 자리 7곳 (눌린 문장: My brother eats the soup.)</li><li class="same">아래 줄: 앞 걸음과 같음</li></ul></dd>
+<dt>아래 띠</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">'이 문장이에요' 단추를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="solo-helped-8">
+<h3>걸음 8 · 차례 solo-2</h3>
+<dl>
+<dt>윗줄</dt><dd><p>읽기</p><p>오늘 배울 것 처음 보는 글에서 누가, 무엇을, 어디서 하는지 혼자 찾아요.</p><p>지금 혼자 해 보기</p></dd>
+<dt>선생님의 말</dt><dd><p>혼자 푸는 시간이에요. 답은 짚어 주지 않아요. 궁금한 것은 질문으로 남겨요.</p></dd>
+<dt>선생님 이름표</dt><dd><p>미나 선생님</p><p>지켜보고 있어요</p></dd>
+<dt>책상 종이</dt><dd><p><b>혼자 해 보기 · 3문제 가운데 2번째</b></p><p>형은 저녁에 어디에 가요? 답이 있는 문장을 눌러요.</p><p lang="en">A Busy Day</p><p lang="en">In the morning, Dad makes soup and eggs.</p><p lang="en">I eat an egg.</p><p lang="en">My brother eats the soup.</p><p lang="en">He goes to the park in the afternoon.</p><p lang="en">He plays soccer there.</p><p lang="en">He goes to the library in the evening.</p><p lang="en">At night, my brother is very tired.</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: 이 문장이에요 (주 단추, 꺼져 있음) / 문장마다 '고르기' 자리 7곳</li><li>아래 줄: 질문 남기기</li><li>윗줄: 지나온 종이</li></ul></dd>
+<dt>아래 띠</dt><dd><p>시안 도구 · 시안: 준비된 대본으로 움직입니다. 실제 AI 연결이 아닙니다</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">'질문 남기기' 단추를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="solo-helped-9">
+<h3>걸음 9 · 차례 solo-2</h3>
+<dl>
+<dt>윗줄</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>선생님의 말</dt><dd><p>궁금한 것을 질문으로 남겨요. 문제를 모두 낸 뒤에 하나씩 답할게요.</p></dd>
+<dt>책상 종이</dt><dd><p><b>혼자 해 보기 · 3문제 가운데 2번째 · 하던 것</b></p><p>형은 저녁에 어디에 가요? 답이 있는 문장을 눌러요.</p><p lang="en">A Busy Day</p><p lang="en">In the morning, Dad makes soup and eggs.</p><p lang="en">I eat an egg.</p><p lang="en">My brother eats the soup.</p><p lang="en">He goes to the park in the afternoon.</p><p lang="en">He plays soccer there.</p><p lang="en">He goes to the library in the evening.</p><p lang="en">At night, my brother is very tired.</p></dd>
+<dt>쓰는 칸</dt><dd><p>남길 질문 (비어 있음, 안내 글: 말하거나 적어요)</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: 문장마다 '고르기' 자리 7곳</li><li>물음 판: 말하기 (그림 단추) / 남기기 (꺼져 있음) / library 가 무슨 뜻이에요? / evening 이 무슨 뜻이에요? / 잘 모르겠어요</li><li>아래 줄: 질문 닫기 (펼친 상태)</li><li class="same">윗줄: 앞 걸음과 같음</li></ul></dd>
+<dt>아래 띠</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">'library 가 무슨 뜻이에요?' 단추를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="solo-helped-10">
+<h3>걸음 10 · 차례 solo-2</h3>
+<dl>
+<dt>윗줄</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>선생님의 말</dt><dd><p>질문을 남겨 두었어요. 문제를 모두 낸 뒤에 답할게요.</p></dd>
+<dt>책상 종이</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>아래 줄의 글</dt><dd><p>남긴 질문 1</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>선생님 쪽: 풀던 문제로 돌아가요</li><li class="same">책상 종이, 윗줄: 앞 걸음과 같음</li></ul></dd>
+<dt>아래 띠</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">'풀던 문제로 돌아가요' 단추를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="solo-helped-11">
+<h3>걸음 11 · 차례 solo-2</h3>
+<dl>
+<dt>윗줄</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>선생님의 말</dt><dd><p>혼자 푸는 시간이에요. 답은 짚어 주지 않아요. 궁금한 것은 질문으로 남겨요.</p></dd>
+<dt>선생님 이름표</dt><dd><p>미나 선생님</p><p>지켜보고 있어요</p></dd>
+<dt>책상 종이</dt><dd><p><b>혼자 해 보기 · 3문제 가운데 2번째</b></p><p>형은 저녁에 어디에 가요? 답이 있는 문장을 눌러요.</p><p lang="en">A Busy Day</p><p lang="en">In the morning, Dad makes soup and eggs.</p><p lang="en">I eat an egg.</p><p lang="en">My brother eats the soup.</p><p lang="en">He goes to the park in the afternoon.</p><p lang="en">He plays soccer there.</p><p lang="en">He goes to the library in the evening.</p><p lang="en">At night, my brother is very tired.</p></dd>
+<dt>아래 줄의 글</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: 이 문장이에요 (주 단추, 꺼져 있음) / 문장마다 '고르기' 자리 7곳</li><li>아래 줄: 질문 남기기</li><li class="same">윗줄: 앞 걸음과 같음</li></ul></dd>
+<dt>아래 띠</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">글에서 문장 'He goes to the park in the afternoon.' 자리를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="solo-helped-12">
+<h3>걸음 12 · 차례 solo-2</h3>
+<dl>
+<dt>윗줄</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>선생님의 말</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>선생님 이름표</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>책상 종이</dt><dd><p><b>혼자 해 보기 · 3문제 가운데 2번째</b></p><p>형은 저녁에 어디에 가요? 답이 있는 문장을 눌러요.</p><p lang="en">A Busy Day</p><p lang="en">In the morning, Dad makes soup and eggs.</p><p lang="en">I eat an egg.</p><p lang="en">My brother eats the soup.</p><p lang="en">He goes to the park in the afternoon.</p><p>(표시: 고른 문장)</p><p lang="en">He plays soccer there.</p><p lang="en">He goes to the library in the evening.</p><p lang="en">At night, my brother is very tired.</p></dd>
+<dt>아래 줄의 글</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: 이 문장이에요 (주 단추) / 문장마다 '고르기' 자리 7곳 (눌린 문장: He goes to the park in the afternoon.)</li><li class="same">아래 줄, 윗줄: 앞 걸음과 같음</li></ul></dd>
+<dt>아래 띠</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">'이 문장이에요' 단추를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="solo-helped-13">
+<h3>걸음 13 · 차례 solo-3</h3>
+<dl>
+<dt>윗줄</dt><dd><p>읽기</p><p>오늘 배울 것 처음 보는 글에서 누가, 무엇을, 어디서 하는지 혼자 찾아요.</p><p>지금 혼자 해 보기</p></dd>
+<dt>선생님의 말</dt><dd><p>혼자 푸는 시간이에요. 답은 짚어 주지 않아요. 궁금한 것은 질문으로 남겨요.</p></dd>
+<dt>선생님 이름표</dt><dd><p>미나 선생님</p><p>지켜보고 있어요</p></dd>
+<dt>책상 종이</dt><dd><p><b>혼자 해 보기 · 3문제 가운데 3번째</b></p><p>빈칸에 들어갈 말을 골라요.</p><p lang="en">My sister ____ to the zoo in the morning.</p><p>우리 누나는 아침에 동물원에 가요.</p></dd>
+<dt>아래 줄의 글</dt><dd><p>남긴 질문 1</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: go / goes / 이걸로 할래요 (주 단추, 꺼져 있음)</li><li>아래 줄: 질문 남기기</li><li>윗줄: 지나온 종이</li></ul></dd>
+<dt>아래 띠</dt><dd><p>시안 도구 · 시안: 준비된 대본으로 움직입니다. 실제 AI 연결이 아닙니다</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">'go' 단추를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="solo-helped-14">
+<h3>걸음 14 · 차례 solo-3</h3>
+<dl>
+<dt>윗줄</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>선생님의 말</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>선생님 이름표</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>책상 종이</dt><dd><p><b>혼자 해 보기 · 3문제 가운데 3번째</b></p><p>빈칸에 들어갈 말을 골라요.</p><p lang="en">My sister [go] to the zoo in the morning.</p><p>우리 누나는 아침에 동물원에 가요.</p></dd>
+<dt>아래 줄의 글</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: go (눌린 상태, 표시: 고른 답) / goes / 이걸로 할래요 (주 단추)</li><li class="same">아래 줄, 윗줄: 앞 걸음과 같음</li></ul></dd>
+<dt>아래 띠</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">'이걸로 할래요' 단추를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="solo-helped-15">
+<h3>걸음 15 · 차례 solo-3</h3>
+<dl>
+<dt>윗줄</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>학습자의 말</dt><dd><p>남긴 질문</p><p>library 가 무슨 뜻이에요?</p></dd>
+<dt>선생님의 말</dt><dd><p>남겨 둔 질문이에요. library 는 '도서관'이에요.</p></dd>
+<dt>책상 종이</dt><dd><p><b>혼자 해 보기 · 3문제 가운데 3번째</b></p><p>지나온 할 일</p><p>빈칸에 들어갈 말을 골라요.</p><p lang="en">My sister [go] to the zoo in the morning.</p><p>우리 누나는 아침에 동물원에 가요.</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: go (꺼져 있음, 눌린 상태, 표시: 고른 답) / goes (꺼져 있음)</li><li>말풍선: 듣기</li><li>선생님 쪽: 이어서 해요 (주 단추)</li><li class="same">아래 줄, 윗줄: 앞 걸음과 같음</li></ul></dd>
+<dt>아래 띠</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">'이어서 해요' 단추를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="solo-helped-16">
+<h3>걸음 16 · 차례 submitted</h3>
+<dl>
+<dt>윗줄</dt><dd><p>읽기</p><p>오늘 배울 것 처음 보는 글에서 누가, 무엇을, 어디서 하는지 혼자 찾아요.</p><p>지금 같이 돌아보기</p></dd>
+<dt>선생님의 말</dt><dd><p>세 문제를 끝까지 혼자 냈네요. 이제 다시 같이 볼 수 있어요.</p><p>혼자 낸 답은 종이에 그대로 적어 두었어요.</p></dd>
+<dt>책상 종이</dt><dd><p><b>혼자 낸 답 돌아보기</b></p><p>혼자 낸 답</p><p>1. 형은 아침에 무엇을 먹어요?</p><p lang="en">My brother eats the soup.</p><p>2. 형은 저녁에 어디에 가요?</p><p lang="en">He goes to the park in the afternoon.</p><p>같이 다시 보면 좋은 문제예요</p><p>3. 우리 누나는 아침에 동물원에 가요.</p><p lang="en">go</p><p>같이 다시 보면 좋은 문제예요</p><p>선생님과 다시 본 문제</p><p>아직 없어요.</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: 같이 볼래요 (주 단추)</li><li>말풍선: 듣기</li><li>아래 줄: 선생님께 말해요</li><li>윗줄: 지나온 종이</li></ul></dd>
+<dt>아래 띠</dt><dd><p>시안 도구 · 시안: 준비된 대본으로 움직입니다. 실제 AI 연결이 아닙니다</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">'같이 볼래요' 단추를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="solo-helped-17">
+<h3>걸음 17 · 차례 some-wrong</h3>
+<img src="shots/08-solo-some-wrong.jpg" width="1180" height="820" loading="lazy" alt="차례 some-wrong. 선생님의 말: 다시 볼 문제가 있어요. 혼자 끝까지 풀었으니 이제 설명해 줄게요. · 어느 문제부터 볼까요?">
+<dl>
+<dt>윗줄</dt><dd><p>읽기</p><p>오늘 배울 것 처음 보는 글에서 누가, 무엇을, 어디서 하는지 혼자 찾아요.</p><p>지금 같이 돌아보기</p></dd>
+<dt>선생님의 말</dt><dd><p>다시 볼 문제가 있어요. 혼자 끝까지 풀었으니 이제 설명해 줄게요.</p><p>어느 문제부터 볼까요?</p></dd>
+<dt>책상 종이</dt><dd><p><b>혼자 낸 답 돌아보기</b></p><p>혼자 낸 답</p><p>1. 형은 아침에 무엇을 먹어요?</p><p lang="en">My brother eats the soup.</p><p>2. 형은 저녁에 어디에 가요?</p><p lang="en">He goes to the park in the afternoon.</p><p>같이 다시 보면 좋은 문제예요</p><p>3. 우리 누나는 아침에 동물원에 가요.</p><p lang="en">go</p><p>같이 다시 보면 좋은 문제예요</p><p>선생님과 다시 본 문제</p><p>아직 없어요.</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>말풍선: 듣기</li><li>선생님 쪽: 아침에 먹은 것 / 저녁에 간 곳 / go 와 goes</li><li>아래 줄: 선생님께 말해요</li><li>윗줄: 지나온 종이</li></ul></dd>
+<dt>아래 띠</dt><dd><p>시안 도구 · 시안: 준비된 대본으로 움직입니다. 실제 AI 연결이 아닙니다</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">'저녁에 간 곳' 단추를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="solo-helped-18">
+<h3>걸음 18 · 차례 review-2</h3>
+<img src="shots/08-solo-review-2.jpg" width="1180" height="820" loading="lazy" alt="차례 review-2. 선생님의 말: evening 이 저녁이에요. 저녁에 간 곳은 도서관이에요. · 할 일 · 두 문장에서 다른 곳을 봐요.">
+<dl>
+<dt>윗줄</dt><dd><p>읽기</p><p>오늘 배울 것 처음 보는 글에서 누가, 무엇을, 어디서 하는지 혼자 찾아요.</p><p>지금 같이 돌아보기</p></dd>
+<dt>선생님의 말</dt><dd><p>evening 이 저녁이에요. 저녁에 간 곳은 도서관이에요.</p><p>할 일</p><p>두 문장에서 다른 곳을 봐요.</p></dd>
+<dt>책상 종이</dt><dd><p><b>두 문장 견주기 · 같이 보는 종이</b></p><p>두 문장에서 다른 곳을 봐요.</p><p lang="en">He goes to the park in the afternoon . (강조된 낱말: afternoon)</p><p>형은 오후에 공원에 가요.</p><p lang="en">He goes to the library in the evening . (강조된 낱말: evening)</p><p>형은 저녁에 도서관에 가요.</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: 문장마다 '듣기' 자리 2곳</li><li>말풍선: 듣기</li><li>선생님 쪽: 다른 문제도 볼래요 / 이제 됐어요</li><li>아래 줄: 선생님께 말해요</li><li>윗줄: 지나온 종이</li></ul></dd>
+<dt>아래 띠</dt><dd><p>시안 도구 · 시안: 준비된 대본으로 움직입니다. 실제 AI 연결이 아닙니다</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">'다른 문제도 볼래요' 단추를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="solo-helped-19">
+<h3>걸음 19 · 차례 pick-more</h3>
+<img src="shots/08-solo-pick-more.jpg" width="1180" height="820" loading="lazy" alt="차례 pick-more. 선생님의 말: 그래요. 이번에는 어느 문제를 볼까요?">
+<dl>
+<dt>윗줄</dt><dd><p>읽기</p><p>오늘 배울 것 처음 보는 글에서 누가, 무엇을, 어디서 하는지 혼자 찾아요.</p><p>지금 같이 돌아보기</p></dd>
+<dt>학습자의 말</dt><dd><p>내가 한 말</p><p>다른 문제도 볼래요</p></dd>
+<dt>선생님의 말</dt><dd><p>그래요. 이번에는 어느 문제를 볼까요?</p></dd>
+<dt>책상 종이</dt><dd><p><b>혼자 낸 답 돌아보기</b></p><p>혼자 낸 답</p><p>1. 형은 아침에 무엇을 먹어요?</p><p lang="en">My brother eats the soup.</p><p>3. 우리 누나는 아침에 동물원에 가요.</p><p lang="en">go</p><p>같이 다시 보면 좋은 문제예요</p><p>선생님과 다시 본 문제</p><p>2. 형은 저녁에 어디에 가요?</p><p lang="en">He goes to the park in the afternoon.</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>말풍선: 듣기</li><li>선생님 쪽: 아침에 먹은 것 / 저녁에 간 곳 / go 와 goes</li><li>아래 줄: 선생님께 말해요</li><li>윗줄: 지나온 종이</li></ul></dd>
+<dt>아래 띠</dt><dd><p>시안 도구 · 시안: 준비된 대본으로 움직입니다. 실제 AI 연결이 아닙니다</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">'go 와 goes' 단추를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="solo-helped-20">
+<h3>걸음 20 · 차례 review-3</h3>
+<img src="shots/08-solo-review-3.jpg" width="1180" height="820" loading="lazy" alt="차례 review-3. 선생님의 말: 내가 가면 go, 누나가 가면 goes 예요. · 할 일 · 두 문장에서 다른 곳을 봐요.">
+<dl>
+<dt>윗줄</dt><dd><p>읽기</p><p>오늘 배울 것 처음 보는 글에서 누가, 무엇을, 어디서 하는지 혼자 찾아요.</p><p>지금 같이 돌아보기</p></dd>
+<dt>선생님의 말</dt><dd><p>내가 가면 go, 누나가 가면 goes 예요.</p><p>할 일</p><p>두 문장에서 다른 곳을 봐요.</p></dd>
+<dt>책상 종이</dt><dd><p><b>두 문장 견주기 · 같이 보는 종이</b></p><p>두 문장에서 다른 곳을 봐요.</p><p lang="en">I go to the zoo. (강조된 낱말: go)</p><p>나는 동물원에 가요.</p><p lang="en">My sister goes to the zoo. (강조된 낱말: goes)</p><p>우리 누나는 동물원에 가요.</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: 문장마다 '듣기' 자리 2곳</li><li>말풍선: 듣기</li><li>선생님 쪽: 다른 문제도 볼래요 / 이제 됐어요</li><li>아래 줄: 선생님께 말해요</li><li>윗줄: 지나온 종이</li></ul></dd>
+<dt>아래 띠</dt><dd><p>시안 도구 · 시안: 준비된 대본으로 움직입니다. 실제 AI 연결이 아닙니다</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">'이제 됐어요' 단추를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="solo-helped-21">
+<h3>걸음 21 · 차례 finish</h3>
+<dl>
+<dt>윗줄</dt><dd><p>읽기</p><p>오늘 배울 것 처음 보는 글에서 누가, 무엇을, 어디서 하는지 혼자 찾아요.</p><p>지금 같이 돌아보기</p></dd>
+<dt>학습자의 말</dt><dd><p>내가 한 말</p><p>이제 됐어요</p></dd>
+<dt>선생님의 말</dt><dd><p>혼자 해 보기는 여기까지예요. 이제 다시 물어보면 바로 답해 줄게요.</p></dd>
+<dt>책상 종이</dt><dd><p><b>혼자 낸 답 돌아보기</b></p><p>혼자 낸 답</p><p>1. 형은 아침에 무엇을 먹어요?</p><p lang="en">My brother eats the soup.</p><p>선생님과 다시 본 문제</p><p>2. 형은 저녁에 어디에 가요?</p><p lang="en">He goes to the park in the afternoon.</p><p>3. 우리 누나는 아침에 동물원에 가요.</p><p lang="en">go</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>말풍선: 듣기</li><li>아래 줄: 선생님께 말해요</li><li>윗줄: 지나온 종이</li><li>장면 끝 안내: 처음부터 다시 / 다음 장면: 회화 수업</li></ul></dd>
+<dt>장면 끝 안내</dt><dd><p>장면이 끝났습니다</p></dd>
+<dt>아래 띠</dt><dd><p>시안 도구 · 시안: 준비된 대본으로 움직입니다. 실제 AI 연결이 아닙니다</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">장면이 끝나 더 누르지 않았습니다.</dd>
+</dl>
+</section>
+<h2 id="solo-first-wrong">첫 문제만 틀리고 다시 보는 판</h2>
+<p>첫 문제만 틀리게 내고, 낸 뒤에 그 문제를 선생님과 다시 봅니다.</p>
+
+<table>
+<thead><tr><th>걸음</th><th>차례</th><th>선생님의 첫 말</th><th>도구가 한 행동</th></tr></thead>
+<tbody>
+<tr><td><a href="#solo-first-wrong-1">1</a></td><td>intro</td><td>지금부터 세 문제는 혼자 풀어요.</td><td>'시작할게요' 단추를 눌렀습니다.</td></tr>
+<tr><td><a href="#solo-first-wrong-2">2</a></td><td>solo-1</td><td>혼자 푸는 시간이에요.</td><td>글에서 문장 'I eat an egg.' 자리를 눌렀습니다.</td></tr>
+<tr><td><a href="#solo-first-wrong-3">3</a></td><td>solo-1</td><td>혼자 푸는 시간이에요.</td><td>'이 문장이에요' 단추를 눌렀습니다.</td></tr>
+<tr><td><a href="#solo-first-wrong-4">4</a></td><td>solo-2</td><td>혼자 푸는 시간이에요.</td><td>글에서 문장 'He goes to the library in the evening.' 자리를 눌렀습니다.</td></tr>
+<tr><td><a href="#solo-first-wrong-5">5</a></td><td>solo-2</td><td>혼자 푸는 시간이에요.</td><td>'이 문장이에요' 단추를 눌렀습니다.</td></tr>
+<tr><td><a href="#solo-first-wrong-6">6</a></td><td>solo-3</td><td>혼자 푸는 시간이에요.</td><td>'goes' 단추를 눌렀습니다.</td></tr>
+<tr><td><a href="#solo-first-wrong-7">7</a></td><td>solo-3</td><td>혼자 푸는 시간이에요.</td><td>'이걸로 할래요' 단추를 눌렀습니다.</td></tr>
+<tr><td><a href="#solo-first-wrong-8">8</a></td><td>submitted</td><td>세 문제를 끝까지 혼자 냈네요.</td><td>'같이 볼래요' 단추를 눌렀습니다.</td></tr>
+<tr><td><a href="#solo-first-wrong-9">9</a></td><td>some-wrong</td><td>다시 볼 문제가 있어요.</td><td>'아침에 먹은 것' 단추를 눌렀습니다.</td></tr>
+<tr><td><a href="#solo-first-wrong-10">10</a></td><td>review-1</td><td>형 이야기는 My brother 문장이에요.</td><td>'이제 됐어요' 단추를 눌렀습니다.</td></tr>
+<tr><td><a href="#solo-first-wrong-11">11</a></td><td>finish</td><td>혼자 해 보기는 여기까지예요.</td><td>장면이 끝나 더 누르지 않았습니다.</td></tr>
+</tbody>
+</table>
+<section id="solo-first-wrong-1">
+<h3>걸음 1 · 차례 intro</h3>
+<dl>
+<dt>윗줄</dt><dd><p>읽기</p><p>오늘 배울 것 처음 보는 글에서 누가, 무엇을, 어디서 하는지 혼자 찾아요.</p><p>지금 혼자 해 보기 전</p></dd>
+<dt>선생님의 말</dt><dd><p>지금부터 세 문제는 혼자 풀어요. 저는 옆에서 보고만 있을게요.</p><p>푸는 동안에는 답을 짚어 주지 않아요. 궁금한 것은 질문으로 남겨 두면, 모두 낸 뒤에 답할게요.</p></dd>
+<dt>책상 종이</dt><dd><p>책상에 종이가 없음</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>말풍선: 듣기</li><li>선생님 쪽: 시작할게요 (주 단추)</li><li>아래 줄: 선생님께 말해요</li></ul></dd>
+<dt>아래 띠</dt><dd><p>시안 도구 · 시안: 준비된 대본으로 움직입니다. 실제 AI 연결이 아닙니다</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">'시작할게요' 단추를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="solo-first-wrong-2">
+<h3>걸음 2 · 차례 solo-1</h3>
+<dl>
+<dt>윗줄</dt><dd><p>읽기</p><p>오늘 배울 것 처음 보는 글에서 누가, 무엇을, 어디서 하는지 혼자 찾아요.</p><p>지금 혼자 해 보기</p></dd>
+<dt>선생님의 말</dt><dd><p>혼자 푸는 시간이에요. 답은 짚어 주지 않아요. 궁금한 것은 질문으로 남겨요.</p></dd>
+<dt>선생님 이름표</dt><dd><p>미나 선생님</p><p>지켜보고 있어요</p></dd>
+<dt>책상 종이</dt><dd><p><b>혼자 해 보기 · 3문제 가운데 1번째</b></p><p>형은 아침에 무엇을 먹어요? 답이 있는 문장을 눌러요.</p><p lang="en">A Busy Day</p><p lang="en">In the morning, Dad makes soup and eggs.</p><p lang="en">I eat an egg.</p><p lang="en">My brother eats the soup.</p><p lang="en">He goes to the park in the afternoon.</p><p lang="en">He plays soccer there.</p><p lang="en">He goes to the library in the evening.</p><p lang="en">At night, my brother is very tired.</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: 이 문장이에요 (주 단추, 꺼져 있음) / 문장마다 '고르기' 자리 7곳</li><li>아래 줄: 질문 남기기</li></ul></dd>
+<dt>아래 띠</dt><dd><p>시안 도구 · 시안: 준비된 대본으로 움직입니다. 실제 AI 연결이 아닙니다</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">글에서 문장 'I eat an egg.' 자리를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="solo-first-wrong-3">
+<h3>걸음 3 · 차례 solo-1</h3>
+<dl>
+<dt>윗줄</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>선생님의 말</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>선생님 이름표</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>책상 종이</dt><dd><p><b>혼자 해 보기 · 3문제 가운데 1번째</b></p><p>형은 아침에 무엇을 먹어요? 답이 있는 문장을 눌러요.</p><p lang="en">A Busy Day</p><p lang="en">In the morning, Dad makes soup and eggs.</p><p lang="en">I eat an egg. (표시: 고른 문장)</p><p lang="en">My brother eats the soup.</p><p lang="en">He goes to the park in the afternoon.</p><p lang="en">He plays soccer there.</p><p lang="en">He goes to the library in the evening.</p><p lang="en">At night, my brother is very tired.</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: 이 문장이에요 (주 단추) / 문장마다 '고르기' 자리 7곳 (눌린 문장: I eat an egg.)</li><li class="same">아래 줄: 앞 걸음과 같음</li></ul></dd>
+<dt>아래 띠</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">'이 문장이에요' 단추를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="solo-first-wrong-4">
+<h3>걸음 4 · 차례 solo-2</h3>
+<dl>
+<dt>윗줄</dt><dd><p>읽기</p><p>오늘 배울 것 처음 보는 글에서 누가, 무엇을, 어디서 하는지 혼자 찾아요.</p><p>지금 혼자 해 보기</p></dd>
+<dt>선생님의 말</dt><dd><p>혼자 푸는 시간이에요. 답은 짚어 주지 않아요. 궁금한 것은 질문으로 남겨요.</p></dd>
+<dt>선생님 이름표</dt><dd><p>미나 선생님</p><p>지켜보고 있어요</p></dd>
+<dt>책상 종이</dt><dd><p><b>혼자 해 보기 · 3문제 가운데 2번째</b></p><p>형은 저녁에 어디에 가요? 답이 있는 문장을 눌러요.</p><p lang="en">A Busy Day</p><p lang="en">In the morning, Dad makes soup and eggs.</p><p lang="en">I eat an egg.</p><p lang="en">My brother eats the soup.</p><p lang="en">He goes to the park in the afternoon.</p><p lang="en">He plays soccer there.</p><p lang="en">He goes to the library in the evening.</p><p lang="en">At night, my brother is very tired.</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: 이 문장이에요 (주 단추, 꺼져 있음) / 문장마다 '고르기' 자리 7곳</li><li>아래 줄: 질문 남기기</li><li>윗줄: 지나온 종이</li></ul></dd>
+<dt>아래 띠</dt><dd><p>시안 도구 · 시안: 준비된 대본으로 움직입니다. 실제 AI 연결이 아닙니다</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">글에서 문장 'He goes to the library in the evening.' 자리를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="solo-first-wrong-5">
+<h3>걸음 5 · 차례 solo-2</h3>
+<dl>
+<dt>윗줄</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>선생님의 말</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>선생님 이름표</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>책상 종이</dt><dd><p><b>혼자 해 보기 · 3문제 가운데 2번째</b></p><p>형은 저녁에 어디에 가요? 답이 있는 문장을 눌러요.</p><p lang="en">A Busy Day</p><p lang="en">In the morning, Dad makes soup and eggs.</p><p lang="en">I eat an egg.</p><p lang="en">My brother eats the soup.</p><p lang="en">He goes to the park in the afternoon.</p><p lang="en">He plays soccer there.</p><p lang="en">He goes to the library in the evening.</p><p>(표시: 고른 문장)</p><p lang="en">At night, my brother is very tired.</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: 이 문장이에요 (주 단추) / 문장마다 '고르기' 자리 7곳 (눌린 문장: He goes to the library in the evening.)</li><li class="same">아래 줄, 윗줄: 앞 걸음과 같음</li></ul></dd>
+<dt>아래 띠</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">'이 문장이에요' 단추를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="solo-first-wrong-6">
+<h3>걸음 6 · 차례 solo-3</h3>
+<dl>
+<dt>윗줄</dt><dd><p>읽기</p><p>오늘 배울 것 처음 보는 글에서 누가, 무엇을, 어디서 하는지 혼자 찾아요.</p><p>지금 혼자 해 보기</p></dd>
+<dt>선생님의 말</dt><dd><p>혼자 푸는 시간이에요. 답은 짚어 주지 않아요. 궁금한 것은 질문으로 남겨요.</p></dd>
+<dt>선생님 이름표</dt><dd><p>미나 선생님</p><p>지켜보고 있어요</p></dd>
+<dt>책상 종이</dt><dd><p><b>혼자 해 보기 · 3문제 가운데 3번째</b></p><p>빈칸에 들어갈 말을 골라요.</p><p lang="en">My sister ____ to the zoo in the morning.</p><p>우리 누나는 아침에 동물원에 가요.</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: go / goes / 이걸로 할래요 (주 단추, 꺼져 있음)</li><li>아래 줄: 질문 남기기</li><li>윗줄: 지나온 종이</li></ul></dd>
+<dt>아래 띠</dt><dd><p>시안 도구 · 시안: 준비된 대본으로 움직입니다. 실제 AI 연결이 아닙니다</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">'goes' 단추를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="solo-first-wrong-7">
+<h3>걸음 7 · 차례 solo-3</h3>
+<dl>
+<dt>윗줄</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>선생님의 말</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>선생님 이름표</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>책상 종이</dt><dd><p><b>혼자 해 보기 · 3문제 가운데 3번째</b></p><p>빈칸에 들어갈 말을 골라요.</p><p lang="en">My sister [goes] to the zoo in the morning.</p><p>우리 누나는 아침에 동물원에 가요.</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: go / goes (눌린 상태, 표시: 고른 답) / 이걸로 할래요 (주 단추)</li><li class="same">아래 줄, 윗줄: 앞 걸음과 같음</li></ul></dd>
+<dt>아래 띠</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">'이걸로 할래요' 단추를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="solo-first-wrong-8">
+<h3>걸음 8 · 차례 submitted</h3>
+<dl>
+<dt>윗줄</dt><dd><p>읽기</p><p>오늘 배울 것 처음 보는 글에서 누가, 무엇을, 어디서 하는지 혼자 찾아요.</p><p>지금 같이 돌아보기</p></dd>
+<dt>선생님의 말</dt><dd><p>세 문제를 끝까지 혼자 냈네요. 이제 다시 같이 볼 수 있어요.</p><p>혼자 낸 답은 종이에 그대로 적어 두었어요.</p></dd>
+<dt>책상 종이</dt><dd><p><b>혼자 낸 답 돌아보기</b></p><p>혼자 낸 답</p><p>1. 형은 아침에 무엇을 먹어요?</p><p lang="en">I eat an egg.</p><p>같이 다시 보면 좋은 문제예요</p><p>2. 형은 저녁에 어디에 가요?</p><p lang="en">He goes to the library in the evening.</p><p>3. 우리 누나는 아침에 동물원에 가요.</p><p lang="en">goes</p><p>선생님과 다시 본 문제</p><p>아직 없어요.</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: 같이 볼래요 (주 단추)</li><li>말풍선: 듣기</li><li>아래 줄: 선생님께 말해요</li><li>윗줄: 지나온 종이</li></ul></dd>
+<dt>아래 띠</dt><dd><p>시안 도구 · 시안: 준비된 대본으로 움직입니다. 실제 AI 연결이 아닙니다</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">'같이 볼래요' 단추를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="solo-first-wrong-9">
+<h3>걸음 9 · 차례 some-wrong</h3>
+<dl>
+<dt>윗줄</dt><dd><p>읽기</p><p>오늘 배울 것 처음 보는 글에서 누가, 무엇을, 어디서 하는지 혼자 찾아요.</p><p>지금 같이 돌아보기</p></dd>
+<dt>선생님의 말</dt><dd><p>다시 볼 문제가 있어요. 혼자 끝까지 풀었으니 이제 설명해 줄게요.</p><p>어느 문제부터 볼까요?</p></dd>
+<dt>책상 종이</dt><dd><p><b>혼자 낸 답 돌아보기</b></p><p>혼자 낸 답</p><p>1. 형은 아침에 무엇을 먹어요?</p><p lang="en">I eat an egg.</p><p>같이 다시 보면 좋은 문제예요</p><p>2. 형은 저녁에 어디에 가요?</p><p lang="en">He goes to the library in the evening.</p><p>3. 우리 누나는 아침에 동물원에 가요.</p><p lang="en">goes</p><p>선생님과 다시 본 문제</p><p>아직 없어요.</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>말풍선: 듣기</li><li>선생님 쪽: 아침에 먹은 것 / 저녁에 간 곳 / go 와 goes</li><li>아래 줄: 선생님께 말해요</li><li>윗줄: 지나온 종이</li></ul></dd>
+<dt>아래 띠</dt><dd><p>시안 도구 · 시안: 준비된 대본으로 움직입니다. 실제 AI 연결이 아닙니다</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">'아침에 먹은 것' 단추를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="solo-first-wrong-10">
+<h3>걸음 10 · 차례 review-1</h3>
+<img src="shots/08-solo-review-1.jpg" width="1180" height="820" loading="lazy" alt="차례 review-1. 선생님의 말: 형 이야기는 My brother 문장이에요. 수프를 먹어요. · 할 일 · 두 문장에서 다른 곳을 봐요.">
+<dl>
+<dt>윗줄</dt><dd><p>읽기</p><p>오늘 배울 것 처음 보는 글에서 누가, 무엇을, 어디서 하는지 혼자 찾아요.</p><p>지금 같이 돌아보기</p></dd>
+<dt>선생님의 말</dt><dd><p>형 이야기는 My brother 문장이에요. 수프를 먹어요.</p><p>할 일</p><p>두 문장에서 다른 곳을 봐요.</p></dd>
+<dt>책상 종이</dt><dd><p><b>두 문장 견주기 · 같이 보는 종이</b></p><p>두 문장에서 다른 곳을 봐요.</p><p lang="en">I eat an egg. (강조된 낱말: I)</p><p>나는 달걀을 먹어요.</p><p lang="en">My brother eats the soup. (강조된 낱말: My brother)</p><p>우리 형은 수프를 먹어요.</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: 문장마다 '듣기' 자리 2곳</li><li>말풍선: 듣기</li><li>선생님 쪽: 다른 문제도 볼래요 / 이제 됐어요</li><li>아래 줄: 선생님께 말해요</li><li>윗줄: 지나온 종이</li></ul></dd>
+<dt>아래 띠</dt><dd><p>시안 도구 · 시안: 준비된 대본으로 움직입니다. 실제 AI 연결이 아닙니다</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">'이제 됐어요' 단추를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="solo-first-wrong-11">
+<h3>걸음 11 · 차례 finish</h3>
+<dl>
+<dt>윗줄</dt><dd><p>읽기</p><p>오늘 배울 것 처음 보는 글에서 누가, 무엇을, 어디서 하는지 혼자 찾아요.</p><p>지금 같이 돌아보기</p></dd>
+<dt>학습자의 말</dt><dd><p>내가 한 말</p><p>이제 됐어요</p></dd>
+<dt>선생님의 말</dt><dd><p>혼자 해 보기는 여기까지예요. 이제 다시 물어보면 바로 답해 줄게요.</p></dd>
+<dt>책상 종이</dt><dd><p><b>혼자 낸 답 돌아보기</b></p><p>혼자 낸 답</p><p>2. 형은 저녁에 어디에 가요?</p><p lang="en">He goes to the library in the evening.</p><p>3. 우리 누나는 아침에 동물원에 가요.</p><p lang="en">goes</p><p>선생님과 다시 본 문제</p><p>1. 형은 아침에 무엇을 먹어요?</p><p lang="en">I eat an egg.</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>말풍선: 듣기</li><li>아래 줄: 선생님께 말해요</li><li>윗줄: 지나온 종이</li><li>장면 끝 안내: 처음부터 다시 / 다음 장면: 회화 수업</li></ul></dd>
+<dt>장면 끝 안내</dt><dd><p>장면이 끝났습니다</p></dd>
+<dt>아래 띠</dt><dd><p>시안 도구 · 시안: 준비된 대본으로 움직입니다. 실제 AI 연결이 아닙니다</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">장면이 끝나 더 누르지 않았습니다.</dd>
+</dl>
+</section>
+<nav><p><a href="index.html">처음 쪽</a> · <a href="all.html">모든 장면을 모은 쪽</a> · <a href="09-talk.html">다음 장면: 9. 회화 수업</a></p></nav>
+</main>
+</body>
+</html>

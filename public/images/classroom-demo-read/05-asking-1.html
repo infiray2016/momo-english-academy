@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>5. 하던 중에 물어보기, 막힘 없이 가는 판 - 모모 AI 교실 시안, 글로 읽는 판</title>
+<style>body{max-width:860px;margin:0 auto;padding:24px 18px 80px;font:17px/1.7 system-ui,"Apple SD Gothic Neo",sans-serif;color:#262626;background:#fffffb;word-break:keep-all;overflow-wrap:break-word}
+a{color:#1d5d8f}h1{font-size:28px;line-height:1.35}h2{margin-top:52px;padding-top:14px;border-top:3px solid #262626;font-size:23px}h3{margin:34px 0 8px;font-size:19px}
+.note{padding:12px 18px;background:#f4ecd9;border-radius:10px}.note p{margin:4px 0}
+table{border-collapse:collapse;width:100%}th,td{padding:7px 10px;border:1px solid #cfc6b2;text-align:left;vertical-align:top}
+dl{margin:0;display:grid;grid-template-columns:8.5em 1fr;gap:4px 14px}dt{color:#5a4c3c}dd{margin:0;min-width:0}dd p,dd ul{margin:0}dd ul{padding-left:1.2em}
+.did{font-weight:700}.same{color:#6b6458}.stuck{color:#a3271f;font-weight:700}img{display:block;max-width:100%;height:auto;margin:8px 0 12px;border:1px solid #cfc6b2}
+@media(max-width:600px){dl{grid-template-columns:1fr}dt{margin-top:8px}}</style>
+</head>
+<body>
+<header class="note">
+<p>모모 AI 교실 시안을 자동으로 눌러 가며, 그때 화면에 보이는 글을 받아 적은 문서입니다.</p>
+<p>선생님의 말과 반응은 모두 미리 준비한 대본(Mock)입니다. 실제 AI 도, 실제 마이크도 연결되어 있지 않습니다.</p>
+<p>누르고 적은 것은 도구가 정해진 순서대로 한 것입니다. 실제 학습자가 한 기록이 아닙니다.</p>
+<p>그림은 글꼴을 내려받지 않고 찍어서, 글자 모양이 실제 화면과 다릅니다.</p>
+<p>받아 적은 때: 2026-12-25 23:00(한국 시각) · 시안 파일의 sha256 앞 16자: c48fcb801bdbdab5</p>
+</header>
+<main>
+<nav><p><a href="index.html">처음 쪽</a> · <a href="05-asking.html">5. 하던 중에 물어보기</a> · <a href="05-asking-2.html">다음 판: 틀리거나 도움을 받는 판</a></p></nav>
+<h1>5. 하던 중에 물어보기: 막힘 없이 가는 판</h1>
+<h2 id="asking-smooth">막힘 없이 가는 판</h2>
+<p>묻지 않고 놓여 있던 카드에 이어서 문장을 끝까지 만듭니다.</p>
+
+<table>
+<thead><tr><th>걸음</th><th>차례</th><th>선생님의 첫 말</th><th>도구가 한 행동</th></tr></thead>
+<tbody>
+<tr><td><a href="#asking-smooth-1">1</a></td><td>middle</td><td>My friend 옆에 plays 까지 놓았네요.</td><td>낱말 카드를 이 차례로 놓았습니다: soccer · at the club</td></tr>
+<tr><td><a href="#asking-smooth-2">2</a></td><td>middle</td><td>My friend 옆에 plays 까지 놓았네요.</td><td>'다 만들었어요' 단추를 눌렀습니다.</td></tr>
+<tr><td><a href="#asking-smooth-3">3</a></td><td>done</td><td>누가, 무엇을, 어디서까지 다 들어갔어요.</td><td>장면이 끝나 더 누르지 않았습니다.</td></tr>
+</tbody>
+</table>
+<section id="asking-smooth-1">
+<h3>걸음 1 · 차례 middle</h3>
+<img src="shots/05-asking-middle.jpg" width="1180" height="820" loading="lazy" alt="차례 middle. 선생님의 말: My friend 옆에 plays 까지 놓았네요. 물어볼 게 있으면 중간에 물어봐도 돼요. · 이제 무엇을, 어디서 하는지가 남았어요. · 만들 문장 · 내 친구는 동아리에서 축구를 해요.">
+<dl>
+<dt>윗줄</dt><dd><p>쓰기</p><p>오늘 배울 것 친구가 하는 일을 한 문장으로 만들어요.</p><p>지금 문장 만들기</p></dd>
+<dt>선생님의 말</dt><dd><p>My friend 옆에 plays 까지 놓았네요. 물어볼 게 있으면 중간에 물어봐도 돼요.</p><p>이제 무엇을, 어디서 하는지가 남았어요.</p><p>만들 문장</p><p>내 친구는 동아리에서 축구를 해요.</p></dd>
+<dt>책상 종이</dt><dd><p><b>문장 만들기</b></p><p>만들 문장</p><p>내 친구는 동아리에서 축구를 해요.</p><p>[My friend] [plays] [빈칸] [빈칸] .</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: My friend / plays / at the club / soccer / play / 다 만들었어요 (주 단추, 꺼져 있음) / 문장마다 '고르기' 자리 2곳</li><li>말풍선: 듣기</li><li>아래 줄: 선생님께 말해요</li></ul></dd>
+<dt>아래 띠</dt><dd><p>시안 도구 · 시안: 준비된 대본으로 움직입니다. 실제 AI 연결이 아닙니다</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">낱말 카드를 이 차례로 놓았습니다: soccer · at the club</dd>
+</dl>
+</section>
+<section id="asking-smooth-2">
+<h3>걸음 2 · 차례 middle</h3>
+<dl>
+<dt>윗줄</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>선생님의 말</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>책상 종이</dt><dd><p><b>문장 만들기</b></p><p>만들 문장</p><p>내 친구는 동아리에서 축구를 해요.</p><p lang="en">[My friend] [plays] [soccer] [at the club] .</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: My friend / plays / soccer / at the club / play / 다 만들었어요 (주 단추)</li><li class="same">말풍선, 아래 줄: 앞 걸음과 같음</li></ul></dd>
+<dt>아래 띠</dt><dd><p class="same">앞 걸음과 같음</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">'다 만들었어요' 단추를 눌렀습니다.</dd>
+</dl>
+</section>
+<section id="asking-smooth-3">
+<h3>걸음 3 · 차례 done</h3>
+<img src="shots/05-asking-done.jpg" width="1180" height="820" loading="lazy" alt="차례 done. 선생님의 말: 누가, 무엇을, 어디서까지 다 들어갔어요. · My friend plays soccer at the club. · 내 친구는 동아리에서 축구를 해요.">
+<dl>
+<dt>윗줄</dt><dd><p>쓰기</p><p>오늘 배울 것 친구가 하는 일을 한 문장으로 만들어요.</p><p>지금 문장 만들기</p></dd>
+<dt>선생님의 말</dt><dd><p>누가, 무엇을, 어디서까지 다 들어갔어요.</p><p lang="en">My friend plays soccer at the club.</p><p>내 친구는 동아리에서 축구를 해요.</p></dd>
+<dt>책상 종이</dt><dd><p><b>문장 만들기</b></p><p>지나온 할 일</p><p>내 친구는 동아리에서 축구를 해요.</p><p lang="en">[My friend] [plays] [soccer] [at the club] . (표시: 맞아요)</p></dd>
+<dt>누를 수 있는 것</dt><dd><ul><li>책상 종이: My friend (꺼져 있음) / plays (꺼져 있음) / soccer (꺼져 있음) / at the club (꺼져 있음) / play (꺼져 있음)</li><li>말풍선: My friend plays soccer at the club. 내 친구는 동아리에서 축구를 해요. / 듣기</li><li>아래 줄: 선생님께 말해요</li><li>장면 끝 안내: 처음부터 다시 / 다음 장면: 같은 곳에서 두 번 막힐 때</li></ul></dd>
+<dt>장면 끝 안내</dt><dd><p>장면이 끝났습니다</p></dd>
+<dt>아래 띠</dt><dd><p>시안 도구 · 시안: 준비된 대본으로 움직입니다. 실제 AI 연결이 아닙니다</p></dd>
+<dt>도구가 한 행동</dt><dd class="did">장면이 끝나 더 누르지 않았습니다.</dd>
+</dl>
+</section>
+<nav><p><a href="index.html">처음 쪽</a> · <a href="05-asking.html">5. 하던 중에 물어보기</a> · <a href="05-asking-2.html">다음 판: 틀리거나 도움을 받는 판</a></p></nav>
+</main>
+</body>
+</html>
