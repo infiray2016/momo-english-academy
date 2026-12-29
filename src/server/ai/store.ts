@@ -87,6 +87,8 @@ export type AiCallRow = {
   firstSentenceMs?: number | null;
   status: AiCallStatus;
   errorCode: string | null;
+  /** 응답이 실제로 나온 속도(usage.speed). 빠른 출력을 쓰지 않는 호출은 넣지 않는다. */
+  speed?: string | null;
 };
 
 /** 시도 하나 = 한 행. 넣은 행의 id 를 돌려준다. */
@@ -111,6 +113,7 @@ export async function insertAiCall(db: Db, row: AiCallRow): Promise<string> {
       firstSentenceMs: row.firstSentenceMs ?? null,
       status: row.status,
       errorCode: row.errorCode,
+      speed: row.speed ?? null,
     })
     .returning({ id: aiCalls.id });
   if (!inserted) throw new Error("ai_calls 행을 넣지 못했다");

@@ -299,6 +299,22 @@ export const TEST_SETTINGS = {
   // 되짚기 마무리 줄 문턱(가르치고 묶음 사 · AC-6g, seed 값 그대로)
   "lesson.recap_min_evidence": { scope: "household", value: 2 },
   "lesson.recap_can_ratio": { scope: "household", value: 0.8 },
+  // ── AI 읽기 수업(12절 · C343 · C359 — seed/settings.json 과 같은 범위 · 값. 켜는 시험은 lesson.tutor_mode 를 on 으로 바꿔 쓴다) ──
+  "lesson.tutor_mode": { scope: "household", value: "off" },
+  "lesson.tutor_speed": { scope: "household", value: "fast" },
+  "lesson.tutor_slow_seconds": { scope: "household", value: 12 },
+  "lesson.check_items.reading": { scope: "profile", value: 3 },
+  "lesson.check_items_min": { scope: "household", value: 2 },
+  "lesson.check_items_step": { scope: "household", value: 2 },
+  "lesson.check_items_max": { scope: "household", value: 7 },
+  "lesson.extra_practice.reading": { scope: "profile", value: true },
+  "lesson.extra_batch_items": { scope: "household", value: 2 },
+  "lesson.extra_texts_per_lesson": { scope: "household", value: 2 },
+  "ai.model.reading_tutor": { scope: "household", value: "claude-opus-5-5" },
+  "ai.effort.reading_tutor": { scope: "household", value: "medium" },
+  "ai.thinking.reading_tutor": { scope: "household", value: "adaptive" },
+  "ai.max_tokens.reading_tutor": { scope: "household", value: 8000 },
+  "ai.timeout_seconds.tutor": { scope: "household", value: 60 },
   // ── 부모 화면(부모 화면 1차 spec 설계 8 — seed/settings.json 과 같은 값, 묶음 0) ──
   "parent.today_phrases": { scope: "household", value: 2 },
   "parent.activity_gap_cap_minutes": { scope: "household", value: 5 },

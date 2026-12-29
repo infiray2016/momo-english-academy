@@ -479,7 +479,7 @@ describe("AC-28t '말했다'와 앱 채점", () => {
       expect(source, path).not.toContain("maskerFor");
     }
   });
-  it("AC-28t 가림 함수(maskerFor · createMasker · maskNameAnswer · maskSingleAnswer)를 부르는 자리는 AI 요청 · 회화 아이 행 · 요약 · 한국어 도움뿐이다(채점 함수에 가린 글을 넘기는 새 길이 생기면 이 목록이 바뀐다)", () => {
+  it("AC-28t 가림 함수(maskerFor · createMasker · maskNameAnswer · maskSingleAnswer)를 부르는 자리는 AI 요청 · 회화 아이 행 · 요약 · 한국어 도움 · AI 읽기 수업의 아이 글뿐이다(채점 함수에 가린 글을 넘기는 새 길이 생기면 이 목록이 바뀐다)", () => {
     const files: string[] = [];
     const walk = (dir: string) => {
       for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -501,7 +501,7 @@ describe("AC-28t '말했다'와 앱 채점", () => {
     expect([...new Set(sites)].sort()).toEqual([
       // 이름 묻기 턴의 한 낱말 답 가림(maskNameAnswer 안)
       "src/core/conversation/listen.ts maskSingleAnswer",
-      // maskerFor 가 가림 함수를 만드는 유일한 곳이고, 아래 다섯이 그것을 부른다
+      // maskerFor 가 가림 함수를 만드는 유일한 곳이고, 아래 여섯이 그것을 부른다
       "src/server/ai/run.ts createMasker",
       "src/server/ai/run.ts maskerFor",
       "src/server/ai/talk.ts maskerFor",
@@ -510,6 +510,8 @@ describe("AC-28t '말했다'와 앱 채점", () => {
       // 회화 아이 행(이름 묻기 턴)
       "src/server/conversation/lesson-turn.ts maskNameAnswer",
       "src/server/conversation/turn.ts maskerFor",
+      // AI 읽기 수업에서 아이가 쓴 글
+      "src/server/tutor/child.ts maskerFor",
     ]);
   });
 });

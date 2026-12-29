@@ -294,11 +294,7 @@ describe("6.1 조합 · 요청 구성", () => {
   it("6.1 첨삭 · 끝맺음 턴은 feedback 타임아웃, 나머지는 realtime", () => {
     const values = testSettingValues();
     const level = levelOfBand("4-6");
-    // AI 읽기 수업(reading_tutor)의 설정 키와 시간 한도는 설정값을 더하는 묶음이 함께 더한다
-    const expected: Record<
-      Exclude<AiPurpose, "probe" | "reading_tutor">,
-      number
-    > = {
+    const expected: Record<Exclude<AiPurpose, "probe">, number> = {
       writing_feedback: feedbackMs,
       talk_closing: feedbackMs,
       writing_check: realtimeMs,
@@ -308,6 +304,9 @@ describe("6.1 조합 · 요청 구성", () => {
       // 이야기 방식: 응답 뒤 평가 호출은 feedback(설계 8-2), 힌트 호출은 realtime(설계 7)
       talk_chat_eval: feedbackMs,
       talk_chat_hint: realtimeMs,
+      // AI 읽기 수업은 자기 시간 한도를 쓴다(6.1 'AI 읽기 수업의 호출')
+      reading_tutor:
+        TEST_SETTINGS["ai.timeout_seconds.tutor"].value * MS_PER_SECOND,
       // 한국어 도움(수업 안 한국어로 묻기 spec 설계 4): 아이가 기다리는 짧은 호출이라 realtime
       talk_ko_help: realtimeMs,
     };

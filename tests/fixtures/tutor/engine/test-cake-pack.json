@@ -1,0 +1,447 @@
+{
+  "id": "cake",
+  "level": 6,
+  "unit": 5,
+  "genreKo": "이야기",
+  "titleKo": "엄마의 생일 케이크",
+  "goalKo": "지난 일을 읽고, 왜 그랬는지 까닭을 찾아봐요.",
+  "learnKo": "까닭을 because 로 이은 문장 읽기",
+  "topicKo": "엄마의 생일 케이크",
+  "openKo": [
+    "오늘은 엄마 생일에 있었던 일을 같이 읽어요.",
+    "먼저 혼자 훑어봐도 되고, '계속해요'를 누르면 제가 첫 문장부터 읽어 줄게요."
+  ],
+  "afterReadKo": "이제 '계속해요'를 누르면 앞에서부터 뜻을 같이 볼게요. 다시 듣고 싶으면 글 위의 '글 전체 듣기'를 눌러요.",
+  "childKo": "초등 고학년쯤의 학습자. 100단어쯤의 글을 혼자 읽어 본 적이 있다.",
+  "newWords": [
+    {
+      "en": "flour",
+      "ko": "밀가루"
+    },
+    {
+      "en": "salt",
+      "ko": "소금"
+    },
+    {
+      "en": "taste",
+      "ko": "맛보다"
+    }
+  ],
+  "elementKo": ["because 뒤에는 까닭이 와요.", "ed 가 붙으면 지난 일이에요."],
+  "callKo": ["형 문장은", "엄마 문장은"],
+  "story": {
+    "title": "Mom's Birthday Cake",
+    "icon": "x",
+    "paragraphs": [
+      ["s1", "s2", "s3", "s4"],
+      ["s5", "s6", "s7", "s8", "s9"],
+      ["s10", "s11", "s12", "s13"]
+    ],
+    "sentences": [
+      {
+        "id": "s1",
+        "en": "Last Saturday was Mom's birthday.",
+        "ko": "지난 토요일은 엄마의 생일이었어요.",
+        "teachKo": ["Last 로 시작하는 문장이에요."]
+      },
+      {
+        "id": "s2",
+        "en": "My brother wanted to bake a cake for her.",
+        "ko": "형은 엄마에게 케이크를 구워 주고 싶어 했어요.",
+        "teachKo": ["My 로 시작하는 문장이에요."]
+      },
+      {
+        "id": "s3",
+        "en": "He hurried to the store because there was no flour.",
+        "ko": "형은 서둘러 가게에 갔어요. 밀가루가 없었거든요.",
+        "chunks": [
+          ["He hurried to the store", "형은 서둘러 가게에 갔어요"],
+          ["because there was no flour.", "왜냐하면 밀가루가 없었거든요"]
+        ],
+        "teachKo": ["He 로 시작하는 문장이에요."]
+      },
+      {
+        "id": "s4",
+        "en": "I stayed home and washed some strawberries.",
+        "ko": "나는 집에 남아서 딸기를 씻었어요.",
+        "teachKo": ["I 로 시작하는 문장이에요."]
+      },
+      {
+        "id": "s5",
+        "en": "He baked the cake and covered it with white cream.",
+        "ko": "형은 케이크를 굽고 하얀 크림을 발랐어요.",
+        "teachKo": ["He 로 시작하는 문장이에요."]
+      },
+      {
+        "id": "s6",
+        "en": "The cake looked great, but it tasted very bad!",
+        "ko": "케이크는 멋져 보였지만, 맛이 아주 나빴어요!",
+        "teachKo": ["The 로 시작하는 문장이에요."]
+      },
+      {
+        "id": "s7",
+        "en": "It was salty because my brother used salt, not sugar.",
+        "ko": "케이크는 짰어요. 형이 설탕이 아니라 소금을 넣었거든요.",
+        "chunks": [
+          ["It was salty", "케이크는 짰어요"],
+          [
+            "because my brother used salt, not sugar.",
+            "왜냐하면 형이 설탕이 아니라 소금을 넣었거든요"
+          ]
+        ],
+        "teachKo": ["It 로 시작하는 문장이에요."]
+      },
+      {
+        "id": "s8",
+        "en": "Dad laughed, but my brother almost cried.",
+        "ko": "아빠는 웃었지만, 형은 울 뻔했어요.",
+        "teachKo": ["Dad 로 시작하는 문장이에요."]
+      },
+      {
+        "id": "s9",
+        "en": "He wanted to bake again, but there wasn't any flour.",
+        "ko": "형은 다시 굽고 싶었지만, 밀가루가 하나도 없었어요.",
+        "teachKo": ["He 로 시작하는 문장이에요."]
+      },
+      {
+        "id": "s10",
+        "en": "Mom arrived at six and tasted a small piece.",
+        "ko": "엄마는 여섯 시에 와서 작은 조각을 맛보았어요.",
+        "teachKo": ["Mom 로 시작하는 문장이에요."]
+      },
+      {
+        "id": "s11",
+        "en": "She smiled because the cake was from her son.",
+        "ko": "엄마는 웃었어요. 아들이 준 케이크였거든요.",
+        "teachKo": ["She 로 시작하는 문장이에요."]
+      },
+      {
+        "id": "s12",
+        "en": "After dinner, we all walked to the cake shop.",
+        "ko": "저녁을 먹고 우리는 모두 케이크 가게로 걸어갔어요.",
+        "teachKo": ["After 로 시작하는 문장이에요."]
+      },
+      {
+        "id": "s13",
+        "en": "We picked a small cake and shared it.",
+        "ko": "우리는 작은 케이크를 골라서 나누어 먹었어요.",
+        "teachKo": ["We 로 시작하는 문장이에요."]
+      }
+    ],
+    "glossary": [
+      {
+        "en": "hurry",
+        "ko": "서두르다",
+        "forms": ["hurried"]
+      },
+      {
+        "en": "flour",
+        "ko": "밀가루"
+      },
+      {
+        "en": "taste",
+        "ko": "맛이 나다, 맛보다",
+        "forms": ["tasted"]
+      },
+      {
+        "en": "salty",
+        "ko": "짠"
+      }
+    ]
+  },
+  "notes": [
+    {
+      "id": "g1",
+      "nameKo": "까닭을 알려 주는 because",
+      "whenKo": "because 를 물었을 때.",
+      "linesKo": ["because 뒤에는 '왜?'의 답이 있어요."],
+      "examples": [
+        {
+          "en": "He hurried to the store because there was no flour.",
+          "ko": "형은 서둘러 가게에 갔어요. 밀가루가 없었거든요."
+        }
+      ]
+    },
+    {
+      "id": "g2",
+      "nameKo": "지난 일을 말하는 꼴",
+      "whenKo": "-ed 를 물었을 때.",
+      "linesKo": ["끝에 ed 가 붙으면 지난 일이에요."],
+      "examples": []
+    }
+  ],
+  "checks": [
+    {
+      "id": "c1",
+      "kind": "find",
+      "nameKo": "정보 찾기",
+      "demand": "info",
+      "askEn": "What did I do at home? Find the sentence.",
+      "askKo": "나는 집에서 무엇을 했나요? 알려 주는 문장을 찾아요.",
+      "answerLines": ["s4"],
+      "answerKey": "wash",
+      "tells": [],
+      "cuesKo": ["딸기를 씻"],
+      "whenKo": "시험용 문항이다."
+    },
+    {
+      "id": "c2",
+      "kind": "choose",
+      "nameKo": "까닭 알기",
+      "demand": "content",
+      "askEn": "Why was the cake salty?",
+      "askKo": "케이크는 왜 짰나요?",
+      "options": [
+        "There was no flour in the store.",
+        "My brother used salt, not sugar.",
+        "Mom arrived at six.",
+        "I washed the strawberries."
+      ],
+      "answer": "My brother used salt, not sugar.",
+      "answerLines": ["s7"],
+      "answerKey": "why-salty",
+      "tells": [],
+      "cuesKo": ["소금"],
+      "whenKo": "시험용 문항이다."
+    },
+    {
+      "id": "c3",
+      "kind": "choose",
+      "nameKo": "전체 이야기 알기",
+      "demand": "relation",
+      "askEn": "What is the story about?",
+      "askKo": "무엇에 대한 이야기인가요?",
+      "options": [
+        "a bad cake and a happy birthday",
+        "a big cake from the store",
+        "a busy day at school",
+        "Mom's favorite strawberries"
+      ],
+      "answer": "a bad cake and a happy birthday",
+      "answerLines": [],
+      "answerKey": "gist",
+      "tells": [],
+      "cuesKo": ["맛없는 케이크와 즐거운 생일"],
+      "whenKo": "시험용 문항이다."
+    },
+    {
+      "id": "c4",
+      "kind": "choose",
+      "nameKo": "내용 이해하기",
+      "demand": "content",
+      "askEn": "When did Mom arrive?",
+      "askKo": "엄마는 언제 왔나요?",
+      "options": ["at three", "at four", "at six", "at seven"],
+      "answer": "at six",
+      "answerLines": ["s10"],
+      "answerKey": "six",
+      "tells": [],
+      "cuesKo": ["여섯 시"],
+      "whenKo": "시험용 문항이다."
+    },
+    {
+      "id": "c5",
+      "kind": "choose",
+      "nameKo": "까닭 알기",
+      "demand": "relation",
+      "askEn": "Why did Mom smile?",
+      "askKo": "엄마는 왜 웃었나요?",
+      "options": [
+        "The cake looked great.",
+        "The cake was from her son.",
+        "Dad laughed.",
+        "There was a cake shop."
+      ],
+      "answer": "The cake was from her son.",
+      "answerLines": ["s11"],
+      "answerKey": "smile",
+      "tells": [],
+      "cuesKo": ["아들이 준", "아들이 만"],
+      "whenKo": "시험용 문항이다."
+    }
+  ],
+  "more": [
+    {
+      "id": "p1",
+      "kind": "choose",
+      "nameKo": "내용 이해하기",
+      "demand": "content",
+      "askEn": "Why did my brother hurry to the store?",
+      "askKo": "형은 왜 서둘러 가게에 갔나요?",
+      "options": [
+        "There was no flour.",
+        "There was no sugar.",
+        "Mom was at the store.",
+        "The shop was big."
+      ],
+      "answer": "There was no flour.",
+      "answerLines": ["s3"],
+      "answerKey": "no-flour",
+      "tells": [],
+      "cuesKo": ["밀가루가 없"],
+      "whenKo": "시험용 문항이다."
+    },
+    {
+      "id": "p2",
+      "kind": "find",
+      "nameKo": "정보 찾기",
+      "demand": "info",
+      "askEn": "Which sentence tells about the end? Find the sentence.",
+      "askKo": "마지막에 한 일을 알려 주는 문장을 찾아요.",
+      "answerLines": ["s13"],
+      "answerKey": "share",
+      "tells": [],
+      "cuesKo": ["나누어 먹"],
+      "whenKo": "시험용 문항이다."
+    }
+  ],
+  "newStories": [
+    {
+      "id": "n1",
+      "genreKo": "이야기",
+      "aboutKo": "정원에 온 작은 새 이야기다.",
+      "story": {
+        "title": "The Little Bird",
+        "icon": "x",
+        "paragraphs": [["s1", "s2", "s3"]],
+        "sentences": [
+          {
+            "id": "s1",
+            "en": "A little bird was in our garden.",
+            "ko": "작은 새 한 마리가 우리 정원에 있었어요.",
+            "teachKo": ["A 로 시작하는 문장이에요."]
+          },
+          {
+            "id": "s2",
+            "en": "It wanted some water because the day was hot.",
+            "ko": "새는 물을 마시고 싶어 했어요. 날이 더웠거든요.",
+            "teachKo": ["It 로 시작하는 문장이에요."]
+          },
+          {
+            "id": "s3",
+            "en": "My sister filled a cup for it.",
+            "ko": "누나는 새를 위해 컵을 채웠어요.",
+            "teachKo": ["My 로 시작하는 문장이에요."]
+          }
+        ],
+        "glossary": [
+          {
+            "en": "fill",
+            "ko": "채우다",
+            "forms": ["filled"]
+          }
+        ]
+      },
+      "items": [
+        {
+          "id": "n1a",
+          "kind": "choose",
+          "nameKo": "내용 이해하기",
+          "demand": "content",
+          "askEn": "Why did the bird want water?",
+          "askKo": "새는 왜 물을 마시고 싶어 했나요?",
+          "options": [
+            "The day was hot.",
+            "The cup was big.",
+            "My sister was sad.",
+            "It was in a cage."
+          ],
+          "answer": "The day was hot.",
+          "answerLines": ["s2"],
+          "answerKey": "hot",
+          "tells": [],
+          "cuesKo": ["더웠", "더워"],
+          "whenKo": "시험용 문항이다."
+        },
+        {
+          "id": "n1b",
+          "kind": "find",
+          "nameKo": "정보 찾기",
+          "demand": "info",
+          "askEn": "Who helped the bird? Find the sentence.",
+          "askKo": "누가 새를 도왔나요? 문장을 찾아요.",
+          "answerLines": ["s3"],
+          "answerKey": "helper",
+          "tells": [],
+          "cuesKo": ["누나가 컵"],
+          "whenKo": "시험용 문항이다."
+        }
+      ]
+    },
+    {
+      "id": "n2",
+      "genreKo": "비문학",
+      "aboutKo": "꿀벌이 꿀을 모으는 일을 알려 주는 글이다.",
+      "story": {
+        "title": "Honey Bees",
+        "icon": "x",
+        "paragraphs": [["s1", "s2"], ["s3"]],
+        "sentences": [
+          {
+            "id": "s1",
+            "en": "Bees collect food from flowers.",
+            "ko": "벌은 꽃에서 먹이를 모아요.",
+            "teachKo": ["Bees 로 시작하는 문장이에요."]
+          },
+          {
+            "id": "s2",
+            "en": "They bring it home and make honey.",
+            "ko": "벌은 그것을 집에 가져와서 꿀을 만들어요.",
+            "teachKo": ["They 로 시작하는 문장이에요."]
+          },
+          {
+            "id": "s3",
+            "en": "Bees cover the honey with a lid.",
+            "ko": "벌은 꿀을 뚜껑으로 덮어요.",
+            "teachKo": ["Bees 로 시작하는 문장이에요."]
+          }
+        ],
+        "glossary": [
+          {
+            "en": "collect",
+            "ko": "모으다"
+          }
+        ]
+      },
+      "items": [
+        {
+          "id": "n2a",
+          "kind": "choose",
+          "nameKo": "내용 이해하기",
+          "demand": "content",
+          "askEn": "What do bees make?",
+          "askKo": "벌은 무엇을 만드나요?",
+          "options": ["flowers", "honey", "lids", "water"],
+          "answer": "honey",
+          "answerLines": ["s2"],
+          "answerKey": "honey",
+          "tells": [],
+          "cuesKo": ["꿀을 만"],
+          "whenKo": "시험용 문항이다."
+        },
+        {
+          "id": "n2b",
+          "kind": "find",
+          "nameKo": "정보 찾기",
+          "demand": "info",
+          "askEn": "How do bees cover the honey? Find the sentence.",
+          "askKo": "벌은 꿀을 어떻게 덮나요? 문장을 찾아요.",
+          "answerLines": ["s3"],
+          "answerKey": "lid",
+          "tells": [],
+          "cuesKo": ["뚜껑"],
+          "whenKo": "시험용 문항이다."
+        }
+      ]
+    }
+  ],
+  "askCardsKo": [
+    "because 는 언제 써요?",
+    "hurried 는 무슨 뜻이에요?",
+    "tasted 가 두 번 나오는데 뜻이 같아요?",
+    "이 문장을 다시 읽어 주세요."
+  ],
+  "askIn": "en",
+  "revision": 0,
+  "correction": 0
+}

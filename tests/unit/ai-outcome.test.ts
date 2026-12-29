@@ -123,6 +123,19 @@ describe("6.1 비용", () => {
     ).toBe("0.000001");
   });
 
+  it("AC-R9 빠른 출력으로 나온 응답은 모든 토큰을 두 배로 센다. 보통 속도와 모르는 속도는 그대로다", () => {
+    const attempts = [
+      { model: SONNET, input: 1234, output: 567, cacheWrite: 89, cacheRead: 7 },
+    ];
+    const usual = costOf(attempts, book);
+    const fast = costOf(attempts, book, { speed: "fast" });
+    // (1234×2 + 567×10 + 89×2.5 + 7×0.1) × 2 = 16722.4. 반올림한 값의 두 배가 아니라 두 배 한 값을 반올림한다
+    expect(fast.costUsd).toBe("0.016722");
+    expect(fast.tokens).toEqual(usual.tokens);
+    for (const speed of ["standard", null])
+      expect(costOf(attempts, book, { speed })).toEqual(usual);
+  });
+
   it("6.1 비용: 대체 모델이 답하면 iterations 항목마다 그 모델 단가로 더한다", () => {
     // 문서 예시 꼴: 요청 모델이 출력 도중 거절(나온 만큼 과금) → 대체 모델이 답함
     const message = msg({

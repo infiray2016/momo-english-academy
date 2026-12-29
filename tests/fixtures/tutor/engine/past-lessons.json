@@ -1,0 +1,2504 @@
+[
+  {
+    "lesson": "six-story",
+    "lessonId": "live-19700101-090001",
+    "parent": { "checkBase": 7, "allowMore": true },
+    "ops": [
+      {
+        "kind": "act",
+        "at": 2000,
+        "body": {
+          "kind": "seen",
+          "words": ["flour"],
+          "seconds": 3,
+          "lessonId": "live-19700101-090001",
+          "deskId": "m1",
+          "turn": 1,
+          "clickedAt": 0,
+          "heard": {
+            "parts": 4,
+            "played": 3,
+            "soundMs": 6400,
+            "state": "silent"
+          }
+        },
+        "request": "61b46bfad2a2de62"
+      },
+      { "kind": "failed", "at": 2700 },
+      {
+        "kind": "retry",
+        "at": 3700,
+        "body": { "lessonId": "live-19700101-090001", "turn": 1, "round": 1 },
+        "request": "61b46bfad2a2de62"
+      },
+      {
+        "kind": "answered",
+        "at": 4400,
+        "text": "{\"say\":[{\"talkKo\":\"좋아요.\",\"en\":\"At home, I looked at the umbrella again.\",\"meaningKo\":\"집에서 나는 그 우산을 다시 보았어요.\"}],\"offers\":[],\"read\":{\"signal\":\"chat\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"\",\"point\":{\"sentenceId\":\"\",\"word\":\"\"},\"done\":false,\"stage\":{\"kind\":\"build\",\"taskKo\":\"\",\"story\":{\"title\":\"\",\"sentences\":[],\"glossary\":[]},\"bodyJson\":\"{\\\"frameEn\\\":null,\\\"tiles\\\":[\\\"I\\\",\\\"have\\\",\\\"a dog\\\"],\\\"answerEn\\\":\\\"I have a dog.\\\",\\\"alsoOk\\\":[]}\",\"category\":\"grammar\",\"answerSentenceId\":null},\"help\":\"none\",\"kept\":{\"decision\":\"return\",\"whyKo\":\"\"},\"isCheck\":false,\"askExamples\":[]}"
+      },
+      {
+        "kind": "act",
+        "at": 5400,
+        "body": {
+          "kind": "talk",
+          "text": "다른 거 할래요",
+          "cardKo": "카드",
+          "lessonId": "live-19700101-090001",
+          "deskId": "t1",
+          "turn": 2,
+          "clickedAt": 0,
+          "heard": {
+            "parts": 4,
+            "played": 1,
+            "soundMs": null,
+            "state": "silent"
+          }
+        },
+        "request": "677752a3ac7bfabe"
+      },
+      {
+        "kind": "answered",
+        "at": 6100,
+        "text": "{\"say\":[{\"talkKo\":\"He 는 누구일까요?\",\"en\":\"I was worried because our cat wasn't in any room.\",\"meaningKo\":\"다른 뜻\"},{\"talkKo\":\"좋아요.\",\"en\":\"I was worried because our cat wasn't in any room.\",\"meaningKo\":\"나는 걱정이 됐어요. 우리 고양이가 어느 방에도 없었거든요.\"},{\"talkKo\":\"\",\"en\":\"It needs sand because the sun can burn its skin.\",\"meaningKo\":\"코끼리에게는 모래가 필요해요. 해가 피부를 태울 수 있거든요.\"}],\"offers\":[\"다음 문장도 읽어 줘요.\"],\"read\":{\"signal\":\"other\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"\",\"point\":{\"sentenceId\":\"\",\"word\":\"\"},\"done\":false,\"stage\":{\"kind\":\"compare\",\"taskKo\":\"\",\"story\":{\"title\":\"\",\"sentences\":[],\"glossary\":[]},\"bodyJson\":\"{\\\"leftEn\\\":\\\"There was some sugar, but there wasn't any oil.\\\",\\\"leftKo\\\":\\\"설탕은 조금 있었지만, 기름은 하나도 없었어요.\\\",\\\"rightEn\\\":\\\"I run.\\\",\\\"rightKo\\\":\\\"나는 달려요.\\\",\\\"focus\\\":[\\\"run\\\"],\\\"askKo\\\":null,\\\"answerWord\\\":null}\",\"category\":\"grammar\",\"answerSentenceId\":null},\"help\":\"none\",\"kept\":{\"decision\":\"none\",\"whyKo\":\"까닭\"},\"isCheck\":false,\"askExamples\":[]}"
+      },
+      {
+        "kind": "act",
+        "at": 7100,
+        "body": {
+          "kind": "stuck",
+          "lessonId": "live-19700101-090001",
+          "deskId": "t2",
+          "turn": 3,
+          "clickedAt": 0
+        },
+        "request": "0a15fbe1e24fcaf7"
+      },
+      {
+        "kind": "answered",
+        "at": 7800,
+        "text": "{\"say\":[{\"talkKo\":\"좋아요.\",\"en\":\"\",\"meaningKo\":\"\"},{\"talkKo\":\"좋아요.\",\"en\":\"\",\"meaningKo\":\"\"}],\"offers\":[\"다음 문장도 읽어 줘요.\",\"이 말이 뭐예요?\"],\"read\":{\"signal\":\"correct\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"c2\",\"point\":{\"sentenceId\":\"\",\"word\":\"\"},\"done\":false,\"stage\":{\"kind\":\"none\",\"taskKo\":\"\",\"story\":{\"title\":\"\",\"sentences\":[],\"glossary\":[]},\"bodyJson\":\"\",\"category\":\"other\",\"answerSentenceId\":null},\"help\":\"none\",\"kept\":{\"decision\":\"none\",\"whyKo\":\"까닭\"},\"isCheck\":false,\"askExamples\":[\"질문 하나\",\"질문 둘\",\"질문 셋\"]}"
+      },
+      {
+        "kind": "act",
+        "at": 8800,
+        "body": {
+          "kind": "answer",
+          "answer": "s1",
+          "text": "s1",
+          "seconds": 4,
+          "lessonId": "live-19700101-090001",
+          "deskId": "c2",
+          "turn": 4,
+          "clickedAt": 0,
+          "heard": {
+            "parts": 1,
+            "played": 0,
+            "soundMs": 1200,
+            "state": "playing"
+          }
+        },
+        "request": "7fae475f0f561218"
+      },
+      {
+        "kind": "answered",
+        "at": 9500,
+        "text": "{\"say\":[{\"talkKo\":\"다시 볼까요?\",\"en\":\"\",\"meaningKo\":\"\"}],\"offers\":[],\"read\":{\"signal}"
+      },
+      {
+        "kind": "skip",
+        "at": 10500,
+        "body": { "lessonId": "live-19700101-090001", "turn": 4, "round": 1 }
+      },
+      {
+        "kind": "act",
+        "at": 11500,
+        "body": {
+          "kind": "answer",
+          "answer": "s3",
+          "text": "s3",
+          "seconds": 4,
+          "lessonId": "live-19700101-090001",
+          "deskId": "c2",
+          "turn": 5,
+          "clickedAt": 0,
+          "heard": {
+            "parts": 4,
+            "played": 4,
+            "soundMs": 31000,
+            "state": "ended"
+          }
+        },
+        "request": "b80e0c0bb0c8cee0"
+      },
+      {
+        "kind": "answered",
+        "at": 12200,
+        "text": "{\"say\":[{\"talkKo\":\"좋아요.\",\"en\":\"We were surprised because our cat was brown.\",\"meaningKo\":\"우리는 놀랐어요. 우리 고양이는 갈색이었거든요.\"},{\"talkKo\":\"이 말은 made 라는 뜻이에요.\",\"en\":\"\",\"meaningKo\":\"\"},{\"talkKo\":\"\",\"en\":\"Meg was at the door with another yellow umbrella.\",\"meaningKo\":\"메그는 다른 노란 우산을 들고 문 앞에 있었어요.\"}],\"offers\":[\"다음 문장도 읽어 줘요.\",\"이 말이 뭐예요?\"],\"read\":{\"signal\":\"chat\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"g2\",\"point\":{\"sentenceId\":\"\",\"word\":\"\"},\"done\":false,\"stage\":{\"kind\":\"none\",\"taskKo\":\"\",\"story\":{\"title\":\"\",\"sentences\":[],\"glossary\":[]},\"bodyJson\":\"\",\"category\":\"other\",\"answerSentenceId\":null},\"help\":\"reread\",\"kept\":{\"decision\":\"none\",\"whyKo\":\"까닭\"},\"isCheck\":true,\"askExamples\":[]}"
+      },
+      {
+        "kind": "act",
+        "at": 13200,
+        "body": {
+          "kind": "talk",
+          "text": "다음 문장도 읽어 줘요.",
+          "isOffer": true,
+          "lessonId": "live-19700101-090001",
+          "deskId": "c2",
+          "turn": 6,
+          "clickedAt": 0
+        },
+        "request": "52827e52ccb00b83"
+      },
+      {
+        "kind": "answered",
+        "at": 13900,
+        "text": "{\"say\":[{\"talkKo\":\"다시 볼까요?\",\"en\":\"Meg was at the door with another yellow umbrella.\",\"meaningKo\":\"다른 뜻\"},{\"talkKo\":\"He 는 누구일까요?\",\"en\":\"On a hot day, the elephant fills it with water.\",\"meaningKo\":\"더운 날, 코끼리는 코를 물로 채워요.\"}],\"offers\":[],\"read\":{\"signal\":\"wrong\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"\",\"point\":{\"sentenceId\":\"\",\"word\":\"\"},\"done\":false,\"stage\":{\"kind\":\"none\",\"taskKo\":\"\",\"story\":{\"title\":\"\",\"sentences\":[],\"glossary\":[]},\"bodyJson\":\"\",\"category\":\"other\",\"answerSentenceId\":null},\"help\":\"compare_sentences\",\"kept\":{\"decision\":\"none\",\"whyKo\":\"까닭\"},\"isCheck\":true,\"askExamples\":[\"질문 하나\",\"질문 둘\",\"질문 셋\"]}"
+      },
+      {
+        "kind": "act",
+        "at": 14900,
+        "body": {
+          "kind": "answer",
+          "answer": "s9",
+          "text": "s9",
+          "seconds": 4,
+          "lessonId": "live-19700101-090001",
+          "deskId": "c2",
+          "turn": 7,
+          "clickedAt": 0
+        },
+        "request": "d6126a8fc497feb1"
+      },
+      {
+        "kind": "answered",
+        "at": 15600,
+        "text": "{\"say\":[{\"talkKo\":\"\",\"en\":\"It can smell food from far away.\",\"meaningKo\":\"그 코는 멀리 있는 먹이의 냄새를 맡을 수 있어요.\"}],\"offers\":[],\"read\":{\"signal\":\"dont_know\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"c4\",\"point\":{\"sentenceId\":\"\",\"word\":\"\"},\"done\":false,\"stage\":{\"kind\":\"none\",\"taskKo\":\"\",\"story\":{\"title\":\"\",\"sentences\":[],\"glossary\":[]},\"bodyJson\":\"\",\"category\":\"other\",\"answerSentenceId\":null},\"help\":\"word_meaning\",\"kept\":{\"decision\":\"none\",\"whyKo\":\"까닭\"},\"isCheck\":true,\"askExamples\":[\"질문 하나\",\"질문 둘\",\"질문 셋\"]}"
+      },
+      {
+        "kind": "act",
+        "at": 16600,
+        "body": {
+          "kind": "answer",
+          "answer": "Their cat wasn't white.",
+          "text": "Their cat wasn't white.",
+          "seconds": 4,
+          "lessonId": "live-19700101-090001",
+          "deskId": "c4",
+          "turn": 8,
+          "clickedAt": 0,
+          "heard": {
+            "parts": 1,
+            "played": 0,
+            "soundMs": 6400,
+            "state": "playing"
+          }
+        },
+        "request": "4aaabf5da57c4e76"
+      },
+      {
+        "kind": "answered",
+        "at": 17300,
+        "text": "{\"say\":[{\"talkKo\":\"\",\"en\":\"We were surprised because our cat was brown.\",\"meaningKo\":\"우리는 놀랐어요. 우리 고양이는 갈색이었거든요.\"}],\"offers\":[],\"read\":{\"signal\":\"dont_know\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"c2\",\"point\":{\"sentenceId\":\"s5\",\"word\":\"\"},\"done\":false,\"stage\":{\"kind\":\"none\",\"taskKo\":\"\",\"story\":{\"title\":\"\",\"sentences\":[],\"glossary\":[]},\"bodyJson\":\"\",\"category\":\"other\",\"answerSentenceId\":null},\"help\":\"narrow\",\"kept\":{\"decision\":\"none\",\"whyKo\":\"까닭\"},\"isCheck\":true,\"askExamples\":[]}"
+      },
+      {
+        "kind": "act",
+        "at": 18300,
+        "body": {
+          "kind": "answer",
+          "answer": "s1",
+          "text": "s1",
+          "seconds": 4,
+          "lessonId": "live-19700101-090001",
+          "deskId": "c2",
+          "turn": 9,
+          "clickedAt": 0,
+          "heard": {
+            "parts": 4,
+            "played": 2,
+            "soundMs": null,
+            "state": "silent"
+          }
+        },
+        "request": "2ca6b577732974ff"
+      },
+      {
+        "kind": "answered",
+        "at": 19000,
+        "text": "{\"say\":[{\"talkKo\":\"다시 볼까요?\",\"en\":\"On a hot day, the elephant fills it with water.\",\"meaningKo\":\"더운 날, 코끼리는 코를 물로 채워요.\"},{\"talkKo\":\"다시 볼까요?\",\"en\":\"\",\"meaningKo\":\"\"},{\"talkKo\":\"이 말은 made 라는 뜻이에요.\",\"en\":\"Soon, there was a loud sound in the kitchen.\",\"meaningKo\":\"곧 부엌에서 큰 소리가 났어요.\"}],\"offers\":[],\"read\":{\"signal\":\"other\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"\",\"point\":{\"sentenceId\":\"\",\"word\":\"\"},\"done\":true,\"stage\":{\"kind\":\"compare\",\"taskKo\":\"\",\"story\":{\"title\":\"My Dog\",\"sentences\":[{\"id\":\"s1\",\"en\":\"I have a dog.\",\"ko\":\"나는 개가 있어요.\"},{\"id\":\"s2\",\"en\":\"It is big.\",\"ko\":\"그것은 커요.\"}],\"glossary\":[{\"en\":\"dog\",\"ko\":\"개\"}]},\"bodyJson\":\"{\\\"leftEn\\\":\\\"Dad hurried to the grocery store.\\\",\\\"leftKo\\\":\\\"아빠는 식료품 가게로 서둘러 갔어요.\\\",\\\"rightEn\\\":\\\"I run.\\\",\\\"rightKo\\\":\\\"나는 달려요.\\\",\\\"focus\\\":[\\\"run\\\"],\\\"askKo\\\":null,\\\"answerWord\\\":\\\"run\\\"}\",\"category\":\"other\",\"answerSentenceId\":null},\"help\":\"compare_sentences\",\"kept\":{\"decision\":\"later\",\"whyKo\":\"까닭\"},\"isCheck\":false,\"askExamples\":[\"질문 하나\",\"질문 둘\",\"질문 셋\"]}"
+      },
+      {
+        "kind": "act",
+        "at": 20000,
+        "body": {
+          "kind": "practice",
+          "from": "same",
+          "lessonId": "live-19700101-090001",
+          "deskId": "c2",
+          "turn": 10,
+          "clickedAt": 0,
+          "heard": {
+            "parts": 2,
+            "played": 0,
+            "soundMs": 1200,
+            "state": "playing"
+          }
+        },
+        "request": "bb2d1c8a1254e861"
+      },
+      {
+        "kind": "answered",
+        "at": 20700,
+        "text": "{\"say\":[{\"talkKo\":\"좋아요.\",\"en\":\"It can smell food from far away.\",\"meaningKo\":\"그 코는 멀리 있는 먹이의 냄새를 맡을 수 있어요.\"},{\"talkKo\":\"He 는 누구일까요?\",\"en\":\"\",\"meaningKo\":\"\"}],\"offers\":[\"다음 문장도 읽어 줘요.\"],\"read\":{\"signal\":\"dont_know\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"c4\",\"point\":{\"sentenceId\":\"s5\",\"word\":\"An\"},\"done\":false,\"stage\":{\"kind\":\"none\",\"taskKo\":\"\",\"story\":{\"title\":\"\",\"sentences\":[],\"glossary\":[]},\"bodyJson\":\"\",\"category\":\"other\",\"answerSentenceId\":null},\"help\":\"reread\",\"kept\":{\"decision\":\"return\",\"whyKo\":\"까닭\"},\"isCheck\":false,\"askExamples\":[\"질문 하나\",\"질문 둘\",\"질문 셋\"]}"
+      },
+      {
+        "kind": "act",
+        "at": 21700,
+        "body": {
+          "kind": "seen",
+          "words": [],
+          "seconds": 3,
+          "lessonId": "live-19700101-090001",
+          "deskId": "p1",
+          "turn": 11,
+          "clickedAt": 0,
+          "heard": {
+            "parts": 3,
+            "played": 1,
+            "soundMs": 1200,
+            "state": "playing"
+          }
+        },
+        "refused": "지금 책상의 활동은 아직 답하지 않았거나 마지막 답이 틀려서, 답 없이 넘길 수 없다"
+      },
+      {
+        "kind": "act",
+        "at": 22700,
+        "body": {
+          "kind": "talk",
+          "text": "다음 문장도 읽어 줘요.",
+          "isOffer": true,
+          "lessonId": "live-19700101-090001",
+          "deskId": "p1",
+          "turn": 11,
+          "clickedAt": 0
+        },
+        "request": "a863e9b54403671a"
+      },
+      {
+        "kind": "answered",
+        "at": 23400,
+        "text": "{\"say\":[{\"talkKo\":\"좋아요.\",\"en\":\"\",\"meaningKo\":\"\"},{\"talkKo\":\"다시 볼까요?\",\"en\":\"\",\"meaningKo\":\"\"},{\"talkKo\":\"이 말은 made 라는 뜻이에요.\",\"en\":\"\",\"meaningKo\":\"\"}],\"offers\":[],\"read\":{\"signal\":\"correct\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"\",\"point\":{\"sentenceId\":\"s50\",\"word\":\"Flour\"},\"done\":true,\"stage\":{\"kind\":\"note\",\"taskKo\":\"해 봐요.\",\"story\":{\"title\":\"My Dog\",\"sentences\":[{\"id\":\"s1\",\"en\":\"I have a dog.\",\"ko\":\"나는 개가 있어요.\"},{\"id\":\"s2\",\"en\":\"It is big.\",\"ko\":\"그것은 커요.\"}],\"glossary\":[{\"en\":\"dog\",\"ko\":\"개\"}]},\"bodyJson\":\"{\\\"linesKo\\\":[\\\"쪽지예요.\\\"],\\\"examples\\\":[{\\\"en\\\":\\\"\\\\\\\"We have two cats now!\\\\\\\" my brother shouted.\\\",\\\"ko\\\":\\\"\\\\\\\"이제 우리 고양이가 두 마리야!\\\\\\\" 형이 소리쳤어요.\\\"}]}\",\"category\":\"other\",\"answerSentenceId\":null},\"help\":\"none\",\"kept\":{\"decision\":\"let_go\",\"whyKo\":\"까닭\"},\"isCheck\":false,\"askExamples\":[]}"
+      },
+      {
+        "kind": "act",
+        "at": 24400,
+        "body": {
+          "kind": "seen",
+          "words": [],
+          "seconds": 3,
+          "lessonId": "live-19700101-090001",
+          "deskId": "t3",
+          "turn": 12,
+          "clickedAt": 0
+        },
+        "request": "c618962c5c077f15"
+      },
+      {
+        "kind": "answered",
+        "at": 25100,
+        "text": "{\"say\":[{\"talkKo\":\"He 는 누구일까요?\",\"en\":\"\",\"meaningKo\":\"\"},{\"talkKo\":\"다시 볼까요?\",\"en\":\"\",\"meaningKo\":\"\"},{\"talkKo\":\"He 는 누구일까요?\",\"en\":\"It was my classmate Meg's umbrella.\",\"meaningKo\":\"그것은 우리 반 친구 메그의 우산이었어요.\"}],\"offers\":[],\"read\":{\"signal\":\"dont_know\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"g1\",\"point\":{\"sentenceId\":\"\",\"word\":\"\"},\"done\":false,\"stage\":{\"kind\":\"none\",\"taskKo\":\"\",\"story\":{\"title\":\"\",\"sentences\":[],\"glossary\":[]},\"bodyJson\":\"\",\"category\":\"other\",\"answerSentenceId\":null},\"help\":\"none\",\"kept\":{\"decision\":\"none\",\"whyKo\":\"까닭\"},\"isCheck\":false,\"askExamples\":[\"질문 하나\",\"질문 둘\",\"질문 셋\"]}"
+      },
+      {
+        "kind": "act",
+        "at": 26100,
+        "body": {
+          "kind": "seen",
+          "words": [],
+          "seconds": 3,
+          "lessonId": "live-19700101-090001",
+          "deskId": "g1",
+          "turn": 13,
+          "clickedAt": 0,
+          "heard": {
+            "parts": 2,
+            "played": 0,
+            "soundMs": null,
+            "state": "silent"
+          }
+        },
+        "request": "87224ec7d05110c3"
+      },
+      {
+        "kind": "answered",
+        "at": 26800,
+        "text": "{\"say\":[{\"talkKo\":\"\",\"en\":\"A white cat was on the table!\",\"meaningKo\":\"식탁 위에 하얀 고양이가 있었어요!\"},{\"talkKo\":\"이 말은 made 라는 뜻이에요.\",\"en\":\"\",\"meaningKo\":\"\"}],\"offers\":[\"다음 문장도 읽어 줘요.\"],\"read\":{\"signal\":\"chat\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"c9\",\"point\":{\"sentenceId\":\"s5\",\"word\":\"It\"},\"done\":true,\"stage\":{\"kind\":\"none\",\"taskKo\":\"\",\"story\":{\"title\":\"\",\"sentences\":[],\"glossary\":[]},\"bodyJson\":\"\",\"category\":\"other\",\"answerSentenceId\":null},\"help\":\"compare_sentences\",\"kept\":{\"decision\":\"later\",\"whyKo\":\"까닭\"},\"isCheck\":true,\"askExamples\":[]}"
+      },
+      {
+        "kind": "act",
+        "at": 27800,
+        "body": {
+          "kind": "answer",
+          "answer": "a cat and a bag of flour",
+          "text": "a cat and a bag of flour",
+          "seconds": 4,
+          "lessonId": "live-19700101-090001",
+          "deskId": "c9",
+          "turn": 14,
+          "clickedAt": 0,
+          "heard": {
+            "parts": 4,
+            "played": 4,
+            "soundMs": 31000,
+            "state": "ended"
+          }
+        },
+        "request": "3573ed89c9002a1c"
+      },
+      {
+        "kind": "answered",
+        "at": 28500,
+        "text": "{\"say\":[{\"talkKo\":\"\",\"en\":\"At home, I looked at the umbrella again.\",\"meaningKo\":\"집에서 나는 그 우산을 다시 보았어요.\"},{\"talkKo\":\"좋아요.\",\"en\":\"\\\"Is this yours?\\\" she asked.\",\"meaningKo\":\"다른 뜻\"},{\"talkKo\":\"He 는 누구일까요?\",\"en\":\"At home, I looked at the umbrella again.\",\"meaningKo\":\"집에서 나는 그 우산을 다시 보았어요.\"}],\"offers\":[\"다음 문장도 읽어 줘요.\",\"이 말이 뭐예요?\"],\"read\":{\"signal\":\"wrong\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"zzz\",\"point\":{\"sentenceId\":\"\",\"word\":\"\"},\"done\":false,\"stage\":{\"kind\":\"none\",\"taskKo\":\"\",\"story\":{\"title\":\"\",\"sentences\":[],\"glossary\":[]},\"bodyJson\":\"\",\"category\":\"other\",\"answerSentenceId\":null},\"help\":\"none\",\"kept\":{\"decision\":\"later\",\"whyKo\":\"\"},\"isCheck\":false,\"askExamples\":[]}"
+      },
+      {
+        "kind": "act",
+        "at": 29500,
+        "body": {
+          "kind": "answer",
+          "answer": "a dog I have",
+          "text": "a dog I have",
+          "seconds": 4,
+          "lessonId": "live-19700101-090001",
+          "deskId": "t1",
+          "turn": 15,
+          "clickedAt": 0
+        },
+        "request": "ae2ac7af19d42f05"
+      },
+      {
+        "kind": "answered",
+        "at": 30200,
+        "text": "{\"say\":[{\"talkKo\":\"\",\"en\":\"A white cat was on the table!\",\"meaningKo\":\"다른 뜻\"},{\"talkKo\":\"좋아요.\",\"en\":\"\",\"meaningKo\":\"\"},{\"talkKo\":\"이 말은 made 라는 뜻이에요.\",\"en\":\"\",\"meaningKo\":\"\"}],\"offers\":[\"다음 문장도 읽어 줘요.\"],\"read\":{\"signal\":\"chat\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"\",\"point\":{\"sentenceId\":\"\",\"word\":\"\"},\"done\":false,\"stage\":{\"kind\":\"none\",\"taskKo\":\"\",\"story\":{\"title\":\"\",\"sentences\":[],\"glossary\":[]},\"bodyJson\":\"\",\"category\":\"other\",\"answerSentenceId\":null},\"help\":\"none\",\"kept\":{\"decision\":\"let_go\",\"whyKo\":\"까닭\"},\"isCheck\":false,\"askExamples\":[]}"
+      },
+      {
+        "kind": "act",
+        "at": 31200,
+        "body": {
+          "kind": "practice",
+          "from": "same",
+          "lessonId": "live-19700101-090001",
+          "deskId": "t1",
+          "turn": 16,
+          "clickedAt": 0,
+          "heard": {
+            "parts": 2,
+            "played": 2,
+            "soundMs": 31000,
+            "state": "ended"
+          }
+        },
+        "request": "da7cd686f8c5c05a"
+      },
+      {
+        "kind": "answered",
+        "at": 31900,
+        "text": "{\"say\":[{\"talkKo\":\"다시 볼까요?\",\"en\":\"My brother picked up the white cat and brushed her.\",\"meaningKo\":\"다른 뜻\"},{\"talkKo\":\"좋아요.\",\"en\":\"My brother and I opened the door.\",\"meaningKo\":\"형과 나는 문을 열었어요.\"}],\"offers\":[],\"read\":{\"signal\":\"wrong\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"zzz\",\"point\":{\"sentenceId\":\"\",\"word\":\"\"},\"done\":false,\"stage\":{\"kind\":\"none\",\"taskKo\":\"\",\"story\":{\"title\":\"\",\"sentences\":[],\"glossary\":[]},\"bodyJson\":\"\",\"category\":\"other\",\"answerSentenceId\":null},\"help\":\"none\",\"kept\":{\"decision\":\"none\",\"whyKo\":\"\"},\"isCheck\":false,\"askExamples\":[]}"
+      },
+      {
+        "kind": "act",
+        "at": 32900,
+        "body": {
+          "kind": "stuck",
+          "lessonId": "live-19700101-090001",
+          "deskId": "p2",
+          "turn": 17,
+          "clickedAt": 0
+        },
+        "request": "d443e9a6146f6fdc"
+      },
+      { "kind": "failed", "at": 33600 },
+      {
+        "kind": "retry",
+        "at": 34600,
+        "body": { "lessonId": "live-19700101-090001", "turn": 17, "round": 1 },
+        "request": "d443e9a6146f6fdc"
+      },
+      {
+        "kind": "answered",
+        "at": 35300,
+        "text": "{\"say\":[{\"talkKo\":\"\",\"en\":\"My brother and I opened the door.\",\"meaningKo\":\"형과 나는}"
+      },
+      {
+        "kind": "retry",
+        "at": 36300,
+        "body": { "lessonId": "live-19700101-090001", "turn": 17, "round": 2 },
+        "request": "d443e9a6146f6fdc"
+      },
+      {
+        "kind": "answered",
+        "at": 37000,
+        "text": "{\"say\":[{\"talkKo\":\"He 는 누구일까요?\",\"en\":\"\",\"meaningKo\":\"\"},{\"talkKo\":\"이 말은 made 라는 뜻이에요.\",\"en\":\"\\\"We have two cats now!\\\" my brother shouted.\",\"meaningKo\":\"\\\"이제 우리 고양이가 두 마리야!\\\" 형이 소리쳤어요.\"},{\"talkKo\":\"He 는 누구일까요?\",\"en\":\"\",\"meaningKo\":\"\"}],\"offers\":[\"다음 문장도 읽어 줘요.\"],\"read\":{\"signal\":\"chat\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"g2\",\"point\":{\"sentenceId\":\"s5\",\"word\":\"Dad\"},\"done\":false,\"stage\":{\"kind\":\"none\",\"taskKo\":\"\",\"story\":{\"title\":\"\",\"sentences\":[],\"glossary\":[]},\"bodyJson\":\"\",\"category\":\"other\",\"answerSentenceId\":null},\"help\":\"narrow\",\"kept\":{\"decision\":\"later\",\"whyKo\":\"까닭\"},\"isCheck\":false,\"askExamples\":[\"질문 하나\",\"질문 둘\",\"질문 셋\"]}"
+      },
+      {
+        "kind": "act",
+        "at": 38000,
+        "body": {
+          "kind": "answer",
+          "answer": "the cat's nose",
+          "text": "the cat's nose",
+          "seconds": 4,
+          "lessonId": "live-19700101-090001",
+          "deskId": "p2",
+          "turn": 18,
+          "clickedAt": 0
+        },
+        "request": "da67a75eaa529e63"
+      },
+      {
+        "kind": "answered",
+        "at": 38700,
+        "text": "{\"say\":[{\"talkKo\":\"He 는 누구일까요?\",\"en\":\"It was my classmate Meg's umbrella.\",\"meaningKo\":\"그것은 우리 반 친구 메그의 우산이었어요.\"},{\"talkKo\":\"이 말은 made 라는 뜻이에요.\",\"en\":\"\",\"meaningKo\":\"\"}],\"offers\":[\"다음 문장도 읽어 줘요.\"],\"read\":{\"signal\":\"correct\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"\",\"point\":{\"sentenceId\":\"s1\",\"word\":\"Baby\"},\"done\":false,\"stage\":{\"kind\":\"note\",\"taskKo\":\"\",\"story\":{\"title\":\"My Dog\",\"sentences\":[{\"id\":\"s1\",\"en\":\"I have a dog.\",\"ko\":\"나는 개가 있어요.\"},{\"id\":\"s2\",\"en\":\"It is big.\",\"ko\":\"그것은 커요.\"}],\"glossary\":[{\"en\":\"dog\",\"ko\":\"개\"}]},\"bodyJson\":\"{\\\"linesKo\\\":[\\\"쪽지예요.\\\"],\\\"examples\\\":[{\\\"en\\\":\\\"There was some sugar, but there wasn't any oil.\\\",\\\"ko\\\":\\\"설탕은 조금 있었지만, 기름은 하나도 없었어요.\\\"}]}\",\"category\":\"other\",\"answerSentenceId\":null},\"help\":\"none\",\"kept\":{\"decision\":\"none\",\"whyKo\":\"까닭\"},\"isCheck\":false,\"askExamples\":[]}"
+      },
+      {
+        "kind": "act",
+        "at": 39700,
+        "body": {
+          "kind": "seen",
+          "words": [],
+          "seconds": 3,
+          "lessonId": "live-19700101-090001",
+          "deskId": "t4",
+          "turn": 19,
+          "clickedAt": 0,
+          "heard": {
+            "parts": 3,
+            "played": 1,
+            "soundMs": null,
+            "state": "silent"
+          },
+          "readAll": { "parts": 2, "played": 2, "withKo": true }
+        },
+        "request": "8a40eb07ba248804"
+      },
+      {
+        "kind": "answered",
+        "at": 40400,
+        "text": "{\"say\":[{\"talkKo\":\"이 말은 made 라는 뜻이에요.\",\"en\":\"\",\"meaningKo\":\"\"}],\"offers\":[],\"read\":{\"signal\":\"other\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"c6\",\"point\":{\"sentenceId\":\"\",\"word\":\"\"},\"done\":true,\"stage\":{\"kind\":\"none\",\"taskKo\":\"\",\"story\":{\"title\":\"\",\"sentences\":[],\"glossary\":[]},\"bodyJson\":\"\",\"category\":\"other\",\"answerSentenceId\":null},\"help\":\"none\",\"kept\":{\"decision\":\"return\",\"whyKo\":\"까닭\"},\"isCheck\":false,\"askExamples\":[\"질문 하나\",\"질문 둘\",\"질문 셋\"]}"
+      },
+      {
+        "kind": "peek",
+        "at": 41400,
+        "body": {
+          "lessonId": "live-19700101-090001",
+          "peeks": [
+            { "deskId": "t4", "sentenceId": "s2" },
+            { "deskId": "t4", "sentenceId": "s2", "afterTurn": 18 }
+          ]
+        }
+      },
+      {
+        "kind": "act",
+        "at": 41400,
+        "body": {
+          "kind": "practice",
+          "from": "new",
+          "lessonId": "live-19700101-090001",
+          "deskId": "t4",
+          "turn": 20,
+          "clickedAt": 0,
+          "heard": {
+            "parts": 3,
+            "played": 3,
+            "soundMs": 1200,
+            "state": "ended"
+          },
+          "readAll": { "parts": 2, "played": 2, "withKo": true }
+        },
+        "request": "63a4dfe841e94a95"
+      },
+      { "kind": "failed", "at": 42100 },
+      {
+        "kind": "retry",
+        "at": 43100,
+        "body": { "lessonId": "live-19700101-090001", "turn": 20, "round": 1 },
+        "request": "63a4dfe841e94a95"
+      },
+      { "kind": "failed", "at": 43800 },
+      {
+        "kind": "skip",
+        "at": 44800,
+        "body": { "lessonId": "live-19700101-090001", "turn": 20, "round": 2 }
+      },
+      {
+        "kind": "act",
+        "at": 45800,
+        "body": {
+          "kind": "talk",
+          "text": "왜 그래요?",
+          "lessonId": "live-19700101-090001",
+          "deskId": "n1",
+          "turn": 21,
+          "clickedAt": 0,
+          "heard": {
+            "parts": 3,
+            "played": 0,
+            "soundMs": 31000,
+            "state": "playing"
+          },
+          "readAll": { "parts": 9, "played": 1, "withKo": true }
+        },
+        "request": "15605cc52784201c"
+      },
+      {
+        "kind": "answered",
+        "at": 46500,
+        "text": "{\"say\":[{\"talkKo\":\"좋아요.\",\"en\":\"It can also pick up a very small fruit.\",\"meaningKo\":\"아주 작은 열매를 집어 올릴 수도 있어요.\"}],\"offers\":[],\"read\":{\"signal\":\"other\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"c5\",\"point\":{\"sentenceId\":\"\",\"word\":\"\"},\"done\":false,\"stage\":{\"kind\":\"none\",\"taskKo\":\"\",\"story\":{\"title\":\"\",\"sentences\":[],\"glossary\":[]},\"bodyJson\":\"\",\"category\":\"other\",\"answerSentenceId\":null},\"help\":\"none\",\"kept\":{\"decision\":\"none\",\"whyKo\":\"까닭\"},\"isCheck\":false,\"askExamples\":[\"질문 하나\",\"질문 둘\",\"질문 셋\"]}"
+      },
+      {
+        "kind": "act",
+        "at": 47500,
+        "body": {
+          "kind": "seen",
+          "words": ["flour"],
+          "seconds": 3,
+          "lessonId": "live-19700101-090001",
+          "deskId": "n1",
+          "turn": 22,
+          "clickedAt": 0,
+          "heard": {
+            "parts": 2,
+            "played": 0,
+            "soundMs": null,
+            "state": "silent"
+          }
+        },
+        "refused": "지금 책상의 종이에 보이지 않는 낱말이다"
+      },
+      {
+        "kind": "act",
+        "at": 48500,
+        "body": {
+          "kind": "seen",
+          "words": ["flour"],
+          "seconds": 3,
+          "lessonId": "live-19700101-090001",
+          "deskId": "n1",
+          "turn": 22,
+          "clickedAt": 0,
+          "readAll": {
+            "parts": 9,
+            "played": 8,
+            "withKo": true,
+            "isSkipped": true
+          }
+        },
+        "refused": "지금 책상의 종이에 보이지 않는 낱말이다"
+      },
+      {
+        "kind": "peek",
+        "at": 49500,
+        "body": {
+          "lessonId": "live-19700101-090001",
+          "peeks": [{ "deskId": "m1", "sentenceId": "s2", "afterTurn": 19 }]
+        }
+      },
+      {
+        "kind": "act",
+        "at": 49500,
+        "body": {
+          "kind": "seen",
+          "words": [],
+          "seconds": 3,
+          "lessonId": "live-19700101-090001",
+          "deskId": "n1",
+          "turn": 22,
+          "clickedAt": 0,
+          "readAll": {
+            "parts": 9,
+            "played": 3,
+            "withKo": true,
+            "isSkipped": true
+          }
+        },
+        "request": "537d1f76014973ff"
+      },
+      {
+        "kind": "answered",
+        "at": 50200,
+        "text": "{\"say\":[{\"talkKo\":\"\",\"en\":\"We laughed and walked home together.\",\"meaningKo\":\"우리는 웃으면서 함께 집으로 걸어갔어요.\"}],\"offers\":[],\"read\":{\"signal\":\"other\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"\",\"point\":{\"sentenceId\":\"\",\"word\":\"\"},\"done\":false,\"stage\":{\"kind\":\"choose\",\"taskKo\":\"해 봐요.\",\"story\":{\"title\":\"\",\"sentences\":[],\"glossary\":[]},\"bodyJson\":\"{\\\"stemEn\\\":null,\\\"stemKo\\\":\\\"뜻을 골라요.\\\",\\\"options\\\":[\\\"하나\\\",\\\"둘\\\",\\\"셋\\\"],\\\"answer\\\":\\\"하나\\\"}\",\"category\":\"other\",\"answerSentenceId\":\"s1\"},\"help\":\"narrow\",\"kept\":{\"decision\":\"return\",\"whyKo\":\"까닭\"},\"isCheck\":false,\"askExamples\":[]}"
+      },
+      {
+        "kind": "act",
+        "at": 51200,
+        "body": {
+          "kind": "answer",
+          "answer": "하나",
+          "text": "하나",
+          "seconds": 4,
+          "lessonId": "live-19700101-090001",
+          "deskId": "t5",
+          "turn": 23,
+          "clickedAt": 0,
+          "heard": {
+            "parts": 1,
+            "played": 0,
+            "soundMs": 6400,
+            "state": "playing"
+          }
+        },
+        "request": "afc1c48d46acbce2"
+      },
+      {
+        "kind": "answered",
+        "at": 51900,
+        "text": "{\"say\":[{\"talkKo\":\"He 는 누구일까요?\",\"en\":\"\",\"meaningKo\":\"\"},{\"talkKo\":\"이 말은 made 라는 뜻이에요.\",\"en\":\"\",\"meaningKo\":\"\"},{\"talkKo\":\"이 말은 made 라는 뜻이에요.\",\"en\":\"The elephant also covers its back with sand.\",\"meaningKo\":\"코끼리는 등을 모래로 덮기도 해요.\"}],\"offers\":[\"다음 문장도 읽어 줘요.\",\"이 말이 뭐예요?\"],\"read\":{\"signal\":\"wrong\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"\",\"point\":{\"sentenceId\":\"s5\",\"word\":\"\"},\"done\":true,\"stage\":{\"kind\":\"find\",\"taskKo\":\"해 봐요.\",\"story\":{\"title\":\"\",\"sentences\":[],\"glossary\":[]},\"bodyJson\":\"{\\\"questionKo\\\":\\\"어느 문장이에요?\\\",\\\"answerId\\\":\\\"s99\\\",\\\"demand\\\":\\\"word\\\"}\",\"category\":\"grammar\",\"answerSentenceId\":null},\"help\":\"word_meaning\",\"kept\":{\"decision\":\"return\",\"whyKo\":\"\"},\"isCheck\":false,\"askExamples\":[\"질문 하나\",\"질문 둘\",\"질문 셋\"]}"
+      },
+      {
+        "kind": "peek",
+        "at": 52900,
+        "body": {
+          "lessonId": "live-19700101-090001",
+          "peeks": [
+            { "deskId": "t6", "sentenceId": "s1", "afterTurn": 23 },
+            { "deskId": "t6", "sentenceId": "s1", "afterTurn": 22 }
+          ]
+        }
+      },
+      {
+        "kind": "act",
+        "at": 52900,
+        "body": {
+          "kind": "answer",
+          "answer": "s1",
+          "text": "s1",
+          "seconds": 4,
+          "lessonId": "live-19700101-090001",
+          "deskId": "t6",
+          "turn": 24,
+          "clickedAt": 0
+        },
+        "request": "a564f6008c0364dc"
+      },
+      {
+        "kind": "answered",
+        "at": 53600,
+        "text": "{\"say\":[{\"talkKo\":\"이 말은 made 라는 뜻이에요.\",\"en\":\"\",\"meaningKo\":\"\"},{\"talkKo\":\"\",\"en\":\"He laughed because there was flour on our cat's nose.\",\"meaningKo\":\"다른 뜻\"}],\"offers\":[],\"read\":{\"signal\":\"chat\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"c9\",\"point\":{\"sentenceId\":\"\",\"word\":\"\"},\"done\":false,\"stage\":{\"kind\":\"none\",\"taskKo\":\"\",\"story\":{\"title\":\"\",\"sentences\":[],\"glossary\":[]},\"bodyJson\":\"\",\"category\":\"other\",\"answerSentenceId\":null},\"help\":\"reread\",\"kept\":{\"decision\":\"none\",\"whyKo\":\"까닭\"},\"isCheck\":true,\"askExamples\":[]}"
+      },
+      {
+        "kind": "act",
+        "at": 54600,
+        "body": {
+          "kind": "answer",
+          "answer": "a cat and a bag of flour",
+          "text": "a cat and a bag of flour",
+          "seconds": 4,
+          "lessonId": "live-19700101-090001",
+          "deskId": "c9",
+          "turn": 25,
+          "clickedAt": 0,
+          "heard": {
+            "parts": 4,
+            "played": 4,
+            "soundMs": 6400,
+            "state": "ended"
+          }
+        },
+        "request": "af3c01e62d372ced"
+      },
+      {
+        "kind": "answered",
+        "at": 55300,
+        "text": "{\"say\":[{\"talkKo\":\"\",\"en\":\"There was some sugar, but there wasn't any oil.\",\"meaningKo\":\"설탕은 조금 있었지만, 기름은 하나도 없었어요.\"}],\"offers\":[\"다음 문장도 읽어 줘요.\",\"이 말이 뭐예요?\"],\"read\":{\"signal\":\"other\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"\",\"point\":{\"sentenceId\":\"\",\"word\":\"\"},\"done\":true,\"stage\":{\"kind\":\"none\",\"taskKo\":\"\",\"story\":{\"title\":\"\",\"sentences\":[],\"glossary\":[]},\"bodyJson\":\"\",\"category\":\"other\",\"answerSentenceId\":null},\"help\":\"compare_sentences\",\"kept\":{\"decision\":\"none\",\"whyKo\":\"까닭\"},\"isCheck\":false,\"askExamples\":[]}"
+      },
+      {
+        "kind": "peek",
+        "at": 56300,
+        "body": {
+          "lessonId": "live-19700101-090001",
+          "peeks": [
+            { "deskId": "c9", "sentenceId": "s2", "afterTurn": 25 },
+            { "deskId": "c9", "sentenceId": "s3", "afterTurn": 25 }
+          ]
+        }
+      },
+      {
+        "kind": "end",
+        "at": 56300,
+        "body": { "lessonId": "live-19700101-090001" }
+      }
+    ],
+    "state": "7720954009b0cece24e956e319f4474c13a86cc9320861692be9158798e60d33",
+    "recap": "efe41d36e3ae2c688e771a0627e82ab5fefb9b9b3e0722eaa12642dd8343578f",
+    "turns": 25
+  },
+  {
+    "lesson": "six-story",
+    "lessonId": "live-19700101-090001",
+    "parent": { "checkBase": 7, "allowMore": true },
+    "ops": [
+      {
+        "kind": "peek",
+        "at": 2000,
+        "body": {
+          "lessonId": "live-19700101-090001",
+          "peeks": [
+            {
+              "deskId": "m1",
+              "sentenceId": "s3",
+              "afterTurn": 0,
+              "waiting": true
+            }
+          ]
+        }
+      },
+      {
+        "kind": "act",
+        "at": 2000,
+        "body": {
+          "kind": "stuck",
+          "lessonId": "live-19700101-090001",
+          "deskId": "m1",
+          "turn": 1,
+          "clickedAt": 0,
+          "readAll": { "parts": 14, "played": 11, "withKo": true, "taught": 4 }
+        },
+        "request": "afcd3c977dabf58e"
+      },
+      {
+        "kind": "answered",
+        "at": 2700,
+        "text": "{\"say\":[{\"talkKo\":\"다시 볼까요?\",\"en\":\"There was some sugar, but there wasn't any oil.\",\"meaningKo\":\"설탕은 조금 있었지만, 기름은 하나도 없었어요.\"},{\"talkKo\":\"\",\"en\":\"An elephant's nose is long, strong, and very busy.\",\"meaningKo\":\"다른 뜻\"},{\"talkKo\":\"He 는 누구일까요?\",\"en\":\"\",\"meaningKo\":\"\"}],\"offers\":[],\"read\":{\"signal\":\"dont_know\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"c9\",\"point\":{\"sentenceId\":\"\",\"word\":\"\"},\"done\":false,\"stage\":{\"kind\":\"none\",\"taskKo\":\"\",\"story\":{\"title\":\"\",\"sentences\":[],\"glossary\":[]},\"bodyJson\":\"\",\"category\":\"other\",\"answerSentenceId\":null},\"help\":\"word_meaning\",\"kept\":{\"decision\":\"none\",\"whyKo\":\"까닭\"},\"isCheck\":false,\"askExamples\":[]}"
+      },
+      {
+        "kind": "act",
+        "at": 3700,
+        "body": {
+          "kind": "stuck",
+          "lessonId": "live-19700101-090001",
+          "deskId": "c9",
+          "turn": 2,
+          "clickedAt": 0
+        },
+        "request": "70f4f565eb51f7c9"
+      },
+      {
+        "kind": "answered",
+        "at": 4400,
+        "text": "{\"say\":[{\"talkKo\":\"\",\"en\":\"It needs sand because the sun can burn its skin.\",\"meaningKo\":\"코끼리에게는 모래가 필요해요. 해가 피부를 태울 수 있거든요.\"},{\"talkKo\":\"좋아요.\",\"en\":\"We laughed and walked home together.\",\"meaningKo\":\"우리는 웃으면서 함께 집으로 걸어갔어요.\"},{\"talkKo\":\"\",\"en\":\"The elephant puts the water in its mouth.\",\"meaningKo\":\"코끼리는 그 물을 입에 넣어요.\"}],\"offers\":[],\"read\":{\"signal\":\"correct\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"c5\",\"point\":{\"sentenceId\":\"s1\",\"word\":\"Dad\"},\"done\":false,\"stage\":{\"kind\":\"none\",\"taskKo\":\"\",\"story\":{\"title\":\"\",\"sentences\":[],\"glossary\":[]},\"bodyJson\":\"\",\"category\":\"other\",\"answerSentenceId\":null},\"help\":\"show_answer_next\",\"kept\":{\"decision\":\"later\",\"whyKo\":\"\"},\"isCheck\":true,\"askExamples\":[\"질문 하나\",\"질문 둘\",\"질문 셋\"]}"
+      },
+      {
+        "kind": "act",
+        "at": 5400,
+        "body": {
+          "kind": "seen",
+          "words": [],
+          "seconds": 3,
+          "lessonId": "live-19700101-090001",
+          "deskId": "c9",
+          "turn": 3,
+          "clickedAt": 0,
+          "heard": {
+            "parts": 1,
+            "played": 0,
+            "soundMs": 31000,
+            "state": "playing"
+          }
+        },
+        "refused": "지금 책상의 활동은 아직 답하지 않았거나 마지막 답이 틀려서, 답 없이 넘길 수 없다"
+      },
+      {
+        "kind": "act",
+        "at": 6400,
+        "body": {
+          "kind": "stuck",
+          "lessonId": "live-19700101-090001",
+          "deskId": "c9",
+          "turn": 3,
+          "clickedAt": 0
+        },
+        "request": "740dcf48502f5f41"
+      },
+      {
+        "kind": "answered",
+        "at": 7100,
+        "text": "{\"say\":[{\"talkKo\":\"He 는 누구일까요?\",\"en\":\"We were surprised because our cat was brown.\",\"meaningKo\":\"우리는 놀랐어요. 우리 고양이는 갈색이었거든요.\"},{\"talkKo\":\"He 는 누구일까요?\",\"en\":\"\",\"meaningKo\":\"\"},{\"talkKo\":\"He 는 누구일까요?\",\"en\":\"\",\"meaningKo\":\"\"}],\"offers\":[\"다음 문장도 읽어 줘요.\"],\"read\":{\"signal\":\"question\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"c1\",\"point\":{\"sentenceId\":\"\",\"word\":\"\"},\"done\":false,\"stage\":{\"kind\":\"none\",\"taskKo\":\"\",\"story\":{\"title\":\"\",\"sentences\":[],\"glossary\":[]},\"bodyJson\":\"\",\"category\":\"other\",\"answerSentenceId\":null},\"help\":\"none\",\"kept\":{\"decision\":\"later\",\"whyKo\":\"까닭\"},\"isCheck\":false,\"askExamples\":[\"질문 하나\",\"질문 둘\",\"질문 셋\"]}"
+      },
+      {
+        "kind": "act",
+        "at": 8100,
+        "body": {
+          "kind": "answer",
+          "answer": "a cat and a bag of flour",
+          "text": "a cat and a bag of flour",
+          "seconds": 4,
+          "lessonId": "live-19700101-090001",
+          "deskId": "c9",
+          "turn": 4,
+          "clickedAt": 0,
+          "heard": {
+            "parts": 1,
+            "played": 1,
+            "soundMs": 1200,
+            "state": "ended"
+          }
+        },
+        "request": "19c8349a30ae193c"
+      },
+      {
+        "kind": "answered",
+        "at": 8800,
+        "text": "{\"say\":[{\"talkKo\":\"다시 볼까요?\",\"en\":\"\",\"meaningKo\":\"\"},{\"talkKo\":\"He 는 누구일까요?\",\"en\":\"\",\"meaningKo\":\"\"},{\"talkKo\":\"\",\"en\":\"The elephant also covers its back with sand.\",\"meaningKo\":\"코끼리는 등을 모래로 덮기도 해요.\"}],\"offers\":[],\"read\":{\"signal\":\"chat\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"g2\",\"point\":{\"sentenceId\":\"\",\"word\":\"\\\"We\"},\"done\":false,\"stage\":{\"kind\":\"none\",\"taskKo\":\"\",\"story\":{\"title\":\"\",\"sentences\":[],\"glossary\":[]},\"bodyJson\":\"\",\"category\":\"other\",\"answerSentenceId\":null},\"help\":\"word_meaning\",\"kept\":{\"decision\":\"later\",\"whyKo\":\"까닭\"},\"isCheck\":true,\"askExamples\":[]}"
+      },
+      {
+        "kind": "peek",
+        "at": 9800,
+        "body": {
+          "lessonId": "live-19700101-090001",
+          "peeks": [
+            { "deskId": "m1", "sentenceId": "s3", "afterTurn": 4 },
+            { "deskId": "m1", "sentenceId": "s2", "afterTurn": 4 }
+          ]
+        }
+      },
+      {
+        "kind": "act",
+        "at": 9800,
+        "body": {
+          "kind": "talk",
+          "text": "다른 거 할래요",
+          "cardKo": "카드",
+          "lessonId": "live-19700101-090001",
+          "deskId": "g2",
+          "turn": 5,
+          "clickedAt": 0
+        },
+        "request": "6d5f45f133e2e56a"
+      },
+      {
+        "kind": "answered",
+        "at": 10500,
+        "text": "{\"say\":[{\"talkKo\":\"다시 볼까요?\",\"en\":\"\",\"meaningKo\":\"\"},{\"talkKo\":\"좋아요.\",\"en\":\"\",\"meaningKo\":\"\"},{\"talkKo\":\"\",\"en\":\"I returned to school because Meg needed her umbrella.\",\"meaningKo\":\"나는 학교로 돌아갔어요. 메그에게 우산이 필요했거든요.\"}],\"offers\":[\"다음 문장도 읽어 줘요.\",\"이 말이 뭐예요?\"],\"read\":{\"signal\":\"wrong\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"\",\"point\":{\"sentenceId\":\"\",\"word\":\"\"},\"done\":false,\"stage\":{\"kind\":\"note\",\"taskKo\":\"해 봐요.\",\"story\":{\"title\":\"My Dog\",\"sentences\":[{\"id\":\"s1\",\"en\":\"I have a dog.\",\"ko\":\"나는 개가 있어요.\"},{\"id\":\"s2\",\"en\":\"It is big.\",\"ko\":\"그것은 커요.\"}],\"glossary\":[{\"en\":\"dog\",\"ko\":\"개\"}]},\"bodyJson\":\"{\\\"linesKo\\\":[\\\"쪽지예요.\\\"],\\\"examples\\\":[{\\\"en\\\":\\\"\\\\\\\"We have two cats now!\\\\\\\" my brother shouted.\\\",\\\"ko\\\":\\\"\\\\\\\"이제 우리 고양이가 두 마리야!\\\\\\\" 형이 소리쳤어요.\\\"}]}\",\"category\":\"grammar\",\"answerSentenceId\":null},\"help\":\"show_answer_next\",\"kept\":{\"decision\":\"none\",\"whyKo\":\"까닭\"},\"isCheck\":false,\"askExamples\":[]}"
+      },
+      {
+        "kind": "act",
+        "at": 11500,
+        "body": {
+          "kind": "seen",
+          "words": ["flour"],
+          "seconds": 3,
+          "lessonId": "live-19700101-090001",
+          "deskId": "t1",
+          "turn": 6,
+          "clickedAt": 0,
+          "heard": {
+            "parts": 4,
+            "played": 0,
+            "soundMs": 6400,
+            "state": "playing"
+          },
+          "readAll": { "parts": 2, "played": 2, "withKo": true }
+        },
+        "refused": "지금 책상의 종이에 보이지 않는 낱말이다"
+      },
+      {
+        "kind": "act",
+        "at": 12500,
+        "body": {
+          "kind": "seen",
+          "words": ["flour"],
+          "seconds": 3,
+          "lessonId": "live-19700101-090001",
+          "deskId": "t1",
+          "turn": 6,
+          "clickedAt": 0,
+          "heard": {
+            "parts": 2,
+            "played": 1,
+            "soundMs": 1200,
+            "state": "playing"
+          },
+          "readAll": { "parts": 2, "played": 2, "withKo": true }
+        },
+        "refused": "지금 책상의 종이에 보이지 않는 낱말이다"
+      },
+      {
+        "kind": "act",
+        "at": 13500,
+        "body": {
+          "kind": "seen",
+          "words": [],
+          "seconds": 3,
+          "lessonId": "live-19700101-090001",
+          "deskId": "t1",
+          "turn": 6,
+          "clickedAt": 0,
+          "readAll": { "parts": 2, "played": 1, "withKo": true, "taught": 1 }
+        },
+        "request": "d595febcbcb6ea57"
+      },
+      {
+        "kind": "answered",
+        "at": 14200,
+        "text": "{\"say\":[{\"talkKo\":\"다시 볼까요?\",\"en\":\"There was some sugar, but there wasn't any oil.\",\"meaningKo\":\"설탕은 조금 있었지만, 기름은 하나도 없었어요.\"},{\"talkKo\":\"다시 볼까요?\",\"en\":\"\",\"meaningKo\":\"\"},{\"talkKo\":\"He 는 누구일까요?\",\"en\":\"\",\"meaningKo\":\"\"}],\"offers\":[],\"read\":{\"signal\":\"wrong\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"c9\",\"point\":{\"sentenceId\":\"s50\",\"word\":\"\"},\"done\":false,\"stage\":{\"kind\":\"none\",\"taskKo\":\"\",\"story\":{\"title\":\"\",\"sentences\":[],\"glossary\":[]},\"bodyJson\":\"\",\"category\":\"other\",\"answerSentenceId\":null},\"help\":\"reread\",\"kept\":{\"decision\":\"return\",\"whyKo\":\"까닭\"},\"isCheck\":false,\"askExamples\":[]}"
+      },
+      {
+        "kind": "act",
+        "at": 15200,
+        "body": {
+          "kind": "seen",
+          "words": [],
+          "seconds": 3,
+          "lessonId": "live-19700101-090001",
+          "deskId": "m1",
+          "turn": 7,
+          "clickedAt": 0,
+          "readAll": { "parts": 14, "played": 14, "withKo": true }
+        },
+        "request": "4af706f19f54b530"
+      },
+      {
+        "kind": "answered",
+        "at": 15900,
+        "text": "{\"say\":[{\"talkKo\":\"이 말은 made 라는 뜻이에요.\",\"en\":\"\",\"meaningKo\":\"\"},{\"talkKo\":\"이 말은 made 라는 뜻이에요.\",\"en\":\"\",\"meaningKo\":\"\"},{\"talkKo\":\"He 는 누구일까요?\",\"en\":\"Meg was at the door with another yellow umbrella.\",\"meaningKo\":\"메그는 다른 노란 우산을 들고 문 앞에 있었어요.\"}],\"offers\":[\"다음 문장도 읽어 줘요.\"],\"read\":{\"signal\":\"dont_know\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"\",\"point\":{\"sentenceId\":\"\",\"word\":\"\"},\"done\":false,\"stage\":{\"kind\":\"compare\",\"taskKo\":\"\",\"story\":{\"title\":\"\",\"sentences\":[],\"glossary\":[]},\"bodyJson\":\"{\\\"leftEn\\\":\\\"Last Sunday, Dad wanted to make doughnuts for us.\\\",\\\"leftKo\\\":\\\"지난 일요일에 아빠는 우리에게 도넛을 만들어 주고 싶어 했어요.\\\",\\\"rightEn\\\":\\\"I run.\\\",\\\"rightKo\\\":\\\"나는 달려요.\\\",\\\"focus\\\":[\\\"run\\\"],\\\"askKo\\\":\\\"뭐가 달라요?\\\",\\\"answerWord\\\":\\\"run\\\"}\",\"category\":\"other\",\"answerSentenceId\":null},\"help\":\"narrow\",\"kept\":{\"decision\":\"none\",\"whyKo\":\"까닭\"},\"isCheck\":false,\"askExamples\":[\"질문 하나\",\"질문 둘\",\"질문 셋\"]}"
+      },
+      {
+        "kind": "act",
+        "at": 16900,
+        "body": {
+          "kind": "stuck",
+          "lessonId": "live-19700101-090001",
+          "deskId": "t2",
+          "turn": 8,
+          "clickedAt": 0,
+          "heard": {
+            "parts": 2,
+            "played": 1,
+            "soundMs": 6400,
+            "state": "playing"
+          }
+        },
+        "request": "2d07ec4d721ace7b"
+      },
+      {
+        "kind": "answered",
+        "at": 17600,
+        "text": "{\"say\":[{\"talkKo\":\"He 는 누구일까요?\",\"en\":\"I returned to school because Meg needed her umbrella.\",\"meaningKo\":\"나는 학교로 돌아갔어요. 메그에게 우산이 필요했거든요.\"},{\"talkKo\":\"He 는 누구일까요?\",\"en\":\"\",\"meaningKo\":\"\"}],\"offers\":[],\"read\":{\"signal\":\"wrong\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"\",\"point\":{\"sentenceId\":\"\",\"word\":\"\"},\"done\":true,\"stage\":{\"kind\":\"none\",\"taskKo\":\"\",\"story\":{\"title\":\"\",\"sentences\":[],\"glossary\":[]},\"bodyJson\":\"\",\"category\":\"other\",\"answerSentenceId\":null},\"help\":\"show_answer_next\",\"kept\":{\"decision\":\"let_go\",\"whyKo\":\"\"},\"isCheck\":false,\"askExamples\":[]}"
+      },
+      {
+        "kind": "peek",
+        "at": 18600,
+        "body": {
+          "lessonId": "live-19700101-090001",
+          "peeks": [{ "deskId": "m1", "sentenceId": "s2", "afterTurn": 8 }]
+        }
+      },
+      {
+        "kind": "act",
+        "at": 18600,
+        "body": {
+          "kind": "practice",
+          "from": "same",
+          "lessonId": "live-19700101-090001",
+          "deskId": "t2",
+          "turn": 9,
+          "clickedAt": 0
+        },
+        "request": "80a8a123728e42db"
+      },
+      {
+        "kind": "answered",
+        "at": 19300,
+        "text": "{\"say\":[{\"talkKo\":\"다시 볼까요?\",\"en\":\"\",\"meaningKo\":\"\"}],\"offers\":[],\"read\":{\"signal\":\"chat\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"c3\",\"point\":{\"sentenceId\":\"\",\"word\":\"\"},\"done\":true,\"stage\":{\"kind\":\"none\",\"taskKo\":\"\",\"story\":{\"title\":\"\",\"sentences\":[],\"glossary\":[]},\"bodyJson\":\"\",\"category\":\"other\",\"answerSentenceId\":null},\"help\":\"show_answer_next\",\"kept\":{\"decision\":\"return\",\"whyKo\":\"까닭\"},\"isCheck\":false,\"askExamples\":[]}"
+      },
+      {
+        "kind": "act",
+        "at": 20300,
+        "body": {
+          "kind": "stuck",
+          "lessonId": "live-19700101-090001",
+          "deskId": "c3",
+          "turn": 10,
+          "clickedAt": 0
+        },
+        "request": "3aacbf65fcd97cf4"
+      },
+      {
+        "kind": "answered",
+        "at": 21000,
+        "text": "{\"say\":[{\"talkKo\":\"\",\"en\":\"There was some sugar, but there wasn't any oil.\",\"meaningKo\":\"설탕은 조금 있었지만, 기름은 하나도 없었어요.\"},{\"talkKo\":\"좋아요.\",\"en\":\"\",\"meaningKo\":\"\"}],\"offers\":[],\"read\":{\"signal\":\"correct\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"\",\"point\":{\"sentenceId\":\"\",\"word\":\"\"},\"done\":false,\"stage\":{\"kind\":\"find\",\"taskKo\":\"\",\"story\":{\"title\":\"\",\"sentences\":[],\"glossary\":[]},\"bodyJson\":\"{\\\"questionKo\\\":\\\"어느 문장이에요?\\\",\\\"answerId\\\":\\\"s4\\\",\\\"demand\\\":\\\"sentence\\\"}\",\"category\":\"grammar\",\"answerSentenceId\":null},\"help\":\"word_meaning\",\"kept\":{\"decision\":\"none\",\"whyKo\":\"까닭\"},\"isCheck\":true,\"askExamples\":[\"질문 하나\",\"질문 둘\",\"질문 셋\"]}"
+      },
+      {
+        "kind": "peek",
+        "at": 22000,
+        "body": {
+          "lessonId": "live-19700101-090001",
+          "peeks": [
+            { "deskId": "m1", "sentenceId": "s2", "afterTurn": 10 },
+            { "deskId": "c3", "sentenceId": "s2", "afterTurn": 10 }
+          ]
+        }
+      },
+      {
+        "kind": "act",
+        "at": 22000,
+        "body": {
+          "kind": "answer",
+          "answer": "There wasn't any oil.",
+          "text": "There wasn't any oil.",
+          "seconds": 4,
+          "lessonId": "live-19700101-090001",
+          "deskId": "c3",
+          "turn": 11,
+          "clickedAt": 0,
+          "heard": {
+            "parts": 1,
+            "played": 1,
+            "soundMs": 31000,
+            "state": "ended"
+          }
+        },
+        "request": "50d228b8c4453948"
+      },
+      {
+        "kind": "cancel",
+        "at": 22500,
+        "body": { "lessonId": "live-19700101-090001", "turn": 11, "round": 1 }
+      },
+      {
+        "kind": "skip",
+        "at": 23500,
+        "body": { "lessonId": "live-19700101-090001", "turn": 11, "round": 1 }
+      },
+      {
+        "kind": "act",
+        "at": 24500,
+        "body": {
+          "kind": "stuck",
+          "lessonId": "live-19700101-090001",
+          "deskId": "c3",
+          "turn": 12,
+          "clickedAt": 0,
+          "heard": {
+            "parts": 4,
+            "played": 4,
+            "soundMs": 6400,
+            "state": "ended"
+          }
+        },
+        "request": "d46eb8e980d4d68b"
+      },
+      {
+        "kind": "answered",
+        "at": 25200,
+        "text": "{\"say\":[{\"talkKo\":\"\",\"en\":\"It was my classmate Meg's umbrella.\",\"meaningKo\":\"다른 뜻\"},{\"talkKo\":\"\",\"en\":\"But the nose doesn't drink the water!\",\"meaningKo\":\"다른 뜻\"}],\"offers\":[\"다음 문장도 읽어 줘요.\"],\"read\":{\"signal\":\"other\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"n2c\",\"point\":{\"sentenceId\":\"\",\"word\":\"\"},\"done\":false,\"stage\":{\"kind\":\"none\",\"taskKo\":\"\",\"story\":{\"title\":\"\",\"sentences\":[],\"glossary\":[]},\"bodyJson\":\"\",\"category\":\"other\",\"answerSentenceId\":null},\"help\":\"compare_sentences\",\"kept\":{\"decision\":\"later\",\"whyKo\":\"까닭\"},\"isCheck\":true,\"askExamples\":[]}"
+      },
+      {
+        "kind": "peek",
+        "at": 26200,
+        "body": {
+          "lessonId": "live-19700101-090001",
+          "peeks": [{ "deskId": "p1", "sentenceId": "s3", "afterTurn": 11 }]
+        }
+      },
+      {
+        "kind": "act",
+        "at": 26200,
+        "body": {
+          "kind": "answer",
+          "answer": "There was flour, but there wasn't any oil.",
+          "text": "There was flour, but there wasn't any oil.",
+          "seconds": 4,
+          "lessonId": "live-19700101-090001",
+          "deskId": "p1",
+          "turn": 13,
+          "clickedAt": 0
+        },
+        "request": "476d214edade130f"
+      },
+      { "kind": "failed", "at": 26900 },
+      {
+        "kind": "skip",
+        "at": 27900,
+        "body": { "lessonId": "live-19700101-090001", "turn": 13, "round": 1 }
+      },
+      {
+        "kind": "act",
+        "at": 28900,
+        "body": {
+          "kind": "answer",
+          "answer": "There was oil, but there wasn't any flour.",
+          "text": "There was oil, but there wasn't any flour.",
+          "seconds": 4,
+          "lessonId": "live-19700101-090001",
+          "deskId": "p1",
+          "turn": 14,
+          "clickedAt": 0,
+          "heard": {
+            "parts": 2,
+            "played": 2,
+            "soundMs": 31000,
+            "state": "ended"
+          }
+        },
+        "request": "a1e555c375e38161"
+      },
+      {
+        "kind": "answered",
+        "at": 29600,
+        "text": "{\"say\":[{\"talkKo\":\"\",\"en\":\"Last Sunday, Dad wanted to make doughnuts for us.\",\"meaningKo\":\"지난 일요일에 아빠는 우리에게 도넛을 만들어 주고 싶어 했어요.\"},{\"talkKo\":\"He 는 누구일까요?\",\"en\":\"\",\"meaningKo\":\"\"},{\"talkKo\":\"\",\"en\":\"I was worried because our cat wasn't in any room.\",\"meaningKo\":\"나는 걱정이 됐어요. 우리 고양이가 어느 방에도 없었거든요.\"}],\"offers\":[\"다음 문장도 읽어 줘요.\"],\"read\":{\"signal\":\"question\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"c9\",\"point\":{\"sentenceId\":\"\",\"word\":\"\"},\"done\":false,\"stage\":{\"kind\":\"none\",\"taskKo\":\"\",\"story\":{\"title\":\"\",\"sentences\":[],\"glossary\":[]},\"bodyJson\":\"\",\"category\":\"other\",\"answerSentenceId\":null},\"help\":\"show_answer_next\",\"kept\":{\"decision\":\"none\",\"whyKo\":\"까닭\"},\"isCheck\":true,\"askExamples\":[\"질문 하나\",\"질문 둘\",\"질문 셋\"]}"
+      },
+      {
+        "kind": "act",
+        "at": 30600,
+        "body": {
+          "kind": "talk",
+          "text": "다음 문장도 읽어 줘요.",
+          "isOffer": true,
+          "lessonId": "live-19700101-090001",
+          "deskId": "p1",
+          "turn": 15,
+          "clickedAt": 0,
+          "heard": {
+            "parts": 4,
+            "played": 1,
+            "soundMs": null,
+            "state": "silent"
+          }
+        },
+        "request": "95d822f5a6169f7f"
+      },
+      {
+        "kind": "answered",
+        "at": 31300,
+        "text": "{\"say\":[{\"talkKo\":\"이 말은 made 라는 뜻이에요.\",\"en\":\"My brother and I opened the door.\",\"meaningKo\":\"형과 나는 문을 열었어요.\"},{\"talkKo\":\"\",\"en\":\"Soon, there was a loud sound in the kitchen.\",\"meaningKo\":\"다른 뜻\"},{\"talkKo\":\"\",\"en\":\"A white cat was on the table!\",\"meaningKo\":\"다른 뜻\"}],\"offers\":[],\"read\":{\"signal\":\"chat\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"\",\"point\":{\"sentenceId\":\"\",\"word\":\"\"},\"done\":true,\"stage\":{\"kind\":\"none\",\"taskKo\":\"\",\"story\":{\"title\":\"\",\"sentences\":[],\"glossary\":[]},\"bodyJson\":\"\",\"category\":\"other\",\"answerSentenceId\":null},\"help\":\"word_meaning\",\"kept\":{\"decision\":\"later\",\"whyKo\":\"까닭\"},\"isCheck\":true,\"askExamples\":[\"질문 하나\",\"질문 둘\",\"질문 셋\"]}"
+      },
+      {
+        "kind": "act",
+        "at": 32300,
+        "body": {
+          "kind": "seen",
+          "words": [],
+          "seconds": 3,
+          "lessonId": "live-19700101-090001",
+          "deskId": "p1",
+          "turn": 16,
+          "clickedAt": 0,
+          "heard": {
+            "parts": 4,
+            "played": 4,
+            "soundMs": 1200,
+            "state": "ended"
+          }
+        },
+        "request": "7b62fb84328ba85f"
+      },
+      {
+        "kind": "answered",
+        "at": 33000,
+        "text": "{\"say\":[{\"talkKo\":\"이 말은 made 라는 뜻이에요.\",\"en\":\"It was my classmate Meg's umbrella.\",\"meaningKo\":\"그것은 우리 반 친구 메그의 우산이었어요.\"},{\"talkKo\":\"이 말은 made 라는 뜻이에요.\",\"en\":\"\",\"meaningKo\":\"\"}],\"offers\":[\"다음 문장도 읽어 줘요.\",\"이 말이 뭐예요?\"],\"read\":{\"signal\":\"question\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"m1\",\"point\":{\"sentenceId\":\"s2\",\"word\":\"The\"},\"done\":true,\"stage\":{\"kind\":\"none\",\"taskKo\":\"\",\"story\":{\"title\":\"\",\"sentences\":[],\"glossary\":[]},\"bodyJson\":\"\",\"category\":\"other\",\"answerSentenceId\":null},\"help\":\"none\",\"kept\":{\"decision\":\"none\",\"whyKo\":\"까닭\"},\"isCheck\":true,\"askExamples\":[\"질문 하나\",\"질문 둘\",\"질문 셋\"]}"
+      },
+      {
+        "kind": "act",
+        "at": 34000,
+        "body": {
+          "kind": "practice",
+          "from": "new",
+          "lessonId": "live-19700101-090001",
+          "deskId": "m1",
+          "turn": 17,
+          "clickedAt": 0,
+          "heard": {
+            "parts": 2,
+            "played": 1,
+            "soundMs": null,
+            "state": "silent"
+          },
+          "readAll": { "parts": 14, "played": 11, "withKo": true, "taught": 6 }
+        },
+        "request": "2779174c755e830b"
+      },
+      {
+        "kind": "answered",
+        "at": 34700,
+        "text": "{\"say\":[{\"talkKo\":\"좋아요.\",\"en\":\"\",\"meaningKo\":\"\"},{\"talkKo\":\"좋아요.\",\"en\":\"\",\"meaningKo\":\"\"}],\"offers\":[\"다음 문장도 읽어 줘요.\"],\"read\":{\"signal\":\"question\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"\",\"point\":{\"sentenceId\":\"\",\"word\":\"\"},\"done\":false,\"stage\":{\"kind\":\"find\",\"taskKo\":\"\",\"story\":{\"title\":\"\",\"sentences\":[],\"glossary\":[]},\"bodyJson\":\"{\\\"questionKo\\\":\\\"어느 문장이에요?\\\",\\\"answerId\\\":\\\"s2\\\",\\\"demand\\\":\\\"sentence\\\"}\",\"category\":\"grammar\",\"answerSentenceId\":null},\"help\":\"narrow\",\"kept\":{\"decision\":\"later\",\"whyKo\":\"\"},\"isCheck\":false,\"askExamples\":[]}"
+      },
+      {
+        "kind": "act",
+        "at": 35700,
+        "body": {
+          "kind": "talk",
+          "text": "왜 그래요?",
+          "lessonId": "live-19700101-090001",
+          "deskId": "n1",
+          "turn": 18,
+          "clickedAt": 0,
+          "heard": {
+            "parts": 4,
+            "played": 1,
+            "soundMs": 1200,
+            "state": "playing"
+          },
+          "isReadAllBroken": true
+        },
+        "request": "91347c155f82895b"
+      },
+      {
+        "kind": "answered",
+        "at": 36400,
+        "text": "{\"say\":[{\"talkKo\":\"좋아요.\",\"en\":\"\",\"meaningKo\":\"\"},{\"talkKo\":\"좋아요.\",\"en\":\"\",\"meaningKo\":\"\"}],\"offers\":[],\"read\":{\"signal\":\"chat\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"p2\",\"point\":{\"sentenceId\":\"s1\",\"word\":\"\"},\"done\":false,\"stage\":{\"kind\":\"none\",\"taskKo\":\"\",\"story\":{\"title\":\"\",\"sentences\":[],\"glossary\":[]},\"bodyJson\":\"\",\"category\":\"other\",\"answerSentenceId\":null},\"help\":\"compare_sentences\",\"kept\":{\"decision\":\"none\",\"whyKo\":\"까닭\"},\"isCheck\":false,\"askExamples\":[]}"
+      },
+      {
+        "kind": "act",
+        "at": 37400,
+        "body": {
+          "kind": "seen",
+          "words": ["flour"],
+          "seconds": 3,
+          "lessonId": "live-19700101-090001",
+          "deskId": "n1",
+          "turn": 19,
+          "clickedAt": 0,
+          "heard": {
+            "parts": 2,
+            "played": 0,
+            "soundMs": 1200,
+            "state": "playing"
+          }
+        },
+        "refused": "지금 책상의 종이에 보이지 않는 낱말이다"
+      },
+      {
+        "kind": "act",
+        "at": 38400,
+        "body": {
+          "kind": "seen",
+          "words": [],
+          "seconds": 3,
+          "lessonId": "live-19700101-090001",
+          "deskId": "n1",
+          "turn": 19,
+          "clickedAt": 0,
+          "heard": {
+            "parts": 3,
+            "played": 0,
+            "soundMs": 1200,
+            "state": "silent"
+          },
+          "readAll": { "parts": 9, "played": 1, "withKo": true }
+        },
+        "request": "d011d88933c20843"
+      },
+      {
+        "kind": "answered",
+        "at": 39100,
+        "text": "{\"say\":[{\"talkKo\":\"\",\"en\":\"He opened a bag of flour on the kitchen table.\",\"meaningKo\":\"아빠는 부엌 식탁에서 밀가루 봉지를 열었어요.\"},{\"talkKo\":\"\",\"en\":\"The elephant also covers its back with sand.\",\"meaningKo\":\"다른 뜻\"}],\"offers\":[\"다음 문장도 읽어 줘요.\"],\"read\":{\"signal\":\"other\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"\",\"point\":{\"sentenceId\":\"s2\",\"word\":\"\"},\"done\":true,\"stage\":{\"kind\":\"choose\",\"taskKo\":\"해 봐요.\",\"story\":{\"title\":\"\",\"sentences\":[],\"glossary\":[]},\"bodyJson\":\"{\\\"stemEn\\\":null,\\\"stemKo\\\":\\\"뜻을 골라요.\\\",\\\"options\\\":[\\\"하나\\\",\\\"둘\\\",\\\"셋\\\"],\\\"answer\\\":\\\"셋\\\"}\",\"category\":\"other\",\"answerSentenceId\":null},\"help\":\"none\",\"kept\":{\"decision\":\"none\",\"whyKo\":\"\"},\"isCheck\":true,\"askExamples\":[]}"
+      },
+      {
+        "kind": "peek",
+        "at": 40100,
+        "body": {
+          "lessonId": "live-19700101-090001",
+          "peeks": [
+            { "deskId": "t3", "sentenceId": "s2", "afterTurn": 17 },
+            { "deskId": "t3", "sentenceId": "s2", "afterTurn": 19 }
+          ]
+        }
+      },
+      {
+        "kind": "act",
+        "at": 40100,
+        "body": {
+          "kind": "talk",
+          "text": "질문 하나",
+          "lessonId": "live-19700101-090001",
+          "deskId": "t3",
+          "turn": 20,
+          "clickedAt": 0,
+          "heard": {
+            "parts": 3,
+            "played": 1,
+            "soundMs": 1200,
+            "state": "playing"
+          }
+        },
+        "request": "e4c4e8f8fea3a31e"
+      },
+      {
+        "kind": "answered",
+        "at": 40800,
+        "text": "{\"say\":[{\"talkKo\":\"이 말은 made 라는 뜻이에요.\",\"en\":\"\",\"meaningKo\":\"\"},{\"talkKo\":\"좋아요.\",\"en\":\"\",\"meaningKo\":\"\"},{\"talkKo\":\"\",\"en\":\"It can smell food from far away.\",\"meaningKo\":\"그 코는 멀리 있는 먹이의 냄새를 맡을 수 있어요.\"}],\"offers\":[\"다음 문장도 읽어 줘요.\",\"이 말이 뭐예요?\"],\"read\":{\"signal\":\"other\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"c8\",\"point\":{\"sentenceId\":\"\",\"word\":\"\"},\"done\":false,\"stage\":{\"kind\":\"none\",\"taskKo\":\"\",\"story\":{\"title\":\"\",\"sentences\":[],\"glossary\":[]},\"bodyJson\":\"\",\"category\":\"other\",\"answerSentenceId\":null},\"help\":\"none\",\"kept\":{\"decision\":\"none\",\"whyKo\":\"까닭\"},\"isCheck\":false,\"askExamples\":[]}"
+      },
+      {
+        "kind": "peek",
+        "at": 41800,
+        "body": {
+          "lessonId": "live-19700101-090001",
+          "peeks": [
+            { "deskId": "c8", "sentenceId": "s1", "afterTurn": 19 },
+            {
+              "deskId": "c8",
+              "sentenceId": "s3",
+              "afterTurn": 19,
+              "waiting": true
+            }
+          ]
+        }
+      },
+      {
+        "kind": "act",
+        "at": 41800,
+        "body": {
+          "kind": "practice",
+          "from": "same",
+          "lessonId": "live-19700101-090001",
+          "deskId": "c8",
+          "turn": 21,
+          "clickedAt": 0,
+          "heard": {
+            "parts": 3,
+            "played": 2,
+            "soundMs": 6400,
+            "state": "playing"
+          }
+        },
+        "request": "7cab863c0e1ef6c3"
+      },
+      {
+        "kind": "answered",
+        "at": 42500,
+        "text": "{\"say\":[{\"talkKo\":\"이 말은 made 라는 뜻이에요.\",\"en\":\"\",\"meaningKo\":\"\"},{\"talkKo\":\"이 말은 made 라는 뜻이에요.\",\"en\":\"\",\"meaningKo\":\"\"}],\"offers\":[],\"read\":{\"signal\":\"dont_know\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"g1\",\"point\":{\"sentenceId\":\"\",\"word\":\"\"},\"done\":false,\"stage\":{\"kind\":\"none\",\"taskKo\":\"\",\"story\":{\"title\":\"\",\"sentences\":[],\"glossary\":[]},\"bodyJson\":\"\",\"category\":\"other\",\"answerSentenceId\":null},\"help\":\"reread\",\"kept\":{\"decision\":\"return\",\"whyKo\":\"까닭\"},\"isCheck\":true,\"askExamples\":[]}"
+      },
+      {
+        "kind": "act",
+        "at": 43500,
+        "body": {
+          "kind": "seen",
+          "words": [],
+          "seconds": 3,
+          "lessonId": "live-19700101-090001",
+          "deskId": "g1",
+          "turn": 22,
+          "clickedAt": 0
+        },
+        "request": "5d8c7ee007f4f138"
+      },
+      {
+        "kind": "answered",
+        "at": 44200,
+        "text": "{\"say\":[{\"talkKo\":\"이 말은 made 라는 뜻이에요.\",\"en\":\"\",\"meaningKo\":\"\"},{\"talkKo\":\"He 는 누구일까요?\",\"en\":\"\",\"meaningKo\":\"\"},{\"talkKo\":\"다시 볼까요?\",\"en\":\"\",\"meaningKo\":\"\"}],\"offers\":[\"다음 문장도 읽어 줘요.\"],\"read\":{\"signal\":\"dont_know\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"\",\"point\":{\"sentenceId\":\"\",\"word\":\"\"},\"done\":false,\"stage\":{\"kind\":\"build\",\"taskKo\":\"해 봐요.\",\"story\":{\"title\":\"My Dog\",\"sentences\":[{\"id\":\"s1\",\"en\":\"I have a dog.\",\"ko\":\"나는 개가 있어요.\"},{\"id\":\"s2\",\"en\":\"It is big.\",\"ko\":\"그것은 커요.\"}],\"glossary\":[{\"en\":\"dog\",\"ko\":\"개\"}]},\"bodyJson\":\"{\\\"frameEn\\\":null,\\\"tiles\\\":[\\\"I\\\",\\\"have\\\",\\\"a dog\\\"],\\\"answerEn\\\":\\\"I have a dog.\\\",\\\"alsoOk\\\":[]}\",\"category\":\"grammar\",\"answerSentenceId\":null},\"help\":\"compare_sentences\",\"kept\":{\"decision\":\"let_go\",\"whyKo\":\"까닭\"},\"isCheck\":false,\"askExamples\":[]}"
+      },
+      {
+        "kind": "act",
+        "at": 45200,
+        "body": {
+          "kind": "answer",
+          "answer": "a dog I have",
+          "text": "a dog I have",
+          "seconds": 4,
+          "lessonId": "live-19700101-090001",
+          "deskId": "t4",
+          "turn": 23,
+          "clickedAt": 0
+        },
+        "request": "1fb797f8f0bce152"
+      },
+      {
+        "kind": "answered",
+        "at": 45900,
+        "text": "{\"say\":[{\"talkKo\":\"이 말은 made 라는 뜻이에요.\",\"en\":\"\",\"meaningKo\":\"\"},{\"talkKo\":\"좋아요.\",\"en\":\"We laughed and walked home together.\",\"meaningKo\":\"다른 뜻\"}],\"offers\":[],\"read\":{\"signal\":\"question\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"\",\"point\":{\"sentenceId\":\"s5\",\"word\":\"A\"},\"done\":true,\"stage\":{\"kind\":\"none\",\"taskKo\":\"\",\"story\":{\"title\":\"\",\"sentences\":[],\"glossary\":[]},\"bodyJson\":\"\",\"category\":\"other\",\"answerSentenceId\":null},\"help\":\"none\",\"kept\":{\"decision\":\"return\",\"whyKo\":\"까닭\"},\"isCheck\":true,\"askExamples\":[]}"
+      },
+      {
+        "kind": "peek",
+        "at": 46900,
+        "body": {
+          "lessonId": "live-19700101-090001",
+          "peeks": [{ "deskId": "t4", "sentenceId": "s1", "afterTurn": 21 }]
+        }
+      },
+      {
+        "kind": "end",
+        "at": 46900,
+        "body": { "lessonId": "live-19700101-090001" }
+      }
+    ],
+    "state": "69d7121bea9126ed77d6f2adfcb64e19c95883a1bec37b11d4336decf574c2d8",
+    "recap": "08d95ce4feaa7261e2422959e05129883302faf4a94f9be3b8ddee072c6da17c",
+    "turns": 23
+  },
+  {
+    "lesson": "six-fact",
+    "lessonId": "live-19700101-090001",
+    "parent": { "checkBase": 5, "allowMore": false },
+    "ops": [
+      {
+        "kind": "act",
+        "at": 2000,
+        "body": {
+          "kind": "seen",
+          "words": ["flour"],
+          "seconds": 3,
+          "lessonId": "live-19700101-090001",
+          "deskId": "m1",
+          "turn": 1,
+          "clickedAt": 0,
+          "heard": {
+            "parts": 2,
+            "played": 0,
+            "soundMs": 6400,
+            "state": "playing"
+          },
+          "readAll": { "parts": 14, "played": 14, "withKo": true, "taught": 7 }
+        },
+        "refused": "지금 책상의 종이에 보이지 않는 낱말이다"
+      },
+      {
+        "kind": "act",
+        "at": 3000,
+        "body": {
+          "kind": "seen",
+          "words": [],
+          "seconds": 3,
+          "lessonId": "live-19700101-090001",
+          "deskId": "m1",
+          "turn": 1,
+          "clickedAt": 0,
+          "heard": {
+            "parts": 3,
+            "played": 2,
+            "soundMs": null,
+            "state": "silent"
+          },
+          "readAll": { "parts": 14, "played": 12, "withKo": true, "taught": 10 }
+        },
+        "request": "a79cfb3c9cac6d50"
+      },
+      {
+        "kind": "answered",
+        "at": 3700,
+        "text": "{\"say\":[{\"talkKo\":\"He 는 누구일까요?\",\"en\":\"\",\"meaningKo\":\"\"},{\"talkKo\":\"\",\"en\":\"They dry it with their wings, and it becomes honey.\",\"meaningKo\":\"벌들이 날개로 즙을 말리면, 즙은 꿀이 돼요.\"}],\"offers\":[],\"read\":{\"signal\":\"wrong\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"\",\"point\":{\"sentenceId\":\"s50\",\"word\":\"\"},\"done\":false,\"stage\":{\"kind\":\"find\",\"taskKo\":\"\",\"story\":{\"title\":\"\",\"sentences\":[],\"glossary\":[]},\"bodyJson\":\"{\\\"questionKo\\\":\\\"어느 문장이에요?\\\",\\\"answerId\\\":\\\"s99\\\",\\\"demand\\\":\\\"sentence\\\"}\",\"category\":\"grammar\",\"answerSentenceId\":null},\"help\":\"narrow\",\"kept\":{\"decision\":\"none\",\"whyKo\":\"까닭\"},\"isCheck\":true,\"askExamples\":[\"질문 하나\",\"질문 둘\",\"질문 셋\"]}"
+      },
+      {
+        "kind": "act",
+        "at": 4700,
+        "body": {
+          "kind": "answer",
+          "answer": "s99",
+          "text": "s99",
+          "seconds": 4,
+          "lessonId": "live-19700101-090001",
+          "deskId": "t1",
+          "turn": 2,
+          "clickedAt": 0,
+          "heard": {
+            "parts": 1,
+            "played": 0,
+            "soundMs": 31000,
+            "state": "playing"
+          }
+        },
+        "refused": "지금 책상의 활동에 없는 답이다"
+      },
+      {
+        "kind": "act",
+        "at": 5700,
+        "body": {
+          "kind": "stuck",
+          "lessonId": "live-19700101-090001",
+          "deskId": "t1",
+          "turn": 2,
+          "clickedAt": 0
+        },
+        "request": "f35e6b0fa7fdf4bb"
+      },
+      {
+        "kind": "answered",
+        "at": 6400,
+        "text": "{\"say\":[{\"talkKo\":\"좋아요.\",\"en\":\"It was windy, and his hat landed on the water!\",\"meaningKo\":\"다른 뜻\"}],\"offers\":[],\"read\":{\"signal\":\"wrong\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"\",\"point\":{\"sentenceId\":\"\",\"word\":\"\"},\"done\":false,\"stage\":{\"kind\":\"note\",\"taskKo\":\"해 봐요.\",\"story\":{\"title\":\"\",\"sentences\":[],\"glossary\":[]},\"bodyJson\":\"{\\\"linesKo\\\":[\\\"쪽지예요.\\\"],\\\"examples\\\":[{\\\"en\\\":\\\"She can collect juice from fifty flowers in one trip!\\\",\\\"ko\\\":\\\"꿀벌은 한 번 나가서 꽃 쉰 송이의 즙을 모을 수 있어요!\\\"}]}\",\"category\":\"other\",\"answerSentenceId\":null},\"help\":\"narrow\",\"kept\":{\"decision\":\"let_go\",\"whyKo\":\"까닭\"},\"isCheck\":true,\"askExamples\":[]}"
+      },
+      {
+        "kind": "act",
+        "at": 7400,
+        "body": {
+          "kind": "seen",
+          "words": ["flour"],
+          "seconds": 3,
+          "lessonId": "live-19700101-090001",
+          "deskId": "t2",
+          "turn": 3,
+          "clickedAt": 0
+        },
+        "refused": "지금 책상의 종이에 보이지 않는 낱말이다"
+      },
+      {
+        "kind": "act",
+        "at": 8400,
+        "body": {
+          "kind": "seen",
+          "words": ["flour"],
+          "seconds": 3,
+          "lessonId": "live-19700101-090001",
+          "deskId": "t2",
+          "turn": 3,
+          "clickedAt": 0,
+          "heard": {
+            "parts": 3,
+            "played": 0,
+            "soundMs": 31000,
+            "state": "playing"
+          }
+        },
+        "refused": "지금 책상의 종이에 보이지 않는 낱말이다"
+      },
+      {
+        "kind": "act",
+        "at": 9400,
+        "body": {
+          "kind": "seen",
+          "words": [],
+          "seconds": 3,
+          "lessonId": "live-19700101-090001",
+          "deskId": "t2",
+          "turn": 3,
+          "clickedAt": 0
+        },
+        "request": "dab2a90422af47ca"
+      },
+      {
+        "kind": "answered",
+        "at": 10100,
+        "text": "{\"say\":[{\"talkKo\":\"\",\"en\":\"But the clever bees aren't hungry because they have honey.\",\"meaningKo\":\"하지만 영리한 벌들은 배고프지 않아요. 꿀이 있거든요.\"},{\"talkKo\":\"좋아요.\",\"en\":\"\",\"meaningKo\":\"\"},{\"talkKo\":\"\",\"en\":\"The dance looks funny, but it is a map.\",\"meaningKo\":\"다른 뜻\"}],\"offers\":[\"다음 문장도 읽어 줘요.\"],\"read\":{\"signal\":\"dont_know\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"\",\"point\":{\"sentenceId\":\"\",\"word\":\"\"},\"done\":false,\"stage\":{\"kind\":\"none\",\"taskKo\":\"\",\"story\":{\"title\":\"\",\"sentences\":[],\"glossary\":[]},\"bodyJson\":\"\",\"category\":\"other\",\"answerSentenceId\":null},\"help\":\"compare_sentences\",\"kept\":{\"decision\":\"let_go\",\"whyKo\":\"까닭\"},\"isCheck\":true,\"askExamples\":[]}"
+      },
+      {
+        "kind": "peek",
+        "at": 11100,
+        "body": {
+          "lessonId": "live-19700101-090001",
+          "peeks": [
+            { "deskId": "t2", "sentenceId": "s3", "afterTurn": 3 },
+            {
+              "deskId": "t2",
+              "sentenceId": "s3",
+              "afterTurn": 1,
+              "waiting": true
+            }
+          ]
+        }
+      },
+      {
+        "kind": "act",
+        "at": 11100,
+        "body": {
+          "kind": "talk",
+          "text": "다음 문장도 읽어 줘요.",
+          "isOffer": true,
+          "lessonId": "live-19700101-090001",
+          "deskId": "t2",
+          "turn": 4,
+          "clickedAt": 0,
+          "heard": {
+            "parts": 2,
+            "played": 0,
+            "soundMs": 1200,
+            "state": "playing"
+          }
+        },
+        "request": "c1bde6d72406cd10"
+      },
+      {
+        "kind": "answered",
+        "at": 11800,
+        "text": "{\"say\":[{\"talkKo\":\"He 는 누구일까요?\",\"en\":\"\",\"meaningKo\":\"\"}],\"offers\":[],\"read\":{\"signal\":\"dont_know\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"\",\"point\":{\"sentenceId\":\"\",\"word\":\"\"},\"done\":false,\"stage\":{\"kind\":\"none\",\"taskKo\":\"\",\"story\":{\"title\":\"\",\"sentences\":[],\"glossary\":[]},\"bodyJson\":\"\",\"category\":\"other\",\"answerSentenceId\":null},\"help\":\"none\",\"kept\":{\"decision\":\"none\",\"whyKo\":\"까닭\"},\"isCheck\":true,\"askExamples\":[\"질문 하나\",\"질문 둘\",\"질문 셋\"]}"
+      },
+      {
+        "kind": "act",
+        "at": 12800,
+        "body": {
+          "kind": "seen",
+          "words": ["flour"],
+          "seconds": 3,
+          "lessonId": "live-19700101-090001",
+          "deskId": "t2",
+          "turn": 5,
+          "clickedAt": 0,
+          "heard": {
+            "parts": 2,
+            "played": 1,
+            "soundMs": 1200,
+            "state": "silent"
+          }
+        },
+        "refused": "지금 책상의 종이에 보이지 않는 낱말이다"
+      },
+      {
+        "kind": "act",
+        "at": 13800,
+        "body": {
+          "kind": "seen",
+          "words": ["flour"],
+          "seconds": 3,
+          "lessonId": "live-19700101-090001",
+          "deskId": "t2",
+          "turn": 5,
+          "clickedAt": 0
+        },
+        "refused": "지금 책상의 종이에 보이지 않는 낱말이다"
+      },
+      {
+        "kind": "act",
+        "at": 14800,
+        "body": {
+          "kind": "seen",
+          "words": [],
+          "seconds": 3,
+          "lessonId": "live-19700101-090001",
+          "deskId": "t2",
+          "turn": 5,
+          "clickedAt": 0
+        },
+        "request": "31d9dcb93c372204"
+      },
+      {
+        "kind": "answered",
+        "at": 15500,
+        "text": "{\"say\":[{\"talkKo\":\"다시 볼까요?\",\"en\":\"\",\"meaningKo\":\"\"},{\"talkKo\":\"좋아요.\",\"en\":\"The wind pushed the hat like a little boat.\",\"meaningKo\":\"바람이 모자를 작은 배처럼 밀어 주었어요.\"}],\"offers\":[\"다음 문장도 읽어 줘요.\",\"이 말이 뭐예요?\"],\"read\":{\"signal\":\"question\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"\",\"point\":{\"sentenceId\":\"\",\"word\":\"\"},\"done\":false,\"stage\":{\"kind\":\"none\",\"taskKo\":\"\",\"story\":{\"title\":\"\",\"sentences\":[],\"glossary\":[]},\"bodyJson\":\"\",\"category\":\"other\",\"answerSentenceId\":null},\"help\":\"narrow\",\"kept\":{\"decision\":\"none\",\"whyKo\":\"까닭\"},\"isCheck\":false,\"askExamples\":[]}"
+      },
+      {
+        "kind": "act",
+        "at": 16500,
+        "body": {
+          "kind": "seen",
+          "words": [],
+          "seconds": 3,
+          "lessonId": "live-19700101-090001",
+          "deskId": "t2",
+          "turn": 6,
+          "clickedAt": 0,
+          "heard": {
+            "parts": 4,
+            "played": 3,
+            "soundMs": 1200,
+            "state": "playing"
+          }
+        },
+        "request": "8e0f17c0766184af"
+      },
+      {
+        "kind": "answered",
+        "at": 17200,
+        "text": "{\"say\":[{\"talkKo\":\"다시 볼까요?\",\"en\":\"\",\"meaningKo\":\"\"}],\"offers\":[\"다음 문장도 읽어 줘요.\"],\"read\":{\"signal\":\"dont_know\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"\",\"point\":{\"sentenceId\":\"s1\",\"word\":\"\"},\"done\":false,\"stage\":{\"kind\":\"none\",\"taskKo\":\"\",\"story\":{\"title\":\"\",\"sentences\":[],\"glossary\":[]},\"bodyJson\":\"\",\"category\":\"other\",\"answerSentenceId\":null},\"help\":\"show_answer_next\",\"kept\":{\"decision\":\"return\",\"whyKo\":\"까닭\"},\"isCheck\":false,\"askExamples\":[\"질문 하나\",\"질문 둘\",\"질문 셋\"]}"
+      },
+      {
+        "kind": "act",
+        "at": 18200,
+        "body": {
+          "kind": "talk",
+          "text": "왜 그래요?",
+          "cardKo": "카드",
+          "lessonId": "live-19700101-090001",
+          "deskId": "t2",
+          "turn": 7,
+          "clickedAt": 0
+        },
+        "request": "fe8e822c00a066ab"
+      },
+      {
+        "kind": "answered",
+        "at": 18900,
+        "text": "{\"say\":[{\"talkKo\":\"He 는 누구일까요?\",\"en\":\"\",\"meaningKo\":\"\"},{\"talkKo\":\"\",\"en\":\"At home, the bees fill small rooms with the juice.\",\"meaningKo\":\"집에서 벌들은 작은 방들을 그 즙으로 채워요.\"}],\"offers\":[\"다음 문장도 읽어 줘요.\",\"이 말이 뭐예요?\"],\"read\":{\"signal\":\"wrong\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"g2\",\"point\":{\"sentenceId\":\"\",\"word\":\"\"},\"done\":false,\"stage\":{\"kind\":\"none\",\"taskKo\":\"\",\"story\":{\"title\":\"\",\"sentences\":[],\"glossary\":[]},\"bodyJson\":\"\",\"category\":\"other\",\"answerSentenceId\":null},\"help\":\"narrow\",\"kept\":{\"decision\":\"none\",\"whyKo\":\"까닭\"},\"isCheck\":false,\"askExamples\":[\"질문 하나\",\"질문 둘\",\"질문 셋\"]}"
+      },
+      {
+        "kind": "act",
+        "at": 19900,
+        "body": {
+          "kind": "seen",
+          "words": [],
+          "seconds": 3,
+          "lessonId": "live-19700101-090001",
+          "deskId": "g2",
+          "turn": 8,
+          "clickedAt": 0
+        },
+        "request": "5e1e508833f61a2e"
+      },
+      {
+        "kind": "cancel",
+        "at": 20400,
+        "body": { "lessonId": "live-19700101-090001", "turn": 8, "round": 1 }
+      },
+      {
+        "kind": "skip",
+        "at": 21400,
+        "body": { "lessonId": "live-19700101-090001", "turn": 8, "round": 1 }
+      },
+      {
+        "kind": "act",
+        "at": 22400,
+        "body": {
+          "kind": "seen",
+          "words": ["flour"],
+          "seconds": 3,
+          "lessonId": "live-19700101-090001",
+          "deskId": "g2",
+          "turn": 9,
+          "clickedAt": 0,
+          "heard": {
+            "parts": 2,
+            "played": 2,
+            "soundMs": 1200,
+            "state": "ended"
+          }
+        },
+        "refused": "지금 책상의 종이에 보이지 않는 낱말이다"
+      },
+      {
+        "kind": "act",
+        "at": 23400,
+        "body": {
+          "kind": "seen",
+          "words": [],
+          "seconds": 3,
+          "lessonId": "live-19700101-090001",
+          "deskId": "g2",
+          "turn": 9,
+          "clickedAt": 0,
+          "heard": {
+            "parts": 4,
+            "played": 4,
+            "soundMs": 6400,
+            "state": "ended"
+          }
+        },
+        "request": "15c1e921fdc5d88d"
+      },
+      {
+        "kind": "answered",
+        "at": 24100,
+        "text": "{\"say\":[{\"talkKo\":\"\",\"en\":\"Bats have wings, but they aren't birds.\",\"meaningKo\":\"박쥐는 날개가 있지만, 새가 아니에요.\"},{\"talkKo\":\"He 는 누구일까요?\",\"en\":\"We usually can't hear the sounds because they're too high.\",\"meaningKo\":\"우리는 보통 그 소리를 듣지 못해요. 소리가 너무 높거든요.\"}],\"offers\":[\"다음 문장도 읽어 줘요.\"],\"read\":{\"signal\":\"other\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"\",\"point\":{\"sentenceId\":\"\",\"word\":\"\"},\"done\":false,\"stage\":{\"kind\":\"find\",\"taskKo\":\"해 봐요.\",\"story\":{\"title\":\"\",\"sentences\":[],\"glossary\":[]},\"bodyJson\":\"{\\\"questionKo\\\":\\\"어느 문장이에요?\\\",\\\"answerId\\\":\\\"s4\\\",\\\"demand\\\":\\\"reason\\\"}\",\"category\":\"other\",\"answerSentenceId\":null},\"help\":\"show_answer_next\",\"kept\":{\"decision\":\"let_go\",\"whyKo\":\"까닭\"},\"isCheck\":false,\"askExamples\":[]}"
+      },
+      {
+        "kind": "peek",
+        "at": 25100,
+        "body": {
+          "lessonId": "live-19700101-090001",
+          "peeks": [
+            {
+              "deskId": "t3",
+              "sentenceId": "s3",
+              "afterTurn": 9,
+              "waiting": true
+            }
+          ]
+        }
+      },
+      {
+        "kind": "act",
+        "at": 25100,
+        "body": {
+          "kind": "answer",
+          "answer": "s1",
+          "text": "s1",
+          "seconds": 4,
+          "lessonId": "live-19700101-090001",
+          "deskId": "t3",
+          "turn": 10,
+          "clickedAt": 0
+        },
+        "request": "b7b807c5a61db860"
+      },
+      {
+        "kind": "answered",
+        "at": 25800,
+        "text": "{\"say\":[{\"talkKo\":\"이 말은 made 라는 뜻이에요.\",\"en\":\"\",\"meaningKo\":\"\"},{\"talkKo\":\"좋아요.\",\"en\":\"\",\"meaningKo\":\"\"},{\"talkKo\":\"\",\"en\":\"She looks for flowers because they have sweet juice.\",\"meaningKo\":\"꿀벌은 꽃을 찾아다녀요. 꽃에 달콤한 즙이 있거든요.\"}],\"offers\":[\"다음 문장도 읽어 줘요.\"],\"read\":{\"signal\":\"wrong\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"\",\"point\":{\"sentenceId\":\"\",\"word\":\"\"},\"done\":true,\"stage\":{\"kind\":\"none\",\"taskKo\":\"\",\"story\":{\"title\":\"\",\"sentences\":[],\"glossary\":[]},\"bodyJson\":\"\",\"category\":\"other\",\"answerSentenceId\":null},\"help\":\"compare_sentences\",\"kept\":{\"decision\":\"later\",\"whyKo\":\"까닭\"},\"isCheck\":false,\"askExamples\":[\"질문 하나\",\"질문 둘\",\"질문 셋\"]}"
+      },
+      {
+        "kind": "act",
+        "at": 26800,
+        "body": {
+          "kind": "seen",
+          "words": ["flour"],
+          "seconds": 3,
+          "lessonId": "live-19700101-090001",
+          "deskId": "t3",
+          "turn": 11,
+          "clickedAt": 0
+        },
+        "refused": "지금 책상의 종이에 보이지 않는 낱말이다"
+      },
+      {
+        "kind": "peek",
+        "at": 27800,
+        "body": {
+          "lessonId": "live-19700101-090001",
+          "peeks": [{ "deskId": "m1", "sentenceId": "s3", "afterTurn": 10 }]
+        }
+      },
+      {
+        "kind": "act",
+        "at": 27800,
+        "body": {
+          "kind": "talk",
+          "text": "다음 문장도 읽어 줘요.",
+          "isOffer": true,
+          "lessonId": "live-19700101-090001",
+          "deskId": "t3",
+          "turn": 11,
+          "clickedAt": 0,
+          "heard": {
+            "parts": 1,
+            "played": 0,
+            "soundMs": 1200,
+            "state": "playing"
+          }
+        },
+        "request": "cf4c3574145fb8b2"
+      },
+      {
+        "kind": "answered",
+        "at": 28500,
+        "text": "{\"say\":[{\"talkKo\":\"좋아요.\",\"en\":\"Bats have wings, but they aren't birds.\",\"meaning}"
+      },
+      {
+        "kind": "retry",
+        "at": 29500,
+        "body": { "lessonId": "live-19700101-090001", "turn": 11, "round": 1 },
+        "request": "cf4c3574145fb8b2"
+      },
+      { "kind": "failed", "at": 30200 },
+      {
+        "kind": "skip",
+        "at": 31200,
+        "body": { "lessonId": "live-19700101-090001", "turn": 11, "round": 2 }
+      },
+      {
+        "kind": "act",
+        "at": 32200,
+        "body": {
+          "kind": "answer",
+          "answer": "s4",
+          "text": "s4",
+          "seconds": 4,
+          "lessonId": "live-19700101-090001",
+          "deskId": "t3",
+          "turn": 12,
+          "clickedAt": 0
+        },
+        "request": "788dfb0769ae0d65"
+      },
+      {
+        "kind": "answered",
+        "at": 32900,
+        "text": "{\"say\":[{\"talkKo\":\"\",\"en\":\"A baby bat drinks its mother's milk.\",\"meaningKo\":\"아기 박쥐는 엄마의 젖을 먹어요.\"}],\"offers\":[\"다음 문장도 읽어 줘요.\"],\"read\":{\"signal\":\"chat\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"c6\",\"point\":{\"sentenceId\":\"\",\"word\":\"\"},\"done\":true,\"stage\":{\"kind\":\"none\",\"taskKo\":\"\",\"story\":{\"title\":\"\",\"sentences\":[],\"glossary\":[]},\"bodyJson\":\"\",\"category\":\"other\",\"answerSentenceId\":null},\"help\":\"none\",\"kept\":{\"decision\":\"let_go\",\"whyKo\":\"까닭\"},\"isCheck\":false,\"askExamples\":[]}"
+      },
+      {
+        "kind": "act",
+        "at": 33900,
+        "body": {
+          "kind": "answer",
+          "answer": "There aren't any flowers in winter.",
+          "text": "There aren't any flowers in winter.",
+          "seconds": 4,
+          "lessonId": "live-19700101-090001",
+          "deskId": "c6",
+          "turn": 13,
+          "clickedAt": 0,
+          "heard": {
+            "parts": 1,
+            "played": 1,
+            "soundMs": 31000,
+            "state": "ended"
+          }
+        },
+        "request": "273f325d8fcdf25e"
+      },
+      {
+        "kind": "answered",
+        "at": 34600,
+        "text": "{\"say\":[{\"talkKo\":\"\",\"en\":\"She hurries home and dances for the other bees.\",\"meaningKo\":\"꿀벌은 서둘러 집에 돌아와 다른 벌들 앞에서 춤을 춰요.\"},{\"talkKo\":\"이 말은 made 라는 뜻이에요.\",\"en\":\"\",\"meaningKo\":\"\"}],\"offers\":[],\"read\":{\"signal\":\"dont_know\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"g2\",\"point\":{\"sentenceId\":\"s2\",\"word\":\"\"},\"done\":false,\"stage\":{\"kind\":\"none\",\"taskKo\":\"\",\"story\":{\"title\":\"\",\"sentences\":[],\"glossary\":[]},\"bodyJson\":\"\",\"category\":\"other\",\"answerSentenceId\":null},\"help\":\"narrow\",\"kept\":{\"decision\":\"return\",\"whyKo\":\"까닭\"},\"isCheck\":true,\"askExamples\":[\"질문 하나\",\"질문 둘\",\"질문 셋\"]}"
+      },
+      {
+        "kind": "peek",
+        "at": 35600,
+        "body": {
+          "lessonId": "live-19700101-090001",
+          "peeks": [
+            {
+              "deskId": "m1",
+              "sentenceId": "s1",
+              "afterTurn": 12,
+              "waiting": true
+            },
+            { "deskId": "m1", "sentenceId": "s1", "afterTurn": 13 }
+          ]
+        }
+      },
+      {
+        "kind": "end",
+        "at": 35600,
+        "body": { "lessonId": "live-19700101-090001" }
+      }
+    ],
+    "state": "da65a4c8afa1f6fd3720584f605f75addc30e6cd78efc1bda1e858142e52c393",
+    "recap": "186a26ed2c03f0f7a8daea7ec459edf09ccdb1893ffde93e6972c59c0705ced4",
+    "turns": 13
+  },
+  {
+    "lesson": "six-fact",
+    "lessonId": "live-19700101-090001",
+    "parent": { "checkBase": 5, "allowMore": true },
+    "ops": [
+      {
+        "kind": "act",
+        "at": 2000,
+        "body": {
+          "kind": "talk",
+          "text": "다른 거 할래요",
+          "cardKo": "카드",
+          "lessonId": "live-19700101-090001",
+          "deskId": "m1",
+          "turn": 1,
+          "clickedAt": 0,
+          "heard": {
+            "parts": 3,
+            "played": 2,
+            "soundMs": 31000,
+            "state": "playing"
+          }
+        },
+        "request": "ee0b45745329f607"
+      },
+      {
+        "kind": "answered",
+        "at": 2700,
+        "text": "{\"say\":[{\"talkKo\":\"다시 볼까요?\",\"en\":\"\",\"meaningKo\":\"\"}],\"offers\":[\"다음 문장도 읽어 줘요.\"],\"read\":{\"signal\":\"chat\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"c6\",\"point\":{\"sentenceId\":\"\",\"word\":\"\"},\"done\":false,\"stage\":{\"kind\":\"none\",\"taskKo\":\"\",\"story\":{\"title\":\"\",\"sentences\":[],\"glossary\":[]},\"bodyJson\":\"\",\"category\":\"other\",\"answerSentenceId\":null},\"help\":\"none\",\"kept\":{\"decision\":\"later\",\"whyKo\":\"까닭\"},\"isCheck\":true,\"askExamples\":[]}"
+      },
+      {
+        "kind": "act",
+        "at": 3700,
+        "body": {
+          "kind": "talk",
+          "text": "없는 말",
+          "isOffer": true,
+          "lessonId": "live-19700101-090001",
+          "deskId": "c6",
+          "turn": 2,
+          "clickedAt": 0
+        },
+        "refused": "선생님이 지금 내어 준 말에 없는 글이다"
+      },
+      {
+        "kind": "act",
+        "at": 4700,
+        "body": {
+          "kind": "stuck",
+          "lessonId": "live-19700101-090001",
+          "deskId": "c6",
+          "turn": 2,
+          "clickedAt": 0,
+          "heard": {
+            "parts": 2,
+            "played": 2,
+            "soundMs": 6400,
+            "state": "ended"
+          }
+        },
+        "request": "28ff96234f89b230"
+      },
+      {
+        "kind": "answered",
+        "at": 5400,
+        "text": "{\"say\":[{\"talkKo\":\"He 는 누구일까요?\",\"en\":\"\",\"meaningKo\":\"\"},{\"talkKo\":\"He 는 누구일까요?\",\"en\":\"Last Saturday, Grandfather and I walked by the lake.\",\"meaningKo\":\"지난 토요일에 할아버지와 나는 호숫가를 걸었어요.\"},{\"talkKo\":\"좋아요.\",\"en\":\"\",\"meaningKo\":\"\"}],\"offers\":[\"다음 문장도 읽어 줘요.\"],\"read\":{\"signal\":\"question\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"c8\",\"point\":{\"sentenceId\":\"\",\"word\":\"\"},\"done\":false,\"stage\":{\"kind\":\"none\",\"taskKo\":\"\",\"story\":{\"title\":\"\",\"sentences\":[],\"glossary\":[]},\"bodyJson\":\"\",\"category\":\"other\",\"answerSentenceId\":null},\"help\":\"none\",\"kept\":{\"decision\":\"later\",\"whyKo\":\"까닭\"},\"isCheck\":true,\"askExamples\":[]}"
+      },
+      {
+        "kind": "peek",
+        "at": 6400,
+        "body": {
+          "lessonId": "live-19700101-090001",
+          "peeks": [
+            { "deskId": "m1", "sentenceId": "s2", "afterTurn": 1 },
+            { "deskId": "c6", "sentenceId": "s1", "afterTurn": 2 }
+          ]
+        }
+      },
+      {
+        "kind": "act",
+        "at": 6400,
+        "body": {
+          "kind": "answer",
+          "answer": "There isn't any water in winter.",
+          "text": "There isn't any water in winter.",
+          "seconds": 4,
+          "lessonId": "live-19700101-090001",
+          "deskId": "c6",
+          "turn": 3,
+          "clickedAt": 0
+        },
+        "request": "52a5dfa7bde8f0cf"
+      },
+      {
+        "kind": "answered",
+        "at": 7100,
+        "text": "{\"say\":[{\"talkKo\":\"He 는 누구일까요?\",\"en\":\"She looks for flowers because they have sweet juice.\",\"meaningKo\":\"다른 뜻\"},{\"talkKo\":\"좋아요.\",\"en\":\"\",\"meaningKo\":\"\"}],\"offers\":[],\"read\":{\"signal\":\"other\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"\",\"point\":{\"sentenceId\":\"\",\"word\":\"\"},\"done\":false,\"stage\":{\"kind\":\"none\",\"taskKo\":\"\",\"story\":{\"title\":\"\",\"sentences\":[],\"glossary\":[]},\"bodyJson\":\"\",\"category\":\"other\",\"answerSentenceId\":null},\"help\":\"compare_sentences\",\"kept\":{\"decision\":\"none\",\"whyKo\":\"\"},\"isCheck\":false,\"askExamples\":[\"질문 하나\",\"질문 둘\",\"질문 셋\"]}"
+      },
+      {
+        "kind": "act",
+        "at": 8100,
+        "body": {
+          "kind": "answer",
+          "answer": "There aren't any flowers in winter.",
+          "text": "There aren't any flowers in winter.",
+          "seconds": 4,
+          "lessonId": "live-19700101-090001",
+          "deskId": "c6",
+          "turn": 4,
+          "clickedAt": 0
+        },
+        "request": "9d47773bdf78fb23"
+      },
+      {
+        "kind": "answered",
+        "at": 8800,
+        "text": "{\"say\":[{\"talkKo\":\"이 말은 made 라는 뜻이에요.\",\"en\":\"At night, they fly out and hunt insects.\",\"meaningKo\":\"밤에는 밖으로 날아가서 곤충을 사냥해요.\"},{\"talkKo\":\"He 는 누구일까요?\",\"en\":\"\",\"meaningKo\":\"\"},{\"talkKo\":\"He 는 누구일까요?\",\"en\":\"\",\"meaningKo\":\"\"}],\"offers\":[\"다음 문장도 읽어 줘요.\"],\"read\":{\"signal\":\"chat\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"c2\",\"point\":{\"sentenceId\":\"s1\",\"word\":\"A\"},\"done\":false,\"stage\":{\"kind\":\"none\",\"taskKo\":\"\",\"story\":{\"title\":\"\",\"sentences\":[],\"glossary\":[]},\"bodyJson\":\"\",\"category\":\"other\",\"answerSentenceId\":null},\"help\":\"compare_sentences\",\"kept\":{\"decision\":\"let_go\",\"whyKo\":\"까닭\"},\"isCheck\":false,\"askExamples\":[]}"
+      },
+      {
+        "kind": "act",
+        "at": 9800,
+        "body": {
+          "kind": "answer",
+          "answer": "s3",
+          "text": "s3",
+          "seconds": 4,
+          "lessonId": "live-19700101-090001",
+          "deskId": "c2",
+          "turn": 5,
+          "clickedAt": 0,
+          "heard": {
+            "parts": 2,
+            "played": 1,
+            "soundMs": 1200,
+            "state": "silent"
+          }
+        },
+        "request": "c3191c99a91a1e14"
+      },
+      {
+        "kind": "answered",
+        "at": 10500,
+        "text": "{\"say\":[{\"talkKo\":\"다시 볼까요?\",\"en\":\"\",\"meaningKo\":\"\"},{\"talkKo\":\"\",\"en\":\"Last Saturday, Grandfather and I walked by the lake.\",\"meaningKo\":\"지난 토요일에 할아버지와 나는 호숫가를 걸었어요.\"},{\"talkKo\":\"좋아요.\",\"en\":\"\",\"meaningKo\":\"\"}],\"offers\":[],\"read\":{\"signal\":\"question\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"\",\"point\":{\"sentenceId\":\"\",\"word\":\"\"},\"done\":false,\"stage\":{\"kind\":\"none\",\"taskKo\":\"\",\"story\":{\"title\":\"\",\"sentences\":[],\"glossary\":[]},\"bodyJson\":\"\",\"category\":\"other\",\"answerSentenceId\":null},\"help\":\"compare_sentences\",\"kept\":{\"decision\":\"let_go\",\"whyKo\":\"까닭\"},\"isCheck\":true,\"askExamples\":[]}"
+      },
+      {
+        "kind": "act",
+        "at": 11500,
+        "body": {
+          "kind": "answer",
+          "answer": "s6",
+          "text": "s6",
+          "seconds": 4,
+          "lessonId": "live-19700101-090001",
+          "deskId": "c2",
+          "turn": 6,
+          "clickedAt": 0,
+          "heard": {
+            "parts": 4,
+            "played": 4,
+            "soundMs": 1200,
+            "state": "ended"
+          }
+        },
+        "request": "e7bd5e5e29d31835"
+      },
+      {
+        "kind": "answered",
+        "at": 12200,
+        "text": "{\"say\":[{\"talkKo\":\"좋아요.\",\"en\":\"Bats have wings, but they aren't birds.\",\"meaningKo\":\"박쥐는 날개가 있지만, 새가 아니에요.\"},{\"talkKo\":\"\",\"en\":\"She can collect juice from fifty flowers in one trip!\",\"meaningKo\":\"꿀벌은 한 번 나가서 꽃 쉰 송이의 즙을 모을 수 있어요!\"},{\"talkKo\":\"이 말은 made 라는 뜻이에요.\",\"en\":\"They dry it with their wings, and it becomes honey.\",\"meaningKo\":\"벌들이 날개로 즙을 말리면, 즙은 꿀이 돼요.\"}],\"offers\":[],\"read\":{\"signal\":\"wrong\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"\",\"point\":{\"sentenceId\":\"\",\"word\":\"\"},\"done\":false,\"stage\":{\"kind\":\"none\",\"taskKo\":\"\",\"story\":{\"title\":\"\",\"sentences\":[],\"glossary\":[]},\"bodyJson\":\"\",\"category\":\"other\",\"answerSentenceId\":null},\"help\":\"reread\",\"kept\":{\"decision\":\"later\",\"whyKo\":\"까닭\"},\"isCheck\":false,\"askExamples\":[\"질문 하나\",\"질문 둘\",\"질문 셋\"]}"
+      },
+      {
+        "kind": "act",
+        "at": 13200,
+        "body": {
+          "kind": "answer",
+          "answer": "s6",
+          "text": "s6",
+          "seconds": 4,
+          "lessonId": "live-19700101-090001",
+          "deskId": "c2",
+          "turn": 7,
+          "clickedAt": 0,
+          "heard": {
+            "parts": 1,
+            "played": 0,
+            "soundMs": 6400,
+            "state": "silent"
+          }
+        },
+        "request": "6a41fae3ce4ab737"
+      },
+      {
+        "kind": "answered",
+        "at": 13900,
+        "text": "{\"say\":[{\"talkKo\":\"이 말은 made 라는 뜻이에요.\",\"en\":\"\",\"meaningKo\":\"\"}],\"offers\":[],\"read\":{\"signal\":\"other\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"\",\"point\":{\"sentenceId\":\"\",\"word\":\"\"},\"done\":false,\"stage\":{\"kind\":\"none\",\"taskKo\":\"\",\"story\":{\"title\":\"\",\"sentences\":[],\"glossary\":[]},\"bodyJson\":\"\",\"category\":\"other\",\"answerSentenceId\":null},\"help\":\"word_meaning\",\"kept\":{\"decision\":\"return\",\"whyKo\":\"까닭\"},\"isCheck\":false,\"askExamples\":[]}"
+      },
+      {
+        "kind": "act",
+        "at": 14900,
+        "body": {
+          "kind": "answer",
+          "answer": "s11",
+          "text": "s11",
+          "seconds": 4,
+          "lessonId": "live-19700101-090001",
+          "deskId": "c2",
+          "turn": 8,
+          "clickedAt": 0,
+          "heard": {
+            "parts": 4,
+            "played": 2,
+            "soundMs": 6400,
+            "state": "silent"
+          }
+        },
+        "request": "8bd2b723a511ac0e"
+      },
+      {
+        "kind": "answered",
+        "at": 15600,
+        "text": "{\"say\":[{\"talkKo\":\"다시 볼까요?\",\"en\":\"\",\"meaningKo\":\"\"},{\"talkKo\":\"다시 볼까요?\",\"en\":\"\",\"meaningKo\":\"\"},{\"talkKo\":\"좋아요.\",\"en\":\"\",\"meaningKo\":\"\"}],\"offers\":[\"다음 문장도 읽어 줘요.\",\"이 말이 뭐예요?\"],\"read\":{\"signal\":\"correct\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"\",\"point\":{\"sentenceId\":\"\",\"word\":\"\"},\"done\":true,\"stage\":{\"kind\":\"none\",\"taskKo\":\"\",\"story\":{\"title\":\"\",\"sentences\":[],\"glossary\":[]},\"bodyJson\":\"\",\"category\":\"other\",\"answerSentenceId\":null},\"help\":\"show_answer_next\",\"kept\":{\"decision\":\"let_go\",\"whyKo\":\"까닭\"},\"isCheck\":false,\"askExamples\":[\"질문 하나\",\"질문 둘\",\"질문 셋\"]}"
+      },
+      {
+        "kind": "act",
+        "at": 16600,
+        "body": {
+          "kind": "seen",
+          "words": [],
+          "seconds": 3,
+          "lessonId": "live-19700101-090001",
+          "deskId": "c2",
+          "turn": 9,
+          "clickedAt": 0
+        },
+        "request": "d95706a1107f865e"
+      },
+      {
+        "kind": "answered",
+        "at": 17300,
+        "text": "{\"say\":[{\"talkKo\":\"He 는 누구일까요?\",\"en\":\"It shows the way to the flowers.\",\"meaningKo\":\"춤은 꽃으로 가는 길을 알려 줘요.\"},{\"talkKo\":\"좋아요.\",\"en\":\"\",\"meaningKo\":\"\"}],\"offers\":[\"다음 문장도 읽어 줘요.\",\"이 말이 뭐예요?\"],\"read\":{\"signal\":\"correct\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"c1\",\"point\":{\"sentenceId\":\"s50\",\"word\":\"It\"},\"done\":false,\"stage\":{\"kind\":\"none\",\"taskKo\":\"\",\"story\":{\"title\":\"\",\"sentences\":[],\"glossary\":[]},\"bodyJson\":\"\",\"category\":\"other\",\"answerSentenceId\":null},\"help\":\"none\",\"kept\":{\"decision\":\"later\",\"whyKo\":\"까닭\"},\"isCheck\":true,\"askExamples\":[]}"
+      },
+      {
+        "kind": "act",
+        "at": 18300,
+        "body": {
+          "kind": "practice",
+          "from": "new",
+          "lessonId": "live-19700101-090001",
+          "deskId": "c1",
+          "turn": 10,
+          "clickedAt": 0
+        },
+        "request": "c7736529d37ef618"
+      },
+      {
+        "kind": "answered",
+        "at": 19000,
+        "text": "{\"say\":[{\"talkKo\":\"이 말은 made 라는 뜻이에요.\",\"en\":\"\",\"meaningKo\":\"\"}],\"offers\":[\"다음 문장도 읽어 줘요.\",\"이 말이 뭐예요?\"],\"read\":{\"signal\":\"correct\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"c8\",\"point\":{\"sentenceId\":\"\",\"word\":\"\"},\"done\":false,\"stage\":{\"kind\":\"none\",\"taskKo\":\"\",\"story\":{\"title\":\"\",\"sentences\":[],\"glossary\":[]},\"bodyJson\":\"\",\"category\":\"other\",\"answerSentenceId\":null},\"help\":\"none\",\"kept\":{\"decision\":\"return\",\"whyKo\":\"까닭\"},\"isCheck\":true,\"askExamples\":[\"질문 하나\",\"질문 둘\",\"질문 셋\"]}"
+      },
+      {
+        "kind": "act",
+        "at": 20000,
+        "body": {
+          "kind": "seen",
+          "words": [],
+          "seconds": 3,
+          "lessonId": "live-19700101-090001",
+          "deskId": "n1",
+          "turn": 11,
+          "clickedAt": 0,
+          "heard": {
+            "parts": 1,
+            "played": 1,
+            "soundMs": 1200,
+            "state": "ended"
+          }
+        },
+        "request": "c43d04bc481b2eb3"
+      },
+      {
+        "kind": "answered",
+        "at": 20700,
+        "text": "{\"say\":[{\"talkKo\":\"좋아요.\",\"en\":\"We usually can't hear the sounds because they're too high.\",\"meaningKo\":\"다른 뜻\"},{\"talkKo\":\"He 는 누구일까요?\",\"en\":\"\",\"meaningKo\":\"\"}],\"offers\":[],\"read\":{\"signal\":\"chat\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"n1d\",\"point\":{\"sentenceId\":\"\",\"word\":\"\"},\"done\":false,\"stage\":{\"kind\":\"none\",\"taskKo\":\"\",\"story\":{\"title\":\"\",\"sentences\":[],\"glossary\":[]},\"bodyJson\":\"\",\"category\":\"other\",\"answerSentenceId\":null},\"help\":\"none\",\"kept\":{\"decision\":\"none\",\"whyKo\":\"까닭\"},\"isCheck\":false,\"askExamples\":[]}"
+      },
+      {
+        "kind": "act",
+        "at": 21700,
+        "body": {
+          "kind": "answer",
+          "answer": "The hat was near their feet.",
+          "text": "The hat was near their feet.",
+          "seconds": 4,
+          "lessonId": "live-19700101-090001",
+          "deskId": "n1d",
+          "turn": 12,
+          "clickedAt": 0,
+          "heard": {
+            "parts": 2,
+            "played": 0,
+            "soundMs": 6400,
+            "state": "playing"
+          },
+          "readAll": { "parts": 8, "played": 8, "withKo": true }
+        },
+        "request": "b127ce14d0eab5c6"
+      },
+      {
+        "kind": "answered",
+        "at": 22400,
+        "text": "{\"say\":[{\"talkKo\":\"He 는 누구일까요?\",\"en\":\"At home, the bees fill small rooms with the juice.\",\"meaningKo\":\"집에서 벌들은 작은 방들을 그 즙으로 채워요.\"},{\"talkKo\":\"좋아요.\",\"en\":\"Soon, a small duck climbed into the hat.\",\"meaningKo\":\"곧 작은 오리 한 마리가 모자 안으로 올라탔어요.\"}],\"offers\":[\"다음 문장도 읽어 줘요.\"],\"read\":{\"signal\":\"dont_know\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"\",\"point\":{\"sentenceId\":\"\",\"word\":\"\"},\"done\":false,\"stage\":{\"kind\":\"choose\",\"taskKo\":\"\",\"story\":{\"title\":\"My Dog\",\"sentences\":[{\"id\":\"s1\",\"en\":\"I have a dog.\",\"ko\":\"나는 개가 있어요.\"},{\"id\":\"s2\",\"en\":\"It is big.\",\"ko\":\"그것은 커요.\"}],\"glossary\":[{\"en\":\"dog\",\"ko\":\"개\"}]},\"bodyJson\":\"{\\\"stemEn\\\":null,\\\"stemKo\\\":\\\"뜻을 골라요.\\\",\\\"options\\\":[\\\"하나\\\",\\\"둘\\\",\\\"셋\\\"],\\\"answer\\\":\\\"하나\\\"}\",\"category\":\"grammar\",\"answerSentenceId\":null},\"help\":\"none\",\"kept\":{\"decision\":\"none\",\"whyKo\":\"까닭\"},\"isCheck\":false,\"askExamples\":[]}"
+      },
+      {
+        "kind": "peek",
+        "at": 23400,
+        "body": {
+          "lessonId": "live-19700101-090001",
+          "peeks": [
+            { "deskId": "n1d", "sentenceId": "s2", "afterTurn": 11 },
+            { "deskId": "n1d", "sentenceId": "s2", "afterTurn": 12 }
+          ]
+        }
+      },
+      {
+        "kind": "act",
+        "at": 23400,
+        "body": {
+          "kind": "talk",
+          "text": "다음 문장도 읽어 줘요.",
+          "isOffer": true,
+          "lessonId": "live-19700101-090001",
+          "deskId": "n1d",
+          "turn": 13,
+          "clickedAt": 0,
+          "heard": {
+            "parts": 3,
+            "played": 3,
+            "soundMs": 6400,
+            "state": "ended"
+          }
+        },
+        "request": "01b1a2bc9f2efaf5"
+      },
+      {
+        "kind": "answered",
+        "at": 24100,
+        "text": "{\"say\":[{\"talkKo\":\"He 는 누구일까요?\",\"en\":\"There weren't any boats on the lake.\",\"meaningKo\":\"다른 뜻\"},{\"talkKo\":\"He 는 누구일까요?\",\"en\":\"A baby bat drinks its mother's milk.\",\"meaningKo\":\"아기 박쥐는 엄마의 젖을 먹어요.\"},{\"talkKo\":\"He 는 누구일까요?\",\"en\":\"In the cold winter, there aren't any flowers.\",\"meaningKo\":\"추운 겨울에는 꽃이 하나도 없어요.\"}],\"offers\":[\"다음 문장도 읽어 줘요.\",\"이 말이 뭐예요?\"],\"read\":{\"signal\":\"correct\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"\",\"point\":{\"sentenceId\":\"\",\"word\":\"The\"},\"done\":true,\"stage\":{\"kind\":\"none\",\"taskKo\":\"\",\"story\":{\"title\":\"\",\"sentences\":[],\"glossary\":[]},\"bodyJson\":\"\",\"category\":\"other\",\"answerSentenceId\":null},\"help\":\"show_answer_next\",\"kept\":{\"decision\":\"return\",\"whyKo\":\"까닭\"},\"isCheck\":false,\"askExamples\":[]}"
+      },
+      {
+        "kind": "peek",
+        "at": 25100,
+        "body": {
+          "lessonId": "live-19700101-090001",
+          "peeks": [{ "deskId": "m1", "sentenceId": "s3" }]
+        }
+      },
+      {
+        "kind": "act",
+        "at": 25100,
+        "body": {
+          "kind": "practice",
+          "from": "new",
+          "lessonId": "live-19700101-090001",
+          "deskId": "n1d",
+          "turn": 14,
+          "clickedAt": 0
+        },
+        "request": "15efb936a237b585"
+      },
+      {
+        "kind": "answered",
+        "at": 25800,
+        "text": "{\"say\":[{\"talkKo\":\"다시 볼까요?\",\"en\":\"\",\"meaningKo\":\"\"},{\"talkKo\":\"He 는 누구일까요?\",\"en\":\"\\\"Thank you, Captain!\\\" Grandfather shouted, and we laughed.\",\"meaningKo\":\"\\\"고마워요, 선장님!\\\" 할아버지가 소리쳤고, 우리는 웃었어요.\"}],\"offers\":[],\"read\":{\"signal\":\"dont_know\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"g1\",\"point\":{\"sentenceId\":\"\",\"word\":\"\"},\"done\":false,\"stage\":{\"kind\":\"none\",\"taskKo\":\"\",\"story\":{\"title\":\"\",\"sentences\":[],\"glossary\":[]},\"bodyJson\":\"\",\"category\":\"other\",\"answerSentenceId\":null},\"help\":\"narrow\",\"kept\":{\"decision\":\"let_go\",\"whyKo\":\"까닭\"},\"isCheck\":false,\"askExamples\":[\"질문 하나\",\"질문 둘\",\"질문 셋\"]}"
+      },
+      {
+        "kind": "act",
+        "at": 26800,
+        "body": {
+          "kind": "seen",
+          "words": [],
+          "seconds": 3,
+          "lessonId": "live-19700101-090001",
+          "deskId": "g1",
+          "turn": 15,
+          "clickedAt": 0
+        },
+        "request": "7309b02dca9813f8"
+      },
+      {
+        "kind": "answered",
+        "at": 27500,
+        "text": "{\"say\":[{\"talkKo\":\"\",\"en\":\"At home, the bees fill small rooms with the juice.\",\"meaningKo\":\"집에서 벌들은 작은 방들을 그 즙으로 채워요.\"},{\"talkKo\":\"\",\"en\":\"At night, they fly out and hunt insects.\",\"meaningKo\":\"다른 뜻\"},{\"talkKo\":\"\",\"en\":\"She looks for flowers because they have sweet juice.\",\"meaningKo\":\"다른 뜻\"}],\"offers\":[],\"read\":{\"signal\":\"question\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"\",\"point\":{\"sentenceId\":\"\",\"word\":\"\"},\"done\":false,\"stage\":{\"kind\":\"none\",\"taskKo\":\"\",\"story\":{\"title\":\"\",\"sentences\":[],\"glossary\":[]},\"bodyJson\":\"\",\"category\":\"other\",\"answerSentenceId\":null},\"help\":\"narrow\",\"kept\":{\"decision\":\"none\",\"whyKo\":\"까닭\"},\"isCheck\":true,\"askExamples\":[\"질문 하나\",\"질문 둘\",\"질문 셋\"]}"
+      },
+      {
+        "kind": "act",
+        "at": 28500,
+        "body": {
+          "kind": "seen",
+          "words": ["flour"],
+          "seconds": 3,
+          "lessonId": "live-19700101-090001",
+          "deskId": "n2",
+          "turn": 16,
+          "clickedAt": 0,
+          "heard": {
+            "parts": 1,
+            "played": 1,
+            "soundMs": 6400,
+            "state": "ended"
+          }
+        },
+        "refused": "지금 책상의 종이에 보이지 않는 낱말이다"
+      },
+      {
+        "kind": "act",
+        "at": 29500,
+        "body": {
+          "kind": "seen",
+          "words": [],
+          "seconds": 3,
+          "lessonId": "live-19700101-090001",
+          "deskId": "n2",
+          "turn": 16,
+          "clickedAt": 0,
+          "heard": {
+            "parts": 1,
+            "played": 1,
+            "soundMs": 31000,
+            "state": "ended"
+          }
+        },
+        "request": "9e5760d7b9b824da"
+      },
+      {
+        "kind": "answered",
+        "at": 30200,
+        "text": "{\"say\":[{\"talkKo\":\"다시 볼까요?\",\"en\":\"In the cold winter, there aren't any flowers.\",\"meaningKo\":\"추운 겨울에는 꽃이 하나도 없어요.\"},{\"talkKo\":\"다시 볼까요?\",\"en\":\"\",\"meaningKo\":\"\"}],\"offers\":[],\"read\":{\"signal\":\"question\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"\",\"point\":{\"sentenceId\":\"\",\"word\":\"\"},\"done\":false,\"stage\":{\"kind\":\"choose\",\"taskKo\":\"해 봐요.\",\"story\":{\"title\":\"\",\"sentences\":[],\"glossary\":[]},\"bodyJson\":\"{\\\"stemEn\\\":\\\"They dry it with their wings, and it becomes honey.\\\",\\\"stemKo\\\":\\\"뜻을 골라요.\\\",\\\"options\\\":[\\\"하나\\\",\\\"둘\\\",\\\"셋\\\"],\\\"answer\\\":\\\"둘\\\"}\",\"category\":\"grammar\",\"answerSentenceId\":\"s1\"},\"help\":\"show_answer_next\",\"kept\":{\"decision\":\"none\",\"whyKo\":\"까닭\"},\"isCheck\":false,\"askExamples\":[]}"
+      },
+      {
+        "kind": "act",
+        "at": 31200,
+        "body": {
+          "kind": "answer",
+          "answer": "하나",
+          "text": "하나",
+          "seconds": 4,
+          "lessonId": "live-19700101-090001",
+          "deskId": "t1",
+          "turn": 17,
+          "clickedAt": 0
+        },
+        "request": "9bf70737ab720ded"
+      },
+      {
+        "kind": "answered",
+        "at": 31900,
+        "text": "{\"say\":[{\"talkKo\":\"다시 볼까요?\",\"en\":\"\",\"meaningKo\":\"\"}],\"offers\":[],\"read\":{\"signal\":\"dont_know\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"p3\",\"point\":{\"sentenceId\":\"\",\"word\":\"\"},\"done\":true,\"stage\":{\"kind\":\"none\",\"taskKo\":\"\",\"story\":{\"title\":\"\",\"sentences\":[],\"glossary\":[]},\"bodyJson\":\"\",\"category\":\"other\",\"answerSentenceId\":null},\"help\":\"compare_sentences\",\"kept\":{\"decision\":\"let_go\",\"whyKo\":\"까닭\"},\"isCheck\":true,\"askExamples\":[]}"
+      },
+      {
+        "kind": "act",
+        "at": 32900,
+        "body": {
+          "kind": "practice",
+          "from": "new",
+          "lessonId": "live-19700101-090001",
+          "deskId": "t1",
+          "turn": 18,
+          "clickedAt": 0
+        },
+        "refused": "더 풀 문제가 남지 않은 쪽이다"
+      },
+      {
+        "kind": "act",
+        "at": 33900,
+        "body": {
+          "kind": "practice",
+          "from": "same",
+          "lessonId": "live-19700101-090001",
+          "deskId": "t1",
+          "turn": 18,
+          "clickedAt": 0,
+          "heard": {
+            "parts": 4,
+            "played": 4,
+            "soundMs": 6400,
+            "state": "ended"
+          }
+        },
+        "request": "93cbbd11b3d410b0"
+      },
+      {
+        "kind": "answered",
+        "at": 34600,
+        "text": "{\"say\":[{\"talkKo\":\"He 는 누구일까요?\",\"en\":\"Some dances are long because the flowers are far away.\",\"meaningKo\":\"어떤 춤은 길어요. 꽃이 멀리 있거든요.\"},{\"talkKo\":\"이 말은 made 라는 뜻이에요.\",\"en\":\"\",\"meaningKo\":\"\"},{\"talkKo\":\"좋아요.\",\"en\":\"Bats have wings, but they aren't birds.\",\"meaningKo\":\"다른 뜻\"}],\"offers\":[],\"read\":{\"signal\":\"question\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"c9\",\"point\":{\"sentenceId\":\"\",\"word\":\"\"},\"done\":false,\"stage\":{\"kind\":\"none\",\"taskKo\":\"\",\"story\":{\"title\":\"\",\"sentences\":[],\"glossary\":[]},\"bodyJson\":\"\",\"category\":\"other\",\"answerSentenceId\":null},\"help\":\"reread\",\"kept\":{\"decision\":\"later\",\"whyKo\":\"까닭\"},\"isCheck\":true,\"askExamples\":[]}"
+      },
+      {
+        "kind": "act",
+        "at": 35600,
+        "body": {
+          "kind": "answer",
+          "answer": "the bees' plan for the cold winter",
+          "text": "the bees' plan for the cold winter",
+          "seconds": 4,
+          "lessonId": "live-19700101-090001",
+          "deskId": "c9",
+          "turn": 19,
+          "clickedAt": 0
+        },
+        "request": "79647353d72ee576"
+      },
+      {
+        "kind": "answered",
+        "at": 36300,
+        "text": "{\"say\":[{\"talkKo\":\"\",\"en\":\"The sounds return, and the bats hear them.\",\"meaningKo\":\"다른 뜻\"}],\"offers\":[],\"read\":{\"signal\":\"dont_know\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"\",\"point\":{\"sentenceId\":\"\",\"word\":\"\"},\"done\":false,\"stage\":{\"kind\":\"none\",\"taskKo\":\"\",\"story\":{\"title\":\"\",\"sentences\":[],\"glossary\":[]},\"bodyJson\":\"\",\"category\":\"other\",\"answerSentenceId\":null},\"help\":\"word_meaning\",\"kept\":{\"decision\":\"none\",\"whyKo\":\"까닭\"},\"isCheck\":false,\"askExamples\":[]}"
+      },
+      {
+        "kind": "peek",
+        "at": 37300,
+        "body": {
+          "lessonId": "live-19700101-090001",
+          "peeks": [
+            { "deskId": "m1", "sentenceId": "s3", "afterTurn": 19 },
+            { "deskId": "c9", "sentenceId": "s3", "afterTurn": 19 }
+          ]
+        }
+      },
+      {
+        "kind": "act",
+        "at": 37300,
+        "body": {
+          "kind": "answer",
+          "answer": "the bees' plan for the cold winter",
+          "text": "the bees' plan for the cold winter",
+          "seconds": 4,
+          "lessonId": "live-19700101-090001",
+          "deskId": "c9",
+          "turn": 20,
+          "clickedAt": 0,
+          "heard": {
+            "parts": 3,
+            "played": 0,
+            "soundMs": 1200,
+            "state": "playing"
+          }
+        },
+        "request": "873bb2269c9bd2f9"
+      },
+      {
+        "kind": "answered",
+        "at": 38000,
+        "text": "{\"say\":[{\"talkKo\":\"\",\"en\":\"Bats have wings, but they aren't birds.\",\"meaningKo\":\"박쥐는 날개가 있지만, 새가 아니에요.\"}],\"offers\":[],\"read\":{\"signal\":\"wrong\",\"guessKo\":\"짐작\",\"confidence\":\"mid\"},\"move\":{\"nameKo\":\"가짜 방법\",\"whyKo\":\"화면을 시험하려고\"},\"useMaterial\":\"n1c\",\"point\":{\"sentenceId\":\"s1\",\"word\":\"Now\"},\"done\":true,\"stage\":{\"kind\":\"none\",\"taskKo\":\"\",\"story\":{\"title\":\"\",\"sentences\":[],\"glossary\":[]},\"bodyJson\":\"\",\"category\":\"other\",\"answerSentenceId\":null},\"help\":\"reread\",\"kept\":{\"decision\":\"return\",\"whyKo\":\"까닭\"},\"isCheck\":false,\"askExamples\":[]}"
+      },
+      {
+        "kind": "end",
+        "at": 39000,
+        "body": { "lessonId": "live-19700101-090001" }
+      }
+    ],
+    "state": "bfed4642e8a72ebb0eb604ae70e73babb0249ca4a26805cb2d834252ecd70ca2",
+    "recap": "65372eb75c0493a9b0f4b7471099102ab125cfe4963ca8fe9baf7754c1f9cb03",
+    "turns": 20
+  }
+]

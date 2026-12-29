@@ -12,6 +12,8 @@ export const BILLED_REFUSAL_CATEGORIES = [
 ] as const;
 /** 단가표에 없는 모델을 셀 단가(6.1). */
 export const PRICE_MISSING_MODEL = "claude-opus-4-8";
+/** 빠른 출력(speed fast)의 단가는 모든 토큰이 보통의 두 배다(6.1 'AI 읽기 수업의 호출' · C343). */
+export const FAST_PRICE_TIMES = 2;
 
 /** 단가 글(numeric(10,4))의 소수 자리. */
 const PRICE_SCALE = 4;
@@ -275,10 +277,14 @@ export type Cost = {
   tokens: TokenCounts;
 };
 
-/** 과금 시도의 비용 · 토큰 합(6.1 · AC-8c). 뺀 시도는 비용 · 토큰 모두 0 이다. */
+/**
+ * 과금 시도의 비용 · 토큰 합(6.1 · AC-8c). 뺀 시도는 비용 · 토큰 모두 0 이다. speed 는 응답이 실제로 나온 속도(usage.speed)이고,
+ * fast 이면 두 배로 센다. 부른 속도가 아니라 나온 속도로 센다.
+ */
 export function costOf(
   attempts: readonly BilledAttempt[],
   book: PriceBook,
+  { speed = null }: { speed?: string | null } = {},
 ): Cost {
   let sum4 = 0;
   let priceMissing = false;
@@ -302,6 +308,7 @@ export function costOf(
     tokens.cacheWrite += attempt.cacheWrite;
     tokens.cacheRead += attempt.cacheRead;
   }
+  if (speed === "fast") sum4 *= FAST_PRICE_TIMES;
   if (!Number.isSafeInteger(sum4)) {
     throw new RangeError("비용 합이 정수로 셀 수 있는 범위를 넘었다");
   }

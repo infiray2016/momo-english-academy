@@ -61,6 +61,7 @@ const SINGLE_COMBO_PURPOSES = [
   "thinkout",
   "talk_chat_hint",
   "talk_chat_eval",
+  "reading_tutor",
 ] as const satisfies readonly AiPurpose[];
 /** 회화 턴의 구간 키 접두(12절 `talk_turn.<구간>`). */
 const TALK_TURN_KEY = "talk_turn";
@@ -70,6 +71,10 @@ const FEEDBACK_TIMEOUT_PURPOSES: readonly AiPurpose[] = [
   "talk_closing",
   "talk_chat_eval",
 ];
+/** AI 읽기 수업의 타임아웃 키(6.1 — 다시 보내는 호출도 같은 값, C343). */
+const TUTOR_TIMEOUT_KEY = "ai.timeout_seconds.tutor";
+/** 대체 모델을 쓰지 않는 목적: AI 읽기 수업은 확인한 모델 하나로만 가르친다(6.1 · C343). */
+const NO_FALLBACK_PURPOSES: readonly AiPurpose[] = ["reading_tutor"];
 
 // ── 조합 칸 ──────────────────────────────────────────────────────
 
@@ -135,6 +140,13 @@ function comboKeyBaseOf(purpose: AiPurpose, level?: number): string {
   return `${TALK_TURN_KEY}.${bandOf(level)}`;
 }
 
+function timeoutKeyOf(purpose: AiPurpose): string {
+  if (purpose === "reading_tutor") return TUTOR_TIMEOUT_KEY;
+  return FEEDBACK_TIMEOUT_PURPOSES.includes(purpose)
+    ? "ai.timeout_seconds.feedback"
+    : "ai.timeout_seconds.realtime";
+}
+
 /** 호출 목적(회화는 단계)의 설정 키 다섯(6.1 · 12절 · C21). 확인 호출은 던진다. */
 export function settingKeysOf(
   purpose: AiPurpose,
@@ -146,9 +158,7 @@ export function settingKeysOf(
     effort: `ai.effort.${base}`,
     thinking: `ai.thinking.${base}`,
     maxTokens: `ai.max_tokens.${purpose}`,
-    timeout: FEEDBACK_TIMEOUT_PURPOSES.includes(purpose)
-      ? "ai.timeout_seconds.feedback"
-      : "ai.timeout_seconds.realtime",
+    timeout: timeoutKeyOf(purpose),
   };
 }
 
@@ -215,7 +225,7 @@ const ComboSettingSchema = z.object({
 });
 
 /**
- * 자기 키가 있는 호출 목적 여섯(이야기 방식의 talk_chat_hint · talk_chat_eval 포함)과 회화 턴 구간 넷의 조합을 모두 본다(P7 설정값 시드 적재 · 2차 고급 화면, AC-8i).
+ * 자기 키가 있는 호출 목적 일곱(이야기 방식의 talk_chat_hint · talk_chat_eval, AI 읽기 수업의 reading_tutor 포함)과 회화 턴 구간 넷의 조합을 모두 본다(P7 설정값 시드 적재 · 2차 고급 화면, AC-8i).
  * 값이 없거나 꼴이 틀리면 'invalid-setting'.
  */
 export function checkSettingsCombos(
@@ -283,11 +293,14 @@ export class ComboError extends Error {
   }
 }
 
-function fallbackOf(caps: ModelCapabilities): {
+function fallbackOf(
+  purpose: AiPurpose,
+  caps: ModelCapabilities,
+): {
   fallbacks: "default" | null;
   betas: string[];
 } {
-  return caps.serverFallback
+  return caps.serverFallback && !NO_FALLBACK_PURPOSES.includes(purpose)
     ? { fallbacks: "default", betas: [SERVER_SIDE_FALLBACK_BETA] }
     : { fallbacks: null, betas: [] };
 }
@@ -324,7 +337,7 @@ export function requestConfigOf({
     thinking: thinkingParamOf(thinking, caps),
     maxTokens,
     timeoutMs: timeoutSeconds * MS_PER_SECOND,
-    ...fallbackOf(caps),
+    ...fallbackOf(purpose, caps),
   };
 }
 
