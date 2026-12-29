@@ -11,7 +11,7 @@ import "server-only";
 // 서버의 앱 판정으로 다시 쓴다(withAppJudge — plan 다, 서버 값이 정본).
 // 가르치는 수업 화면 자료(plan 묶음 라-2 · 장부 L-34): 짝 칸에 서버가 센 혼자 첫 시도 결과(outcomes — 기기가 제 첫 시도 결과와 합쳐 낼 짝을
 // 고름), 고른 선생님 · 칭찬 표지 시간(talk.teacher_praise_seconds), 본보기 그림 키 · 새 단어 그림을 싣는다. 시도 저장 길의 꼴은 그대로다.
-import { and, desc, eq, inArray, ne, type SQL, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
 import { fillNameDeep } from "@/core/ai/mask";
 import type { PictureInfo } from "@/core/answer/display";
@@ -87,7 +87,7 @@ import {
 import { type Db, getDb, type Tx } from "@/server/db";
 import { dbErrorTag, isUniqueViolation } from "@/server/db/safe-error";
 import { readLessonList } from "@/server/lesson-list";
-import { readHouseholdProfile } from "@/server/profile";
+import { readHouseholdChildren, readHouseholdProfile } from "@/server/profile";
 import { readLessonsOfUnit, readLevelSpec } from "@/server/seed/read";
 import { seedHomophones } from "@/server/seed-lists";
 import { aiRestingToday } from "@/server/session/ai-gate";
@@ -842,7 +842,7 @@ export type SaveOutcome =
  * 시도 저장(8절 — 같은 시도 id 는 한 번만, plan-p11a 값 5). 묶음을 통째로 거부하지 않고 시도마다 겉꼴 · 입력 꼴(값 2) · 활동 종류를 본다.
  * 꼴이 틀린 시도 id 는 rejected 로 돌려준다(기기 대기열이 지운다 — 장부 M-2). 받은 시도는 그 세션의 수업 내용으로 다시 채점해
  * score · word_results · word_count 를 쓴다(서버 값이 정본, 화면이 보낸 점수 칸은 꼴이 틀림). 끝나거나 닫힌 세션 · 없는 세션의
- * 늦은 시도는 받은 것으로 치고 버린다(기기 대기열이 비도록, 위험 10). 다른 아이의 세션에 낸 시도는 받은 것으로 치지 않고 notMine 으로
+ * 늦은 시도는 받은 것으로 치고 버린다(기기 대기열이 비도록, 위험 10). 이 집 다른 아이의 세션에 낸 시도는 받은 것으로 치지 않고 notMine 으로
  * 돌려준다(그 아이로 바꾸면 다시 보내 저장된다).
  */
 export async function saveSessionAttempts(
@@ -891,8 +891,14 @@ export async function saveSessionAttempts(
         : [];
     const openIds = new Set(open.map(({ session }) => session.id));
     const unknownIds = ids.filter((id) => !openIds.has(id));
-    const siblingIds = new Set(
+    const siblings =
       unknownIds.length > 0
+        ? (await readHouseholdChildren({ db }))
+            .map(({ id }) => id)
+            .filter((id) => id !== profile.id)
+        : [];
+    const siblingIds = new Set(
+      siblings.length > 0
         ? (
             await db
               .select({ id: sessions.id })
@@ -900,7 +906,7 @@ export async function saveSessionAttempts(
               .where(
                 and(
                   inArray(sessions.id, unknownIds),
-                  ne(sessions.profileId, profile.id),
+                  inArray(sessions.profileId, siblings),
                 ),
               )
           ).map(({ id }) => id)

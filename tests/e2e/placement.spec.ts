@@ -632,3 +632,58 @@ test("AC-23a R-56 R-57 말하기 배치: 본 문항 소리를 다시 듣기까�
   expect(answers[1]?.techError).toBeUndefined();
   await page.close();
 });
+
+test("여러 자녀 고침 1: 지금 아이가 적히지 않은 기기에서 말하기 배치를 시작해도 쪽이 다시 그려지지 않는다(음성 접점 하나). 지금 아이는 끝점이 따로 한 번 적는다", async ({
+  context,
+}) => {
+  test.setTimeout(LONG);
+  const { profileId } = await insertHousehold();
+  const rememberUrl = "**/api/child/remember";
+  const childCookie = async () =>
+    (await context.cookies()).find((c) => c.name === "momo_child")?.value;
+  const page = await runsPage(context, [MIC_OK]);
+  // 적기가 실패한 기기: 화면은 그대로이고, 쿠키가 없는 채로 시작한다
+  let asked = 0;
+  await page.route(rememberUrl, (route) => {
+    asked += 1;
+    return route.abort();
+  });
+  /** 서버 액션의 답마다, 쪽을 다시 그렸다는 표시(Next 의 머리)와 새 쿠키가 있는지. */
+  const redrawn: boolean[] = [];
+  /** 화면을 연 뒤 그 쪽을 다시 읽은 요청(미리 읽기는 다른 주소다). */
+  const reread: string[] = [];
+  page.on("response", (response) => {
+    const sent = response.request().headers();
+    if (sent["next-action"] !== undefined) {
+      const got = response.headers();
+      redrawn.push(
+        got["x-action-revalidated"] !== undefined ||
+          got["set-cookie"] !== undefined,
+      );
+    } else if (
+      sent.rsc !== undefined &&
+      new URL(response.url()).pathname === "/speaking/placement"
+    )
+      reread.push(response.url());
+  });
+  await startSpeaking(page);
+  expect(asked).toBe(1);
+  expect(redrawn).toEqual([false]);
+  expect(reread).toEqual([]);
+  expect(await childCookie()).toBeUndefined();
+
+  // 다시 열면 한 번 적고, 하던 문항이 그대로 이어진다. 적힌 뒤에는 부르지 않는다
+  await page.unroute(rememberUrl);
+  const remembered = page.waitForResponse(rememberUrl);
+  await page.reload();
+  expect((await remembered).status()).toBe(204);
+  await expectItemNo(page, 1);
+  expect(await childCookie()).toMatch(new RegExp(`^${profileId}\\.`));
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/api/child/remember") asked += 1;
+  });
+  await openPlacement(page, "speaking");
+  await expectItemNo(page, 1);
+  expect(asked).toBe(1);
+  await page.close();
+});

@@ -5,6 +5,7 @@
 // 표지 조각(ScopeSettingsMark)에 넘긴다 — 조각이 기기 판정과 함께 '범위 설정'을 문서 메모리에 둔다(회화 고르기 누름의 잠금 풀기가 읽음).
 // 요청마다 질의를 잇달아 하나 더 기다리지 않게 집 선생님 읽기와 나란히 읽는다(Promise.all). 읽지 못하면(키 없음 · 꼴이 틀림 · DB 오류) null —
 // 범위 설정 아님(지금 동작)이고 오류 이름만 남긴다.
+// 이 기기에 지금 아이가 적혀 있지 않으면 ChildWatch 에 알려 한 번 적게 한다(여러 자녀 고침 1 — 수업 · 배치 · 결과 쪽이 모두 이 틀 아래다).
 import { connection } from "next/server";
 import { z } from "zod";
 import {
@@ -18,6 +19,7 @@ import {
 } from "@/core/speech/discard-settings";
 import { TTS_MODE_KEY, ttsModeFrom } from "@/core/tts/settings";
 import { requireAccess } from "@/server/access/guard";
+import { shouldRememberChild } from "@/server/profile";
 import { getSettings } from "@/server/settings";
 import { householdTeacher } from "@/server/teacher";
 import { ChildWatch } from "./child-watch";
@@ -44,14 +46,15 @@ export default async function ChildLayout({ children }: LayoutProps<"/">) {
   await requireAccess();
   // DB 를 읽는 틀이라 요청 때 그린다(빌드 때 미리 그리지 않는다)
   await connection();
-  const [teacher, scopeSettings] = await Promise.all([
+  const [teacher, scopeSettings, remember] = await Promise.all([
     householdTeacher(),
     scopeSettingsInput(),
+    shouldRememberChild(),
   ]);
   return (
     <div data-child-area="" className="min-h-dvh bg-desk font-sans text-ink">
       <ScopeSettingsMark settings={scopeSettings} />
-      <ChildWatch />
+      <ChildWatch remember={remember} />
       <TeacherProvider value={teacher}>{children}</TeacherProvider>
     </div>
   );

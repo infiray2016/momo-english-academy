@@ -11,6 +11,7 @@ import { z } from "zod";
 import { learningDayOf } from "@/core/learning-day";
 import {
   type ChildChoice,
+  type ChildCookie,
   childChoiceOf,
   currentChildOf,
   orderedChildren,
@@ -136,19 +137,42 @@ export async function readChildChoice({
   });
 }
 
+/** 이 기기에 적어야 할 지금 아이. 이미 적혀 있거나 정할 수 없으면(아이가 없음 · 여럿인데 고르지 않음) 없다. */
+async function childToRemember(
+  db: DbOrTx,
+  cookie: ChildCookie | undefined,
+): Promise<string | undefined> {
+  const child = currentChildOf(await householdRows(db), cookie);
+  return child?.id === cookie?.childId ? undefined : child?.id;
+}
+
+/** 아이 화면의 틀이 화면에 '지금 아이를 적으라'고 알릴지. 읽지 못하면 알리지 않는다(화면을 막지 않는다). */
+export async function shouldRememberChild({
+  db,
+}: ProfileReadOptions = {}): Promise<boolean> {
+  const cookie = await readChildCookie();
+  try {
+    return (await childToRemember(db ?? getDb(), cookie)) !== undefined;
+  } catch (error) {
+    console.error(`지금 아이 확인 실패(${dbErrorTag(error)})`);
+    return false;
+  }
+}
+
 /**
- * 수업과 배치 평가를 시작한 뒤 이 기기에 지금 아이를 적어 둔다. 아이가 한 명인 집에서 수업하는 동안 다른 기기에서 둘째를 더해도 답이 저장되게 한다.
- * 이미 적혀 있으면 다시 적지 않는다(고른 학습일도 그대로라 홈이 묻는 때가 바뀌지 않는다). 적지 못해도 시작한 수업은 막지 않는다.
+ * 이 기기에 지금 아이를 적어 둔다. 아이가 한 명인 집에서 수업하는 동안 다른 기기에서 둘째를 더해도 답이 저장되게 한다. 이미 적혀 있으면 다시 적지
+ * 않는다(고른 학습일도 그대로라 홈이 묻는 때가 바뀌지 않는다). 적지 못해도 던지지 않는다. Route Handler 에서만 부른다 — 서버 액션에서 쿠키를 쓰면
+ * Next 가 쪽을 다시 그려 음성 접점이 새로 만들어지고, 소리와 듣기가 끊긴다.
  */
 export async function rememberCurrentChild({
-  db = getDb(),
+  db: given,
   now = clockNow,
 }: ProfileReadOptions & { now?: () => Date } = {}): Promise<void> {
   const cookie = await readChildCookie();
   try {
-    const child = currentChildOf(await householdRows(db), cookie);
-    if (child && child.id !== cookie?.childId)
-      await giveChildCookie(child.id, { db, now });
+    const db = given ?? getDb();
+    const childId = await childToRemember(db, cookie);
+    if (childId) await giveChildCookie(childId, { db, now });
   } catch (error) {
     console.error(`지금 아이 적기 실패(${dbErrorTag(error)})`);
   }

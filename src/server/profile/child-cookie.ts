@@ -29,7 +29,8 @@ export async function readChildCookie(): Promise<ChildCookie | undefined> {
 
 /**
  * 이 기기의 지금 아이를 적는다(서버 액션 · Route Handler 에서만). 부르는 쪽이 집의 아이인지 먼저 확인한다. 유효 기간은 접근 쿠키와 같은 설정이다.
- * http 로 연 때(로컬 · 시험)만 Secure 를 끈다. 서버 액션 요청에는 늘 Origin 이 있다.
+ * http 로 연 때(로컬 · 시험)만 Secure 를 끈다. 서버 액션과 같은 출처만 받는 끝점의 요청에는 늘 Origin 이 있다. 서버 액션에서 쓰면 Next 가 쪽을
+ * 다시 그리므로, 화면을 새로 여는 때(아이 고르기)가 아니면 Route Handler 에서 쓴다.
  */
 export async function giveChildCookie(
   childId: string,

@@ -4,6 +4,7 @@
 import { randomUUID } from "node:crypto";
 import { eq, inArray } from "drizzle-orm";
 import type { NextRequest } from "next/server";
+import type { ReactElement } from "react";
 import {
   afterAll,
   afterEach,
@@ -14,6 +15,7 @@ import {
   it,
   vi,
 } from "vitest";
+import { ACCESS_COOKIE_NAME } from "@/core/access-token";
 import { LEVEL_CHANGE_SOURCE } from "@/core/parent/level-reason";
 import { INPUT_VERSION } from "@/core/session/attempt";
 import { vocab } from "@/db/schema/content";
@@ -61,6 +63,8 @@ const stage = vi.hoisted(() => ({
   client: undefined as unknown,
   /** 응답 뒤 할 일(next/server after). */
   after: [] as (() => unknown)[],
+  /** 집의 아이 목록에서 뺄 아이(다른 가족을 흉내 낸다). */
+  outside: new Set<string>(),
 }));
 vi.mock("next/headers", async () => (await import("./cookie-jar")).fakeHeaders);
 vi.mock("client-only", () => ({}));
@@ -87,6 +91,18 @@ vi.mock("@/server/db", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/server/db")>()),
   getDb: () => stage.db,
 }));
+vi.mock("@/server/profile", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@/server/profile")>();
+  return {
+    ...original,
+    readHouseholdChildren: async (
+      ...args: Parameters<typeof original.readHouseholdChildren>
+    ) =>
+      (await original.readHouseholdChildren(...args)).filter(
+        ({ id }) => !stage.outside.has(id),
+      ),
+  };
+});
 vi.mock("@/server/clock", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/server/clock")>()),
   now: () => new Date("2026-10-22T19:00:00+09:00"),
@@ -97,12 +113,15 @@ vi.mock("@/server/ai/client", async (importOriginal) => ({
 }));
 
 import LessonsPage from "@/app/(child)/[area]/lessons/page";
+import { ChildWatch } from "@/app/(child)/child-watch";
 import { HomeNotice } from "@/app/(child)/home-notice";
+import ChildLayout from "@/app/(child)/layout";
 import HomePage from "@/app/(child)/page";
 import ResultPage from "@/app/(child)/result/[id]/page";
 import SessionPage from "@/app/(child)/session/[id]/page";
 import { ParentTabView } from "@/app/(parent)/parent/tabs";
 import FirstRunPage from "@/app/(setup)/first-run/page";
+import { POST as rememberChild } from "@/app/api/child/remember/route";
 import { POST as koHelp } from "@/app/api/talk/ko-help/route";
 import { POST as talkTurn } from "@/app/api/talk/turn/route";
 import { POST as ttsSpeak } from "@/app/api/tts/speak/route";
@@ -139,6 +158,7 @@ import {
   hasHouseholdProfile,
   readHouseholdChildren,
   readHouseholdProfile,
+  shouldRememberChild,
 } from "@/server/profile";
 import { loadSessionView } from "@/server/session";
 import { loadResultView } from "@/server/session/result";
@@ -185,6 +205,7 @@ beforeEach(async () => {
     fetch: h.fake.fetch,
   });
   stage.after.length = 0;
+  stage.outside.clear();
   errors = vi.spyOn(console, "error").mockImplementation(() => {});
 });
 afterEach(() => {
@@ -213,6 +234,17 @@ const post = (path: string, body: unknown) =>
     },
     body: JSON.stringify(body),
   }) as NextRequest;
+/** 아이 화면의 틀을 그려, 지금 아이를 적으라고 화면에 알리는지 본다. */
+async function layoutAsksToRemember(): Promise<unknown> {
+  const frame = await ChildLayout({
+    children: null,
+    params: Promise.resolve({}),
+  });
+  const parts = (frame.props as { children: ReactElement[] }).children;
+  const watch = parts.find((part) => part.type === ChildWatch);
+  return (watch?.props as { remember?: unknown } | undefined)?.remember;
+}
+const remember = () => rememberChild(post("/api/child/remember", {}));
 const finalOf = (kind: string, content: Record<string, unknown> = {}) => ({
   v: INPUT_VERSION,
   kind,
@@ -374,11 +406,12 @@ describe("아이가 한 명인 집(AC-4)", () => {
     expect((await readHouseholdProfile())?.id).toBe(first);
   });
 
-  it("수업을 시작하면 이 기기에 아이 id 와 학습일만 적고, 이미 적혀 있으면 다시 적지 않는다", async () => {
-    const lessonId = (await lessonOf(db, "reading")).id;
-    expect(await startLesson({ lessonId, confirmAbort: false })).toMatchObject({
-      ok: true,
-    });
+  it("아이 화면이 열리면 한 번 적으라고 알리고, 끝점이 아이 id 와 학습일만 적는다. 적힌 뒤에는 알리지도 다시 적지도 않는다", async () => {
+    expect(await layoutAsksToRemember()).toBe(true);
+    expect(jar.written).toEqual([]);
+    const response = await remember();
+    expect(response.status).toBe(204);
+    expect(await response.text()).toBe("");
     expect(jar.written).toEqual([
       {
         name: "momo_child",
@@ -392,45 +425,151 @@ describe("아이가 한 명인 집(AC-4)", () => {
         },
       },
     ]);
-    await startLesson({ lessonId, confirmAbort: false });
+    expect(await layoutAsksToRemember()).toBe(false);
+    expect((await remember()).status).toBe(204);
     expect(jar.written).toHaveLength(1);
   });
 
-  it("배치 평가를 시작할 때도 적고, 열지 못한 수업은 적지 않는다", async () => {
-    expect(
-      await startLesson({ lessonId: randomUUID(), confirmAbort: false }),
-    ).toMatchObject({ ok: false });
-    expect(jar.written).toEqual([]);
-    expect(await startPlacement("speaking")).toMatchObject({ ok: true });
+  it("집에 없는 아이가 적혀 있으면 지금 아이로 고쳐 적는다", async () => {
+    pick(second);
+    expect(await layoutAsksToRemember()).toBe(true);
+    await remember();
     expect(jar.written.map((c) => c.value)).toEqual([`${first}.${TODAY}`]);
   });
 
-  it("수업하는 동안 다른 기기에서 둘째를 더해도 첫째의 답이 저장된다", async () => {
-    const lessonId = (await lessonOf(db, "reading")).id;
-    const started = await startLesson({ lessonId, confirmAbort: false });
-    if (!started.ok) throw new Error(started.reason);
+  it("아이 화면에서 이어 연 수업은, 하는 동안 다른 기기에서 둘째를 더해도 저장과 끝내기가 첫째에게 된다", async () => {
+    const sessionId = await addSession(db, first, "reading");
+    const view = await loadSessionView({ sessionId }, { now: () => NOW });
+    if (view?.area !== "reading") throw new Error("읽기 화면 자료 없음");
+    expect(await layoutAsksToRemember()).toBe(true);
+    await remember();
     await addChild(db, {
       displayName: "새로",
       englishName: "Sero",
       startLevels: { reading: 1 },
     });
-    const clientAttemptId = randomUUID();
-    expect(
-      await saveAttempts([
-        {
-          clientAttemptId,
-          sessionId: started.sessionId,
-          activityNo: 1,
-          input: { shownWords: [] },
-        },
-      ]),
-    ).toEqual({ ok: true, accepted: [clientAttemptId], rejected: [] });
-    expect(
-      await db
-        .select({ sessionId: attempts.sessionId })
-        .from(attempts)
-        .where(eq(attempts.clientAttemptId, clientAttemptId)),
-    ).toEqual([{ sessionId: started.sessionId }]);
+    const batch = view.activities.map((activity, i) => ({
+      clientAttemptId: randomUUID(),
+      sessionId,
+      activityNo: i + 1,
+      input:
+        activity.kind === "reading-question"
+          ? finalOf("reading-question", {
+              tries: [view.lesson.content.questions[activity.index]?.answerNo],
+            })
+          : activity.kind === "reading-passage"
+            ? finalOf("reading-passage", { tappedWords: [] })
+            : { shownWords: [] },
+    }));
+    expect(await saveAttempts(batch)).toEqual({
+      ok: true,
+      accepted: batch.map((a) => a.clientAttemptId),
+      rejected: [],
+    });
+    expect(await finishSession({ sessionId })).toEqual({
+      ok: true,
+      already: false,
+    });
+    expect(await sessionOf(sessionId)).toMatchObject({
+      profileId: first,
+      status: "completed",
+      learningDay: TODAY,
+    });
+  });
+});
+
+describe("지금 아이를 적는 끝점(고침 1 I-1 · M-2)", () => {
+  it("접근 쿠키가 없으면 401, 다른 출처면 403 이고 적지 않는다", async () => {
+    pick(second);
+    await db.delete(profiles).where(eq(profiles.id, second));
+    const from = (headers: Record<string, string>) =>
+      rememberChild(
+        new Request("http://localhost/api/child/remember", {
+          method: "POST",
+          headers: { host: "localhost", ...headers },
+        }) as NextRequest,
+      );
+    expect((await from({ origin: "https://elsewhere.example" })).status).toBe(
+      403,
+    );
+    expect((await from({})).status).toBe(403);
+    jar.values.delete(ACCESS_COOKIE_NAME);
+    await expect(remember()).rejects.toThrow("401");
+    expect(jar.written).toEqual([]);
+  });
+
+  it("아이가 여럿이면 고르지 않은 기기에는 적지 않고, 고른 기기는 이미 적혀 있어 다시 적지 않는다(고른 학습일도 그대로)", async () => {
+    expect(await layoutAsksToRemember()).toBe(false);
+    expect((await remember()).status).toBe(204);
+    pick(second, YESTERDAY);
+    expect(await layoutAsksToRemember()).toBe(false);
+    expect((await remember()).status).toBe(204);
+    expect(jar.written).toEqual([]);
+    expect(jar.values.get("momo_child")).toBe(`${second}.${YESTERDAY}`);
+  });
+
+  it("몸통에 보낸 아이 id 는 보지 않는다", async () => {
+    await rememberChild(post("/api/child/remember", { childId: second }));
+    expect(jar.written).toEqual([]);
+    await db.delete(profiles).where(eq(profiles.id, second));
+    await rememberChild(post("/api/child/remember", { childId: second }));
+    expect(jar.written.map((c) => c.value)).toEqual([`${first}.${TODAY}`]);
+  });
+
+  it("DB 를 읽지 못하면 알리지도 적지도 않고, 화면과 끝점은 오류 없이 답한다", async () => {
+    stage.db = {};
+    try {
+      expect(await shouldRememberChild()).toBe(false);
+      expect((await remember()).status).toBe(204);
+    } finally {
+      stage.db = db;
+    }
+    expect(jar.written).toEqual([]);
+    expect(errors).toHaveBeenCalledTimes(2);
+  });
+
+  it("아이가 없는 집에서는 알리지도 적지도 않는다", async () => {
+    await emptyHousehold(db);
+    expect(await layoutAsksToRemember()).toBe(false);
+    expect((await remember()).status).toBe(204);
+    expect(jar.written).toEqual([]);
+  });
+});
+
+// 서버 액션이 쿠키를 쓰면 Next 가 쪽을 다시 그려 음성 접점이 버려지고 새로 만들어진다(소리와 듣기가 끊긴다). 실제 화면에서 다시 그리지 않는 것은
+// tests/e2e/placement.spec.ts 가 본다.
+describe("수업과 배치 평가를 시작하는 서버 액션은 쿠키를 쓰지 않는다(고침 1 I-1)", () => {
+  /** 열림 · 이어 열림 · 거부를 한 번씩. */
+  async function startAll(): Promise<boolean[]> {
+    const lessonId = (await lessonOf(db, "reading")).id;
+    const outs = [
+      await startLesson({ lessonId, confirmAbort: false }),
+      await startLesson({ lessonId, confirmAbort: false }),
+      await startLesson({ lessonId: randomUUID(), confirmAbort: false }),
+      await startPlacement("speaking"),
+      await startPlacement("speaking"),
+      await startPlacement("talk"),
+    ];
+    return outs.map(({ ok }) => ok);
+  }
+  const OPENED = [true, true, false, true, true, false];
+
+  it("아이가 한 명: 쿠키가 없을 때 · 적혀 있을 때 · 집에 없는 아이일 때", async () => {
+    await db.delete(profiles).where(eq(profiles.id, second));
+    expect(await startAll()).toEqual(OPENED);
+    pick(first, YESTERDAY);
+    expect(await startAll()).toEqual(OPENED);
+    pick(second);
+    expect(await startAll()).toEqual(OPENED);
+    expect(jar.written).toEqual([]);
+  });
+
+  it("아이가 여럿: 고르지 않았을 때 · 어제 골랐을 때", async () => {
+    expect(await startAll()).toEqual(OPENED.map(() => false));
+    pick(first, YESTERDAY);
+    expect(await startAll()).toEqual(OPENED);
+    expect(jar.written).toEqual([]);
+    expect(jar.values.get("momo_child")).toBe(`${first}.${YESTERDAY}`);
   });
 });
 
@@ -810,6 +949,37 @@ describe("다른 아이의 수업과 답(AC-5)", () => {
       rejected: [],
     });
     expect((await recordsOfFirst()).tried.length).toBe(before.tried.length + 1);
+  });
+
+  it("저장: 집의 아이가 아닌 세션의 답은 없는 세션의 답과 똑같이 답한다", async () => {
+    const outsider = await addChild(db, {
+      displayName: "옆집",
+      englishName: "Next",
+      startLevels: { reading: 1 },
+    });
+    const theirs = await addSession(db, outsider, "reading");
+    const answer = (sessionId: string) => ({
+      clientAttemptId: randomUUID(),
+      sessionId,
+      activityNo: 1,
+      input: { shownWords: [] },
+    });
+    const [outside, gone, sibling] = [
+      answer(theirs),
+      answer(randomUUID()),
+      answer(ids.reading),
+    ];
+    stage.outside.add(outsider);
+    pick(second);
+    expect(await saveAttempts([outside, gone, sibling])).toEqual({
+      ok: true,
+      accepted: [outside.clientAttemptId, gone.clientAttemptId],
+      rejected: [],
+      notMine: [sibling.clientAttemptId],
+    });
+    expect(
+      await db.select().from(attempts).where(eq(attempts.sessionId, theirs)),
+    ).toEqual([]);
   });
 });
 
