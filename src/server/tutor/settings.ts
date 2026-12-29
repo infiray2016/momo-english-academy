@@ -3,6 +3,7 @@ import "server-only";
 // AI 읽기 수업이 읽는 설정값(12절 lesson.* · speech.rate* · tts.rate_factor* · 여는 화면의 값). 모델과 시간 한도는 call.ts 가 ai.* 에서 읽는다.
 import { z } from "zod";
 import { bandOf } from "@/core/level-band";
+import { CHECK_COUNTS } from "@/core/parent/settings";
 import { ttsRateOf } from "@/core/tts/rate";
 import type { LiveView } from "@/core/tutor/reading/contract";
 import type { TutorRules } from "@/core/tutor/reading/shape";
@@ -16,8 +17,6 @@ import { readTtsCredentials } from "@/server/tts/credentials";
 
 const count = z.int().min(1);
 const rate = z.number().positive();
-/** 부모가 고를 수 있는 읽기 확인의 기준 수(LiveParent.checkBase). */
-const checkBase = z.literal([3, 5, 7]);
 export const TUTOR_SPEEDS = ["fast", "standard"] as const;
 export type TutorSpeed = (typeof TUTOR_SPEEDS)[number];
 type At = { profileId: string; db: DbOrTx };
@@ -28,7 +27,7 @@ export async function readTutorRules(
 ): Promise<{ rules: TutorRules; speed: TutorSpeed }> {
   const s = await getSettings(
     {
-      "lesson.check_items.reading": checkBase,
+      "lesson.check_items.reading": z.literal(CHECK_COUNTS),
       "lesson.extra_practice.reading": z.boolean(),
       "lesson.check_items_min": count,
       "lesson.check_items_step": count,

@@ -81,11 +81,12 @@ export async function raiseCostAlertsIfDue({
     ).filter((alert) => alert.scope === scope);
   const due: AlertOnce[] = [];
   const add = (alerts: DueAlert[], profileId: string | null) => {
-    for (const { kind, thresholdKey, once, value } of alerts)
+    for (const { kind, thresholdKey, formerKeys, once, value } of alerts)
       due.push({
         kind,
         profileId,
         thresholdKey,
+        formerKeys,
         learningDay,
         value,
         createdAt: at,

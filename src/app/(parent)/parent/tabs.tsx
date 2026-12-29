@@ -32,6 +32,7 @@ import { NeedPanel } from "./panels/need";
 import { PinPanel } from "./panels/pin";
 import { PositionPanel } from "./panels/position";
 import { ProgressCellsPanel } from "./panels/progress-cells";
+import { ReadingPanel } from "./panels/reading";
 import { RecentPanel } from "./panels/recent";
 import { SkillsPanel } from "./panels/skills";
 import { TalksPanel } from "./panels/talks";
@@ -133,6 +134,7 @@ export const PARENT_TABS: readonly ParentTab[] = [
     panels: [
       ["teacher", TeacherPanel],
       ["voice", VoicePanel],
+      ["reading", ReadingPanel],
       ["child", ChildPanel],
       ["pin", PinPanel],
       ["devices", DevicesPanel],

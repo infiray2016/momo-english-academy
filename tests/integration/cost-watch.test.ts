@@ -1,5 +1,6 @@
 // 비용 알림 만들기의 통합 몫(정본 6.6 · 8절 '비용 알림 기준 도달' · AC-8e · AC-28l, 부모 화면 1차 묶음 가): ai_calls 와 tts_calls 의 합으로 하루 ·
 // 달 기준을 보고, 기준 · 기간마다 알림이 한 번만 생기며, 알림은 호출을 막지 않는다. 순수 판정은 tests/unit/cost-alert.test.ts 가 본다.
+import { and, eq, isNull } from "drizzle-orm";
 import {
   afterAll,
   beforeAll,
@@ -10,11 +11,17 @@ import {
   vi,
 } from "vitest";
 import { learningDayOf } from "@/core/learning-day";
-import { aiCalls, aiStatus, parentAlerts } from "@/db/schema/operations";
+import {
+  aiCalls,
+  aiStatus,
+  parentAlerts,
+  settings,
+} from "@/db/schema/operations";
 import { ttsCalls } from "@/db/schema/tts";
 import { raiseCostAlertsIfDue } from "@/server/ai/cost-watch";
 import { type AiCallRow, insertAiCall } from "@/server/ai/store";
 import type { Db } from "@/server/db";
+import { changeAlertLimit } from "@/server/parent/settings";
 import { aiRestingToday } from "@/server/session/ai-gate";
 import { insertTtsCall } from "@/server/tts/store";
 import { TEST_SETTINGS } from "../fixtures/settings";
@@ -36,6 +43,12 @@ const VOICE_PRICE =
   TEST_SETTINGS["tts.price_usd_per_million_chars.chirp3_hd"].value;
 const VOICE_FREE = TEST_SETTINGS["tts.free_chars_per_month.chirp3_hd"].value;
 const CHARS_PER_PRICE = 1_000_000;
+const MICROS_PER_USD = 1_000_000;
+const MONTHLY_KEY = "ai.monthly_cost_alert_usd";
+const CALLS_KEY = "ai.daily_call_alert";
+/** 그달의 기준 금액마다의 표식. */
+const monthKey = (usd: number, month = "2026-10") =>
+  `${MONTHLY_KEY}:${usd * MICROS_PER_USD}:${month}`;
 
 let talk: TalkDb;
 let db: Db;
@@ -52,6 +65,15 @@ beforeEach(async () => {
   profileId = await resetHousehold(db, 1);
   await db.delete(aiStatus);
   await db.delete(ttsCalls);
+  await db
+    .update(settings)
+    .set({ value: MONTHLY })
+    .where(
+      and(
+        eq(settings.key, "ai.monthly_cost_alert_usd"),
+        isNull(settings.profileId),
+      ),
+    );
 });
 
 const dayOf = (at: Date) =>
@@ -104,6 +126,120 @@ const monthKeys = async () =>
   (await alertKeys()).filter((key) =>
     key.startsWith("ai.monthly_cost_alert_usd"),
   );
+/** 부모가 설정 탭에서 기준을 바꾼다. */
+const setLimit = async (kind: "monthlyCost" | "dailyCalls", value: number) =>
+  expect(
+    await changeAlertLimit(
+      { db, profileId, now: NOW, children: [], today: dayOf(NOW) },
+      { kind, value },
+    ),
+  ).toEqual({ ok: true });
+/** 만든 차례대로, 그 종류 알림의 기준 값. 달 비용은 달러로 읽는다. */
+const thresholdsOf = async (key: string) =>
+  (await db.select().from(parentAlerts))
+    .filter((a) => a.thresholdKey?.startsWith(key))
+    .map((a) => (a.value as { threshold: number }).threshold)
+    .map((n) => (key === MONTHLY_KEY ? n / MICROS_PER_USD : n))
+    .sort((a, b) => a - b);
+
+describe("기준을 바꾼 때의 비용 알림(C343)", () => {
+  const calls = (n: number, at = NOW) =>
+    db.insert(aiCalls).values(Array.from({ length: n }, () => callRow(at)));
+  /** 앞 버전이 남긴 알림. */
+  const oldAlert = (thresholdKey: string, threshold: number, of = {}) =>
+    db.insert(parentAlerts).values({
+      kind: "cost",
+      thresholdKey,
+      value: { threshold, actual: threshold },
+      learningDay: dayOf(NOW),
+      createdAt: NOW,
+      ...of,
+    });
+
+  it("한 달 비용 알림을 받은 달에 기준을 올리면 새 기준에 닿은 때 한 번 더 알린다", async () => {
+    await spend(NOW, 26);
+    await watch(NOW);
+    expect(await thresholdsOf(MONTHLY_KEY)).toEqual([25]);
+    await setLimit("monthlyCost", 40);
+    await watch(NOW);
+    expect(await thresholdsOf(MONTHLY_KEY)).toEqual([25]);
+    await spend(NOW, 14);
+    await watch(NOW);
+    await watch(NOW);
+    expect(await thresholdsOf(MONTHLY_KEY)).toEqual([25, 40]);
+  });
+
+  it("같은 금액에는 두 번 알리지 않는다(25달러의 2배와 새 기준 50달러)", async () => {
+    await spend(NOW, 51);
+    await watch(NOW);
+    expect(await thresholdsOf(MONTHLY_KEY)).toEqual([25, 50]);
+    await setLimit("monthlyCost", 50);
+    await watch(NOW);
+    expect(await thresholdsOf(MONTHLY_KEY)).toEqual([25, 50]);
+    await spend(NOW, 49);
+    await watch(NOW);
+    expect(await thresholdsOf(MONTHLY_KEY)).toEqual([25, 50, 100]);
+  });
+
+  it("앞 버전의 표식(배수와 달)으로 남은 이번 달 알림과 같은 금액은 다시 알리지 않고, 앞 달의 것은 이번 달을 막지 않는다", async () => {
+    await oldAlert(`${MONTHLY_KEY}:x1:2026-10`, 25 * MICROS_PER_USD);
+    await oldAlert(`${MONTHLY_KEY}:x2:2026-09`, 50 * MICROS_PER_USD);
+    await spend(NOW, 51);
+    await watch(NOW);
+    expect(await thresholdsOf(MONTHLY_KEY)).toEqual([25, 50, 50]);
+    await setLimit("monthlyCost", 50);
+    await watch(NOW);
+    expect(await thresholdsOf(MONTHLY_KEY)).toEqual([25, 50, 50]);
+  });
+
+  it("앞 버전의 2배 알림과 새 기준의 금액이 같으면 다시 알리지 않는다", async () => {
+    await oldAlert(`${MONTHLY_KEY}:x1:2026-10`, 25 * MICROS_PER_USD);
+    await oldAlert(`${MONTHLY_KEY}:x2:2026-10`, 50 * MICROS_PER_USD);
+    await setLimit("monthlyCost", 50);
+    await spend(NOW, 51);
+    await watch(NOW);
+    expect(await thresholdsOf(MONTHLY_KEY)).toEqual([25, 50]);
+  });
+
+  it("하루 호출 알림을 받은 날 기준을 올리면 새 기준에서 한 번 더 알리고, 같은 기준에서는 그날 한 번이다", async () => {
+    await setLimit("dailyCalls", 2);
+    await calls(2);
+    await watch(NOW);
+    expect(await thresholdsOf(CALLS_KEY)).toEqual([2]);
+    await setLimit("dailyCalls", 4);
+    await calls(1);
+    await watch(NOW);
+    expect(await thresholdsOf(CALLS_KEY)).toEqual([2]);
+    await calls(1);
+    await watch(NOW);
+    await watch(NOW);
+    expect(await thresholdsOf(CALLS_KEY)).toEqual([2, 4]);
+    const tomorrow = new Date(NOW.getTime() + 24 * 60 * 60 * 1000);
+    await calls(4, tomorrow);
+    await watch(tomorrow);
+    expect(await thresholdsOf(CALLS_KEY)).toEqual([2, 4, 4]);
+  });
+
+  it("앞 버전의 표식으로 남은 오늘의 호출 알림은 같은 기준에서 다시 만들지 않는다", async () => {
+    await setLimit("dailyCalls", 2);
+    await oldAlert(CALLS_KEY, 2, { profileId });
+    await calls(3);
+    await watch(NOW);
+    expect(await thresholdsOf(CALLS_KEY)).toEqual([2]);
+    await setLimit("dailyCalls", 3);
+    await watch(NOW);
+    expect(await thresholdsOf(CALLS_KEY)).toEqual([2, 3]);
+  });
+
+  it("하루 비용 알림은 그대로 그날 한 번이다", async () => {
+    await spend(NOW, DAILY);
+    await watch(NOW);
+    await setLimit("monthlyCost", 40);
+    await spend(NOW, DAILY);
+    await watch(NOW);
+    expect(await thresholdsOf("ai.daily_cost_alert_usd")).toHaveLength(1);
+  });
+});
 
 describe("비용 알림 만들기", () => {
   it("AC-8e 하루 비용 기준을 두 번 넘긴 날 알림은 하나이고, 다음 학습일에 넘기면 새로 하나다", async () => {
@@ -132,10 +268,7 @@ describe("비용 알림 만들기", () => {
       await spend(NOW, MONTHLY);
       expect(await openedBy(NOW)).toBe((await alertKeys()).length);
       const made = await alertKeys();
-      expect(made).toEqual([
-        "ai.daily_cost_alert_usd",
-        "ai.monthly_cost_alert_usd:x1:2026-10",
-      ]);
+      expect(made).toEqual(["ai.daily_cost_alert_usd", monthKey(MONTHLY)]);
       expect(await openedBy(NOW)).toBe(0);
       // 다음 학습일에는 하루 기준만 새 알림이다(달 알림은 이미 있다)
       const tomorrow = new Date(NOW.getTime() + 24 * 60 * 60 * 1000);
@@ -155,9 +288,9 @@ describe("비용 알림 만들기", () => {
       await watch(NOW);
       await watch(NOW);
       expect(await monthKeys()).toEqual(
-        MULTIPLES.slice(0, i + 1).map(
-          (m) => `ai.monthly_cost_alert_usd:x${m}:2026-10`,
-        ),
+        MULTIPLES.slice(0, i + 1)
+          .map((m) => monthKey(MONTHLY * m))
+          .sort(),
       );
     }
   });
@@ -171,7 +304,7 @@ describe("비용 알림 만들기", () => {
     expect(await monthKeys()).toEqual([]);
     await spend(at, MONTHLY / 2);
     await watch(at);
-    expect(await monthKeys()).toEqual(["ai.monthly_cost_alert_usd:x1:2026-11"]);
+    expect(await monthKeys()).toEqual([monthKey(MONTHLY, "2026-11")]);
   });
 
   it("AC-8e 하루 호출 수 알림은 그 아이의 알림이고, 확인 호출은 수와 비용에 들지 않는다", async () => {
@@ -189,7 +322,7 @@ describe("비용 알림 만들기", () => {
       {
         kind: "cost",
         profileId,
-        thresholdKey: "ai.daily_call_alert",
+        thresholdKey: `${CALLS_KEY}:${CALL_ALERT}`,
         value: { threshold: CALL_ALERT, actual: CALL_ALERT },
       },
     ]);
@@ -207,7 +340,7 @@ describe("비용 알림 만들기", () => {
     await watch(NOW);
     expect(await alertKeys()).toEqual([
       "ai.daily_cost_alert_usd",
-      "ai.monthly_cost_alert_usd:x1:2026-10",
+      monthKey(MONTHLY),
     ]);
     expect(await aiRestingToday({ profileId, at: NOW }, { db })).toBe(false);
   });

@@ -45,12 +45,37 @@ export type DueAlert = {
   kind: Extract<AiAlertKind, "cost">;
   /** profile 이면 그 프로필 알림, household 면 profile_id 를 비운 집 전체 알림. */
   scope: "profile" | "household";
+  /** 기준 금액(마이크로달러)이나 호출 수가 든다. 부모가 기준을 바꾸면 새 기준으로 다시 한 번 알린다(하루 비용은 바꾸는 칸이 없어 넣지 않는다). */
   thresholdKey: string;
+  /** 같은 알림이 앞 버전에서 가졌을 수 있는 기준 키(costAlertKeyOf 가 지금 꼴로 읽는다). */
+  formerKeys?: readonly string[];
   /** P9a createAlertOnce 의 once(그날은 day, 그달은 key — 달은 기준 키에 든다). */
   once: "day" | "key";
   /** 알림 내용(parent_alerts.value). 금액은 마이크로달러. */
   value: { threshold: number; actual: number };
 };
+
+/** 달 비용 알림의 기준 키: 같은 달의 같은 금액이면 배수가 달라도 같은 알림이다(25달러의 2배와 50달러의 1배). 달은 끝에 둔다(화면이 달을 읽는다). */
+const monthlyKeyOf = (thresholdMicros: number, monthKey: string) =>
+  `${MONTHLY_COST_ALERT_KEY}:${thresholdMicros}:${monthKey}`;
+const dailyCallKeyOf = (threshold: number) =>
+  `${DAILY_CALL_ALERT_KEY}:${threshold}`;
+
+/** 앞 버전의 달 비용 기준 키: 금액 대신 배수가 들었다('…:x2:2026-12'). */
+const FORMER_MONTHLY_KEY = /^ai\.monthly_cost_alert_usd:x[\d.]+:(\d{4}-\d{2})$/;
+
+/** 남은 알림 행의 기준 키를 지금 꼴로 읽는다. 앞 버전의 키에는 기준이 없으므로 함께 적힌 값(value.threshold)에서 읽는다. 나머지는 그대로다. */
+export function costAlertKeyOf(
+  thresholdKey: string | null,
+  value: unknown,
+): string | null {
+  const threshold = (value as Partial<DueAlert["value"]> | null)?.threshold;
+  if (thresholdKey === null || typeof threshold !== "number")
+    return thresholdKey;
+  if (thresholdKey === DAILY_CALL_ALERT_KEY) return dailyCallKeyOf(threshold);
+  const month = FORMER_MONTHLY_KEY.exec(thresholdKey)?.[1];
+  return month === undefined ? thresholdKey : monthlyKeyOf(threshold, month);
+}
 
 /** 기준에 닿은 알림을 모두 낸다(호출은 막지 않는다, 6.1 · AC-8a). 한 번만 만드는 일은 createAlertOnce 가 한다. */
 export function dueCostAlerts(
@@ -62,7 +87,8 @@ export function dueCostAlerts(
     alerts.push({
       kind: "cost",
       scope: "profile",
-      thresholdKey: DAILY_CALL_ALERT_KEY,
+      thresholdKey: dailyCallKeyOf(settings.dailyCallAlert),
+      formerKeys: [DAILY_CALL_ALERT_KEY],
       once: "day",
       value: {
         threshold: settings.dailyCallAlert,
@@ -87,7 +113,10 @@ export function dueCostAlerts(
       alerts.push({
         kind: "cost",
         scope: "household",
-        thresholdKey: `${MONTHLY_COST_ALERT_KEY}:x${multiple}:${usage.monthKey}`,
+        thresholdKey: monthlyKeyOf(threshold, usage.monthKey),
+        formerKeys: settings.monthlyAlertMultiples.map(
+          (m) => `${MONTHLY_COST_ALERT_KEY}:x${m}:${usage.monthKey}`,
+        ),
         once: "key",
         value: { threshold, actual: usage.householdCostMonthMicros },
       });

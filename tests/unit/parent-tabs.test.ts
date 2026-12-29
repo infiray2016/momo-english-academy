@@ -124,7 +124,7 @@ describe("탭 목록과 조각 배치", () => {
       ],
       usage: ["usage-learning", "usage-ai", "usage-storage"],
       records: ["recent", "talks", "alerts"],
-      settings: ["teacher", "voice", "child", "pin", "devices"],
+      settings: ["teacher", "voice", "reading", "child", "pin", "devices"],
     });
     const all = Object.values(ids).flat();
     expect(new Set(all).size).toBe(all.length);

@@ -1,15 +1,17 @@
 // '기기와 알림' 조각(부모 화면 1차 묶음 사 · 정본 03 '마이크' · '선생님 목소리' · 'AI 쉬는 중' 행, AC-5c · AC-24d · AC-28j). 쉬는 상태를 푸는 버튼은
-// 두지 않는다(T1). 까닭마다의 안내와 호출 내역은 사용량 탭에 있어 그리로 잇는다.
+// 두지 않는다(T1). 까닭마다의 안내와 호출 내역은 사용량 탭에 있어 그리로 잇는다. 알림 기준 둘은 여기서 바꾼다(C343).
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { FOCUS_RING } from "@/components/board/board";
 import { ParentCard } from "@/components/parent/card";
+import { ALERT_LIMIT_KINDS } from "@/core/parent/settings";
 import {
   aiOkText,
   DEVICE_TEXT,
   DEVICES_ID,
   voiceReasonName,
 } from "@/core/parent/text/alerts";
+import { ALERT_LIMIT_NAME, SETTINGS_TEXT } from "@/core/parent/text/settings";
 import {
   AI_REST_TEXT,
   instantText,
@@ -19,13 +21,28 @@ import {
 import { cn } from "@/lib/utils";
 import { type DeviceStatus, readDeviceStatus } from "@/server/parent/alerts";
 import type { ParentContext } from "@/server/parent/context";
+import {
+  type AlertLimitValues,
+  readAlertLimits,
+} from "@/server/parent/settings";
+import { AlertLimitForm } from "../settings/alert-limit-form";
 import { MicRow } from "../settings/mic-row";
 
 export async function DevicesPanel(ctx: ParentContext): Promise<ReactNode> {
-  return <DevicesView status={await readDeviceStatus(ctx)} />;
+  const [status, limits] = await Promise.all([
+    readDeviceStatus(ctx),
+    readAlertLimits(ctx),
+  ]);
+  return <DevicesView status={status} limits={limits} />;
 }
 
-export function DevicesView({ status }: { status: DeviceStatus }) {
+export function DevicesView({
+  status,
+  limits,
+}: {
+  status: DeviceStatus;
+  limits: AlertLimitValues;
+}) {
   return (
     <div id={DEVICES_ID}>
       <ParentCard title={DEVICE_TEXT.title}>
@@ -43,6 +60,12 @@ export function DevicesView({ status }: { status: DeviceStatus }) {
         <Row id="voice" name={DEVICE_TEXT.voice}>
           <VoiceState status={status} />
         </Row>
+        {ALERT_LIMIT_KINDS.map((kind) => (
+          <Row key={kind} id={kind} name={ALERT_LIMIT_NAME[kind]}>
+            <AlertLimitForm kind={kind} value={limits[kind]} />
+          </Row>
+        ))}
+        <p className="text-ink-soft">{SETTINGS_TEXT.alertNote}</p>
       </ParentCard>
     </div>
   );
