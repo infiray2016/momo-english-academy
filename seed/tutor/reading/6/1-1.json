@@ -1,0 +1,1621 @@
+{
+  "id": "six-rainbow",
+  "level": 6,
+  "unit": 1,
+  "genreKo": "비문학",
+  "titleKo": "무지개는 왜 거기 있을까",
+  "goalKo": "어제 있었던 일과 늘 그런 일을 가려 읽고, 무지개가 뜨는 까닭을 찾아봐요.",
+  "learnKo": "지난 일을 말하는 was 와 were, 늘 그런 일을 말하는 문장, 까닭을 말하는 because 문장 읽기",
+  "topicKo": "어제 동쪽 하늘에 뜬 무지개",
+  "openKo": [
+    "오늘은 하늘에 뜬 커다란 무지개 이야기를 같이 읽어요.",
+    "무지개는 왜 하필 그 자리에 떴을까요? 글에서 까닭을 찾아봐요.",
+    "먼저 혼자 훑어봐도 되고, '계속해요'를 누르면 제가 한 문장씩 읽고 설명하면서 끝까지 같이 갈게요."
+  ],
+  "afterReadKo": "글을 끝까지 같이 읽었어요. 궁금한 것이 있으면 '질문하기'를 누르고, '계속해요'를 누르면 문제를 낼게요.",
+  "childKo": "초등 고학년쯤의 학습자. 100단어쯤의 영어 글을 혼자 읽어 본 적이 있고, 긴 문장을 뜻 덩이로 끊어 읽는 연습을 하고 있다. 쉬운 문장은 풀어 주지 않아도 된다. 그 밖에 미리 아는 것은 없으니, 아이가 하는 것을 보고 맞춘다.",
+  "newWords": [
+    {
+      "en": "rainbow",
+      "ko": "무지개"
+    },
+    {
+      "en": "storm",
+      "ko": "폭풍"
+    },
+    {
+      "en": "wet",
+      "ko": "젖은"
+    },
+    {
+      "en": "ground",
+      "ko": "땅"
+    },
+    {
+      "en": "east",
+      "ko": "동쪽"
+    },
+    {
+      "en": "west",
+      "ko": "서쪽"
+    }
+  ],
+  "elementKo": [
+    "was 와 were 는 '~였어요'나 '있었어요'라는 뜻이고, 지난 일을 말할 때 써요. 이 글의 hills 와 we 처럼 여럿이면 were 를 써요.",
+    "wasn't 는 was not 을 줄인 말이에요. It wasn't there for long 은 '거기에 오래 있지 않았어요'라는 뜻이에요.",
+    "이 글의 앞부분은 어제 일이라서 was 와 were 를 쓰고, 뒷부분은 늘 그런 일이라서 is, has, looks 를 써요.",
+    "because 바로 뒤에는 까닭이 와요. 이 글의 because 문장 셋은 모두 앞이 있었던 일이나 늘 그런 일이고, 뒤가 그 까닭이에요.",
+    "it's 는 it is 를 줄인 말이고, can't 는 cannot 을 줄인 말이에요.",
+    "이 글의 light 는 '가벼운'이 아니라 '빛'이에요."
+  ],
+  "callKo": ["햇빛 문장은", "다리 문장은"],
+  "story": {
+    "title": "Yesterday's Rainbow",
+    "icon": "🌈",
+    "paragraphs": [
+      ["s1", "s2", "s3", "s4", "s5"],
+      ["s6", "s7", "s8", "s9", "s10"],
+      ["s11", "s12", "s13", "s14"]
+    ],
+    "sentences": [
+      {
+        "id": "s1",
+        "en": "Yesterday, the hills were wet because there was a storm.",
+        "ko": "어제 언덕들이 젖어 있었어요. 폭풍이 왔거든요.",
+        "chunks": [
+          ["Yesterday,", "어제"],
+          ["the hills were wet", "언덕들이 젖어 있었어요"],
+          ["because there was a storm.", "왜냐하면 폭풍이 왔거든요"]
+        ],
+        "teachKo": [
+          "wet 은 '젖은'이에요. hills, '언덕들'은 여럿이라서 was 가 아니라 were 를 썼어요.",
+          "because 앞에서 한 번 끊어 읽어요. 뒤에는 언덕이 젖은 까닭이 와요. storm 은 '폭풍'이에요."
+        ]
+      },
+      {
+        "id": "s2",
+        "en": "In the afternoon, the sun was out again.",
+        "ko": "오후에는 해가 다시 나왔어요.",
+        "chunks": [
+          ["In the afternoon,", "오후에"],
+          ["the sun was out again.", "해가 다시 나왔어요"]
+        ],
+        "teachKo": [
+          "the sun was out 은 구름에 가려 있던 해가 밖으로 나왔다는 말이에요. again 은 '다시'예요."
+        ]
+      },
+      {
+        "id": "s3",
+        "en": "Soon, there was a big rainbow in the east!",
+        "ko": "곧 동쪽에 커다란 무지개가 떴어요!",
+        "chunks": [
+          ["Soon,", "곧"],
+          ["there was a big rainbow", "커다란 무지개가 떴어요"],
+          ["in the east!", "동쪽에"]
+        ],
+        "teachKo": [
+          "there was 는 '~이 있었어요'예요. 무지개가 있었다는 말이니까, '무지개가 떴어요'라는 뜻이 돼요.",
+          "east 는 '동쪽'이에요. in the east 처럼 앞에 the 를 붙여요."
+        ]
+      },
+      {
+        "id": "s4",
+        "en": "It wasn't there for long, but we were happy.",
+        "ko": "무지개는 거기에 오래 있지 않았지만, 우리는 기뻤어요.",
+        "chunks": [
+          ["It wasn't there for long,", "무지개는 거기에 오래 있지 않았어요"],
+          ["but we were happy.", "그렇지만 우리는 기뻤어요"]
+        ],
+        "teachKo": [
+          "It 은 앞 문장의 무지개예요. for long 은 '오래'라는 뜻이에요.",
+          "but 앞에서 한 번 끊어요. we, '우리'는 여럿이라서 were 를 썼어요."
+        ]
+      },
+      {
+        "id": "s5",
+        "en": "Why was it there?",
+        "ko": "무지개는 왜 거기에 있었을까요?",
+        "teachKo": [
+          "Why 는 '왜'예요. there 는 '거기에'고요. 거기가 어느 쪽이었는지 떠올려 봐요.",
+          "여기까지는 어제 있었던 일이에요. 다음 문장부터는 늘 그런 일을 알려 줘요."
+        ]
+      },
+      {
+        "id": "s6",
+        "en": "The sun's light looks white, but it has many colors.",
+        "ko": "햇빛은 하얗게 보이지만, 여러 가지 색을 가지고 있어요.",
+        "chunks": [
+          ["The sun's light looks white,", "햇빛은 하얗게 보여요"],
+          ["but it has many colors.", "그런데 여러 가지 색을 가지고 있어요"]
+        ],
+        "teachKo": [
+          "The sun's light 는 '해의 빛', 그러니까 햇빛이에요. looks 뒤에 white 가 와서 '하얗게 보여요'라는 뜻이 돼요.",
+          "but 뒤에는 보이는 것과 다른 말이 와요. it 은 그 햇빛이에요."
+        ]
+      },
+      {
+        "id": "s7",
+        "en": "After rain, small drops of water stay in the air.",
+        "ko": "비가 온 뒤에는 작은 물방울이 공기 속에 남아 있어요.",
+        "chunks": [
+          ["After rain,", "비가 온 뒤에"],
+          ["small drops of water stay", "작은 물방울이 남아 있어요"],
+          ["in the air.", "공기 속에"]
+        ],
+        "teachKo": [
+          "drop 은 '떨어지다'라는 뜻도 있지만, 여기서는 '방울'이에요. drops of water 는 '물방울'이고요.",
+          "stay 는 '머무르다'예요. 물방울이 공기 속에 남아 있다는 말이에요."
+        ]
+      },
+      {
+        "id": "s8",
+        "en": "Light enters the drops, and the colors come out.",
+        "ko": "빛이 그 물방울에 들어가면, 색들이 밖으로 나와요.",
+        "chunks": [
+          ["Light enters the drops,", "빛이 그 물방울에 들어가요"],
+          ["and the colors come out.", "그러면 색들이 밖으로 나와요"]
+        ],
+        "teachKo": [
+          "enter 는 '들어가다'예요. 빛 하나의 이야기라서 s 가 붙었어요.",
+          "the colors 는 앞에서 말한, 햇빛이 가진 여러 가지 색이에요. come out 은 '밖으로 나오다'예요."
+        ]
+      },
+      {
+        "id": "s9",
+        "en": "A rainbow is always across the sky from the sun.",
+        "ko": "무지개는 언제나 하늘에서 해의 맞은편에 있어요.",
+        "chunks": [
+          ["A rainbow is always", "무지개는 언제나 있어요"],
+          ["across the sky from the sun.", "하늘에서 해의 맞은편에"]
+        ],
+        "teachKo": [
+          "always 는 '언제나'예요.",
+          "across 는 '건너편에'라는 뜻이에요. across the sky from the sun 은 해가 있는 곳에서 하늘을 건너간 쪽, 그러니까 해의 맞은편이에요."
+        ]
+      },
+      {
+        "id": "s10",
+        "en": "In the afternoon, the sun is in the west.",
+        "ko": "오후에 해는 서쪽에 있어요.",
+        "chunks": [
+          ["In the afternoon,", "오후에"],
+          ["the sun is in the west.", "해는 서쪽에 있어요"]
+        ],
+        "teachKo": [
+          "west 는 '서쪽'이에요. 앞에 나온 east 와 짝이 되는 말이에요.",
+          "바로 앞 문장과 이어서 생각하면, 무지개가 왜 거기에 있었는지 알 수 있어요."
+        ]
+      },
+      {
+        "id": "s11",
+        "en": "You can't touch a rainbow because it's only light.",
+        "ko": "무지개는 만질 수 없어요. 빛일 뿐이거든요.",
+        "chunks": [
+          ["You can't touch a rainbow", "무지개는 만질 수 없어요"],
+          ["because it's only light.", "왜냐하면 빛일 뿐이거든요"]
+        ],
+        "teachKo": [
+          "여기 You 는 '너'만이 아니라 누구나를 말해요. can't touch 는 '만질 수 없어요'예요.",
+          "because 뒤가 그 까닭이에요. only light 는 '오직 빛', 그러니까 '빛일 뿐'이라는 말이에요."
+        ]
+      },
+      {
+        "id": "s12",
+        "en": "It looks like a bridge, but it's really a circle.",
+        "ko": "그것은 다리처럼 보이지만, 사실은 둥근 원이에요.",
+        "chunks": [
+          ["It looks like a bridge,", "그것은 다리처럼 보여요"],
+          ["but it's really a circle.", "그런데 사실은 둥근 원이에요"]
+        ],
+        "teachKo": [
+          "look like 는 '~처럼 보이다'예요. It 이 무엇인지는 앞 문장에서 찾아봐요.",
+          "really 는 '사실은', circle 은 '원'이에요. but 뒤에 보이는 것과 다른 말이 왔어요."
+        ]
+      },
+      {
+        "id": "s13",
+        "en": "We can't see the bottom because the ground is there.",
+        "ko": "우리는 아래쪽을 볼 수 없어요. 거기에 땅이 있거든요.",
+        "chunks": [
+          ["We can't see the bottom", "우리는 아래쪽을 볼 수 없어요"],
+          ["because the ground is there.", "왜냐하면 거기에 땅이 있거든요"]
+        ],
+        "teachKo": [
+          "bottom 은 '아래쪽'이에요. 무엇의 아래쪽인지는 앞 문장과 이어서 읽어요.",
+          "because 뒤에 까닭이 나와요. ground 는 '땅'이에요."
+        ]
+      },
+      {
+        "id": "s14",
+        "en": "Pilots can sometimes see the full circle.",
+        "ko": "비행기 조종사는 가끔 원을 전부 볼 수 있어요.",
+        "teachKo": [
+          "pilot 은 '비행기 조종사', sometimes 는 '가끔'이에요.",
+          "full 은 '전부 다 있는'이라는 뜻이에요. the full circle 은 끊어진 데가 없는 원이에요."
+        ]
+      }
+    ],
+    "glossary": [
+      {
+        "en": "yesterday",
+        "ko": "어제"
+      },
+      {
+        "en": "hill",
+        "ko": "언덕",
+        "forms": ["hills"]
+      },
+      {
+        "en": "was",
+        "ko": "~였다, 있었다"
+      },
+      {
+        "en": "were",
+        "ko": "~였다, 있었다(여럿일 때)"
+      },
+      {
+        "en": "wasn't",
+        "ko": "~이 아니었다, 없었다"
+      },
+      {
+        "en": "wet",
+        "ko": "젖은"
+      },
+      {
+        "en": "because",
+        "ko": "왜냐하면"
+      },
+      {
+        "en": "there was",
+        "ko": "~이 있었다"
+      },
+      {
+        "en": "storm",
+        "ko": "폭풍"
+      },
+      {
+        "en": "afternoon",
+        "ko": "오후"
+      },
+      {
+        "en": "sun",
+        "ko": "해",
+        "forms": ["sun's"]
+      },
+      {
+        "en": "out",
+        "ko": "밖에, 밖으로"
+      },
+      {
+        "en": "again",
+        "ko": "다시"
+      },
+      {
+        "en": "soon",
+        "ko": "곧"
+      },
+      {
+        "en": "big",
+        "ko": "큰"
+      },
+      {
+        "en": "rainbow",
+        "ko": "무지개"
+      },
+      {
+        "en": "east",
+        "ko": "동쪽"
+      },
+      {
+        "en": "there",
+        "ko": "거기에"
+      },
+      {
+        "en": "for long",
+        "ko": "오래"
+      },
+      {
+        "en": "but",
+        "ko": "그런데, 하지만"
+      },
+      {
+        "en": "happy",
+        "ko": "기쁜, 행복한"
+      },
+      {
+        "en": "why",
+        "ko": "왜"
+      },
+      {
+        "en": "light",
+        "ko": "빛"
+      },
+      {
+        "en": "look",
+        "ko": "~하게 보이다",
+        "forms": ["looks"]
+      },
+      {
+        "en": "look like",
+        "ko": "~처럼 보이다",
+        "forms": ["looks like"]
+      },
+      {
+        "en": "white",
+        "ko": "하얀"
+      },
+      {
+        "en": "has",
+        "ko": "가지고 있다"
+      },
+      {
+        "en": "many",
+        "ko": "많은, 여러 가지"
+      },
+      {
+        "en": "color",
+        "ko": "색",
+        "forms": ["colors"]
+      },
+      {
+        "en": "after",
+        "ko": "~ 뒤에"
+      },
+      {
+        "en": "rain",
+        "ko": "비"
+      },
+      {
+        "en": "small",
+        "ko": "작은"
+      },
+      {
+        "en": "drop",
+        "ko": "방울",
+        "forms": ["drops"]
+      },
+      {
+        "en": "water",
+        "ko": "물"
+      },
+      {
+        "en": "stay",
+        "ko": "머무르다, 남아 있다"
+      },
+      {
+        "en": "air",
+        "ko": "공기"
+      },
+      {
+        "en": "enter",
+        "ko": "들어가다",
+        "forms": ["enters"]
+      },
+      {
+        "en": "come out",
+        "ko": "밖으로 나오다"
+      },
+      {
+        "en": "always",
+        "ko": "언제나"
+      },
+      {
+        "en": "across",
+        "ko": "건너편에, 가로질러"
+      },
+      {
+        "en": "sky",
+        "ko": "하늘"
+      },
+      {
+        "en": "west",
+        "ko": "서쪽"
+      },
+      {
+        "en": "can't",
+        "ko": "~할 수 없다"
+      },
+      {
+        "en": "can",
+        "ko": "~할 수 있다"
+      },
+      {
+        "en": "touch",
+        "ko": "만지다"
+      },
+      {
+        "en": "it's",
+        "ko": "it is 를 줄인 말"
+      },
+      {
+        "en": "only",
+        "ko": "오직, ~일 뿐"
+      },
+      {
+        "en": "bridge",
+        "ko": "다리(건너는 다리)"
+      },
+      {
+        "en": "really",
+        "ko": "사실은, 정말로"
+      },
+      {
+        "en": "circle",
+        "ko": "원, 동그라미"
+      },
+      {
+        "en": "see",
+        "ko": "보다"
+      },
+      {
+        "en": "bottom",
+        "ko": "아래쪽, 맨 아래"
+      },
+      {
+        "en": "ground",
+        "ko": "땅"
+      },
+      {
+        "en": "pilot",
+        "ko": "비행기 조종사",
+        "forms": ["pilots"]
+      },
+      {
+        "en": "sometimes",
+        "ko": "가끔"
+      },
+      {
+        "en": "full",
+        "ko": "전부 다 있는, 가득 찬"
+      }
+    ]
+  },
+  "notes": [
+    {
+      "id": "g1",
+      "nameKo": "지난 일을 말하는 was 와 were",
+      "whenKo": "아이가 was 나 were 를 물었거나, 어제 일과 늘 그런 일을 헷갈려할 때",
+      "linesKo": [
+        "was 와 were 는 '~였다, 있었다'예요. 지난 일을 말할 때 써요.",
+        "the sun 처럼 하나면 was, the hills 처럼 여럿이면 were 를 써요."
+      ],
+      "examples": [
+        {
+          "en": "Yesterday, the hills were wet because there was a storm.",
+          "ko": "어제 언덕들이 젖어 있었어요. 폭풍이 왔거든요."
+        },
+        {
+          "en": "In the afternoon, the sun was out again.",
+          "ko": "오후에는 해가 다시 나왔어요."
+        }
+      ]
+    },
+    {
+      "id": "g2",
+      "nameKo": "까닭을 알려 주는 because",
+      "whenKo": "아이가 because 를 물었거나, because 로 이어진 긴 문장에서 무엇이 까닭인지 헷갈려할 때. 오늘 글의 두 문장으로 보여 준다",
+      "linesKo": [
+        "because 앞까지 먼저 읽으면 무슨 일인지 알 수 있어요.",
+        "because 뒤에는 '왜?'의 답이 있어요. '왜냐하면 ~거든요'라고 읽으면 돼요."
+      ],
+      "examples": [
+        {
+          "en": "Yesterday, the hills were wet because there was a storm.",
+          "ko": "어제 언덕들이 젖어 있었어요. 폭풍이 왔거든요."
+        },
+        {
+          "en": "You can't touch a rainbow because it's only light.",
+          "ko": "무지개는 만질 수 없어요. 빛일 뿐이거든요."
+        }
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "id": "c1",
+      "kind": "find",
+      "nameKo": "정보 찾기",
+      "demand": "info",
+      "askEn": "How long was the rainbow in the sky? Find the sentence.",
+      "askKo": "무지개는 하늘에 얼마나 오래 있었나요? 알려 주는 문장을 찾아요.",
+      "answerLines": ["s4"],
+      "answerKey": "how-long",
+      "tells": [],
+      "cuesKo": ["오래 있지", "금방 사라", "곧 사라", "잠깐"],
+      "whenKo": "읽기 확인의 정보 찾기로 쓸 수 있다. it 이 무지개라는 것과 wasn't there for long 의 뜻을 알아야 찾을 수 있다."
+    },
+    {
+      "id": "c2",
+      "kind": "find",
+      "nameKo": "정보 찾기",
+      "demand": "info",
+      "askEn": "Is the sun's light really white? Find the sentence.",
+      "askKo": "햇빛은 정말 하얀색인가요? 알려 주는 문장을 찾아요.",
+      "answerLines": ["s6"],
+      "answerKey": "not-white",
+      "tells": [],
+      "cuesKo": ["여러 색", "여러 가지 색", "많은 색", "색이 많", "색이 여러"],
+      "whenKo": "읽기 확인의 정보 찾기로 쓸 수 있다. 하얗게 보이는 것과 실제로 가지고 있는 색을 가려야 한다."
+    },
+    {
+      "id": "c3",
+      "kind": "choose",
+      "nameKo": "내용 이해하기",
+      "demand": "content",
+      "askEn": "What makes the colors in a rainbow?",
+      "askKo": "무엇이 무지개의 색을 만드나요?",
+      "options": [
+        "light and the wet ground",
+        "light and small drops of water",
+        "wind and small drops of water",
+        "wind and the warm ground"
+      ],
+      "answer": "light and small drops of water",
+      "answerLines": ["s7", "s8"],
+      "answerKey": "need-colors",
+      "tells": [],
+      "cuesKo": [
+        "빛과 물방울",
+        "물방울과 빛",
+        "물방울이 있어야",
+        "물방울이 필요"
+      ],
+      "revealsKo": [
+        "빛과 물방울",
+        "물방울과 빛",
+        "물방울이 있어야",
+        "물방울이 필요",
+        "빛이 물방울",
+        "햇빛이 물방울"
+      ],
+      "whenKo": "읽기 확인의 내용 이해로 쓸 수 있다. 공기 속의 물방울과, 빛이 그 물방울에 들어간다는 문장을 이어야 한다."
+    },
+    {
+      "id": "c4",
+      "kind": "choose",
+      "nameKo": "까닭 알기",
+      "demand": "relation",
+      "askEn": "Why was the rainbow in the east?",
+      "askKo": "무지개는 왜 동쪽에 있었나요?",
+      "options": [
+        "The sun was in the west.",
+        "The storm was in the west.",
+        "The hills were in the east.",
+        "The ground was wet there."
+      ],
+      "answer": "The sun was in the west.",
+      "answerLines": ["s3", "s9", "s10"],
+      "answerKey": "why-east",
+      "tells": ["sun-place"],
+      "cuesKo": ["서쪽", "맞은편", "반대쪽", "반대편"],
+      "revealsKo": [
+        "해가 서쪽에 있었",
+        "해가 서쪽에 있어서",
+        "해가 서쪽에 있으니",
+        "서쪽에 해가 있",
+        "해 반대쪽",
+        "해의 반대쪽",
+        "해 반대편"
+      ],
+      "whenKo": "읽기 확인의 관계와 추론으로 쓸 수 있다. 무지개가 해의 맞은편에 있다는 것과 오후에 해가 서쪽에 있다는 것을 이어야 한다. 글 앞의 Why was it there? 에 대한 답이다."
+    },
+    {
+      "id": "c5",
+      "kind": "choose",
+      "nameKo": "내용 이해하기",
+      "demand": "content",
+      "askEn": "Why does a rainbow look like a bridge to us?",
+      "askKo": "무지개는 왜 우리에게 다리처럼 보이나요?",
+      "options": [
+        "It is always over a river.",
+        "We can walk under it.",
+        "It has many colors.",
+        "We can't see all of it."
+      ],
+      "answer": "We can't see all of it.",
+      "answerLines": ["s12", "s13"],
+      "answerKey": "why-bridge",
+      "tells": [],
+      "cuesKo": [
+        "아래쪽이 보이지",
+        "아래쪽이 안 보",
+        "아래쪽을 볼 수 없",
+        "아래쪽을 보지 못",
+        "다 보이지 않",
+        "다 볼 수 없",
+        "전부 보이지",
+        "땅에 가려",
+        "땅이 가려"
+      ],
+      "whenKo": "읽기 확인의 내용 이해로 쓸 수 있다. 사실은 원이라는 문장과 아래쪽을 볼 수 없다는 문장을 이어야 한다."
+    },
+    {
+      "id": "c6",
+      "kind": "choose",
+      "nameKo": "내용 이해하기",
+      "demand": "content",
+      "askEn": "How was the weather yesterday afternoon?",
+      "askKo": "어제 오후의 날씨는 어땠나요?",
+      "options": ["rainy", "snowy", "sunny", "cloudy"],
+      "answer": "sunny",
+      "answerLines": ["s2"],
+      "answerKey": "afternoon-weather",
+      "tells": [],
+      "cuesKo": ["맑", "해가 나", "해가 다시 나", "화창"],
+      "whenKo": "읽기 확인의 내용 이해로 쓸 수 있다. weather 와 sunny 는 글에 없고 the sun was out 으로 적혀 있다. 폭풍은 그 앞의 일이다."
+    },
+    {
+      "id": "c7",
+      "kind": "choose",
+      "nameKo": "일의 차례 알기",
+      "demand": "relation",
+      "askEn": "What happened first?",
+      "askKo": "보기 가운데 가장 먼저 일어난 일은 무엇인가요?",
+      "options": [
+        "The sun was out again.",
+        "There was a storm.",
+        "The hills were wet.",
+        "There was a rainbow."
+      ],
+      "answer": "There was a storm.",
+      "answerLines": ["s1"],
+      "answerKey": "first",
+      "tells": ["afternoon-weather"],
+      "cuesKo": [
+        "가장 먼저 폭풍",
+        "제일 먼저 폭풍",
+        "맨 처음 폭풍",
+        "가장 먼저 일어난 일은 폭풍",
+        "폭풍이 가장 먼저",
+        "폭풍이 제일 먼저",
+        "폭풍이 먼저"
+      ],
+      "whenKo": "읽기 확인의 관계와 추론으로 쓸 수 있다. 글에는 언덕이 젖었다는 말이 먼저 나오지만, because 뒤의 폭풍이 먼저 일어난 일이다. 보기에서 해가 다시 나왔다는 것을 알 수 있으므로 c6 도 쓰려면 c6 을 먼저 쓴다."
+    },
+    {
+      "id": "c8",
+      "kind": "choose",
+      "nameKo": "미루어 알기",
+      "demand": "relation",
+      "askEn": "You see a rainbow in the morning. Where is it?",
+      "askKo": "아침에 무지개를 보았어요. 그 무지개는 어디에 있을까요?",
+      "options": [
+        "in the east",
+        "next to the sun",
+        "in the middle of the sky",
+        "in the west"
+      ],
+      "answer": "in the west",
+      "answerLines": ["s9", "s10"],
+      "answerKey": "morning-rainbow",
+      "tells": [],
+      "cuesKo": ["서쪽"],
+      "revealsKo": [
+        "아침 무지개",
+        "아침에는 서쪽",
+        "아침에는 무지개가 서쪽",
+        "아침에는 해가 동쪽",
+        "아침에 해가 동쪽",
+        "아침 해는 동쪽"
+      ],
+      "whenKo": "읽기 확인의 관계와 추론으로 쓸 수 있다. 글에는 오후의 해만 나온다. 아침에는 해가 동쪽에 있다는 것과 무지개가 해의 맞은편에 있다는 것을 이어 미루어 안다."
+    },
+    {
+      "id": "c9",
+      "kind": "choose",
+      "nameKo": "전체 이야기 알기",
+      "demand": "relation",
+      "askEn": "What is this about?",
+      "askKo": "무엇에 대한 글인가요?",
+      "options": [
+        "a rainbow over a river bridge",
+        "a rainbow before a storm",
+        "a rainbow and its light",
+        "a rainbow and a pilot's trip"
+      ],
+      "answer": "a rainbow and its light",
+      "answerLines": [],
+      "answerKey": "main-idea",
+      "tells": ["only-light"],
+      "cuesKo": ["무지개와 빛", "무지개의 빛", "무지개와 그 빛"],
+      "whenKo": "읽기 확인의 관계와 추론으로 쓸 수 있다. 글 전체를 묻는다. 다리와 폭풍과 조종사도 글에 나오지만, 다리는 모양을 빗댄 말이고 폭풍은 무지개보다 먼저 왔으며 조종사는 끝에 한 번만 나온다."
+    }
+  ],
+  "more": [
+    {
+      "id": "p1",
+      "kind": "choose",
+      "nameKo": "내용 이해하기",
+      "demand": "content",
+      "askEn": "Why can't we touch a rainbow?",
+      "askKo": "우리는 왜 무지개를 만질 수 없나요?",
+      "options": [
+        "It is only light.",
+        "It is full of rain.",
+        "It is behind the sun.",
+        "It moves very fast."
+      ],
+      "answer": "It is only light.",
+      "answerLines": ["s11"],
+      "answerKey": "only-light",
+      "tells": [],
+      "cuesKo": ["빛일 뿐", "빛이라", "빛이니", "그냥 빛", "빛이기"],
+      "whenKo": "오늘 글의 더 풀기에 쓴다. because 뒤의 까닭을 찾는다. 색은 물방울에서 나오지만, 무지개가 비로 가득 차 있어서 만질 수 없는 것은 아니다."
+    },
+    {
+      "id": "p2",
+      "kind": "choose",
+      "nameKo": "가리키는 말 알기",
+      "demand": "relation",
+      "askEn": "\"We can't see the bottom because the ground is there.\" What is \"the bottom\"?",
+      "askKo": "\"We can't see the bottom because the ground is there\"에서 the bottom 은 무엇의 아래쪽인가요?",
+      "options": [
+        "the bottom of the bridge",
+        "the bottom of the hill",
+        "the bottom of the sky",
+        "the bottom of the circle"
+      ],
+      "answer": "the bottom of the circle",
+      "answerLines": ["s12", "s13"],
+      "answerKey": "what-bottom",
+      "tells": ["why-bridge"],
+      "cuesKo": [
+        "원의 아래",
+        "원 아래",
+        "동그라미의 아래",
+        "동그라미 아래",
+        "무지개의 아래",
+        "무지개 아래"
+      ],
+      "whenKo": "오늘 글의 더 풀기에 쓴다. 다리는 모양을 빗댄 말이고, 앞 문장의 '사실은 둥근 원'과 이어야 무엇의 아래쪽인지 알 수 있다."
+    },
+    {
+      "id": "p3",
+      "kind": "choose",
+      "nameKo": "미루어 알기",
+      "demand": "relation",
+      "askEn": "Why can pilots see the full circle?",
+      "askKo": "조종사는 왜 원을 전부 볼 수 있나요?",
+      "options": [
+        "They fly very near the sun.",
+        "They are high above the ground.",
+        "Their planes are very fast.",
+        "Their planes have big windows."
+      ],
+      "answer": "They are high above the ground.",
+      "answerLines": ["s13", "s14"],
+      "answerKey": "pilots-high",
+      "tells": [],
+      "cuesKo": [
+        "땅이 가리지",
+        "땅에 가리지",
+        "땅보다 높",
+        "땅 위 높",
+        "높은 곳",
+        "높이 날",
+        "하늘 높이"
+      ],
+      "whenKo": "오늘 글의 더 풀기에 쓴다. 까닭이 글에 바로 적혀 있지 않아서, 땅 때문에 아래쪽이 보이지 않는다는 문장과 이어 미루어 안다."
+    },
+    {
+      "id": "p4",
+      "kind": "find",
+      "nameKo": "정보 찾기",
+      "demand": "info",
+      "askEn": "Where is the sun late in the day? Find the sentence.",
+      "askKo": "하루가 저물어 갈 때 해는 어디에 있나요? 알려 주는 문장을 찾아요.",
+      "answerLines": ["s10"],
+      "answerKey": "sun-place",
+      "tells": [],
+      "cuesKo": ["서쪽"],
+      "revealsKo": ["해는 서쪽", "해가 서쪽", "서쪽에 해"],
+      "whenKo": "오늘 글의 더 풀기에 쓴다. late in the day 는 글에 afternoon 으로 적혀 있다. s2 는 어제 해가 다시 나왔다는 문장이고, 해가 있는 쪽은 s10 에 있다."
+    }
+  ],
+  "newStories": [
+    {
+      "id": "n1",
+      "genreKo": "이야기",
+      "aboutKo": "할머니의 정원에서 생긴 일",
+      "story": {
+        "title": "The Red Flower",
+        "icon": "🌺",
+        "paragraphs": [
+          ["s1", "s2", "s3", "s4"],
+          ["s5", "s6", "s7", "s8", "s9"]
+        ],
+        "sentences": [
+          {
+            "id": "s1",
+            "en": "Last summer, Grandmother was away for a week.",
+            "ko": "지난여름에 할머니가 일주일 동안 집을 비웠어요.",
+            "chunks": [
+              ["Last summer,", "지난여름에"],
+              ["Grandmother was away", "할머니가 집을 비웠어요"],
+              ["for a week.", "일주일 동안"]
+            ],
+            "teachKo": [
+              "away 는 '다른 곳에 가 있는'이라는 뜻이에요. was away 는 '집을 비웠어요'예요.",
+              "for a week 는 '일주일 동안'이에요."
+            ]
+          },
+          {
+            "id": "s2",
+            "en": "I was proud because she asked for my help.",
+            "ko": "나는 자랑스러웠어요. 할머니가 나에게 도움을 부탁했거든요.",
+            "chunks": [
+              ["I was proud", "나는 자랑스러웠어요"],
+              [
+                "because she asked for my help.",
+                "왜냐하면 할머니가 나에게 도움을 부탁했거든요"
+              ]
+            ],
+            "teachKo": [
+              "proud 는 '자랑스러운'이에요. because 뒤가 그 까닭이에요.",
+              "ask for 는 '~을 부탁하다'예요. asked for my help 는 '내 도움을 부탁했어요'라는 뜻이에요."
+            ]
+          },
+          {
+            "id": "s3",
+            "en": "Every morning, I carried water to her red flower.",
+            "ko": "아침마다 나는 할머니의 빨간 꽃에 물을 날라다 주었어요.",
+            "chunks": [
+              ["Every morning,", "아침마다"],
+              ["I carried water", "나는 물을 날라다 주었어요"],
+              ["to her red flower.", "할머니의 빨간 꽃에"]
+            ],
+            "teachKo": [
+              "Every morning 은 '아침마다'예요. her 는 '할머니의'라는 뜻이고요.",
+              "carry 는 '나르다'예요. 지난 일이라서 끝의 y 를 알파벳 i 로 바꾸고 ed 를 붙여 carried 가 됐어요."
+            ]
+          },
+          {
+            "id": "s4",
+            "en": "The days were hot, but the flower was always beautiful.",
+            "ko": "날은 더웠지만, 그 꽃은 언제나 아름다웠어요.",
+            "chunks": [
+              ["The days were hot,", "날은 더웠어요"],
+              [
+                "but the flower was always beautiful.",
+                "그런데 그 꽃은 언제나 아름다웠어요"
+              ]
+            ],
+            "teachKo": [
+              "The days 는 여럿이라서 were, the flower 는 하나라서 was 를 썼어요.",
+              "always 는 '언제나'예요. 더운 날에도 그대로였다는 말이에요."
+            ]
+          },
+          {
+            "id": "s5",
+            "en": "On Sunday, I touched it, and I was surprised.",
+            "ko": "일요일에 나는 그 꽃을 만져 보고 깜짝 놀랐어요.",
+            "chunks": [
+              ["On Sunday,", "일요일에"],
+              ["I touched it,", "나는 그 꽃을 만졌어요"],
+              ["and I was surprised.", "그리고 깜짝 놀랐어요"]
+            ],
+            "teachKo": [
+              "touch 는 '만지다'예요. it 은 그 꽃이고요.",
+              "surprised 는 '놀란'이에요. 왜 놀랐는지는 다음 문장에 나와요."
+            ]
+          },
+          {
+            "id": "s6",
+            "en": "The leaves weren't soft because they were plastic!",
+            "ko": "잎이 부드럽지 않았어요. 플라스틱이었거든요!",
+            "chunks": [
+              ["The leaves weren't soft", "잎이 부드럽지 않았어요"],
+              ["because they were plastic!", "왜냐하면 플라스틱이었거든요!"]
+            ],
+            "teachKo": [
+              "leaves 는 leaf, '잎'이 여럿일 때 쓰는 말이에요. 그래서 weren't 와 were 를 썼어요.",
+              "soft 는 '부드러운'이에요. because 뒤에 부드럽지 않은 까닭이 나와요."
+            ]
+          },
+          {
+            "id": "s7",
+            "en": "Soon, Grandmother returned and hurried to the garden.",
+            "ko": "곧 할머니가 돌아와서 서둘러 정원으로 갔어요.",
+            "chunks": [
+              ["Soon,", "곧"],
+              ["Grandmother returned", "할머니가 돌아왔어요"],
+              ["and hurried to the garden.", "그리고 서둘러 정원으로 갔어요"]
+            ],
+            "teachKo": [
+              "returned 는 '돌아왔어요'예요.",
+              "hurried to 는 '~로 서둘러 갔어요'예요. and 가 두 가지 일을 이어 줘요."
+            ]
+          },
+          {
+            "id": "s8",
+            "en": "\"Oh, no! My tomatoes are dry!\" she shouted.",
+            "ko": "\"어머나! 내 토마토가 말랐네!\" 할머니가 소리쳤어요.",
+            "chunks": [
+              ["\"Oh, no!", "\"어머나!"],
+              ["My tomatoes are dry!\"", "내 토마토가 말랐네!\""],
+              ["she shouted.", "할머니가 소리쳤어요"]
+            ],
+            "teachKo": [
+              "Oh, no! 는 안 좋은 일을 보았을 때 나오는 말이에요.",
+              "dry 는 '마른'이에요. 토마토가 여럿이라서 are 를 썼어요."
+            ]
+          },
+          {
+            "id": "s9",
+            "en": "But she laughed because the plastic flower was wet.",
+            "ko": "하지만 할머니는 웃었어요. 플라스틱 꽃이 젖어 있었거든요.",
+            "chunks": [
+              ["But she laughed", "하지만 할머니는 웃었어요"],
+              [
+                "because the plastic flower was wet.",
+                "왜냐하면 플라스틱 꽃이 젖어 있었거든요"
+              ]
+            ],
+            "teachKo": [
+              "wet 은 '젖은'이에요. 앞 문장의 dry 와 반대되는 말이에요.",
+              "플라스틱 꽃이 왜 젖어 있었는지, 앞의 문장들과 이어서 생각해 봐요."
+            ]
+          }
+        ],
+        "glossary": [
+          {
+            "en": "last",
+            "ko": "지난"
+          },
+          {
+            "en": "summer",
+            "ko": "여름"
+          },
+          {
+            "en": "grandmother",
+            "ko": "할머니"
+          },
+          {
+            "en": "away",
+            "ko": "다른 곳에 가 있는"
+          },
+          {
+            "en": "week",
+            "ko": "일주일"
+          },
+          {
+            "en": "proud",
+            "ko": "자랑스러운"
+          },
+          {
+            "en": "because",
+            "ko": "왜냐하면"
+          },
+          {
+            "en": "ask for",
+            "ko": "~을 부탁하다",
+            "forms": ["asked for"]
+          },
+          {
+            "en": "help",
+            "ko": "도움"
+          },
+          {
+            "en": "every",
+            "ko": "~마다, 모든"
+          },
+          {
+            "en": "morning",
+            "ko": "아침"
+          },
+          {
+            "en": "carry",
+            "ko": "나르다",
+            "forms": ["carried"]
+          },
+          {
+            "en": "water",
+            "ko": "물"
+          },
+          {
+            "en": "red",
+            "ko": "빨간"
+          },
+          {
+            "en": "flower",
+            "ko": "꽃"
+          },
+          {
+            "en": "day",
+            "ko": "날",
+            "forms": ["days"]
+          },
+          {
+            "en": "hot",
+            "ko": "더운"
+          },
+          {
+            "en": "but",
+            "ko": "그런데, 하지만"
+          },
+          {
+            "en": "always",
+            "ko": "언제나"
+          },
+          {
+            "en": "beautiful",
+            "ko": "아름다운"
+          },
+          {
+            "en": "Sunday",
+            "ko": "일요일"
+          },
+          {
+            "en": "touch",
+            "ko": "만지다",
+            "forms": ["touched"]
+          },
+          {
+            "en": "surprised",
+            "ko": "놀란"
+          },
+          {
+            "en": "leaf",
+            "ko": "잎",
+            "forms": ["leaves"]
+          },
+          {
+            "en": "was",
+            "ko": "~였다, 있었다"
+          },
+          {
+            "en": "were",
+            "ko": "~였다, 있었다(여럿일 때)"
+          },
+          {
+            "en": "weren't",
+            "ko": "~이 아니었다(여럿일 때)"
+          },
+          {
+            "en": "soft",
+            "ko": "부드러운"
+          },
+          {
+            "en": "plastic",
+            "ko": "플라스틱, 플라스틱으로 된"
+          },
+          {
+            "en": "soon",
+            "ko": "곧"
+          },
+          {
+            "en": "return",
+            "ko": "돌아오다",
+            "forms": ["returned"]
+          },
+          {
+            "en": "hurry",
+            "ko": "서두르다",
+            "forms": ["hurried"]
+          },
+          {
+            "en": "garden",
+            "ko": "정원"
+          },
+          {
+            "en": "oh, no",
+            "ko": "어머나, 이런"
+          },
+          {
+            "en": "tomato",
+            "ko": "토마토",
+            "forms": ["tomatoes"]
+          },
+          {
+            "en": "dry",
+            "ko": "마른"
+          },
+          {
+            "en": "shout",
+            "ko": "소리치다",
+            "forms": ["shouted"]
+          },
+          {
+            "en": "laugh",
+            "ko": "웃다",
+            "forms": ["laughed"]
+          },
+          {
+            "en": "wet",
+            "ko": "젖은"
+          }
+        ]
+      },
+      "items": [
+        {
+          "id": "n1a",
+          "kind": "find",
+          "nameKo": "정보 찾기",
+          "demand": "info",
+          "askEn": "What was the writer's morning job? Find the sentence.",
+          "askKo": "글을 쓴 아이가 아침마다 한 일은 무엇이었나요? 알려 주는 문장을 찾아요.",
+          "answerLines": ["s3"],
+          "answerKey": "n1-job",
+          "tells": [],
+          "cuesKo": ["물을 날", "물을 가져", "물을 주", "물을 줬", "물을 떠"],
+          "whenKo": "새 글의 정보 찾기. job 이라는 말은 글에 없다. 도움을 부탁했다는 s2 에는 무슨 일인지가 나오지 않는다."
+        },
+        {
+          "id": "n1b",
+          "kind": "choose",
+          "nameKo": "까닭 알기",
+          "demand": "relation",
+          "askEn": "Why was the flower always beautiful?",
+          "askKo": "그 꽃은 왜 언제나 아름다웠나요?",
+          "options": [
+            "It was wet.",
+            "It was red.",
+            "It was plastic.",
+            "It was young."
+          ],
+          "answer": "It was plastic.",
+          "answerLines": ["s4", "s6"],
+          "answerKey": "n1-plastic",
+          "tells": [],
+          "cuesKo": ["플라스틱"],
+          "whenKo": "새 글의 까닭 알기. 더운 날에도 아름다웠다는 문장과 잎이 플라스틱이었다는 문장을 이어야 한다."
+        },
+        {
+          "id": "n1c",
+          "kind": "choose",
+          "nameKo": "미루어 알기",
+          "demand": "relation",
+          "askEn": "What really needed the water?",
+          "askKo": "정말로 물이 필요했던 것은 무엇인가요?",
+          "options": [
+            "the tomatoes",
+            "the red flower",
+            "the plastic leaves",
+            "Grandmother"
+          ],
+          "answer": "the tomatoes",
+          "answerLines": ["s8", "s9"],
+          "answerKey": "n1-who-needs",
+          "tells": ["n1-plastic"],
+          "cuesKo": ["토마토"],
+          "revealsKo": [
+            "토마토에 물",
+            "토마토에게 물",
+            "토마토가 물",
+            "물이 필요한 건 토마토",
+            "물이 필요한 것은 토마토",
+            "물은 토마토"
+          ],
+          "whenKo": "새 글의 미루어 알기. 토마토가 말랐다는 것과 플라스틱 꽃이 젖어 있었다는 것을 이어야 한다. 보기에 플라스틱 잎이 나오므로 n1b 도 쓰려면 n1b 를 먼저 쓴다."
+        },
+        {
+          "id": "n1d",
+          "kind": "choose",
+          "nameKo": "전체 이야기 알기",
+          "demand": "relation",
+          "askEn": "What is the story about?",
+          "askKo": "무엇에 대한 이야기인가요?",
+          "options": [
+            "a birthday flower for Grandmother",
+            "a dry flower in a hot summer",
+            "a flower and a garden trip",
+            "a week with a plastic flower"
+          ],
+          "answer": "a week with a plastic flower",
+          "answerLines": [],
+          "answerKey": "n1-main",
+          "tells": ["n1-plastic"],
+          "cuesKo": ["플라스틱 꽃과", "플라스틱 꽃에 물", "플라스틱 꽃을 돌"],
+          "whenKo": "새 글 전체를 묻는다. 보기 넷에 모두 꽃이 나와서 제목만으로는 고를 수 없다. 플라스틱 꽃이라 더운 날에도 마르지 않았다. 답에 플라스틱 꽃이 나오므로 n1b 도 쓰려면 n1b 를 먼저 쓴다."
+        }
+      ]
+    },
+    {
+      "id": "n2",
+      "genreKo": "비문학",
+      "aboutKo": "바다거북 이야기",
+      "story": {
+        "title": "To the Sea",
+        "icon": "🐢",
+        "paragraphs": [
+          ["s1", "s2", "s3", "s4"],
+          ["s5", "s6", "s7", "s8", "s9"]
+        ],
+        "sentences": [
+          {
+            "id": "s1",
+            "en": "A mother sea turtle puts her eggs under the sand.",
+            "ko": "엄마 바다거북은 알을 모래 밑에 넣어 둬요.",
+            "chunks": [
+              ["A mother sea turtle", "엄마 바다거북은"],
+              ["puts her eggs", "알을 넣어 둬요"],
+              ["under the sand.", "모래 밑에"]
+            ],
+            "teachKo": [
+              "sea turtle 은 '바다거북'이에요. 엄마 거북 한 마리의 이야기라서 put 에 s 가 붙어 puts 가 됐어요.",
+              "under the sand 는 '모래 밑에'예요."
+            ]
+          },
+          {
+            "id": "s2",
+            "en": "She covers them and returns to the sea.",
+            "ko": "엄마 거북은 알을 덮어 놓고 바다로 돌아가요.",
+            "chunks": [
+              ["She covers them", "엄마 거북은 알을 덮어요"],
+              ["and returns to the sea.", "그리고 바다로 돌아가요"]
+            ],
+            "teachKo": [
+              "She 는 엄마 거북이고, them 은 그 알들이에요.",
+              "cover 는 '덮다', return 은 '돌아가다'예요. 둘 다 s 가 붙었어요."
+            ]
+          },
+          {
+            "id": "s3",
+            "en": "After about two months, the babies climb out together.",
+            "ko": "두 달쯤 지나면, 아기 거북들이 다 함께 기어 나와요.",
+            "chunks": [
+              ["After about two months,", "두 달쯤 지난 뒤에"],
+              [
+                "the babies climb out together.",
+                "아기 거북들이 다 함께 기어 나와요"
+              ]
+            ],
+            "teachKo": [
+              "After 는 '~ 뒤에', about 은 '~쯤'이에요. month 는 '달'이고요.",
+              "climb out 은 '기어 나오다'예요. 모래 속에서 밖으로 나온다는 말이에요."
+            ]
+          },
+          {
+            "id": "s4",
+            "en": "They usually come out at night because it's cool.",
+            "ko": "아기 거북들은 보통 밤에 나와요. 밤에는 시원하거든요.",
+            "chunks": [
+              [
+                "They usually come out at night",
+                "아기 거북들은 보통 밤에 나와요"
+              ],
+              ["because it's cool.", "왜냐하면 시원하거든요"]
+            ],
+            "teachKo": [
+              "usually 는 '보통'이에요. because 앞에서 한 번 끊어요.",
+              "여기 it 은 '그것'이 아니에요. 춥다거나 시원하다고 말할 때 쓰는 말이에요."
+            ]
+          },
+          {
+            "id": "s5",
+            "en": "The sea looks bright under the moon and stars.",
+            "ko": "달과 별 아래에서 바다는 밝아 보여요.",
+            "chunks": [
+              ["The sea looks bright", "바다는 밝아 보여요"],
+              ["under the moon and stars.", "달과 별 아래에서"]
+            ],
+            "teachKo": [
+              "looks 뒤에 bright 가 와서 '밝아 보여요'라는 뜻이에요. bright 는 '밝은'이에요."
+            ]
+          },
+          {
+            "id": "s6",
+            "en": "The babies hurry to the bright sea.",
+            "ko": "아기 거북들은 그 밝은 바다로 서둘러 가요.",
+            "teachKo": [
+              "hurry to 는 '~로 서둘러 가다'예요. 아기 거북이 여럿이라서 hurry 에 아무것도 붙지 않았어요."
+            ]
+          },
+          {
+            "id": "s7",
+            "en": "But lights near the beach are bright, too.",
+            "ko": "그런데 바닷가 근처의 전등도 밝아요.",
+            "chunks": [
+              ["But lights near the beach", "그런데 바닷가 근처의 전등은"],
+              ["are bright, too.", "밝기도 해요"]
+            ],
+            "teachKo": [
+              "light 는 '빛'이라는 뜻도 있지만, lights 는 여기서 '전등들'이에요. near the beach 는 어디에 있는 전등인지 알려 줘요.",
+              "too 는 '~도'예요. 앞에서 밝다고 한 것이 또 있었지요?"
+            ]
+          },
+          {
+            "id": "s8",
+            "en": "Some babies go to the lights, not the sea.",
+            "ko": "어떤 아기 거북들은 바다가 아니라 전등 쪽으로 가요.",
+            "chunks": [
+              [
+                "Some babies go to the lights,",
+                "어떤 아기 거북들은 전등 쪽으로 가요"
+              ],
+              ["not the sea.", "바다가 아니라"]
+            ],
+            "teachKo": [
+              "Some babies 는 '어떤 아기 거북들'이에요. 모두가 아니라 몇몇만 그렇다는 말이에요.",
+              "not the sea 는 '바다가 아니라'예요."
+            ]
+          },
+          {
+            "id": "s9",
+            "en": "On some beaches, people turn off their lights at night.",
+            "ko": "어떤 바닷가에서는 사람들이 밤에 전등을 꺼요.",
+            "chunks": [
+              ["On some beaches,", "어떤 바닷가에서는"],
+              ["people turn off their lights", "사람들이 전등을 꺼요"],
+              ["at night.", "밤에"]
+            ],
+            "teachKo": [
+              "turn off 는 '끄다'예요.",
+              "사람들이 왜 전등을 끄는지, 앞 문장과 이어서 생각해 봐요."
+            ]
+          }
+        ],
+        "glossary": [
+          {
+            "en": "mother",
+            "ko": "엄마"
+          },
+          {
+            "en": "sea turtle",
+            "ko": "바다거북"
+          },
+          {
+            "en": "put",
+            "ko": "넣다, 놓다",
+            "forms": ["puts"]
+          },
+          {
+            "en": "egg",
+            "ko": "알",
+            "forms": ["eggs"]
+          },
+          {
+            "en": "under",
+            "ko": "~ 밑에, 아래에"
+          },
+          {
+            "en": "sand",
+            "ko": "모래"
+          },
+          {
+            "en": "cover",
+            "ko": "덮다",
+            "forms": ["covers"]
+          },
+          {
+            "en": "them",
+            "ko": "그것들을"
+          },
+          {
+            "en": "return",
+            "ko": "돌아가다",
+            "forms": ["returns"]
+          },
+          {
+            "en": "sea",
+            "ko": "바다"
+          },
+          {
+            "en": "after",
+            "ko": "~ 뒤에"
+          },
+          {
+            "en": "about",
+            "ko": "~쯤"
+          },
+          {
+            "en": "two",
+            "ko": "둘"
+          },
+          {
+            "en": "month",
+            "ko": "달(한 달, 두 달)",
+            "forms": ["months"]
+          },
+          {
+            "en": "baby",
+            "ko": "아기",
+            "forms": ["babies"]
+          },
+          {
+            "en": "climb out",
+            "ko": "기어 나오다"
+          },
+          {
+            "en": "together",
+            "ko": "함께"
+          },
+          {
+            "en": "usually",
+            "ko": "보통"
+          },
+          {
+            "en": "come out",
+            "ko": "밖으로 나오다"
+          },
+          {
+            "en": "night",
+            "ko": "밤"
+          },
+          {
+            "en": "because",
+            "ko": "왜냐하면"
+          },
+          {
+            "en": "it's",
+            "ko": "it is 를 줄인 말"
+          },
+          {
+            "en": "cool",
+            "ko": "시원한"
+          },
+          {
+            "en": "look",
+            "ko": "~하게 보이다",
+            "forms": ["looks"]
+          },
+          {
+            "en": "bright",
+            "ko": "밝은"
+          },
+          {
+            "en": "moon",
+            "ko": "달(하늘의 달)"
+          },
+          {
+            "en": "star",
+            "ko": "별",
+            "forms": ["stars"]
+          },
+          {
+            "en": "hurry",
+            "ko": "서두르다"
+          },
+          {
+            "en": "but",
+            "ko": "그런데, 하지만"
+          },
+          {
+            "en": "light",
+            "ko": "불빛, 전등",
+            "forms": ["lights"]
+          },
+          {
+            "en": "near",
+            "ko": "~ 근처의, 가까이에"
+          },
+          {
+            "en": "beach",
+            "ko": "바닷가",
+            "forms": ["beaches"]
+          },
+          {
+            "en": "too",
+            "ko": "~도"
+          },
+          {
+            "en": "some",
+            "ko": "어떤, 몇몇의"
+          },
+          {
+            "en": "go",
+            "ko": "가다"
+          },
+          {
+            "en": "not",
+            "ko": "~이 아니라, ~이 아닌"
+          },
+          {
+            "en": "people",
+            "ko": "사람들"
+          },
+          {
+            "en": "turn off",
+            "ko": "끄다"
+          }
+        ]
+      },
+      "items": [
+        {
+          "id": "n2a",
+          "kind": "find",
+          "nameKo": "정보 찾기",
+          "demand": "info",
+          "askEn": "How do people help the baby turtles? Find the sentence.",
+          "askKo": "사람들은 아기 거북을 어떻게 돕나요? 알려 주는 문장을 찾아요.",
+          "answerLines": ["s9"],
+          "answerKey": "n2-help",
+          "tells": [],
+          "cuesKo": [
+            "전등을 끄",
+            "전등을 꺼",
+            "불을 끄",
+            "불을 꺼",
+            "등을 끄",
+            "등을 꺼"
+          ],
+          "whenKo": "새 글의 정보 찾기. help 라는 말은 글에 없다. 전등을 끄는 까닭을 앞 문장과 이어야 찾을 수 있다."
+        },
+        {
+          "id": "n2b",
+          "kind": "choose",
+          "nameKo": "까닭 알기",
+          "demand": "relation",
+          "askEn": "Why do some babies go the wrong way?",
+          "askKo": "어떤 아기 거북들은 왜 잘못된 길로 가나요?",
+          "options": [
+            "The beach lights are bright.",
+            "The sand is cool at night.",
+            "The moon is too small.",
+            "The sea is far away."
+          ],
+          "answer": "The beach lights are bright.",
+          "answerLines": ["s6", "s7", "s8"],
+          "answerKey": "n2-wrong-way",
+          "tells": ["n2-help"],
+          "cuesKo": [
+            "전등이 밝",
+            "전등도 밝",
+            "전등 불빛",
+            "전등의 불빛",
+            "불빛"
+          ],
+          "whenKo": "새 글의 까닭 알기. 밝은 바다로 간다는 문장과 전등도 밝다는 문장을 이어야 한다. 밤에 시원하다는 것은 글에 있지만 길을 잘못 드는 까닭은 아니다."
+        },
+        {
+          "id": "n2c",
+          "kind": "choose",
+          "nameKo": "내용 이해하기",
+          "demand": "content",
+          "askEn": "Why do the babies come out at night?",
+          "askKo": "아기 거북들은 왜 밤에 나오나요?",
+          "options": [
+            "The sea is too quiet.",
+            "The days are too hot.",
+            "The eggs are too cold.",
+            "The nights are too short."
+          ],
+          "answer": "The days are too hot.",
+          "answerLines": ["s4"],
+          "answerKey": "n2-why-night",
+          "tells": [],
+          "cuesKo": ["시원", "낮에는 더", "낮은 더", "낮이 더", "덥"],
+          "whenKo": "새 글의 내용 이해. 밤이 시원하다는 말에서 낮은 덥다는 것을 알아야 한다."
+        },
+        {
+          "id": "n2d",
+          "kind": "choose",
+          "nameKo": "전체 이야기 알기",
+          "demand": "relation",
+          "askEn": "What is this about?",
+          "askKo": "무엇에 대한 글인가요?",
+          "options": [
+            "the long trip of a mother turtle",
+            "the favorite food of sea turtles",
+            "the first trip of baby turtles",
+            "a warm beach for a vacation"
+          ],
+          "answer": "the first trip of baby turtles",
+          "answerLines": [],
+          "answerKey": "n2-main",
+          "tells": [],
+          "cuesKo": [
+            "첫 여행",
+            "첫 번째 여행",
+            "처음 가는 길",
+            "처음으로 바다"
+          ],
+          "whenKo": "새 글 전체를 묻는다. 엄마 거북은 글의 처음 두 문장에만 나온다."
+        }
+      ]
+    }
+  ],
+  "askCardsKo": [
+    "across는 무슨 뜻이에요?",
+    "마지막 문장을 다시 읽어 주세요.",
+    "was와 were는 어떻게 달라요?",
+    "오늘 읽은 글을 더 쉽게 설명해 주세요.",
+    "wasn't there for long은 무슨 뜻이에요?",
+    "새 낱말이 들어간 다른 문장도 보여 주세요.",
+    "looks like는 언제 쓰는 말이에요?",
+    "긴 문장은 어디에서 끊어 읽어요?"
+  ],
+  "askIn": "en",
+  "revision": 1,
+  "correction": 0
+}
