@@ -239,9 +239,13 @@ test("AC-R6 수업을 여는 동안 기다림 표시 하나가 그대로 있고 
       await late();
       return true;
     });
-    let isStateLate = true;
+    // 첫 상태는 '홈'을 누른 뒤에 준다. 정한 시간만 붙들면 느린 기계에서 누르기 전에 수업이 열린다
+    let giveState = () => {};
+    const stateHeld = new Promise<void>((done) => {
+      giveState = done;
+    });
     await page.route(/\/api\/tutor\/[0-9a-f-]+\?enter=1/, async (route) => {
-      if (isStateLate) await late();
+      await stateHeld;
       await route.continue().catch(() => undefined);
     });
     const opening = page.locator("[data-tutor-opening]");
@@ -256,7 +260,7 @@ test("AC-R6 수업을 여는 동안 기다림 표시 하나가 그대로 있고 
     await kit.press(opening.getByRole("link", { name: "홈" }));
     await page.waitForURL((url) => url.pathname === "/");
     // 다시 들어가면 표시가 걷히고 수업이 보인다
-    isStateLate = false;
+    giveState();
     await kit.openLesson();
     await expect(opening).toHaveCount(0);
   });
