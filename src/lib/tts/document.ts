@@ -475,8 +475,16 @@ export function createTtsDocument(
       };
       signal?.addEventListener("abort", onAbort, { once: true });
       const left = Math.max(0, deadline - now());
-      // 올림: 타이머가 상한보다 몇 분의 1ms 먼저 울려 '아직 기다림'으로 남는 일을 막는다(keep 은 그 뒤에 부를 것이 없을 수 있다)
-      timer = setTimeout(step, keep === undefined ? left : Math.ceil(left));
+      // keep 의 상한 타이머: 시계보다 먼저 울리면 '아직 기다림'으로 남고 그 뒤에 부를 것이 없을 수 있으므로, 남은 만큼 다시 건다(상한은 그대로)
+      const onDeadline = () => {
+        const rest = deadline - now();
+        if (rest > 0) timer = setTimeout(onDeadline, Math.ceil(rest));
+        step();
+      };
+      timer =
+        keep === undefined
+          ? setTimeout(step, left)
+          : setTimeout(onDeadline, Math.ceil(left));
       step();
     });
   }

@@ -111,17 +111,24 @@ export async function setFakeAudio(
 }
 
 /**
- * 다음 재생 n 번은 시계가 멈춰 소리가 나지 않고(출력이 죽음), 그 뒤 재생부터 다시 돈다. 재생 시작 기록(starts)에 끼어들어 센다.
+ * 다음 재생 n 번은 시계가 멈춰 소리가 나지 않고(출력이 죽음), 그 뒤 재생부터 다시 돈다. 재생 시작 기록(starts)에 한 번만 끼어들고, 남은 횟수는 기록
+ * 객체에 두어 다시 부르면 횟수만 바꾼다.
  */
 export async function failNextStarts(page: Page, n: number): Promise<void> {
   await page.evaluate((times) => {
-    const record = (window as unknown as { __fakeAudio: FakeAudioRecord })
-      .__fakeAudio;
-    let left = times;
+    const record = (
+      window as unknown as {
+        __fakeAudio: FakeAudioRecord & { failLeft?: number };
+      }
+    ).__fakeAudio;
+    const hooked = record.failLeft !== undefined;
+    record.failLeft = times;
+    if (hooked) return;
     const push = record.starts.push.bind(record.starts);
     record.starts.push = (...at: number[]) => {
+      const left = record.failLeft ?? 0;
       record.config.clock = left > 0 ? "stuck" : "runs";
-      left -= 1;
+      record.failLeft = Math.max(0, left - 1);
       return push(...at);
     };
   }, n);
