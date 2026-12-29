@@ -132,8 +132,9 @@ function LessonApp({
     const timer = window.setTimeout(() => setIsNudged(false), 4000);
     return () => window.clearTimeout(timer);
   }, [isNudged]);
-  // 수업의 말은 첫 상태를 읽은 뒤에 붙으므로, 한도는 언제나 읽기보다 먼저 정해진다
-  useEffect(() => holdVoice(playLimits), [playLimits]);
+  // 수업의 말은 첫 상태를 읽은 뒤에 붙으므로, 한도는 언제나 읽기보다 먼저 정해진다.
+  // 떠날 때는 화면이 바뀌는 그 순간에 멈춘다. useEffect 의 정리는 새 화면을 그린 뒤라, 그 틈에 듣지 않을 소리를 하나 더 청할 수 있다
+  useLayoutEffect(() => holdVoice(playLimits), [playLimits]);
   const voice = useVoiceState();
   const isAsleep = useLateOff(voice.isAsleep, AWAKE_MS);
   useEffect(() => setTapLesson(view), [view]);

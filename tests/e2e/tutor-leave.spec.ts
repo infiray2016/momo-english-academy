@@ -68,6 +68,24 @@ async function atHome(
     await kit.finish();
   });
 }
+/** 소리를 청한 수와, 주소가 홈으로 바뀐 순간의 그 수. 시험에 닿는 차례는 기계의 빠르기에 따라 바뀌므로 화면 안에서 센다. */
+type AskCount = { sent: number; atHome: number | null };
+const countAsks = () => {
+  const count: AskCount = { sent: 0, atHome: null };
+  Object.assign(window, { __asks: count });
+  const realFetch = window.fetch.bind(window);
+  window.fetch = (input, init) => {
+    if (String(input).includes("/api/tts/speak")) count.sent += 1;
+    return realFetch(input, init);
+  };
+  const realPush = history.pushState.bind(history);
+  history.pushState = (data, unused, url) => {
+    realPush(data, unused, url);
+    if (location.pathname === "/") count.atHome = count.sent;
+  };
+};
+const asksOf = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __asks: AskCount }).__asks);
 const goHome = async (kit: TutorKit) => {
   await kit.press(kit.page.locator(".home-button"));
   await kit.page.waitForURL((url) => url.pathname === "/");
@@ -82,6 +100,7 @@ test("AC-R7 선생님이 읽는 중에 '홈'을 누르면 그 뒤로 새 소리�
     { name: "leave", isTouch: hasTouch, canHear: true },
     async (kit) => {
       await kit.openLesson();
+      await page.evaluate(countAsks);
       await page.evaluate(traceRead);
       await kit.press(kit.main());
       await page.waitForFunction(
@@ -90,13 +109,14 @@ test("AC-R7 선생님이 읽는 중에 '홈'을 누르면 그 뒤로 새 소리�
         { timeout: 60_000, polling: 20 },
       );
       await goHome(kit);
-      const asked = kit.soundsNow();
       // 아직 청하지 않은 문장이 있어야, 그 뒤로 청하지 않은 것을 볼 수 있다
       const last = pack.story.sentences.at(-1)?.en ?? "";
-      expect(asked.some((text) => last.includes(text))).toBe(false);
+      expect(kit.soundsNow().some((text) => last.includes(text))).toBe(false);
       // 한 문장이 1초 안에 지나가므로, 이어 읽고 있었다면 그사이 여러 번 청한다
       await page.waitForTimeout(4000);
-      expect(kit.soundsNow()).toEqual(asked);
+      const { sent, atHome } = await asksOf(page);
+      expect(atHome).toBeGreaterThan(0);
+      expect(sent).toBe(atHome);
     },
   );
 });
