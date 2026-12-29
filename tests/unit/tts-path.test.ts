@@ -10,6 +10,8 @@ import {
   type TtsFallbackWhy,
   type TtsLessonState,
   type TtsLineFetch,
+  ttsKeepStep,
+  ttsKeepWaitOf,
   ttsLessonAfterLine,
   ttsLessonOnResting,
   ttsLessonRequests,
@@ -33,6 +35,7 @@ const line = (over: Partial<TtsLineFetch> = {}): TtsLineFetch => ({
   status: "none",
   prefetched: false,
   turnRequested: false,
+  turnTries: 0,
   ...over,
 });
 const at = (now: number) => ({ now, deadline: DEADLINE });
@@ -43,6 +46,7 @@ describe("읽기 전 길", () => {
       lesson: TTS_LESSON_START,
       text: SENTENCE,
       awake: true,
+      keep: false,
       ...over,
     });
 
@@ -254,6 +258,7 @@ describe("문장 뒤 수업 상태", () => {
           lesson: state,
           text: SENTENCE,
           awake: true,
+          keep: false,
         }),
       ).toEqual({ path: "device", why: "ios_lesson" });
     }
@@ -266,5 +271,123 @@ describe("문장 뒤 수업 상태", () => {
     const stopped: TtsLessonState = { streak: 0, stopped: "resting" };
     expect(ttsLessonAfterLine(stopped, { path: "ai" }, sentence)).toBe(stopped);
     expect(TTS_LESSON_START).toEqual({ streak: 0, stopped: null });
+  });
+});
+
+describe("끝까지 AI 음성(tts.keep_ai 참 — 13절 C363)", () => {
+  /** tts.keep_wait_ms · tts.keep_retry_waits_ms 잠정값. */
+  const KEEP_WAIT_MS = 8000;
+  const RETRY_WAITS_MS = [200, 800];
+  const KEEP_DEADLINE = TURN_AT + KEEP_WAIT_MS;
+  const keep = { unit: "keep" as const, streakMax: STREAK_MAX };
+  const step = (over: Partial<TtsLineFetch>, now = TURN_AT) =>
+    ttsKeepStep(line(over), {
+      now,
+      deadline: KEEP_DEADLINE,
+      retryWaitsMs: RETRY_WAITS_MS,
+    });
+  const failed = (turnTries: number, failedAt: number) => ({
+    status: "failed" as const,
+    failure: "error" as const,
+    turnTries,
+    failedAt,
+  });
+
+  it("AC-31k 읽기 전 길: 글 길이 · 잠김은 소리 없음이고, 멈춘 수업(쉬는 중)만 기기 음성이다", () => {
+    const plan = (over: Partial<Parameters<typeof ttsLinePlan>[0]> = {}) =>
+      ttsLinePlan({
+        lesson: TTS_LESSON_START,
+        text: SENTENCE,
+        awake: true,
+        keep: true,
+        ...over,
+      });
+    expect(plan()).toEqual({ path: "ai" });
+    expect(plan({ awake: false })).toEqual({ path: "none", why: "locked" });
+    expect(plan({ text: "a".repeat(TTS_TEXT_MAX_CHARS + 1) })).toEqual({
+      path: "none",
+      why: "length",
+    });
+    expect(
+      plan({ lesson: { streak: 0, stopped: "resting" }, awake: false }),
+    ).toEqual({ path: "device", why: "resting" });
+  });
+
+  it("AC-31l 한 문장의 요청은 차례가 온 뒤 셋까지이고 사이 쉼은 tts.keep_retry_waits_ms 다", () => {
+    expect(step({})).toEqual({ kind: "request" });
+    // 미리 받기가 실패로 끝나 있어도 차례의 첫 요청은 곧바로 나간다
+    expect(step({ ...failed(0, TURN_AT - 1), prefetched: true })).toEqual({
+      kind: "request",
+    });
+    const first = TURN_AT + 100;
+    expect(step(failed(1, first), first)).toEqual({
+      kind: "retry",
+      at: first + 200,
+    });
+    expect(step(failed(1, first), first + 199).kind).toBe("retry");
+    expect(step(failed(1, first), first + 200)).toEqual({ kind: "request" });
+    const second = first + 300;
+    expect(step(failed(2, second), second)).toEqual({
+      kind: "retry",
+      at: second + 800,
+    });
+    expect(step(failed(2, second), second + 800)).toEqual({ kind: "request" });
+    expect(step(failed(3, second + 900), second + 900)).toEqual({
+      kind: "none",
+      why: "error",
+    });
+  });
+
+  it("AC-31l 가져오는 중이면 상한까지 기다리고 상한이면 소리 없음(timeout), 상한에 준비돼 있으면 재생이다", () => {
+    expect(step({ status: "fetching", turnTries: 1 })).toEqual({
+      kind: "wait",
+    });
+    expect(step({ status: "fetching", turnTries: 1 }, KEEP_DEADLINE)).toEqual({
+      kind: "none",
+      why: "timeout",
+    });
+    expect(step(failed(1, KEEP_DEADLINE), KEEP_DEADLINE)).toEqual({
+      kind: "none",
+      why: "timeout",
+    });
+    expect(step({ status: "ready" }, KEEP_DEADLINE)).toEqual({ kind: "play" });
+  });
+
+  it("'쉬는 중' 답이면 다시 청하지 않고 기기 음성이다", () => {
+    expect(
+      step({ status: "failed", failure: "resting", turnTries: 1 }),
+    ).toEqual({ kind: "fallback", why: "resting" });
+  });
+
+  it("AC-31l 앞 문장이 실패했으면 상한은 tts.fetch_timeout_ms 이고, 소리가 나면 tts.keep_wait_ms 로 되돌아온다", () => {
+    const settings = {
+      fetchTimeoutMs: FETCH_TIMEOUT_MS,
+      keepWaitMs: KEEP_WAIT_MS,
+    };
+    expect(ttsKeepWaitOf(TTS_LESSON_START, settings)).toBe(KEEP_WAIT_MS);
+    const after = ttsLessonAfterLine(
+      TTS_LESSON_START,
+      { path: "none", why: "timeout" },
+      keep,
+    );
+    expect(ttsKeepWaitOf(after, settings)).toBe(FETCH_TIMEOUT_MS);
+    const heard = ttsLessonAfterLine(after, { path: "ai" }, keep);
+    expect(ttsKeepWaitOf(heard, settings)).toBe(KEEP_WAIT_MS);
+  });
+
+  it("AC-31p 실패가 몇 번 이어져도 수업을 멈추지 않고, '쉬는 중'만 멈춘다", () => {
+    let state: TtsLessonState = TTS_LESSON_START;
+    for (let i = 0; i < STREAK_MAX * 2; i += 1)
+      state = ttsLessonAfterLine(state, { path: "none", why: "error" }, keep);
+    expect(state).toEqual({ streak: STREAK_MAX * 2, stopped: null });
+    expect(ttsLessonRequests(state)).toBe(true);
+    for (const why of ["length", "locked"] as const)
+      expect(ttsLessonAfterLine(state, { path: "none", why }, keep)).toBe(
+        state,
+      );
+    expect(
+      ttsLessonAfterLine(state, { path: "device", why: "resting" }, keep)
+        .stopped,
+    ).toBe("resting");
   });
 });

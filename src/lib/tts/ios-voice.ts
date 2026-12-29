@@ -7,6 +7,8 @@
 //   앞에 voice-note 를 남기며, 아무것도 듣지 못한 진짜의 셈(core/tts/ios-voice iosListenStep)으로 deaf · 바꿈(mic)을 가른다. 쪽이 다시
 //   보이면 소리 출력을 누름 밖에서 깨운다. 바뀐 수업(p device)은 voice-note 를 남기고, 바꾼 뒤에도 못 들은 듣기가 이어지는지 세어 안내(onStuck)를
 //   알린다(13절 C292 (3)). 못 들은 듣기의 결과에는 표지(iosUnheardOf)를 달고, 그 셈 · 단계를 듣기 끝의 voice-note 로 남긴다.
+// - tts.keep_ai 가 참이면(13절 C363) 바꿈은 resting · mic · ctx 만 받고 표지를 기기 저장소에 쓰지 않는다. 새로 불러온 쪽도 AI 음성이고(resting 말고),
+//   소리 출력이 깨지 않아 열지 못한 듣기는 바꿈 대신 '한 번 더 눌러 주세요'(단계 press)로 돌려준다.
 // 버리는 듣기 기계(core/speech/discard) · 한 번 듣기 판정(core/speech/listen)은 고치지 않는다. 감싸개의 늦은 열기는 기계에는 늦게 온
 // audiostart 와 같은 꼴이다(plan 어긋남 5). 녹음하지 않는다(마이크 · 녹음 API 를 쓰지 않음). 기기 저장소에는 표지 열쇠 하나(세션 id · 까닭 ·
 // 시각)만 쓰고 소리 · 글은 쓰지 않는다 — 저장소 접근은 ./voice-mark 한 곳이다. 소리 통로 꼴은 건드리지 않는다. 설정 숫자는 settings 로 받는다.
@@ -16,15 +18,18 @@ import type {
   SpeechSettings,
 } from "@/core/speech/listen";
 import {
-  IOS_AUDIO_STATES,
   IOS_SWITCH_WHYS,
   type IosAudioState,
   type IosHeard,
+  type IosHeardKind,
   type IosReviveStage,
   type IosSwitchWhy,
+  type IosUnheard,
   type IosVoiceNote,
   type IosVoicePath,
+  iosAudioStateOf,
   iosHeardOf,
+  iosKeepStep,
   iosListenStep,
   iosSwitchedHeardOf,
   iosSwitchedStep,
@@ -34,6 +39,7 @@ import {
 } from "@/core/tts/ios-voice";
 import type { TtsFallbackWhy } from "@/core/tts/path";
 import type { TtsClientSettings } from "@/core/tts/settings";
+import type { VoiceNoteEvent } from "@/core/tts/voice-note";
 import type {
   DiscardCallbacks,
   DiscardHandle,
@@ -108,6 +114,8 @@ export function createIosSwitch(options: {
   store?: IosVoiceStore | undefined;
   reload?: (search: string) => void;
   at?: () => string;
+  /** tts.keep_ai 참(C363): resting · mic · ctx 만 받고 기기 저장소에 표지를 쓰지 않는다. */
+  keep?: boolean;
 }): IosSwitch {
   const reload =
     options.reload ??
@@ -136,10 +144,13 @@ export function createIosSwitch(options: {
   return {
     trigger(why) {
       if (disposed || state.closing || state.why !== null) return;
-      writeIosVoiceMark(options.sessionId, why, {
-        store: options.store,
-        ...(options.at === undefined ? {} : { at: options.at() }),
-      });
+      if (options.keep === true) {
+        if (why !== "resting" && why !== "mic" && why !== "ctx") return;
+      } else
+        writeIosVoiceMark(options.sessionId, why, {
+          store: options.store,
+          ...(options.at === undefined ? {} : { at: options.at() }),
+        });
       set({ ...state, why });
       reloadIfDue();
     },
@@ -198,9 +209,13 @@ export type IosVoicePortOptions = {
     Pick<SpeechSettings, "deafButtonMinMs" | "deafSkipAfter">;
   /**
    * 바뀐 수업에서 못 들은 듣기가 speech.deaf_skip_after 번 이어짐(되살림 차례의 끝, 13절 C292 (3)) — 화면이 '이 탭을 닫고 새로 열기' 안내를 보인다.
-   * 그 듣기의 결과를 돌려주기 전에 부른다.
+   * 그 듣기의 결과를 돌려주기 전에 부른다. keepAi 면 못 들은 듣기 때문에 새로 불러온 범위 안 쪽에서도 부른다(C363).
    */
   onStuck?: (() => void) | undefined;
+  /** tts.keep_ai(13절 C363) — 범위 안(path ai)에서만 뜻이 있다. */
+  keepAi?: boolean | undefined;
+  /** keepAi 에서 화면이 한 일을 알린다(새로 불러오기 · 안내 앞에 부른다). 글은 없다. */
+  onVoice?: ((note: VoiceNoteEvent) => void) | undefined;
   /** 주소 표지의 까닭(새로 불러온 쪽 — iosVoiceFlagOf 의 sw). 이 감싸개의 첫 진짜 voice-note 에만 싣는다. */
   sw?: IosSwitchWhy | null | undefined;
   /** 음성 접점과 같은 기록 통로(회화 틀은 listenLog.record). voice-note 를 남긴다. */
@@ -239,6 +254,9 @@ export function iosVoicePort(
   let reals = 0;
   /** 아무것도 듣지 못한 진짜가 이어진 수(spec 설계 3 규칙 4 — 수업 단위). */
   let silentRun = 0;
+  const keepAi = options.keepAi === true;
+  /** 이 쪽에서 들은 듣기가 있었는가(keepAi — 새로 불러온 뒤 마이크가 살아났는가). */
+  let heardHere = false;
   /** 앞 진짜 start(첫 진짜는 소리 출력을 깨운 때)의 소리 출력 시계와 그 시각(ck 의 기준). */
   let clockMark: { clock: number; at: number } | undefined;
   let disposed = false;
@@ -260,12 +278,7 @@ export function iosVoicePort(
   }
 
   /** 지금 소리 출력 상태(기록 칸 ac · ae). 소리 출력이 없거나 목록 밖 값이면 없음. */
-  function audioStateOf(): IosAudioState | undefined {
-    const raw = doc?.output.state();
-    return (IOS_AUDIO_STATES as readonly string[]).includes(raw ?? "")
-      ? (raw as IosAudioState)
-      : undefined;
-  }
+  const audioStateOf = () => iosAudioStateOf(doc?.output.state());
 
   /**
    * 범위 안 진짜의 tv(spec 설계 9): ac 는 소리 출력 상태 그대로(목록 밖 · 없음이면 칸 없음). ck 는 ac 가 running 이고 견줄 앞 시각이 있으며
@@ -280,7 +293,9 @@ export function iosVoicePort(
       ac === "running" &&
       clock !== undefined &&
       clockMark !== undefined &&
-      at > clockMark.at
+      at > clockMark.at &&
+      // 소리 출력을 새로 만들면(keepAi) 시계가 0 에서 다시 시작한다: 앞 소리 출력의 시계와 견주지 않는다
+      !(keepAi && clock < clockMark.clock)
         ? clock > clockMark.clock
         : undefined;
     if (clock !== undefined) clockMark = { clock, at };
@@ -350,7 +365,7 @@ export function iosVoicePort(
   /**
    * 인식 세션을 열기 전 소리 출력 확인(spec 설계 2 '인식 세션을 열 때'). 깨어 있으면(또는 문서 단위 객체가 없거나 이미 바꿈이면 — 바꿈 상태의
    * 음성 접점은 마이크를 열지 않고 끝낸다) 곧바로 open 을 부른다. 아니면 누름 밖 깨우기(wake resume — 깨우는 중으로 셈)를 부르고
-   * tts.start_timeout_ms 까지 기다린 뒤, 깨면 open, 깨지 않으면 start 하지 않고 바꿈(ctx)을 건 뒤 fail 을 부른다. signal 로 끊으면 아무것도
+   * tts.start_timeout_ms 까지 기다린 뒤, 깨면 open, 깨지 않으면 start 하지 않고 바꿈(ctx)을 건 뒤 fail 을 부른다(keepAi 면 fail 만). signal 로 끊으면 아무것도
    * 부르지 않는다. 첫 누름 전이면 소리 출력이 없어 기다림이 곧바로 거짓이고 바꿈이다(묶음 라 검토 넘길 조건 1 · 2).
    */
   function whenOutputReady(
@@ -369,7 +384,7 @@ export function iosVoicePort(
         open();
         return;
       }
-      switcher.trigger("ctx");
+      if (!keepAi) switcher.trigger("ctx");
       fail();
     });
   }
@@ -380,6 +395,33 @@ export function iosVoicePort(
 
   function endWaitingDiscards() {
     for (const waiting of [...waitingDiscards]) waiting.end();
+  }
+
+  /** keepAi 의 셈 한 걸음. 새로 불러온 쪽(주소의 까닭이 mic · ctx)에서 아직 한 번도 듣지 못했으면 끝이 안내다. */
+  function keepStep(kind: IosHeardKind, opened: boolean): IosUnheard {
+    const next = iosKeepStep(silentRun, kind, {
+      deafAfter: settings.iosDeafAfter,
+      switchAfter: settings.iosSwitchAfter,
+      opened,
+      reloaded: (options.sw === "mic" || options.sw === "ctx") && !heardHere,
+    });
+    silentRun = next.n;
+    return next;
+  }
+
+  /** keepAi 의 단계마다 하는 일(why 는 mic 연 듣기 · ctx 열지 못한 듣기). 새로 불러오기 전에 알림을 먼저 보낸다. */
+  function endKept(stage: IosReviveStage | undefined, why: "mic" | "ctx") {
+    const ae = audioStateOf();
+    const tell = (did: VoiceNoteEvent["did"]) =>
+      options.onVoice?.({ did, why, ...(ae === undefined ? {} : { ae }) });
+    if (stage === "press") tell("press");
+    else if (stage === "switch") {
+      tell("reload");
+      switcher.trigger(why);
+    } else if (stage === "guide") {
+      tell("guide");
+      if (!disposed) options.onStuck?.();
+    }
   }
 
   function listenAi(
@@ -420,6 +462,26 @@ export function iosVoicePort(
         if (settled) return;
         settled = true;
         const kind = iosHeardOf(ended, watch.seen, settings.deafButtonMinMs);
+        if (kind === "heard") heardHere = true;
+        if (keepAi) {
+          const next = keepStep(kind, true);
+          if (kind !== "silent") {
+            resolve(ended);
+            return;
+          }
+          // 기록을 새로 불러오기 · 안내보다 먼저 남긴다
+          noteUnheard(next.n, next.stage);
+          endKept(next.stage, "mic");
+          resolve(
+            withIosUnheard(
+              next.stage === undefined
+                ? ended
+                : deafOf(openedAt, watch.audioAt()),
+              next,
+            ),
+          );
+          return;
+        }
         const step = iosListenStep(silentRun, kind, {
           deafAfter: settings.iosDeafAfter,
           switchAfter: settings.iosSwitchAfter,
@@ -446,10 +508,16 @@ export function iosVoicePort(
         );
       });
     };
+    /** 소리 출력이 깨지 않아 열지 못함(keepAi): 못 들은 듣기로 함께 세고 다음 누름을 청한다. 연 듣기가 없으므로 듣기 기록(voice-note)은 남기지 않는다. */
+    const failKept = () => {
+      const next = keepStep("silent", false);
+      endKept(next.stage, "ctx");
+      waiting.end(withIosUnheard(deafOf(0, undefined), next));
+    };
     waitingReals.add(waiting);
     whenOutputReady(
       open,
-      () => waiting.end(interrupted("leave")),
+      keepAi ? failKept : () => waiting.end(interrupted("leave")),
       controller.signal,
     );
     return {

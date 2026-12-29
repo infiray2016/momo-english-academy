@@ -48,12 +48,21 @@ const SPEC_VALUES: Readonly<Record<string, unknown>> = {
   "tts.ios_deaf_after": 2,
   "tts.ios_switch_after": 3,
   "tts.ios_open_wait_ms": 3000,
+  "tts.keep_ai": true,
+  "tts.keep_wait_ms": 8000,
+  "tts.keep_retry_waits_ms": [200, 800],
 };
 /** iPad Google 음성(13절 C260 · C263)의 키 셋. 꼭 읽는 키다(AC-N42). */
 const IOS_KEYS = [
   "tts.ios_deaf_after",
   "tts.ios_switch_after",
   "tts.ios_open_wait_ms",
+] as const;
+/** 회화를 끝까지 AI 음성으로(13절 C363)의 키 셋. */
+const KEEP_KEYS = [
+  "tts.keep_ai",
+  "tts.keep_wait_ms",
+  "tts.keep_retry_waits_ms",
 ] as const;
 const readFrom = (values: Readonly<Record<string, unknown>>) => (key: string) =>
   values[key];
@@ -65,9 +74,10 @@ const IPAD = { name: "iPad Safari 26.1" };
 const IPHONE = { name: "iPhone Safari 26.1" };
 
 describe("AI 음성 설정 읽기", () => {
-  it("키 목록은 첫 판 열여덟과 iPad 키 셋을 더한 스물하나이고 겹치지 않으며 모두 tts. 로 시작한다", () => {
-    expect(TTS_SETTING_KEYS).toHaveLength(21);
-    for (const key of IOS_KEYS) expect(TTS_SETTING_KEYS).toContain(key);
+  it("키 목록은 첫 판 열여덟과 iPad 키 셋 · 끝까지 AI 음성 키 셋을 더한 스물넷이고 겹치지 않으며 모두 tts. 로 시작한다", () => {
+    expect(TTS_SETTING_KEYS).toHaveLength(24);
+    for (const key of [...IOS_KEYS, ...KEEP_KEYS])
+      expect(TTS_SETTING_KEYS).toContain(key);
     expect(new Set(TTS_SETTING_KEYS).size).toBe(TTS_SETTING_KEYS.length);
     expect(TTS_SETTING_KEYS.every((key) => key.startsWith("tts."))).toBe(true);
     expect([...TTS_SETTING_KEYS].sort()).toEqual(
@@ -97,7 +107,43 @@ describe("AI 음성 설정 읽기", () => {
       iosDeafAfter: 2,
       iosSwitchAfter: 3,
       iosOpenWaitMs: 3000,
+      keepAi: true,
+      keepWaitMs: 8000,
+      keepRetryWaitsMs: [200, 800],
     });
+  });
+
+  it.each([
+    ["tts.keep_ai", "true"],
+    ["tts.keep_ai", 1],
+    ["tts.keep_wait_ms", 0],
+    ["tts.keep_wait_ms", 8000.5],
+    ["tts.keep_retry_waits_ms", []],
+    ["tts.keep_retry_waits_ms", [200, -1]],
+    ["tts.keep_retry_waits_ms", [0.5]],
+    ["tts.keep_retry_waits_ms", 200],
+  ])(
+    "AC-31l 끝까지 AI 음성 키 %s 의 꼴이 틀린 값(%j)이면 던진다",
+    (key, value) => {
+      expect(() =>
+        ttsSettingsFrom(readFrom({ ...SPEC_VALUES, [key]: value })),
+      ).toThrow(`음성 설정 '${key}'`);
+    },
+  );
+
+  it("AC-31l · AC-31r tts.keep_wait_ms 가 tts.fetch_timeout_ms 보다 작으면 던지고, 같으면 받는다. tts.keep_ai 가 거짓이면 견주지 않는다", () => {
+    const at = (keep: number, on = true) =>
+      ttsSettingsFrom(
+        readFrom({
+          ...SPEC_VALUES,
+          "tts.fetch_timeout_ms": 2500,
+          "tts.keep_wait_ms": keep,
+          "tts.keep_ai": on,
+        }),
+      );
+    expect(() => at(2499)).toThrow("음성 설정 'tts.keep_wait_ms'");
+    expect(at(2500).keepWaitMs).toBe(2500);
+    expect(at(2499, false).keepWaitMs).toBe(2499);
   });
 
   it.each(IOS_KEYS.map((key) => [key]))(
@@ -195,7 +241,7 @@ describe("AI 음성 설정 읽기", () => {
     expect(() => ttsModeFrom(readFrom({}))).toThrow("tts.mode");
   });
 
-  it("AC-N42 화면에 내려 주는 값은 접점 가의 아홉 칸과 iPad 키 셋 세 칸뿐이다(리전 · 서버 상한 · 계열 없음)", () => {
+  it("AC-N42 화면에 내려 주는 값은 접점 가의 아홉 칸과 iPad 키 셋 · 끝까지 AI 음성 키 셋 여섯 칸뿐이다(리전 · 서버 상한 · 계열 없음)", () => {
     const client = ttsClientSettingsOf(ttsSettingsFrom(readFrom(SPEC_VALUES)));
     expect(Object.keys(client).sort()).toEqual(
       [
@@ -211,6 +257,9 @@ describe("AI 음성 설정 읽기", () => {
         "iosDeafAfter",
         "iosSwitchAfter",
         "iosOpenWaitMs",
+        "keepAi",
+        "keepWaitMs",
+        "keepRetryWaitsMs",
       ].sort(),
     );
     expect(client).toMatchObject({
@@ -282,10 +331,16 @@ describe("AI 음성을 쓸 기기", () => {
   });
 
   it("대신 음성 단위는 iOS 밖이면 늘 문장, iOS 면 tts.ios_fallback_scope 다", () => {
-    expect(ttsFallbackUnit(DESKTOP, "lesson")).toBe("sentence");
-    expect(ttsFallbackUnit(DESKTOP, "sentence")).toBe("sentence");
-    expect(ttsFallbackUnit(IPAD, "lesson")).toBe("lesson");
-    expect(ttsFallbackUnit(IPAD, "sentence")).toBe("sentence");
+    expect(ttsFallbackUnit(DESKTOP, "lesson", false)).toBe("sentence");
+    expect(ttsFallbackUnit(DESKTOP, "sentence", false)).toBe("sentence");
+    expect(ttsFallbackUnit(IPAD, "lesson", false)).toBe("lesson");
+    expect(ttsFallbackUnit(IPAD, "sentence", false)).toBe("sentence");
+  });
+
+  it("AC-31p tts.keep_ai 가 참이면 기기 · tts.ios_fallback_scope 와 상관없이 keep 이다", () => {
+    for (const verdict of [DESKTOP, IPAD, IPHONE])
+      for (const scope of ["lesson", "sentence"] as const)
+        expect(ttsFallbackUnit(verdict, scope, true)).toBe("keep");
   });
 });
 

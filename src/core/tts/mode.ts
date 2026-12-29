@@ -15,14 +15,17 @@ export function ttsOnDevice(
 }
 
 /**
- * 대신 음성의 단위(C229 (3)): iOS 밖 기기는 늘 문장(그 문장만 기기 음성, 다음 문장부터 AI 음성), iOS · iPadOS WebKit 은
+ * 대신 음성의 단위. keep(tts.keep_ai 참, C363)은 기기와 상관없이 실패한 문장만 소리 없음이고 수업을 멈추지 않는다(resting 만 멈춘다).
+ * keep 이 아니면(C229 (3)): iOS 밖 기기는 늘 문장(그 문장만 기기 음성, 다음 문장부터 AI 음성), iOS · iPadOS WebKit 은
  * tts.ios_fallback_scope(기본 lesson — 그 문장부터 그 수업 끝까지 기기 음성).
  */
-export type TtsFallbackUnit = "sentence" | "lesson";
+export type TtsFallbackUnit = "sentence" | "lesson" | "keep";
 
 export function ttsFallbackUnit(
   verdict: Pick<DeviceVerdict, "name">,
   iosScope: TtsIosFallbackScope,
+  keepAi: boolean,
 ): TtsFallbackUnit {
+  if (keepAi) return "keep";
   return isIosWebkit(verdict) ? iosScope : "sentence";
 }

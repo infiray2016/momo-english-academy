@@ -8,6 +8,8 @@
 // 감싸개 하나가 수업 하나다: 만들 때 문서 단위 객체의 수업 상태를 비운다.
 // 누름이 소리 출력을 깨우는 중이면(C255 보완 4) 잠김으로 정하기 전에 tts.start_timeout_ms 까지 깨어나기를 기다린 뒤 길을 다시 정한다.
 // 이 기다림도 위의 기다림과 같이 끊기고 같은 꼴로 끝난다.
+// tts.keep_ai 가 참이면(keep — 13절 C363) 기기 음성으로 가는 까닭은 '쉬는 중'뿐이다. 그 밖의 까닭은 그 문장만 소리 없음(speakNone)이고 다음 문장은
+// 다시 AI 음성이다. 기다림의 상한은 tts.keep_wait_ms(앞 문장이 실패했으면 tts.fetch_timeout_ms)이고 그 안에서 실패한 요청을 다시 보낸다.
 import type { DeviceVerdict } from "@/core/speech/device";
 import type { SpeechSettings } from "@/core/speech/listen";
 import { isKoreanLang, type VoiceUse } from "@/core/teacher/voice";
@@ -16,6 +18,7 @@ import { ttsFallbackUnit } from "@/core/tts/mode";
 import {
   type TtsFallbackWhy,
   type TtsLinePlan,
+  ttsKeepWaitOf,
   ttsLinePlan,
 } from "@/core/tts/path";
 import { ttsRateOf } from "@/core/tts/rate";
@@ -99,7 +102,11 @@ export function ttsGate(
   const now = () => performance.now();
   doc.beginLesson({
     settings,
-    unit: ttsFallbackUnit(options.verdict, settings.iosFallbackScope),
+    unit: ttsFallbackUnit(
+      options.verdict,
+      settings.iosFallbackScope,
+      settings.keepAi,
+    ),
     sessionId: options.sessionId,
   });
 
@@ -133,6 +140,19 @@ export function ttsGate(
     return speakArmed(text, speakOptions, { path: "device", why, calledAt });
   }
 
+  /**
+   * 소리 없음(keep 만). 안쪽 접점까지 꼭 부른다: 버리는 듣기 층이 그 읽기를 '들려주지 못함'으로 받아야 차례가 멈추지 않는다.
+   */
+  function speakNone(
+    text: string,
+    speakOptions: SpeakOptions | undefined,
+    why: TtsFallbackWhy,
+    calledAt: number,
+  ): Promise<SpeakOutcome> {
+    doc.afterLine({ path: "none", why });
+    return speakArmed(text, speakOptions, { path: "none", why, calledAt });
+  }
+
   function speakAi(
     text: string,
     speakOptions: SpeakOptions | undefined,
@@ -153,6 +173,7 @@ export function ttsGate(
       lesson: doc.lesson(),
       text: normalizeTtsText(text),
       awake: doc.isAwake(),
+      keep: settings.keepAi,
     });
   }
 
@@ -169,8 +190,12 @@ export function ttsGate(
     const plan = planOf(text);
     // 잠김의 까닭이 '누름이 아직 깨우는 중'뿐이면 깨어나기를 기다린 뒤 길을 다시 정한다(C255 보완 4). 잠김은 판정의 마지막 차례라
     // 멈춘 수업 · 글 길이에 걸린 글은 여기 오지 않는다(기다림과 상관없이 곧바로 기기 음성)
-    if (plan.path === "device" && plan.why === "locked" && doc.isWaking())
-      return afterWake(text, speakOptions, line, calledAt);
+    if (plan.path !== "ai" && plan.why === "locked") {
+      // keep 은 깨우는 중이 아니어도 누름 밖에서 한 번 깨워 보고 기다린다(한 읽기에서 한 번만 — 기다린 뒤에도 잠겨 있으면 소리 없음)
+      if (settings.keepAi && !doc.isWaking()) doc.output.wake("resume");
+      if (settings.keepAi || doc.isWaking())
+        return afterWake(text, speakOptions, line, calledAt);
+    }
     return route(text, speakOptions, line, calledAt, plan);
   }
 
@@ -178,7 +203,7 @@ export function ttsGate(
    * 깨어나기를 tts.start_timeout_ms 까지 기다린 뒤 길을 정한다. 기다리는 동안 합성 요청을 내지 않는다(끝내 깨지 않으면 요청 0 으로 잠김).
    * 기다린 줄도 뒤의 시작 상한(재생을 부른 뒤 소리 시작까지)은 그대로 받는다: 기다린 시간을 시작 상한에서 빼지 않는다(두 구간은 따로 —
    * 깨어나기는 소리 출력의 일, 시작 상한은 그 줄의 재생 일이다). 준비 기다림의 상한(읽기를 부른 때 + tts.fetch_timeout_ms)은 지금 규칙
-   * 그대로 읽기를 부른 때부터 잰다.
+   * 그대로 읽기를 부른 때부터 잰다. keep 은 깨어남을 기다린 끝부터 잰다(잠깐 잠든 출력 때문에 소리를 받을 시간이 줄지 않게).
    */
   function afterWake(
     text: string,
@@ -201,21 +226,33 @@ export function ttsGate(
         .then(() => {
           if (waiting !== wait) return;
           waiting = undefined;
-          resolve(route(text, speakOptions, line, calledAt, planOf(text)));
+          resolve(
+            route(
+              text,
+              speakOptions,
+              line,
+              calledAt,
+              planOf(text),
+              settings.keepAi ? now() : calledAt,
+            ),
+          );
         });
     });
   }
 
-  /** 정한 길로 읽는다(기기 음성 · 받아 둔 소리 · 준비 기다림). */
+  /** 정한 길로 읽는다(기기 음성 · 소리 없음 · 받아 둔 소리 · 준비 기다림). waitFrom 은 준비 기다림의 상한을 재기 시작하는 때다. */
   function route(
     text: string,
     speakOptions: SpeakOptions | undefined,
     line: TtsLine,
     calledAt: number,
     plan: TtsLinePlan,
+    waitFrom = calledAt,
   ): Promise<SpeakOutcome> {
     if (plan.path === "device")
       return speakDevice(text, speakOptions, plan.why, calledAt);
+    if (plan.path === "none")
+      return speakNone(text, speakOptions, plan.why, calledAt);
     // 이미 받아 둔 소리는 기다리지 않고 같은 차례에서 읽는다(다시 듣기 누름 안)
     if (doc.peekReady(line)) return speakAi(text, speakOptions, line, calledAt);
     return new Promise<SpeakOutcome>((resolve) => {
@@ -229,14 +266,23 @@ export function ttsGate(
       waiting = wait;
       doc
         .whenReady(line, {
-          deadline: calledAt + settings.fetchTimeoutMs,
+          deadline:
+            waitFrom +
+            (settings.keepAi
+              ? ttsKeepWaitOf(doc.lesson(), settings)
+              : settings.fetchTimeoutMs),
           signal: controller.signal,
+          ...(settings.keepAi
+            ? { keep: { retryWaitsMs: settings.keepRetryWaitsMs } }
+            : {}),
         })
         .then((ready) => {
           if (waiting !== wait) return;
           waiting = undefined;
           if (ready.ok) {
             resolve(speakAi(text, speakOptions, line, calledAt));
+          } else if ("none" in ready) {
+            resolve(speakNone(text, speakOptions, ready.why, calledAt));
           } else if ("why" in ready) {
             resolve(speakDevice(text, speakOptions, ready.why, calledAt));
           } else {

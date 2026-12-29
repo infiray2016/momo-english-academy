@@ -26,6 +26,7 @@ import {
   switchHeldSpeech,
   type TalkFrameDoc,
   talkLeadOf,
+  talkOpenWhyOf,
   talkShortPrefetchOf,
   talkStopHoldOf,
   talkSwitchHoldsOf,
@@ -36,7 +37,9 @@ import { greetOptionsOf } from "@/components/teacher/teacher-choice";
 import { discardSettingsFrom } from "@/core/speech/discard-settings";
 import type { EndRule } from "@/core/speech/listen";
 import type { RecognitionRun } from "@/core/speech/script";
+import { withIosUnheard } from "@/core/tts/ios-voice";
 import type { TtsMode } from "@/core/tts/settings";
+import type { VoiceNoteEvent } from "@/core/tts/voice-note";
 import {
   MIC_NOTICE_KEY,
   MIC_STATE_KEY,
@@ -72,6 +75,7 @@ import {
   scopeChain,
   speech,
   ttsClient,
+  ttsKeepClient,
 } from "./tts-device-harness";
 
 const IPAD_VERDICT = { name: "iPad Safari" } as const;
@@ -338,6 +342,84 @@ describe("처음 그릴 때의 일(beginTalkVoice — 효과 안에서 부른다
   });
 });
 
+describe("끝까지 AI 음성일 때의 처음(tts.keep_ai 참 — 13절 C363)", () => {
+  const keepTts = (extra: { on?: boolean; resting?: boolean } = {}) => ({
+    ...ttsOf("all", extra),
+    settings: { ...ttsKeepClient, mode: "all" as const },
+  });
+  function open(
+    read: { flag?: "resting"; sw?: "resting" | "mic" | "ctx" },
+    doc: TalkFrameDoc = { framed: new Set(), ai: false },
+  ) {
+    const dropped = vi.fn();
+    const asked: boolean[] = [];
+    const out = beginTalkVoice(
+      {
+        sessionId: "s-1",
+        tts: keepTts(),
+        verdict: IPAD_VERDICT,
+        discardMode: "ios",
+        layerPlaced: true,
+        lead: "chat",
+      },
+      {
+        flagOf: (_id, keep) => {
+          asked.push(keep);
+          return { flag: read.flag ?? null, sw: read.sw ?? null };
+        },
+        deviceVoiceCalled: () => false,
+        docLeaving: () => false,
+        markScopeTalk: () => {},
+        reload: () => {},
+        dropVoiceParam: dropped,
+        frameDoc: doc,
+      },
+    );
+    return { out, dropped, asked, doc };
+  }
+
+  it("AC-31n 못 들어서(mic) · 소리 출력 때문에(ctx) 새로 불러온 쪽도 범위 안(ai)이고, 까닭은 감싸개에 넘긴다", () => {
+    for (const sw of ["mic", "ctx"] as const) {
+      const { out, dropped, asked } = open({ sw });
+      expect(asked).toEqual([true]);
+      expect(out.start.path).toBe("ai");
+      expect(out.sw).toBe(sw);
+      expect(dropped).not.toHaveBeenCalled();
+    }
+  });
+
+  it("AC-31l 쉬는 중(resting)으로 새로 불러온 쪽은 기기 음성이고 주소의 표지를 지운다. 같은 문서에서 다시 그려도 기기 음성이고, 새 문서는 AI 음성이다", () => {
+    const first = open({ flag: "resting", sw: "resting" });
+    expect(first.out.start.path).toBe("device");
+    expect(first.dropped).toHaveBeenCalledTimes(1);
+    const again = open({}, first.doc);
+    expect(again.out.start.path).toBe("device");
+    expect(again.dropped).not.toHaveBeenCalled();
+    expect(open({}).out.start.path).toBe("ai");
+  });
+
+  it("AC-31q 기기 음성으로 연 까닭: 쉬는 중 → AI 음성 없음 → 이야기 방식 아님 → 층 없음 → 이 문서가 기기 음성을 부름. AI 음성을 쓰지 않는 설정이면 없음", () => {
+    const why = (over: Partial<Parameters<typeof talkOpenWhyOf>[0]>) =>
+      talkOpenWhyOf({
+        tts: keepTts(),
+        verdict: IPAD_VERDICT,
+        flag: null,
+        lead: "chat",
+        layerPlaced: true,
+        ...over,
+      });
+    expect(why({ tts: keepTts({ resting: true, on: false }) })).toBe("resting");
+    expect(why({ flag: "resting" })).toBe("resting");
+    expect(why({ tts: keepTts({ on: false }), lead: "other" })).toBe(
+      "no_voice",
+    );
+    expect(why({ lead: "other", layerPlaced: false })).toBe("lead");
+    expect(why({ layerPlaced: false })).toBe("no_layer");
+    expect(why({})).toBe("device_called");
+    expect(why({ tts: ttsOf("non_ios") })).toBeNull();
+  });
+});
+
 describe("선생님 고르기 그림 뒤의 길(13절 C264 — 방식이 정해지기 전 · 뒤)", () => {
   function run(lead: "chat" | "other") {
     const calls: string[] = [];
@@ -401,7 +483,9 @@ describe("길 셋의 사슬 꼴(talkVoiceChainOf)", () => {
       closed = false,
       recognitions = [SAID, SAID],
       onStuck,
+      keep = false,
     }: {
+      keep?: boolean;
       sw?: "mic" | null;
       lead?: "chat" | "other" | null;
       closed?: boolean;
@@ -412,6 +496,7 @@ describe("길 셋의 사슬 꼴(talkVoiceChainOf)", () => {
     installDevice({ device: IPAD, recognitions });
     const trace: SpeechTraceEntry[] = [];
     const reloads: string[] = [];
+    const voice: VoiceNoteEvent[] = [];
     const doc =
       path === "ai"
         ? makeDocument(fakeEndpoint(), { openWake: false })
@@ -421,11 +506,12 @@ describe("길 셋의 사슬 꼴(talkVoiceChainOf)", () => {
       doc,
       sessionId: "s-1",
       speech,
-      ttsSettings: ttsClient,
+      ttsSettings: keep ? ttsKeepClient : ttsClient,
       sw,
       lead,
       closed,
       onTrace: (e) => trace.push(e),
+      onVoice: (n) => voice.push(n),
       ...(onStuck === undefined ? {} : { onStuck }),
       switcherOf: (sessionId) =>
         createIosSwitch({
@@ -436,9 +522,10 @@ describe("길 셋의 사슬 꼴(talkVoiceChainOf)", () => {
             removeItem: () => {},
           },
           reload: (search) => reloads.push(search),
+          keep,
         }),
     });
-    return { built, trace, reloads };
+    return { built, trace, reloads, voice };
   }
   const notes = (trace: SpeechTraceEntry[]) =>
     trace.flatMap((e) => (e.kind === "voice-note" ? [e.tv] : []));
@@ -694,6 +781,48 @@ describe("길 셋의 사슬 꼴(talkVoiceChainOf)", () => {
     }
     expect(kinds.at(-1)).toBe("stuck");
     expect(kinds.slice(0, -1).every((k) => k === "deaf")).toBe(true);
+  });
+
+  it("AC-31n · AC-31o tts.keep_ai 참의 실제 음성 접점: 긴 무음 셋이면 AI 음성인 채로 한 번 새로 불러오고, 그렇게 연 쪽에서 또 셋이면 안내만 보인다", async () => {
+    const first = chain("ai", { recognitions: [SILENT], keep: true });
+    first.built.port.unlockFromGesture();
+    await vi.advanceTimersByTimeAsync(50);
+    for (let i = 0; i < ttsKeepClient.iosSwitchAfter; i += 1)
+      await pressed(first.built, LONG_PRESS_MS);
+    expect(first.reloads).toEqual(["?voice=mic"]);
+    expect(first.voice.map((v) => [v.did, v.why])).toEqual([["reload", "mic"]]);
+    cleanupDevice();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+
+    const onStuck = vi.fn();
+    const next = chain("ai", {
+      recognitions: [SILENT],
+      keep: true,
+      sw: "mic",
+      onStuck,
+    });
+    next.built.port.unlockFromGesture();
+    await vi.advanceTimersByTimeAsync(50);
+    const kinds: string[] = [];
+    for (let i = 0; i < ttsKeepClient.iosSwitchAfter; i += 1)
+      kinds.push(followListenOf(await pressed(next.built, LONG_PRESS_MS)).kind);
+    expect(kinds).toEqual(["unheard", "deaf", "stuck"]);
+    expect(onStuck).toHaveBeenCalledTimes(1);
+    expect(next.reloads).toEqual([]);
+    expect(next.voice.map((v) => v.did)).toEqual(["guide"]);
+    expect(notes(next.trace)[0]).toMatchObject({ p: "ai", sw: "mic" });
+    expect(fakeSpeech().spoken).toEqual([]);
+  });
+
+  it("AC-31m 따라 말하기: 소리 출력이 깨지 않아 열지 못한 듣기는 press 다 — 실패 · 회복으로 세지 않고 다음 누름을 기다린다", () => {
+    expect(
+      followListenOf(
+        withIosUnheard(
+          { kind: "deaf", audiostartMs: 0, retries: 0 },
+          { n: 1, stage: "press" },
+        ),
+      ),
+    ).toEqual({ kind: "press" });
   });
 
   it("C292 감싸개가 없는 수업의 따라 말하기 듣기는 지금 그대로다(말소리 없음 · 마이크 안 잡힘 · 멈춤)", () => {
