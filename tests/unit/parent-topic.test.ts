@@ -21,6 +21,21 @@ const reading = (...models: string[]) => ({
   content: { teach: { models: models.map((en) => ({ en, ko: `${en} 뜻` })) } },
 });
 
+const tutor = {
+  area: "reading" as const,
+  kind: "tutor" as const,
+  content: {
+    newWords: [
+      { en: "hurry", ko: "서두르다" },
+      { en: "oil", ko: "기름" },
+    ],
+    story: {
+      sentences: [{ en: "The water boiled." }, { en: "He hurried home." }],
+      glossary: [{ en: "hurry", ko: "서두르다", forms: ["hurried"] }],
+    },
+  },
+};
+
 describe("대화 거리", () => {
   it("AC-12g 회화 표현을 먼저 놓고 정한 수까지만 고르며, 예문과 뜻이 함께 있다", () => {
     const picked = pickPhrases([reading("He runs."), talk("jump", "swim")], 2);
@@ -64,6 +79,22 @@ describe("대화 거리", () => {
       ] as const
     ).filter((kind) => isTopicLesson({ kind }));
     expect(kinds).toEqual(["regular", "remedial", "practice", "untried"]);
+  });
+
+  it("AC-R21 AI 읽기 수업은 새 낱말을 뜻과 함께 내고, 예문은 그 낱말(바뀐 꼴도)이 든 글의 첫 문장이다", () => {
+    expect(isTopicLesson({ kind: "tutor" })).toBe(true);
+    expect(phrasesOf("reading", tutor.content)).toEqual([
+      { en: "hurry", ko: "서두르다", example: "He hurried home." },
+      { en: "oil", ko: "기름", example: null },
+    ]);
+  });
+
+  it("AC-R21 AI 읽기 수업의 것은 마지막이라 다른 수업의 차례와 개수를 바꾸지 않는다", () => {
+    const others = [reading("He runs."), talk("jump")];
+    const enOf = (max: number) =>
+      pickPhrases([tutor, ...others], max).map((p) => p.en);
+    expect(enOf(2)).toEqual(pickPhrases(others, 2).map((p) => p.en));
+    expect(enOf(3)).toEqual(["jump", "He runs.", "hurry"]);
   });
 
   it("오늘의 것이 아니면, 지난 학습일이 어제여도 지난 것이다", () => {

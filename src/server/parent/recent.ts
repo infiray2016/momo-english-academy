@@ -6,6 +6,13 @@ import { z } from "zod";
 import { fillName, fillNameDeep } from "@/core/ai/mask";
 import type { Activity } from "@/core/parent/activity";
 import {
+  isReadingErased,
+  type ReadingCounts,
+  type ReadingView,
+  readingLineOf,
+  readingViewOf,
+} from "@/core/parent/reading-record";
+import {
   firstLineOf,
   type RecordFeedback,
   type RecordLesson,
@@ -22,6 +29,7 @@ import { getSettings } from "@/server/settings";
 import {
   type RecordRow,
   type RecordSession,
+  readReadingSession,
   readRecordRows,
   readRecordSession,
 } from "./activity";
@@ -32,8 +40,15 @@ export type RecentRecord = {
   firstLine: string | null;
   /** 원문을 지웠거나 보관 기간이 지났다. */
   erased: boolean;
-  /** 전체 보기의 주소가 되는 시도. 회화와 볼 글이 없는 수업은 null. */
+  /** 전체 보기의 주소가 되는 시도. 회화와 볼 글이 없는 수업은 null. AI 읽기 수업의 주소는 세션이다. */
   itemId: string | null;
+  /** AI 읽기 수업의 줄에 적을 수. 다른 수업과 원문을 지운 수업은 없다. */
+  reading?: ReadingCounts;
+};
+export type ReadingItem = ReadingView & {
+  activity: Activity;
+  counts: ReadingCounts;
+  erased: boolean;
 };
 export type RecordItem = {
   activity: Activity;
@@ -89,7 +104,22 @@ export async function readRecent(ctx: ParentContext): Promise<RecentRecord[]> {
   if (rows.length === 0) return [];
   const callName = await readCallName(ctx);
   return rows.map((row): RecentRecord => {
-    const { activity, turns } = row;
+    const { activity, turns, reading } = row;
+    if (reading) {
+      if (isReadingErased(reading.turns))
+        return { activity, firstLine: null, erased: true, itemId: null };
+      const { counts, firstQuestion } = readingLineOf(reading);
+      return {
+        activity,
+        firstLine:
+          firstQuestion === null
+            ? null
+            : firstLineOf([fillName(firstQuestion, callName)]),
+        erased: false,
+        itemId: null,
+        reading: counts,
+      };
+    }
     if (activity.area === "talk") {
       const said = turns.flatMap((t) =>
         t.speaker === "child" && t.text !== null
@@ -157,5 +187,21 @@ export async function readRecordItem(
       await readCallName(ctx),
     ),
     erased: attempts.every((r) => r.input === null),
+  };
+}
+
+/** AI 읽기 수업 하나의 전체 보기. 이 프로필의 것이 아니거나, 없거나, 다른 수업이거나, 아이가 한 것이 없으면 undefined 다. */
+export async function readReadingItem(
+  ctx: ParentContext,
+  sessionId: string,
+): Promise<ReadingItem | undefined> {
+  const found = await readReadingSession(ctx, sessionId);
+  if (!found) return undefined;
+  const { activity, record } = found;
+  return {
+    activity,
+    counts: readingLineOf(record).counts,
+    ...fillNameDeep(readingViewOf(record), await readCallName(ctx)),
+    erased: isReadingErased(record.turns),
   };
 }

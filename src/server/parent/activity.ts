@@ -31,11 +31,11 @@ import {
   type SessionRecord,
 } from "@/core/parent/activity";
 import { unitDaysOf } from "@/core/parent/conditions";
+import type { ReadingRecord } from "@/core/parent/reading-record";
 import { RECORD_KINDS } from "@/core/parent/records";
-import { isTopicLesson } from "@/core/parent/topic";
+import { isTopicLesson, TOPIC_KINDS } from "@/core/parent/topic";
 import { type Area, TUTOR_KIND } from "@/core/seed/structure";
 import { parseAttemptInput } from "@/core/session/attempt";
-import { NEW_LESSON_KINDS } from "@/core/today/done";
 import { type FeedbackValue, feedbackStateOf } from "@/core/writing/feedback";
 import { lessons } from "@/db/schema/content";
 import {
@@ -72,21 +72,17 @@ const notMark = ne(attempts.activityNo, TALK_CLOSING_ACTIVITY_NO);
  * 아이가 한 AI 읽기 수업의 차례. 수업을 닫으며 적은 차례(답을 받지 못한 까닭이 있고 닫은 때와 시각이 같음)는 뺀다: 하루 지나 저절로 닫힌 수업에서는 아이가 없던
  * 때이고, 넣으면 하지 않은 날에 '중단'이 뜬다.
  */
+const atChildTime = or(
+  isNull(tutorLessons.closedAt),
+  ne(tutorTurns.createdAt, tutorLessons.closedAt),
+  isNull(tutorTurns.noReply),
+);
 const childTutorTurns = (db: ParentContext["db"], where: SQL | undefined) =>
   db
     .select({ sessionId: tutorTurns.sessionId, at: tutorTurns.createdAt })
     .from(tutorTurns)
     .innerJoin(tutorLessons, eq(tutorLessons.sessionId, tutorTurns.sessionId))
-    .where(
-      and(
-        where,
-        or(
-          isNull(tutorLessons.closedAt),
-          ne(tutorTurns.createdAt, tutorLessons.closedAt),
-          isNull(tutorTurns.noReply),
-        ),
-      ),
-    );
+    .where(and(where, atChildTime));
 
 /** 조건에 맞는 세션을 기록과 함께 읽어 마지막 기록이 이른 것부터 낸다. */
 async function readSessions(
@@ -238,7 +234,7 @@ export async function readActivity(
 const BEFORE_ALL_RECORDS = "1970-01-01";
 
 /**
- * 새 수업(복습 · 다시 하기 · 평가 제외)을 한 가장 늦은 학습일(오늘까지). 한 번도 없으면 null. 끝낸 수업의 가장 늦은 날부터 오늘까지를 readActivity 로
+ * 대화 거리가 나오는 수업(복습 · 다시 하기 · 평가 제외)을 한 가장 늦은 학습일(오늘까지). 한 번도 없으면 null. 끝낸 수업의 가장 늦은 날부터 오늘까지를 readActivity 로
  * 읽어, 그 뒤에 하다가 둔 수업의 날도 같은 규칙으로 견준다.
  */
 export async function readLastNewLessonDay(
@@ -251,7 +247,7 @@ export async function readLastNewLessonDay(
       and(
         eq(sessions.profileId, ctx.profileId),
         eq(sessions.status, "completed"),
-        inArray(sessions.kind, [...NEW_LESSON_KINDS]),
+        inArray(sessions.kind, [...TOPIC_KINDS]),
       ),
     );
   const days = (
@@ -269,12 +265,13 @@ export async function readLastNewLessonDay(
 export async function readLessonContents(
   { db, profileId }: ParentContext,
   sessionIds: readonly string[],
-): Promise<{ area: Area; content: unknown }[]> {
+): Promise<{ area: Area; kind: Activity["kind"]; content: unknown }[]> {
   if (sessionIds.length === 0) return [];
   const rows = await db
     .select({
       id: sessions.id,
       area: sessions.area,
+      kind: sessions.kind,
       content: lessons.content,
     })
     .from(sessions)
@@ -460,11 +457,59 @@ export type RecordRow = {
   attempts: { id: string; activityNo: number; input: unknown; at: Date }[];
   /** 회화의 차례(이른 것부터). */
   turns: { speaker: "tori" | "child"; text: string | null }[];
+  /** AI 읽기 수업의 기록. 다른 수업은 null. */
+  reading: ReadingRecord | null;
 };
 
 /**
+ * AI 읽기 수업들의 기록을 한 번에 읽는다. 끝 종이에서는 활동의 목록만 꺼낸다. 수업 파일(content)은 커서, 전체 보기(isFull)이거나 끝 종이가 없어
+ * 차례에서 세어야 할 때만 읽는다.
+ */
+async function readReadingRecords(
+  { db }: ParentContext,
+  sessionIds: readonly string[],
+  { isFull }: { isFull: boolean },
+): Promise<Map<string, ReadingRecord>> {
+  if (sessionIds.length === 0) return new Map();
+  const rows = await db
+    .select({
+      sessionId: tutorLessons.sessionId,
+      closedItems: sql<unknown>`${tutorLessons.recap}->'recap'->'items'`,
+      peeks: tutorLessons.peeks,
+      content: isFull
+        ? lessons.content
+        : sql<unknown>`case when ${tutorLessons.recap} is null then ${lessons.content} end`,
+    })
+    .from(tutorLessons)
+    .innerJoin(lessons, eq(tutorLessons.lessonId, lessons.id))
+    .where(inArray(tutorLessons.sessionId, [...sessionIds]));
+  const turns = await db
+    .select({
+      sessionId: tutorTurns.sessionId,
+      turnNo: tutorTurns.turnNo,
+      inputKind: tutorTurns.inputKind,
+      deskKind: tutorTurns.deskKind,
+      materialId: tutorTurns.materialId,
+      input: tutorTurns.input,
+      desk: sql<unknown>`${tutorTurns.output}->'desk'`,
+      say: sql<unknown>`${tutorTurns.output}->'say'`,
+      result: tutorTurns.result,
+    })
+    .from(tutorTurns)
+    .where(inArray(tutorTurns.sessionId, [...sessionIds]))
+    .orderBy(asc(tutorTurns.turnNo));
+  const turnsOf = Map.groupBy(turns, (t) => t.sessionId);
+  return new Map(
+    rows.map(({ sessionId, ...row }) => [
+      sessionId,
+      { ...row, turns: turnsOf.get(sessionId) ?? [] },
+    ]),
+  );
+}
+
+/**
  * 아이의 글이 있는 수업(배치 평가 제외)을 마지막 기록이 새것부터 limit 개. 마지막 기록의 시각은 core/parent/activity lastRecordAt 과 같은 규칙이고,
- * 시도와 회화 차례를 세션마다 한 번에 묶어 잇는다(수업마다 다시 훑지 않게).
+ * 시도와 회화 · AI 읽기 수업의 차례를 세션마다 한 번에 묶어 잇는다(수업마다 다시 훑지 않게).
  */
 export async function readRecordRows(
   ctx: ParentContext,
@@ -497,6 +542,19 @@ export async function readRecordRows(
     .where(inArray(talkTurns.sessionId, mine))
     .groupBy(talkTurns.sessionId)
     .as("talked");
+  const tutored = db
+    .select({
+      sessionId: tutorTurns.sessionId,
+      lastAt:
+        sql`max(${tutorTurns.createdAt}) filter (where ${atChildTime})`.as(
+          "tutored_last_at",
+        ),
+    })
+    .from(tutorTurns)
+    .innerJoin(tutorLessons, eq(tutorLessons.sessionId, tutorTurns.sessionId))
+    .where(inArray(tutorTurns.sessionId, mine))
+    .groupBy(tutorTurns.sessionId)
+    .as("tutored");
   const places = await db
     .select({
       id: sessions.id,
@@ -507,16 +565,17 @@ export async function readRecordRows(
     .leftJoin(lessons, eq(sessions.lessonId, lessons.id))
     .leftJoin(tried, eq(tried.sessionId, sessions.id))
     .leftJoin(talked, eq(talked.sessionId, sessions.id))
+    .leftJoin(tutored, eq(tutored.sessionId, sessions.id))
     .where(
       and(
         eq(sessions.profileId, profileId),
         ne(sessions.kind, "placement"),
-        sql`case when ${sessions.area} = 'talk' then ${talked.any} else ${tried.any} end`,
+        sql`case when ${sessions.area} = 'talk' then ${talked.any} else ${tried.any} or ${isNotNull(tutored.sessionId)} end`,
       ),
     )
     .orderBy(
       desc(
-        sql`greatest(${sessions.startedAt}, ${tried.lastAt}, ${talked.lastAt})`,
+        sql`greatest(${sessions.startedAt}, ${tried.lastAt}, ${talked.lastAt}, ${tutored.lastAt})`,
       ),
       desc(sessions.startedAt),
     )
@@ -544,6 +603,11 @@ export async function readRecordRows(
     .from(talkTurns)
     .where(inArray(talkTurns.sessionId, ids))
     .orderBy(asc(talkTurns.turnNo));
+  const readings = await readReadingRecords(
+    ctx,
+    activities.filter((a) => a.kind === TUTOR_KIND).map((a) => a.sessionId),
+    { isFull: false },
+  );
   return places.flatMap(({ id, level, writingContent }): RecordRow[] => {
     const activity = activities.find((a) => a.sessionId === id);
     return activity
@@ -554,10 +618,28 @@ export async function readRecordRows(
             writingContent,
             attempts: rows.filter((r) => r.sessionId === id),
             turns: turns.filter((t) => t.sessionId === id),
+            reading: readings.get(id) ?? null,
           },
         ]
       : [];
   });
+}
+
+/** AI 읽기 수업 하나의 기록 모두. 이 아이의 것이 아니거나, 없거나, 다른 수업이거나, 아이가 한 것이 없으면 undefined 다. */
+export async function readReadingSession(
+  ctx: ParentContext,
+  sessionId: string,
+): Promise<{ activity: Activity; record: ReadingRecord } | undefined> {
+  if (!z.uuid().safeParse(sessionId).success) return undefined;
+  const [activity] = await readSessions(
+    ctx,
+    and(eq(sessions.id, sessionId), eq(sessions.kind, TUTOR_KIND)),
+  );
+  if (!activity) return undefined;
+  const record = (
+    await readReadingRecords(ctx, [sessionId], { isFull: true })
+  ).get(sessionId);
+  return record && record.turns.length > 0 ? { activity, record } : undefined;
 }
 
 export type RecordSession = {
