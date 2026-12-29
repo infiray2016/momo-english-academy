@@ -17,7 +17,7 @@ import {
 } from "@/server/alerts/device";
 import { now } from "@/server/clock";
 import { getDb } from "@/server/db";
-import { readHouseholdProfile } from "@/server/profile";
+import { readHouseholdProfile, rememberCurrentChild } from "@/server/profile";
 import {
   type FinishOutcome,
   finishLessonSession,
@@ -31,10 +31,12 @@ import { aiRestingToday } from "@/server/session/ai-gate";
 import { getSettings } from "@/server/settings";
 import { startLessonAfterFeedback } from "@/server/writing";
 
-/** 수업 시작(재판정 · 하던 수업이 있으면 확인 · 이어 하기 · 첨삭이 오면 둘째 세션 · 대기면 한 번 더 부름). */
+/** 수업 시작(재판정 · 하던 수업이 있으면 확인 · 이어 하기 · 첨삭이 오면 둘째 세션 · 대기면 한 번 더 부름). 열리면 이 기기에 지금 아이를 적는다. */
 export async function startLesson(input: unknown): Promise<StartOutcome> {
   await requireAccess();
-  return startLessonAfterFeedback(input, { now });
+  const out = await startLessonAfterFeedback(input, { now });
+  if (out.ok) await rememberCurrentChild({ now });
+  return out;
 }
 
 /** 시도 묶음 저장(기기 대기열이 부른다). */

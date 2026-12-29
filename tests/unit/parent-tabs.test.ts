@@ -6,12 +6,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const work = vi.hoisted(() => ({
   calls: [] as string[],
   failing: new Set<string>(),
-  profile: { id: "profile-1" } as { id: string } | undefined,
+  /** 밀린 첨삭과 떠난 대화 닫기가 받은 아이 id. */
+  children: [] as string[],
 }));
-const step = vi.hoisted(() => (name: string) => async () => {
-  work.calls.push(name);
-  if (work.failing.has(name)) throw new Error("비밀이 든 오류 글");
-});
+const step = vi.hoisted(
+  () => (name: string) => async (of?: { profileId?: string }) => {
+    work.calls.push(name);
+    if (of?.profileId) work.children.push(of.profileId);
+    if (work.failing.has(name)) throw new Error("비밀이 든 오류 글");
+  },
+);
 
 vi.mock("next/navigation", () => ({
   redirect: () => {},
@@ -48,7 +52,9 @@ vi.mock("@/server/parent/weekly-review", () => ({
   createWeeklyReviewIfDue: step("weekly"),
 }));
 vi.mock("@/server/profile", () => ({
-  readHouseholdProfile: async () => work.profile,
+  readHouseholdProfile: async () => {
+    throw new Error("응답 뒤에는 지금 아이를 읽지 않는다");
+  },
 }));
 
 import ParentError from "@/app/(parent)/parent/error";
@@ -65,7 +71,7 @@ let errorLog: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
   work.calls.length = 0;
   work.failing.clear();
-  work.profile = { id: "profile-1" };
+  work.children.length = 0;
   errorLog = vi.spyOn(console, "error").mockImplementation(() => {});
 });
 afterEach(() => {
@@ -158,7 +164,7 @@ describe("탭 목록과 조각 배치", () => {
 
 describe("들어올 때 일(runEntryWork)", () => {
   it("홈은 여섯 일을 하고 부모 화면은 밀린 첨삭과 떠난 대화 닫기를 뺀 넷을 차례로 한다", async () => {
-    await runEntryWork("home");
+    await runEntryWork("home", "profile-1");
     expect(work.calls).toEqual([
       "ai-probe",
       "tts-probe",
@@ -174,16 +180,16 @@ describe("들어올 때 일(runEntryWork)", () => {
 
   it("일 하나가 실패해도 나머지를 하고 던지지 않으며, 오류 글은 로그에 남기지 않는다", async () => {
     for (const name of ["ai-probe", "feedback", "cost"]) work.failing.add(name);
-    await expect(runEntryWork("home")).resolves.toBeUndefined();
+    await expect(runEntryWork("home", "profile-1")).resolves.toBeUndefined();
     expect(work.calls).toHaveLength(6);
     expect(errorLog).toHaveBeenCalledTimes(3);
     expect(logged()).not.toContain("비밀이 든 오류 글");
   });
 
-  it("프로필이 없으면 홈에서만 하는 일을 하지 않는다", async () => {
-    work.profile = undefined;
-    await runEntryWork("home");
-    expect(work.calls).toEqual(["ai-probe", "tts-probe", "cost", "weekly"]);
+  it("홈에서만 하는 일은 넘겨받은 아이의 것이고, 응답 뒤에 지금 아이를 다시 읽지 않는다", async () => {
+    await runEntryWork("home", "profile-2");
+    expect(work.children).toEqual(["profile-2", "profile-2"]);
+    expect(errorLog).not.toHaveBeenCalled();
   });
 });
 

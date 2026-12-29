@@ -12,15 +12,18 @@ import {
   recordPlacementMicAlert,
   submitPlacementAnswer,
 } from "@/server/placement";
+import { rememberCurrentChild } from "@/server/profile";
 
 const areaSchema = z.enum(PLACEMENT_AREAS);
 
-/** 배치 시작(진행 중이면 이어 보기). */
+/** 배치 시작(진행 중이면 이어 보기). 열리면 이 기기에 지금 아이를 적는다. */
 export async function startPlacement(area: unknown): Promise<PlacementOutcome> {
   await requireAccess();
   const parsed = areaSchema.safeParse(area);
   if (!parsed.success) return { ok: false, reason: "invalid" };
-  return beginPlacement({ area: parsed.data }, { now });
+  const out = await beginPlacement({ area: parsed.data }, { now });
+  if (out.ok) await rememberCurrentChild({ now });
+  return out;
 }
 
 /** 답 하나 저장 · 다음 차례. */

@@ -90,6 +90,10 @@ export const TEST_SETTINGS = {
   "placement.repeat_tries": { scope: "household", value: 2 },
   "placement.target_minutes": { scope: "household", value: 10 },
   "talk.placement_cap": { scope: "household", value: 4 },
+  // 한 집의 아이 수 · 홈에서 묻는 때 · 카드의 차례(여러 자녀 spec 설계 10)
+  "profile.max_count": { scope: "household", value: 3 },
+  "profile.ask_daily": { scope: "household", value: true },
+  "profile.order": { scope: "profile", value: 0 },
   "speech.lang": { scope: "household", value: "en-US" },
   "speech.lang_ko": { scope: "household", value: "ko-KR" },
   "speech.max_listen_seconds": { scope: "household", value: 15 },

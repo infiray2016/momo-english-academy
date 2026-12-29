@@ -20,6 +20,7 @@ import { TTS_MODE_KEY, ttsModeFrom } from "@/core/tts/settings";
 import { requireAccess } from "@/server/access/guard";
 import { getSettings } from "@/server/settings";
 import { householdTeacher } from "@/server/teacher";
+import { ChildWatch } from "./child-watch";
 
 /** 범위 설정의 재료 두 값(질의 한 번). 읽지 못하면 null. */
 async function scopeSettingsInput(): Promise<ScopeSettingsInput> {
@@ -50,6 +51,7 @@ export default async function ChildLayout({ children }: LayoutProps<"/">) {
   return (
     <div data-child-area="" className="min-h-dvh bg-desk font-sans text-ink">
       <ScopeSettingsMark settings={scopeSettings} />
+      <ChildWatch />
       <TeacherProvider value={teacher}>{children}</TeacherProvider>
     </div>
   );
