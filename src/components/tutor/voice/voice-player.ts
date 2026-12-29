@@ -13,11 +13,15 @@ import {
   type Taken,
 } from "./voice-parts";
 
-/** 앱의 설정값과 같다(seed/settings.json 의 tts.start_timeout_ms · speech.speak_end_timeout_extra_seconds). */
-const START_TIMEOUT_MS = 1000;
-const END_EXTRA_MS = 5000;
-/** 한 묶음에서 미리 청해 두는 토막의 수(앱의 tts.prefetch_concurrency). 브라우저가 한 서버에 여는 연결은 여섯이라, 아이의 입력이 지나갈 자리를 남긴다. */
-const AHEAD = 4;
+/** 서버가 설정에서 읽어 수업 화면에 주는 값(src/server/tutor/settings.ts 의 readTutorFrame). */
+export type PlayLimits = {
+  /** 소리 출력이 깨어나거나 소리가 나기 시작하기를 기다리는 시간(tts.start_timeout_ms). */
+  startTimeoutMs: number;
+  /** 소리의 길이보다 더 기다리는 시간(speech.speak_end_timeout_extra_seconds). */
+  endExtraMs: number;
+  /** 한 묶음에서 미리 청해 두는 토막의 수(tts.prefetch_concurrency). 브라우저가 한 서버에 여는 연결은 여섯이라, 아이의 입력이 지나갈 자리를 남긴다. */
+  ahead: number;
+};
 /** 한 토막이 끝나고 다음 토막이 나기 전의 조용한 틈(실험 값, 13절 C327). 요청자가 귀로 듣고 0.3초를 둔 것을 골랐다. */
 const GAP_MS = 300;
 /** 받은 소리를 브라우저 메모리에 두는 크기. */
@@ -97,14 +101,20 @@ function heardOf({ report, isOver }: Run, now: number): Heard {
 export function createVoicePlayer({
   output,
   fetchSound,
+  limits,
   clock,
   rest,
 }: {
   output: Pick<
     TtsAudioOutput,
     "wake" | "isAwake" | "waking" | "whenAwake" | "play"
-  >;
+  > & {
+    /** 소리 출력을 재운다. 다시 쓰려면 깨워야 한다. */
+    sleep: () => void;
+  };
   fetchSound: FetchSound;
+  /** 수업 화면이 붙기 전에는 null 이고, 그때에는 깨우기만 하고 읽지 않는다. */
+  limits: () => PlayLimits | null;
   /** 지금(ms). */
   clock: () => number;
   /** 이만큼(ms) 기다린다. */
@@ -148,10 +158,10 @@ export function createVoicePlayer({
     run.onEnd(report);
   }
   /** 지금 읽을 토막부터 몇 개를 미리 청한다. */
-  function load(run: Run) {
+  function load(run: Run, { ahead }: PlayLimits) {
     const { parts, taken, report } = run;
     while (
-      taken.length < Math.min(parts.length, report.played + AHEAD) &&
+      taken.length < Math.min(parts.length, report.played + ahead) &&
       !run.isOver
     ) {
       const at = taken.length;
@@ -167,11 +177,16 @@ export function createVoicePlayer({
     }
   }
   /** 소리 하나를 끝까지 낸다. 끝까지 나지 않았으면 그 까닭을 준다. */
-  async function play(run: Run, part: Part, { bytes, isPaused }: Sound) {
+  async function play(
+    run: Run,
+    part: Part,
+    { bytes, isPaused }: Sound,
+    { startTimeoutMs, endExtraMs }: PlayLimits,
+  ) {
     const { report } = run;
     run.playback = output.play(bytes, {
-      startTimeoutMs: START_TIMEOUT_MS,
-      endExtraMs: END_EXTRA_MS,
+      startTimeoutMs,
+      endExtraMs,
       onStart: () => {
         report.firstSoundMs ??= since(run);
         if (isPaused) report.pausedParts += 1;
@@ -188,9 +203,11 @@ export function createVoicePlayer({
     return result === "start" && !output.isAwake() ? "blocked" : "failed";
   }
   async function go(run: Run) {
-    if (!output.isAwake() && !output.waking()) return finish(run, "blocked");
-    load(run);
-    if (!(await output.whenAwake(START_TIMEOUT_MS)))
+    const given = limits();
+    if (!given || (!output.isAwake() && !output.waking()))
+      return finish(run, "blocked");
+    load(run, given);
+    if (!(await output.whenAwake(given.startTimeoutMs)))
       return finish(run, "blocked");
     /** 앞 토막이 끝난 때. */
     let endedAt: number | null = null;
@@ -204,7 +221,7 @@ export function createVoicePlayer({
         });
         continue;
       }
-      load(run);
+      load(run, given);
       const sound = await run.taken[at]?.sound;
       if (run.isOver) return;
       if (!sound) return finish(run, "failed");
@@ -212,7 +229,7 @@ export function createVoicePlayer({
       const gap = endedAt === null ? 0 : endedAt + GAP_MS - clock();
       if (gap > 0) await rest(gap);
       if (run.isOver) return;
-      const why = await play(run, part, sound);
+      const why = await play(run, part, sound, given);
       if (run.isOver) return;
       if (why) return finish(run, why);
       endedAt = clock();
@@ -280,7 +297,8 @@ export function createVoicePlayer({
     return {
       add: (more) => {
         add(more);
-        if (!run.isOver) load(run);
+        const given = limits();
+        if (given && !run.isOver) load(run, given);
         run.onMore();
       },
       close: () => {
@@ -297,8 +315,10 @@ export function createVoicePlayer({
     if (output.isAwake()) return;
     output.wake(from);
     if (from === "gesture") set({ isAsleep: false });
+    const given = limits();
+    if (!given) return;
     output
-      .whenAwake(START_TIMEOUT_MS)
+      .whenAwake(given.startTimeoutMs)
       .then((isAwake) => set({ isAsleep: !isAwake }));
   };
   return {
@@ -312,6 +332,12 @@ export function createVoicePlayer({
     /** 누름을 처리하는 안에서 기다림 없이 부른다(resume 은 쪽이 다시 보일 때). */
     wake,
     stop,
+    /** 수업을 떠났다. 읽던 것을 멈추고 소리 출력을 재운다. */
+    sleep() {
+      stop();
+      output.sleep();
+      set({ isAsleep: true });
+    },
     /** 아이가 눌러 듣는다. 같은 것을 읽는 중이면 멈춘다. */
     tap(
       key: string,

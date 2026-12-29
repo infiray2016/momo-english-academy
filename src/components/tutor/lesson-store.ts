@@ -53,7 +53,7 @@ export function lessonStoreOf({
   /** 수업 내내 바뀌지 않는 자료. 처음 읽을 때 한 번 온다. */
   let fixed: LiveFixed | null = null;
   let hasAsked = false;
-  /** 수업 화면이 붙은 것을 서버가 알았는가. 처음 읽기가 닿지 않았으면 다음 읽기가 다시 알린다. */
+  /** 수업 화면이 붙은 것을 서버가 알았는가. 처음 읽기가 되지 않았으면(닿지 않음 · 서버의 오류) 다음 읽기가 다시 알린다. */
   let hasEntered = false;
   /** 지금 받고 있는 응답의 표. 그만 기다렸거나 끝냈으면 비워, 뒤에 온 줄을 쓰지 않는다. */
   let live: object | null = null;
@@ -80,19 +80,35 @@ export function lessonStoreOf({
     if (fixed) dispatch({ type: "view", view: fullOf(slim, fixed), ...from });
   };
 
-  /** 받지 않은 답. 이을 수 없는 수업이면 화면을 떠나고, 그 밖에는 넣은 것을 그대로 둔 채 알린다. 새 화면이 함께 왔으면 거기에 맞춘다. */
-  const refuse = ({ refused }: Failure, isMovedQuiet = false) => {
+  /**
+   * 받지 않은 답. 이을 수 없는 수업이면 화면을 떠나고, 그 밖에는 넣은 것을 그대로 둔 채 알린다. 새 화면이 함께 왔으면 거기에 맞춘다.
+   * isRead: 보낸 것이 아니라 읽기의 실패다. 열려 있는 수업에서는 '보내지 못했어요'가 아니라 닿지 않은 것으로 알리고, 다시 읽히면 지운다.
+   */
+  const refuse = (
+    { refused }: Failure,
+    { isMovedQuiet = false, isRead = false } = {},
+  ) => {
     const code = refused?.code;
     if (code === "closed" || code === "missing")
-      return dispatch({ type: "exit", exit: "list" });
+      return dispatch({
+        type: "exit",
+        exit: "list",
+        isClosed: code === "closed",
+      });
     if (code === "version") return dispatch({ type: "exit", exit: "version" });
     if (code === "behind" && isMovedQuiet) dispatch({ type: "settled" });
     else
       dispatch({
         type: "trouble",
         trouble: {
-          kind: !refused ? "offline" : code === "behind" ? "moved" : "refused",
+          kind:
+            !refused || (isRead && state.view)
+              ? "offline"
+              : code === "behind"
+                ? "moved"
+                : "refused",
         },
+        isUnsure: code === null,
       });
     if (refused?.view)
       take(refused.view, { since: state.heard, isReply: true });
@@ -102,15 +118,15 @@ export function lessonStoreOf({
   const refresh = async (isQuiet = false) => {
     const since = state.heard;
     const reply = await http.open(!hasEntered);
-    if (reply.ok || reply.refused) hasEntered = true;
     if (!reply.ok) {
       if (
         isLeaving(reply.refused?.code) ||
         (!isQuiet && !state.isSending && since === state.heard)
       )
-        refuse(reply);
+        refuse(reply, { isRead: true });
       return;
     }
+    hasEntered = true;
     const { fixed: own, view, isResting } = reply.data;
     fixed = own;
     take(view, { since, isReply: false, isResting });
@@ -126,7 +142,7 @@ export function lessonStoreOf({
     const since = state.heard;
     const reply = await http.pulse();
     if (since !== state.heard || state.isSending) return;
-    if (!reply.ok) refuse(reply);
+    if (!reply.ok) refuse(reply, { isRead: true });
     else if (reply.data.phase === "teacher") dispatch({ type: "reached" });
     else await refresh();
   };
@@ -204,7 +220,7 @@ export function lessonStoreOf({
       take(reply.data.view, { since, isReply: true });
       return;
     }
-    refuse(reply, isMovedQuiet);
+    refuse(reply, { isMovedQuiet });
     if (state.exit === null && !reply.refused?.view) await refresh(true);
   };
 

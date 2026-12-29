@@ -1,10 +1,21 @@
 // 소리 시험이 함께 쓰는 가짜: 청하면 적어 두는 소리와, 손으로 끝내는 소리 출력. 시험에서만 부른다.
 import type { TtsPlayOptions, TtsPlayResult } from "@/lib/tts/web-audio";
 import type { Part, Sound } from "./voice-parts";
-import { createVoicePlayer, type ReadReport } from "./voice-player";
+import {
+  createVoicePlayer,
+  type PlayLimits,
+  type ReadReport,
+} from "./voice-player";
 
 /** 기다리던 약속이 모두 돌게 둔다. */
 export const settle = () => new Promise<void>((done) => setTimeout(done, 0));
+
+/** 시험이 쓰는 소리의 한도(seed/settings.json 과 같은 값). */
+export const LIMITS: PlayLimits = {
+  startTimeoutMs: 1000,
+  endExtraMs: 5000,
+  ahead: 4,
+};
 
 type Play = {
   text: string;
@@ -17,6 +28,7 @@ export function voiceKit({
   canWake = true,
   isHeld = false,
   isResting = false,
+  limits = LIMITS,
 }: {
   isAwake?: boolean;
   /** 누르면 깨어나는가. */
@@ -25,6 +37,8 @@ export function voiceKit({
   isHeld?: boolean;
   /** 토막 사이의 틈을 바로 넘기지 않고 wakeUp 을 부를 때까지 붙드는가. */
   isResting?: boolean;
+  /** 서버가 준 한도. null 이면 수업 화면이 아직 붙지 않았다. */
+  limits?: PlayLimits | null;
 } = {}) {
   const time = { now: 0 };
   const asked: string[] = [];
@@ -41,6 +55,9 @@ export function voiceKit({
   const output = {
     wake: () => {
       audio.isWaking = true;
+    },
+    sleep: () => {
+      audio.isAwake = false;
     },
     isAwake: () => audio.isAwake,
     waking: () => audio.isWaking,
@@ -77,6 +94,7 @@ export function voiceKit({
   };
   const player = createVoicePlayer({
     output,
+    limits: () => limits,
     fetchSound: async ({ text }: Part, cut) => {
       asked.push(text);
       out.add(cut);

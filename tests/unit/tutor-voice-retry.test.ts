@@ -2,6 +2,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { LIMITS } from "@/components/tutor/voice/voice-kit";
 import type { TtsPlayOptions, TtsPlayResult } from "@/lib/tts/web-audio";
 import { viewOf } from "../fixtures/tutor/voice/views";
 
@@ -55,7 +56,11 @@ beforeEach(async () => {
   post.mockImplementation(async () => (answers.shift() ?? sound)());
   vi.stubGlobal("fetch", post);
   vi.stubGlobal("speechSynthesis", { speak, cancel: speak, getVoices: speak });
-  (await page()).setTapLesson(view);
+  const { holdVoice, setTapLesson } = await page();
+  holdVoice(LIMITS);
+  setTapLesson(view);
+  // 화면이 붙을 때 깨워 본 것은 세지 않는다
+  Object.assign(audio, { wakes: 0, isAwake: false });
 });
 afterEach(() => {
   vi.useRealTimers();

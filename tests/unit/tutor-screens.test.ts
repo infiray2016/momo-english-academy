@@ -9,6 +9,7 @@ import {
   reduce,
 } from "@/components/tutor/lesson-state";
 import type { Lesson } from "@/components/tutor/use-lesson";
+import { LIMITS } from "@/components/tutor/voice/voice-kit";
 import { TEACHER_TEXT } from "@/core/teacher/name";
 import type { LiveView } from "@/core/tutor/reading/contract";
 import {
@@ -57,7 +58,12 @@ const seen = (view: LiveView, isResting = false) =>
 function draw(state: LessonState) {
   hand.state = state;
   const html = renderToStaticMarkup(
-    createElement(TutorLesson, { sessionId: "s-1", listHref: "/list" }),
+    createElement(TutorLesson, {
+      sessionId: "s-1",
+      listHref: "/list",
+      playLimits: LIMITS,
+      onOpening: () => undefined,
+    }),
   );
   return {
     html,

@@ -1,6 +1,6 @@
 import "server-only";
 
-// AI 읽기 수업이 읽는 설정값(12절 lesson.* · speech.rate* · tts.rate_factor*). 모델과 시간 한도는 call.ts 가 ai.* 에서 읽는다.
+// AI 읽기 수업이 읽는 설정값(12절 lesson.* · speech.rate* · tts.rate_factor* · 여는 화면의 값). 모델과 시간 한도는 call.ts 가 ai.* 에서 읽는다.
 import { z } from "zod";
 import { bandOf } from "@/core/level-band";
 import { ttsRateOf } from "@/core/tts/rate";
@@ -85,6 +85,31 @@ export async function readTutorScreen(
         en: ttsRateOf(s[bandKey], s["tts.rate_factor"]),
         ko: ttsRateOf(s["speech.rate_ko"], s["tts.rate_factor_ko"]),
       },
+    },
+  };
+}
+
+const seconds = z.number().positive();
+/**
+ * 수업 화면을 여는 쪽(session/[id]/page.tsx)이 화면에 주는 값. 수업의 자료(LiveView)보다 먼저 있어야 하는 것들이다:
+ * 여는 동안의 기다림 표시와, 재생기의 한도 셋.
+ */
+export async function readTutorFrame(at?: Pick<At, "db">) {
+  const s = await getSettings(
+    {
+      "ui.wait_hint_seconds": z.tuple([seconds, seconds]),
+      "tts.start_timeout_ms": z.int().positive(),
+      "tts.prefetch_concurrency": count,
+      "speech.speak_end_timeout_extra_seconds": z.number().nonnegative(),
+    },
+    at,
+  );
+  return {
+    waitHintSeconds: s["ui.wait_hint_seconds"],
+    playLimits: {
+      startTimeoutMs: s["tts.start_timeout_ms"],
+      endExtraMs: s["speech.speak_end_timeout_extra_seconds"] * MS_PER_SECOND,
+      ahead: s["tts.prefetch_concurrency"],
     },
   };
 }

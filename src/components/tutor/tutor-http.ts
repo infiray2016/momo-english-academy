@@ -10,7 +10,7 @@ import type {
   TutorTurnBody,
 } from "@/core/tutor/reading/contract";
 
-/** 답(차례이면 답의 머리)을 기다리는 가장 긴 시간(ms). */
+/** 답(차례이면 답의 머리와, 그 뒤의 첫 줄)을 기다리는 가장 긴 시간(ms). */
 const LIMIT_MS = 8000;
 
 export type Fetcher = (path: string, init: RequestInit) => Promise<Response>;
@@ -36,13 +36,20 @@ const postOf = (body: unknown): RequestInit => ({
   body: JSON.stringify(body),
 });
 
-/** NDJSON 을 한 줄씩 준다. 받다가 끊기면 던지고, 다 읽기 전에 그만두면 연결을 놓는다. */
+/**
+ * NDJSON 을 한 줄씩 준다. 받다가 끊기면 던지고, 다 읽기 전에 그만두면 연결을 놓는다.
+ * 머리만 오고 첫 줄이 오지 않으면 한 줄도 없이 끝난다. 서버는 첫 줄을 바로 쓰므로 끊긴 연결로 본다. 첫 줄 뒤에는 시간을 재지 않는다.
+ */
 export async function* linesOf(
   body: ReadableStream<Uint8Array>,
 ): AsyncGenerator<TutorLine> {
   const reader = body.getReader();
   const decoder = new TextDecoder();
   let rest = "";
+  const giveUp = setTimeout(
+    () => reader.cancel().catch(() => undefined),
+    LIMIT_MS,
+  );
   try {
     for (;;) {
       const { done, value } = await reader.read();
@@ -50,10 +57,15 @@ export async function* linesOf(
       const lines = rest.split("\n");
       // 끊긴 응답의 마지막 토막은 온전한 한 줄이 아닐 수 있어 읽지 않는다. 서버는 줄마다 줄바꿈을 붙인다
       rest = lines.pop() ?? "";
-      for (const line of lines) if (line.trim()) yield JSON.parse(line);
+      for (const line of lines) {
+        if (!line.trim()) continue;
+        clearTimeout(giveUp);
+        yield JSON.parse(line);
+      }
       if (done) return;
     }
   } finally {
+    clearTimeout(giveUp);
     reader.cancel().catch(() => undefined);
   }
 }
@@ -80,7 +92,7 @@ export function tutorHttpOf(sessionId: string, fetcher: Fetcher) {
       ask<TutorOpen>(isEntering ? "?enter=1" : "", {}),
     pulse: () => ask<TutorPulse>("?pulse=1", {}),
     move: (body: TutorMoveBody) => ask<TutorMoved>("/move", postOf(body)),
-    /** 답의 머리까지만 시간을 잰다. 그 뒤에는 선생님의 응답이 끝날 때까지 열려 있다. */
+    /** 여기서는 답의 머리까지 시간을 재고, 첫 줄까지는 linesOf 가 잰다. 그 뒤에는 선생님의 응답이 끝날 때까지 열려 있다. */
     turn: async (
       body: TutorTurnBody,
     ): Promise<Reply<AsyncGenerator<TutorLine>>> => {

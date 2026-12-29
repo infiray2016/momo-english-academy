@@ -56,6 +56,8 @@ export type LessonState = Unsent & {
   /** 지금 AI 가 쉬는 중인가. */
   isResting: boolean;
   exit: Exit | null;
+  /** 다른 곳에서 닫힌 수업인가. 참이면 쓰던 글을 기기에 남기지 않는다(없는 수업은 형제의 것일 수 있어 남긴다). */
+  isClosed: boolean;
 };
 export const initialState: LessonState = {
   ...NO_UNSENT,
@@ -71,6 +73,7 @@ export const initialState: LessonState = {
   isStreaming: false,
   isResting: false,
   exit: null,
+  isClosed: false,
 };
 /** 선생님께 가는 것(새 입력이나 다시 물어보기)을 보냈고, 서버가 받았다는 답을 기다리는 짧은 사이인가. 이때부터 기다리는 줄을 보인다. */
 export const isGivingOf = ({
@@ -79,6 +82,13 @@ export const isGivingOf = ({
   isRetrying,
 }: Pick<LessonState, "isSending" | "sent" | "isRetrying">) =>
   isSending && (sent !== null || isRetrying);
+/** 아직 보일 것이 없는가. 첫 상태를 읽는 동안과, 열자마자 닫힌 수업이라 목록으로 가는 동안이다. */
+export const isOpeningOf = ({
+  view,
+  trouble,
+  exit,
+}: Pick<LessonState, "view" | "trouble" | "exit">) =>
+  exit !== "version" && (view ? view.phase === "idle" : trouble === null);
 export const roundKey = ({ turn, round }: { turn: number; round: number }) =>
   `${turn}:${round}`;
 
@@ -102,11 +112,12 @@ export type Action =
   | { type: "stream"; isOn: boolean }
   /** 신호를 읽었고 아직 기다리는 중이다. */
   | { type: "reached" }
-  | { type: "exit"; exit: Exit }
+  | { type: "exit"; exit: Exit; isClosed?: boolean }
   | { type: "sending"; sent: Sent | null; isRetry?: boolean }
   /** 받지 않았다는 답이지만 알리지 않고 상태만 다시 읽는다. */
   | { type: "settled" }
-  | { type: "trouble"; trouble: Trouble }
+  /** isUnsure: 서버가 보낸 것을 받았는지 알 수 없다(서버 안의 오류). 다시 읽은 수업을 보고 안다. */
+  | { type: "trouble"; trouble: Trouble; isUnsure?: boolean }
   | { type: "draft"; patch: Partial<Draft> }
   | { type: "looked"; word: string }
   /** card 는 질문 예시 카드로 칸을 채운 것이다. 글을 고쳐도 남고, 칸을 모두 비우면 잊는다. */
@@ -138,11 +149,24 @@ function isStale(now: LiveView, came: LiveView): boolean {
 const isTaken = (view: LiveView, sent: Sent) =>
   view.turn >= sent.turn || view.pending?.turn === sent.turn;
 
-/** 수업을 다시 읽은 뒤의 알림. 닿았으니 '닿지 않아요'는 지우고, 받지 않았다는 말은 다음 입력을 낼 때까지 둔다. */
+/** 차례나 부름이 나아갔는가. 같은 부름을 더 기다린 것은 나아간 것이 아니다. */
+function isAhead(was: LiveView, view: LiveView): boolean {
+  const [a, b] = [progressOf(was).slice(0, 2), progressOf(view).slice(0, 2)];
+  const at = a.findIndex((value, i) => value !== b[i]);
+  return at >= 0 && (b[at] ?? 0) > (a[at] ?? 0);
+}
+
+/**
+ * 수업을 다시 읽은 뒤의 알림. 닿았으니 '닿지 않아요'는 지우고, 받지 않았다는 말은 다음 입력을 낼 때까지 둔다.
+ * 다만 서버가 오류로 답하고도 받은 것이면(보낸 것이 있거나 수업이 나아갔다) 그 말도 지운다.
+ */
 function troubleAfter(
   { view: was, trouble }: LessonState,
-  isUnsent: boolean,
+  view: LiveView,
+  { isMine, isUnsent }: { isMine: boolean; isUnsent: boolean },
 ): Trouble | null {
+  if (trouble?.kind === "refused" && was && (isMine || isAhead(was, view)))
+    return null;
   // 처음 여는 것이 받아들여지지 않았던 것은 열렸으면 지난 일이다
   if (trouble?.kind !== "offline") return was && trouble;
   return isUnsent ? { kind: "unsent" } : null;
@@ -237,8 +261,8 @@ export function reduce(state: LessonState, action: Action): LessonState {
       const view = stillWaiting(was, action.view);
       const isMine = sent !== null && isTaken(view, sent);
       // 닿지 않던 서버를 다시 읽었는데 보낸 것이 없으면, 보내지 못한 것이다
-      const isLost =
-        !isMine && sent !== null && state.trouble?.kind === "offline";
+      const isFailed = !isMine && sent !== null && state.trouble !== null;
+      const isLost = isFailed && state.trouble?.kind === "offline";
       const isUnsent = state.isUnsent || isLost;
       const isOngoing =
         view.pending !== null || (view.phase === "child" && view.turn > 0);
@@ -248,11 +272,11 @@ export function reduce(state: LessonState, action: Action): LessonState {
         view,
         heard,
         kept: null,
-        sent: isMine || isLost ? null : sent,
+        sent: isMine || isFailed ? null : sent,
         isUnsent,
         isSending,
         isResting,
-        trouble: troubleAfter(state, isUnsent),
+        trouble: troubleAfter(state, view, { isMine, isUnsent }),
         isBack: was ? state.isBack : isOngoing,
       };
     }
@@ -280,7 +304,12 @@ export function reduce(state: LessonState, action: Action): LessonState {
         trouble: state.trouble?.kind === "offline" ? null : state.trouble,
       };
     case "exit":
-      return { ...state, isSending: false, exit: action.exit };
+      return {
+        ...state,
+        isSending: false,
+        exit: action.exit,
+        isClosed: action.isClosed ?? false,
+      };
     case "sending":
       return {
         ...state,
@@ -296,8 +325,11 @@ export function reduce(state: LessonState, action: Action): LessonState {
       return {
         ...state,
         heard: state.heard + 1,
-        // 서버가 받지 않은 입력은 잊는다. 닿지 않은 것은 받았는지 알 수 없어 남겨 둔다
-        sent: action.trouble.kind === "offline" ? state.sent : null,
+        // 서버가 받지 않은 입력은 잊는다. 닿지 않았거나 오류로 답한 것은 받았는지 알 수 없어 남겨 둔다
+        sent:
+          action.trouble.kind === "offline" || action.isUnsure
+            ? state.sent
+            : null,
         isSending: false,
         trouble: action.trouble,
       };
