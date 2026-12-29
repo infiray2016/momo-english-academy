@@ -46,10 +46,15 @@ import type { TutorSpeed } from "./settings";
 const PURPOSE = "reading_tutor";
 /** 다시 보내기 전에 쉬는 시간(6.1 의 3초). */
 export const RESEND_WAIT_MS = 3000;
-/** 스스로 다시 보내는 것까지 한 차례에 보내는 수. */
-const SENDS_MAX = 2;
+/** 한 차례에 쓸 수 있는 시간. 차례 끝점의 maxDuration 과 같다(시험이 본다). */
+export const TURN_LIMIT_MS = 150_000;
+/** 그 가운데 응답을 다 받은 뒤 저장에 남겨 두는 시간. */
+export const SAVE_GRACE_MS = 10_000;
 /** 빠른 출력을 받아 주지 않을 때의 상태(요청이 몰림 · 과부하). */
 const BUSY_STATUSES: readonly number[] = [429, 529];
+/** 키가 틀린 것. 속도와 관계없다. */
+const UNAUTHORIZED = 401;
+const SERVER_ERROR_MIN = 500;
 /** 쓴 토큰을 끝까지 받지 못해 값을 모르는 호출의 표시. 적힌 비용은 그때까지 알려진 만큼이다. */
 export const COST_UNKNOWN = "cost_unknown";
 const ZERO_COST = "0.000000";
@@ -70,9 +75,11 @@ export type TutorCallAsk = {
   level: number;
   request: TutorRequest;
   speed: TutorSpeed;
-  /** 지금까지 받은 글 전부. 다시 보내면 처음부터 다시 온다. */
+  /** 이 차례의 요청을 받은 때(ms). 함수 한도까지 남은 시간을 여기에서부터 센다. */
+  receivedMs: number;
+  /** 지금까지 받은 글 전부. 다시 보내면 처음부터 다시 온다. 던지면 그 호출의 나머지는 넘기지 않고, 응답은 끝까지 받는다. */
   onText: (textSoFar: string) => void;
-  /** 서버가 스스로 다시 보내려 한다. */
+  /** 쉬었다가 스스로 다시 보내려 한다. 속도만 내려 바로 보내는 때에는 부르지 않는다. */
   onAgain: () => void;
   /** 빠른 출력이 거절되었다. 이 수업의 남은 호출은 보통 속도다. */
   onSlowed: () => Promise<void>;
@@ -101,14 +108,20 @@ type Prepared = {
 const sleep = (ms: number) =>
   new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-/** 빠른 출력만 거절된 것인가. 지출 한도의 429 는 속도와 관계없다. */
-function isFastRefused(failure: AttemptFailure, speed: TutorSpeed): boolean {
-  return (
-    speed === "fast" &&
-    failure.kind === "http" &&
-    BUSY_STATUSES.includes(failure.status) &&
-    classifyFailure(failure).rest === null
-  );
+/**
+ * 빠른 출력으로 보낸 것이 속도 때문에 거절되었는가. busy 는 빠른 출력의 자리가 없는 것이고, unsure 는 보통 속도로 보내 보아야 아는 것이다.
+ * 틀린 키와 지출 한도는 속도와 관계없고, 서버 오류는 거절이 아니므로 null 이다.
+ */
+function fastRefusalOf(failure: AttemptFailure): "busy" | "unsure" | null {
+  if (failure.kind !== "http") return null;
+  const { status } = failure;
+  if (
+    status === UNAUTHORIZED ||
+    classifyFailure(failure).rest === "console_limit"
+  )
+    return null;
+  if (BUSY_STATUSES.includes(status)) return "busy";
+  return status < SERVER_ERROR_MIN ? "unsure" : null;
 }
 /** 모델의 출력이 하나도 오지 않았고, 다시 보내면 될 수 있는 실패인가. */
 function isResendable({ failure, snapshot }: Failed): boolean {
@@ -216,13 +229,16 @@ async function markInvalid(
   }
 }
 
-/** 선생님을 부른다. 던지지 않는다(부르는 쪽의 콜백이 던진 것만 던진다). 시도마다 ai_calls 한 행을 남긴다. */
+/**
+ * 선생님을 부른다. 시도마다 ai_calls 한 행을 남긴다. 많아야 세 번 보낸다: 빠른 출력 → (거절되면 바로) 보통 속도 → (실패하면 3초 뒤) 한 번 더.
+ * 저장까지 함수 한도 안에 들도록, 호출의 시간을 남은 시간보다 길게 잡지 않고 남은 시간이 모자라면 다시 보내지 않는다.
+ */
 export async function callTutor(
   deps: TutorCallDeps,
   ask: TutorCallAsk,
 ): Promise<TutorCallResult> {
   const { db, now, wait = sleep } = deps;
-  const { profileId, sessionId, onText } = ask;
+  const { profileId, sessionId } = ask;
   const startedMs = now().getTime();
   let ready: Prepared;
   try {
@@ -258,7 +274,13 @@ export async function callTutor(
   };
 
   let { speed } = ask;
-  /** 'AI 쉬는 중'의 셈에 드는 시도. 빠른 출력만 거절된 것은 넣지 않는다. */
+  /** 거절이 속도 때문인지 모르는 채 보통 속도로 보냈다. 응답을 받으면 속도 때문이었던 것이고, 그때 이 수업의 속도를 내린다. */
+  let isSpeedInDoubt = false;
+  let hasResent = false;
+  /** 응답을 더 기다릴 수 있는 시간. */
+  const leftMs = () =>
+    TURN_LIMIT_MS - SAVE_GRACE_MS - (now().getTime() - ask.receivedMs);
+  /** 'AI 쉬는 중'의 셈에 드는 시도. 빠른 출력이 거절된 것은 넣지 않는다. 보통 속도로도 거절되면 그 시도가 든다. */
   const counted: AiAttemptResult[] = [];
   const settle = () =>
     noteAiCall(db, {
@@ -268,9 +290,11 @@ export async function callTutor(
       at: now(),
     });
 
-  for (let send = 1; ; send++) {
+  for (;;) {
     const calledAt = now();
+    const timeoutMs = Math.max(0, Math.min(config.timeoutMs, leftMs()));
     let textSoFar = "";
+    let isShowing = true;
     const result = await sendStreamingAttempt(
       ready.client,
       {
@@ -279,14 +303,23 @@ export async function callTutor(
           ...(speed === "fast" ? { speed } : {}),
         },
         betas: [...config.betas, STRUCTURED_OUTPUTS_BETA],
-        timeoutMs: config.timeoutMs,
-        firstTextTimeoutMs: config.timeoutMs,
+        timeoutMs,
+        firstTextTimeoutMs: timeoutMs,
       },
       { now },
       {
         onText: (delta) => {
           textSoFar += delta;
-          onText(textSoFar);
+          if (!isShowing) return;
+          try {
+            ask.onText(textSoFar);
+          } catch (error) {
+            // Claude 는 잘 답하고 있다. 흘려보내기만 그만두고, 말은 응답을 다 받은 뒤의 화면에 한 번에 보인다
+            isShowing = false;
+            console.error(
+              `읽기 수업의 말 흘려보내기 실패(${dbErrorTag(error)})`,
+            );
+          }
         },
       },
     );
@@ -314,6 +347,7 @@ export async function callTutor(
         errorCode: null,
       });
       counted.push({ kind: "answered" });
+      if (isSpeedInDoubt) await ask.onSlowed();
       await settle();
       return {
         ok: true,
@@ -342,23 +376,28 @@ export async function callTutor(
         ? `${errorCode}:${COST_UNKNOWN}`
         : errorCode,
     });
-    const isRefused = isFastRefused(failure, speed);
-    if (isRefused) {
-      speed = "standard";
-      await ask.onSlowed();
-    } else counted.push(failure);
-    if (result.listenerError !== undefined) {
-      await settle();
-      throw result.listenerError;
-    }
+    const refusal = speed === "fast" ? fastRefusalOf(failure) : null;
+    if (refusal === null) counted.push(failure);
+    else speed = "standard";
+    if (refusal === "busy") await ask.onSlowed();
+    if (refusal === "unsure") isSpeedInDoubt = true;
 
-    if (send < SENDS_MAX && isResendable(result) && (await ask.isWanted())) {
+    if (refusal !== null && snapshot === null) {
+      // 속도만 내린 것이다. 쉬지 않고, 한 번뿐인 다시 보내기에도 세지 않는다
+      if (leftMs() > 0 && (await ask.isWanted())) continue;
+    } else if (
+      !hasResent &&
+      isResendable(result) &&
+      leftMs() >= RESEND_WAIT_MS + config.timeoutMs &&
+      (await ask.isWanted())
+    ) {
+      hasResent = true;
       ask.onAgain();
       await wait(RESEND_WAIT_MS);
       if (await ask.isWanted()) continue;
     }
     await settle();
-    if (reason === "same_error")
+    if (reason === "same_error" && refusal === null)
       await alertSameError(db, {
         purpose: PURPOSE,
         learningDay,

@@ -26,6 +26,8 @@ const open = await import("@/app/api/tutor/[sessionId]/route");
 const turn = await import("@/app/api/tutor/[sessionId]/turn/route");
 const move = await import("@/app/api/tutor/[sessionId]/move/route");
 const peek = await import("@/app/api/tutor/[sessionId]/peek/route");
+const { TURN_LIMIT_MS } = await import("@/server/tutor/call");
+const { ROUND_LOST_MS } = await import("@/server/tutor/lesson");
 
 const context = { params: Promise.resolve({ sessionId: "s1" }) };
 const request = () => new Request("http://localhost/api/tutor/s1");
@@ -59,8 +61,9 @@ describe("읽기 수업의 끝점", () => {
     await turn.POST(request(), context);
     expect(after).not.toHaveBeenCalledWith(done);
     expect(after).not.toHaveBeenCalledWith(null);
-    // 가장 긴 차례(60 + 3 + 60초)보다 길다
-    expect(turn.maxDuration).toBeGreaterThan(123);
+    // 부르는 쪽이 남은 시간을 셈하는 한도와 같고, 이보다 오래된 부름만 멈춘 것으로 본다
+    expect(turn.maxDuration * 1000).toBe(TURN_LIMIT_MS);
+    expect(ROUND_LOST_MS).toBeGreaterThan(TURN_LIMIT_MS);
   });
 
   it("목소리가 쉬는 중이면 수업 안에서도 풀리게, 상태를 읽을 때와 한 차례 뒤에 확인 호출을 맡긴다", async () => {

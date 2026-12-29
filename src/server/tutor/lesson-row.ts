@@ -15,7 +15,7 @@ import type {
 } from "@/core/tutor/reading/shape";
 import { sessions, tutorLessons, tutorTurns } from "@/db/schema/learning";
 import type { DbOrTx, Tx } from "@/server/db";
-import { dbErrorTag } from "@/server/db/safe-error";
+import { dbErrorTag, safeDbError } from "@/server/db/safe-error";
 import { readTutorRules } from "./settings";
 import {
   buildTutorSource,
@@ -180,20 +180,26 @@ export async function closeTutorLesson(
   if (!locked || locked.row.closedAt !== null) return null;
   const { row } = locked;
   const { turn, recap } = await closingOf(tx, row, why, kit);
-  if (turn) await insertTutorTurn(tx, row, turn, { at, timing: null });
-  await tx
-    .update(tutorLessons)
-    .set({
-      phase: "closed",
-      turnNo: turn?.turnNo ?? row.turnNo,
-      roundNo: 0,
-      roundToken: null,
-      roundStartedAt: null,
-      state: null,
-      recap,
-      closedAt: at,
-      updatedAt: at,
-    })
-    .where(eq(tutorLessons.sessionId, sessionId));
+  try {
+    if (turn) await insertTutorTurn(tx, row, turn, { at, timing: null });
+    await tx
+      .update(tutorLessons)
+      .set({
+        phase: "closed",
+        turnNo: turn?.turnNo ?? row.turnNo,
+        roundNo: 0,
+        roundToken: null,
+        roundStartedAt: null,
+        state: null,
+        recap,
+        closedAt: at,
+        updatedAt: at,
+      })
+      .where(eq(tutorLessons.sessionId, sessionId));
+  } catch (error) {
+    // 이 질의에는 아이의 답이 실려 있다. 끝점 밖(목록 읽기 · 수업 시작 · 단계 바꾸기)에서는 던진 오류가 그대로 로그에 찍힌다
+    console.error(`읽기 수업 닫기 실패(${dbErrorTag(error)})`);
+    throw safeDbError(error);
+  }
   return { recap };
 }

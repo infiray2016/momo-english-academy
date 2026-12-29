@@ -18,7 +18,7 @@ import { tutorLessons, tutorTurns } from "@/db/schema/learning";
 import type { Tx } from "@/server/db";
 import { dbErrorTag } from "@/server/db/safe-error";
 import { aiRestingToday } from "@/server/session/ai-gate";
-import { callTutor, type TutorCallResult } from "./call";
+import { callTutor, type TutorCallAsk, type TutorCallResult } from "./call";
 import { readTutorMasker } from "./child";
 import {
   closed,
@@ -214,7 +214,7 @@ async function settleTurn(
 export async function runRound(
   deps: TutorDeps,
   where: TutorAt,
-  round: Round,
+  round: Round & Pick<TutorCallAsk, "receivedMs">,
   write: (line: TutorLine) => void,
 ): Promise<void> {
   const { db, kit } = deps;
@@ -227,6 +227,7 @@ export async function runRound(
     level: round.level,
     request: round.request,
     speed: round.speed,
+    receivedMs: round.receivedMs,
     onText: (textSoFar) => {
       const say = kit.engine.linesOf(round.source, textSoFar);
       if (say.length <= sent) return;
