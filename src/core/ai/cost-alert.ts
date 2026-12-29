@@ -1,5 +1,5 @@
-// 호출 앞 판정 · 비용 알림 판정 · 대화 안전 상한 판정 · 달 열쇠 · 알림 종류 값
-// (6.1 · 8절 '하루 안전 상한' · '비용 알림 기준 도달' · '대화 안전 상한' · C6 · C15 · C28 · C56 (4) · C63 (1), plan-p09c 파일별 값 2).
+// 비용 알림 판정 · 대화 안전 상한 판정 · 달 열쇠 · 알림 종류 값
+// (6.1 · 8절 '비용 알림 기준 도달' · '대화 안전 상한' · C6 · C56 (4) · C63 (1), plan-p09c 파일별 값 2). 비용과 호출 수로 호출을 막지 않는다(C343).
 // 금액은 마이크로달러 정수로 견주고 '닿으면'은 같거나 넘음(≥)이다. 순수 모듈이다(시각 · DB 없음 — 시각은 부르는 쪽이 넘긴다).
 // 판정만 한다. 비용 알림 행은 server/ai/cost-watch.ts 가, 'AI 쉬는 중'은 core/ai/down.ts 와 server/ai/status.ts 가 맡는다.
 import { usdToMicros } from "@/core/ai/cost";
@@ -7,6 +7,7 @@ import { usdToMicros } from "@/core/ai/cost";
 /** parent_alerts.kind 값(C56 (4) 'P9 · 1-나가 정한다', 정할 것 마). 다른 P 는 이 꼴(snake_case 영어)로 더한다. */
 export const AI_ALERT_KINDS = [
   "cost",
+  // 더 만들지 않는다. 지난 알림 행의 이름으로만 남긴다(C343)
   "console_near_limit",
   "call_config_check",
   "ai_rest",
@@ -20,32 +21,6 @@ export type AiAlertKind = (typeof AI_ALERT_KINDS)[number];
 const DAILY_CALL_ALERT_KEY = "ai.daily_call_alert";
 const DAILY_COST_ALERT_KEY = "ai.daily_cost_alert_usd";
 const MONTHLY_COST_ALERT_KEY = "ai.monthly_cost_alert_usd";
-const CONSOLE_ALERT_KEY = "ai.console_alert_ratio";
-
-// ── 호출 앞 판정 ─────────────────────────────────────────────────
-
-export type GateUsage = { profileCalls: number; householdCostMicros: number };
-export type GateSettings = {
-  safetyDailyCalls: number;
-  safetyDailyCostUsd: number;
-};
-export type GateResult =
-  | { allowed: true }
-  | { allowed: false; reason: "safety_calls" | "safety_cost" };
-
-/** 하루 안전 상한(6.1 · 8절 '호출을 보내기 전에 그날 호출 수 · 비용 합계로 판정' · C15). */
-export function preCallGate(
-  usage: GateUsage,
-  settings: GateSettings,
-): GateResult {
-  if (usage.profileCalls >= settings.safetyDailyCalls) {
-    return { allowed: false, reason: "safety_calls" };
-  }
-  if (usage.householdCostMicros >= usdToMicros(settings.safetyDailyCostUsd)) {
-    return { allowed: false, reason: "safety_cost" };
-  }
-  return { allowed: true };
-}
 
 // ── 비용 알림 판정 ───────────────────────────────────────────────
 
@@ -54,8 +29,6 @@ export type CostAlertUsage = {
   /** 집 전체 비용: Claude 와 읽어 주기 합성의 합(C229 (5) · C255 (ㄴ1)). */
   householdCostTodayMicros: number;
   householdCostMonthMicros: number;
-  /** 그달 Claude 비용만. 콘솔 지출 한도는 Anthropic 의 것이라 합성 비용을 넣지 않고 견준다. */
-  claudeCostMonthMicros: number;
   learningDay: string;
   /** monthKeyOf 의 값(호출 시각의 달력 달, C63 (1)). */
   monthKey: string;
@@ -66,12 +39,10 @@ export type CostAlertSettings = {
   dailyCostAlertUsd: number;
   monthlyCostAlertUsd: number;
   monthlyAlertMultiples: readonly number[];
-  consoleLimitUsd: number;
-  consoleAlertRatio: number;
 };
 
 export type DueAlert = {
-  kind: Extract<AiAlertKind, "cost" | "console_near_limit">;
+  kind: Extract<AiAlertKind, "cost">;
   /** profile 이면 그 프로필 알림, household 면 profile_id 를 비운 집 전체 알림. */
   scope: "profile" | "household";
   thresholdKey: string;
@@ -121,18 +92,6 @@ export function dueCostAlerts(
         value: { threshold, actual: usage.householdCostMonthMicros },
       });
     }
-  }
-  const near = Math.round(
-    usdToMicros(settings.consoleLimitUsd) * settings.consoleAlertRatio,
-  );
-  if (usage.claudeCostMonthMicros >= near) {
-    alerts.push({
-      kind: "console_near_limit",
-      scope: "household",
-      thresholdKey: `${CONSOLE_ALERT_KEY}:${usage.monthKey}`,
-      once: "key",
-      value: { threshold: near, actual: usage.claudeCostMonthMicros },
-    });
   }
   return alerts;
 }

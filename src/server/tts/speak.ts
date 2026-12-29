@@ -34,13 +34,12 @@ import {
   synthesizeUrlOf,
   type TtsFailure,
 } from "./google";
-import { cachedTtsStatus, noteTtsCallResult, noteTtsDayChars } from "./status";
+import { cachedTtsStatus, noteTtsCallResult } from "./status";
 import {
   cachedTtsConfig,
   insertTtsCall,
   type TtsCallInsert,
   type TtsServerConfig,
-  ttsDayChars,
 } from "./store";
 
 /** 요청 본문 글자 수 상한: 글 상한의 두 배(칸 이름 · 따옴표 이스케이프 여유 — 글 상한에서 낸 값이라 따로 정한 기술 상수가 아니다). */
@@ -179,15 +178,6 @@ async function recordAfter(task: AfterRecord): Promise<void> {
   } catch (error) {
     logFailure("판정", errorName(error));
   }
-  if (task.callResult !== "ok") return;
-  // 안전 상한의 셈은 기록 행에 기댄다(기록 넣기가 실패한 호출은 셈에 들지 않는다)
-  try {
-    const dayChars = await ttsDayChars(db, row.learningDay);
-    if (dayChars >= rules.safetyDailyChars)
-      await noteTtsDayChars(db, { dayChars, at, rules, nowMs });
-  } catch (error) {
-    logFailure("안전 상한", errorName(error));
-  }
 }
 
 /**
@@ -294,7 +284,7 @@ export async function handleTtsSpeak(
     );
   const prepMs = () => Math.round(monotonic() - started);
 
-  // 'AI 음성 쉬는 중'(안전 상한 · 장애 · 계정): Google 을 부르지 않고 곧바로 답한다
+  // 'AI 음성 쉬는 중'(장애 · 계정): Google 을 부르지 않고 곧바로 답한다
   let status: Awaited<ReturnType<typeof cachedTtsStatus>>;
   try {
     status = await cachedTtsStatus(db, { nowMs });

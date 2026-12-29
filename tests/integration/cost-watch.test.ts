@@ -29,9 +29,8 @@ import {
 const DAILY = TEST_SETTINGS["ai.daily_cost_alert_usd"].value;
 const MONTHLY = TEST_SETTINGS["ai.monthly_cost_alert_usd"].value;
 const MULTIPLES = TEST_SETTINGS["ai.monthly_alert_multiples"].value;
-const CONSOLE_NEAR =
-  TEST_SETTINGS["ai.console_limit_usd"].value *
-  TEST_SETTINGS["ai.console_alert_ratio"].value;
+/** 없앤 '콘솔 한도 근접' 알림의 기준이던 값(달러). */
+const OLD_CONSOLE_NEAR = 56;
 const CALL_ALERT = TEST_SETTINGS["ai.daily_call_alert"].value;
 const VOICE_PRICE =
   TEST_SETTINGS["tts.price_usd_per_million_chars.chirp3_hd"].value;
@@ -213,19 +212,11 @@ describe("비용 알림 만들기", () => {
     expect(await aiRestingToday({ profileId, at: NOW }, { db })).toBe(false);
   });
 
-  it("AC-8e 콘솔 한도 근접 알림은 Claude 비용만으로 본다", async () => {
-    const near = async () =>
-      (await db.select().from(parentAlerts)).filter(
-        (a) => a.kind === "console_near_limit",
-      );
-    await voice(
-      NOW,
-      VOICE_FREE + Math.ceil((CONSOLE_NEAR / VOICE_PRICE) * CHARS_PER_PRICE),
-    );
+  it("AC-O11 그달 Claude 비용이 56달러를 넘어도 '콘솔 한도 근접' 알림은 생기지 않고 비용 알림만 남는다", async () => {
+    await spend(NOW, OLD_CONSOLE_NEAR + 1);
     await watch(NOW);
-    expect(await near()).toHaveLength(0);
-    await spend(NOW, CONSOLE_NEAR);
-    await watch(NOW);
-    expect(await near()).toHaveLength(1);
+    const alerts = await db.select().from(parentAlerts);
+    expect(alerts.length).toBeGreaterThan(0);
+    expect(alerts.every((a) => a.kind === "cost")).toBe(true);
   });
 });

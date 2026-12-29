@@ -104,7 +104,6 @@ export function UsageAiView({
             <Fact name={TEXT.calls}>{times(child.callsToday)}</Fact>
           )}
           <Fact name={TEXT.alertAt}>{times(child.alertCalls)}</Fact>
-          <Fact name={TEXT.safetyAt}>{times(child.safetyCalls)}</Fact>
         </dl>
       </Part>
       <RangeTables name={TEXT.day} usage={day} data={data} />

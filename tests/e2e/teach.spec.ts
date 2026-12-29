@@ -12,8 +12,7 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
-import { and, eq, max } from "drizzle-orm";
-import { learningDayOf } from "../../src/core/learning-day";
+import { and, eq } from "drizzle-orm";
 import type { LessonOf } from "../../src/core/seed/schema/lesson";
 import { type Activity, activitiesOf } from "../../src/core/session/preview";
 import type {
@@ -21,10 +20,6 @@ import type {
   SpeechScript,
 } from "../../src/core/speech/script";
 import { attempts, profiles } from "../../src/db/schema/learning";
-import {
-  aiCalls,
-  settings as settingRows,
-} from "../../src/db/schema/operations";
 import { type FakeReply, messageBody } from "../fixtures/ai/fake-anthropic";
 import { TEST_SETTINGS } from "../fixtures/settings";
 import { closeE2eDb, e2eDb, resetHousehold } from "./db";
@@ -37,7 +32,7 @@ import {
   openLessonSession,
   teachSample,
 } from "./lessons";
-import { speechRecord } from "./talk";
+import { restAi, speechRecord } from "./talk";
 
 /** 아이 화면 글(델타 spec 설계 5 '정본 밖 문구' 표 · 정본 C78 그대로). */
 const T = {
@@ -752,43 +747,6 @@ async function finishedBeforeQuestions(
     );
   return firstQuestion + 1;
 }
-/** 그 프로필이 오늘 학습일의 하루 안전 상한에 닿게 한다(프로필 설정 ai.safety_daily_calls 를 1 로, 오늘 호출 한 행 — writing.spec 과 같은 꼴). */
-async function reachSafetyCap(profileId: string) {
-  const db = e2eDb();
-  const [version] = await db
-    .select({ v: max(settingRows.version) })
-    .from(settingRows);
-  await db.insert(settingRows).values({
-    key: "ai.safety_daily_calls",
-    scope: "profile",
-    profileId,
-    value: 1,
-    version: Number(version?.v ?? 0) + 1,
-  });
-  const at = new Date();
-  await db.insert(aiCalls).values({
-    profileId,
-    sessionId: null,
-    calledAt: at,
-    learningDay: learningDayOf(
-      at,
-      TEST_SETTINGS["app.timezone"].value,
-      TEST_SETTINGS["app.day_start_hour"].value,
-    ),
-    purpose: "speaking_eval",
-    requestedModel: TEST_SETTINGS["ai.model.speaking_eval"].value,
-    answeredModel: TEST_SETTINGS["ai.model.speaking_eval"].value,
-    inputTokens: 0,
-    outputTokens: 0,
-    cacheWriteTokens: 0,
-    cacheReadTokens: 0,
-    costUsd: "0.000000",
-    priceMissing: false,
-    latencyMs: null,
-    status: "success",
-    errorCode: null,
-  });
-}
 
 test.describe("가르치는 수업 말하기(AC-22c · AC-4d · AC-5d · AC-3k)", () => {
   test.beforeEach(resetFakeAi);
@@ -1142,14 +1100,14 @@ test.describe("가르치는 수업 말하기(AC-22c · AC-4d · AC-5d · AC-3k)"
     });
   });
 
-  test("AC-N19 'AI 쉬는 중'(하루 안전 상한)이면 말하기 3단계 혼자 질문을 그 앞 이야기 화면과 함께 건너뛰고(짝도 없음) 세션을 끝까지 한다", async ({
+  test("AC-N19 'AI 쉬는 중'이면 말하기 3단계 혼자 질문을 그 앞 이야기 화면과 함께 건너뛰고(짝도 없음) 세션을 끝까지 한다", async ({
     context,
   }) => {
     test.setTimeout(3 * 60 * MS);
     const sample = teachSample("speaking");
     const lesson = sample.lesson;
     await atTeachLevel({ area: "speaking", level: 3 }, async (profileId) => {
-      await reachSafetyCap(profileId);
+      await restAi();
       const row = await insertSampleLesson({
         sample,
         lessonNo: E2E_LESSON_NO.teach,

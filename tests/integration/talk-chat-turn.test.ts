@@ -18,7 +18,6 @@ import { TalkLessonSchema } from "@/core/seed/schema/lesson";
 import { lessons } from "@/db/schema/content";
 import { attempts, sessions, talkTurns } from "@/db/schema/learning";
 import { settings } from "@/db/schema/operations";
-import { insertAiCall } from "@/server/ai/store";
 import { loadTalkLessonView } from "@/server/conversation";
 import { chatCompareAttemptId } from "@/server/conversation/chat-eval";
 import type { TalkLessonLine } from "@/server/conversation/lesson-turn";
@@ -32,7 +31,6 @@ import {
 } from "./talk-chat-requests";
 import {
   CHAT_SYSTEM_MARK,
-  capAtCurrentCalls,
   chatTurnRule,
   ENGLISH_NAME,
   harnessOf,
@@ -42,6 +40,7 @@ import {
   NOW,
   requestsOf,
   resetHousehold,
+  restAi,
   setHouseholdSetting,
   setupTalkDb,
   type TalkDb,
@@ -183,29 +182,6 @@ function lastUserMessage(index = -1): string {
       .filter((t): t is string => typeof t === "string")
       .join("");
   return "";
-}
-
-/** 그 학습일에 호출 하나를 남기고 하루 안전 상한을 그 수로 둔다('AI 쉬는 중'). */
-async function restToday(profileId: string) {
-  await insertAiCall(db, {
-    profileId,
-    sessionId: null,
-    calledAt: NOW,
-    learningDay: "2026-10-22",
-    requestedModel: "claude-sonnet-5-5",
-    answeredModel: null,
-    inputTokens: 0,
-    outputTokens: 0,
-    cacheWriteTokens: 0,
-    cacheReadTokens: 0,
-    costUsd: "0.000000",
-    priceMissing: false,
-    latencyMs: null,
-    purpose: "talk_turn",
-    status: "success",
-    errorCode: null,
-  });
-  await capAtCurrentCalls(db, profileId);
 }
 
 /** 그 수업의 비교 표지 행(묶음 S2 의 닫기 scheduleChatClose 가 씀)이 있는가. */
@@ -686,8 +662,8 @@ describe("이야기 방식 턴 길(묶음 S1)", () => {
   });
 
   it("AC-27c 'AI 쉬는 중'에 행 없이 넘겨받은 수업 첫 말(묶음 S2 의 start 신호)은 호출 없이 카드 인사 첫 줄의 이야기 방식 행으로 열고, 다시 보낸 start 는 그 행을 다시 흘린다", async () => {
-    const { profileId, sessionId } = await newSession("chat");
-    await restToday(profileId);
+    const { sessionId } = await newSession("chat");
+    await restAi(db);
     const first = await turn(open(sessionId, "start"));
     expect(requestsOf(h, CHAT_SYSTEM_MARK)).toBe(0);
     const rows = await turnsOf(db, sessionId);
@@ -734,13 +710,13 @@ describe("이야기 방식 턴 길(묶음 S1)", () => {
 
   it("AC-27k 참여 완료 뒤 'AI 쉬는 중'으로 닫은 이야기 방식 수업(아이 차례 · 조용함 입구)도 비교 표지 행을 남긴다(끝맺음은 쉬는 중이 풀린 뒤)", async () => {
     for (const via of ["child", "quiet"] as const) {
-      const { profileId, sessionId } = await startedChat();
+      const { sessionId } = await startedChat();
       await toTalk(sessionId);
       await db
         .update(sessions)
         .set({ status: "completed" })
         .where(eq(sessions.id, sessionId));
-      await restToday(profileId);
+      await restAi(db);
       const lines =
         via === "child"
           ? await turn(say(sessionId, "I like cats."))

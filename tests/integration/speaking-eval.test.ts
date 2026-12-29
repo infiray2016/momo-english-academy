@@ -47,7 +47,8 @@ import {
   type SpeakingView,
   speakingHarness,
 } from "./speaking-fixture";
-import { createTestDatabase, seedSettings, type TestDatabase } from "./test-db";
+import { restAi } from "./talk-fixture";
+import { createTestDatabase, type TestDatabase } from "./test-db";
 
 const LOADED_AT = new Date("2026-10-17T10:00:00+09:00");
 const SAVED_AT = new Date("2026-10-17T11:00:00+09:00");
@@ -406,7 +407,7 @@ describe("말하기 질문 답 평가(AI 판정 단계)", () => {
     for (const no of spareNos) expect(reopened?.spares?.show).not.toContain(no);
   });
 
-  it("말하기 3~8: 안전 상한이면 시도를 남기지 않고 ai_resting 이며, 남은 혼자 질문을 건너뜀 끝 시도(ai_rest)로 대기열에 넣으면 세션을 끝낼 수 있다", async () => {
+  it("말하기 3~8: 'AI 쉬는 중'이면 시도를 남기지 않고 ai_resting 이며, 남은 혼자 질문을 건너뜀 끝 시도(ai_rest)로 대기열에 넣으면 세션을 끝낼 수 있다", async () => {
     const view = await openTeachSpeaking(db, NOW);
     const { fake, deps } = speakingHarness(
       db,
@@ -416,17 +417,7 @@ describe("말하기 질문 답 평가(AI 판정 단계)", () => {
     expect(
       (await answer(view, 0, "No, they eat pizza.", deps)).out,
     ).toMatchObject({ ok: true });
-    const profile = await readHouseholdProfile({ db });
-    if (!profile) throw new Error("프로필 없음");
-    // 그 학습일 호출 수(지금 1)에 닿게 프로필 상한을 1 로
-    await seedSettings(db, [
-      {
-        key: "ai.safety_daily_calls",
-        scope: "profile",
-        value: 1,
-        profileId: profile.id,
-      },
-    ]);
+    await restAi(db);
     const resting = await answer(view, 1, "No, they drink milk.", deps);
     expect(resting.out).toEqual({ ok: false, reason: "ai_resting" });
     expect(await attemptOf(resting.clientAttemptId)).toBeUndefined();

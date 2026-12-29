@@ -454,6 +454,868 @@
           "That was great!"
         ]
       }
+    },
+    {
+      "kind": "assigned",
+      "lessonNo": 2,
+      "variant": 1,
+      "revision": 11,
+      "correction": 1,
+      "generation": {
+        "method": "generated",
+        "model": "claude-opus-5-6",
+        "effort": "xhigh",
+        "briefHash": "b3958fc181e9de42a0fd69ecba104d140d2df13de84db3067ed6ff3b8216fd84",
+        "agentHash": "259027cdfc8e1f71e943b3867e1ef42c9fb6bf9ea7a84e85fac6144b0d0012f9",
+        "createdOn": "2026-12-29"
+      },
+      "title": "전화로 찾은 곰 인형",
+      "newWords": [
+        "cotton",
+        "guy",
+        "voice",
+        "weight"
+      ],
+      "unitWords": [
+        "brown",
+        "wool",
+        "cotton",
+        "guy",
+        "voice",
+        "weight"
+      ],
+      "card": {
+        "topic": "잃어버린 물건을 묻고 답하기 · 분실물 센터에 전화해서 지하철에 두고 내린 곰 인형 찾기",
+        "targetExpressions": [
+          "It is full of soft cotton.",
+          "It is big and brown.",
+          "A tall guy was next to it.",
+          "The voice on the phone was very kind.",
+          "What is the weight of the bag?"
+        ],
+        "goals": [
+          "talk-6-1-1",
+          "talk-6-1-2",
+          "talk-6-1-3"
+        ],
+        "greetingTurns": 1,
+        "greeting": {
+          "firstLine": {
+            "en": "Hello, {NAME}! It is nice to see you. How are you today?",
+            "ko": "안녕, {NAME}! 만나서 반가워. 오늘 기분은 어때?"
+          }
+        },
+        "todayWords": [
+          {
+            "word": "cotton",
+            "meaningKo": "면, 솜",
+            "example": "The toy bear is full of soft cotton.",
+            "modelLine": "The toy bear is full of soft cotton."
+          },
+          {
+            "word": "guy",
+            "meaningKo": "남자, 사람",
+            "example": "A tall guy was next to the bear.",
+            "modelLine": "A tall guy was next to the bear."
+          },
+          {
+            "word": "voice",
+            "meaningKo": "목소리",
+            "example": "The voice on the phone was very kind.",
+            "modelLine": "The voice on the phone was very kind."
+          },
+          {
+            "word": "weight",
+            "meaningKo": "무게",
+            "example": "The weight of the bear was a problem.",
+            "modelLine": "The weight of the bear was a problem."
+          }
+        ],
+        "required": [
+          {
+            "no": 1,
+            "en": "Let's call the lost and found about your toy bear! What do you like about your bear?",
+            "ko": "네 곰 인형이 있는지 분실물 센터에 전화해 보자! 네 곰 인형은 어떤 점이 좋아?",
+            "targets": [
+              "cotton"
+            ],
+            "goals": [
+              "talk-6-1-1"
+            ],
+            "ask": "first",
+            "hintKo": "부드러운 솜이 가득 들어 있어.",
+            "hints": [
+              "It is full of soft ___.",
+              "It is full of soft cotton."
+            ],
+            "answerExample": "It is full of soft cotton.",
+            "easyQuestion": {
+              "en": "Is your bear soft?",
+              "ko": "네 곰 인형은 폭신해?"
+            },
+            "usablePhrases": [
+              "It is very soft.",
+              "It is so cute."
+            ]
+          },
+          {
+            "no": 2,
+            "en": "What does your bear look like?",
+            "ko": "네 곰 인형은 어떻게 생겼어?",
+            "targets": [
+              "brown"
+            ],
+            "goals": [
+              "talk-6-1-1"
+            ],
+            "ask": "re_ask",
+            "hintKo": "크고 갈색이야.",
+            "hints": [
+              "It is big and ___.",
+              "It is big and brown."
+            ],
+            "answerExample": "It is big and brown.",
+            "easyQuestion": {
+              "en": "Is your bear a dark color?",
+              "ko": "네 곰 인형은 어두운 색이야?"
+            },
+            "usablePhrases": [
+              "It has small ears.",
+              "It is very old."
+            ]
+          },
+          {
+            "no": 3,
+            "en": "Who was next to your bear on the subway?",
+            "ko": "지하철에서 네 곰 인형 옆에 누가 있었어?",
+            "targets": [
+              "guy"
+            ],
+            "goals": [
+              "talk-6-1-2"
+            ],
+            "ask": "first",
+            "hintKo": "키 큰 남자가 옆에 있었어.",
+            "hints": [
+              "A tall ___ was next to it.",
+              "A tall guy was next to it."
+            ],
+            "answerExample": "A tall guy was next to it. I was so worried.",
+            "easyQuestion": {
+              "en": "Was someone next to your bear?",
+              "ko": "네 곰 인형 옆에 사람이 있었어?"
+            },
+            "usablePhrases": [
+              "He was very kind.",
+              "I was so worried."
+            ]
+          },
+          {
+            "no": 4,
+            "en": "What was the person on the phone like?",
+            "ko": "전화받은 사람은 어땠어?",
+            "targets": [
+              "voice"
+            ],
+            "goals": [
+              "talk-6-1-2"
+            ],
+            "ask": "first",
+            "hintKo": "전화 목소리가 아주 친절했어.",
+            "hints": [
+              "The ___ on the phone was very kind.",
+              "The voice on the phone was very kind."
+            ],
+            "answerExample": "The voice on the phone was very kind. I was so glad.",
+            "easyQuestion": {
+              "en": "Was the person kind to you?",
+              "ko": "그 사람이 친절하게 말해 줬어?"
+            },
+            "usablePhrases": [
+              "The person was kind.",
+              "I was so glad."
+            ]
+          },
+          {
+            "no": 5,
+            "en": "Good news, your bear is safe in a big bag! What do you want to ask about the bag?",
+            "ko": "좋은 소식이야, 네 곰 인형은 큰 가방 안에 무사히 있어! 가방에 대해 뭘 물어보고 싶어?",
+            "targets": [
+              "weight"
+            ],
+            "goals": [
+              "talk-6-1-3"
+            ],
+            "ask": "first",
+            "hintKo": "그 가방은 무게가 얼마나 돼?",
+            "hints": [
+              "What is the ___ of the bag?",
+              "What is the weight of the bag?"
+            ],
+            "answerExample": "What is the weight of the bag?",
+            "easyQuestion": {
+              "en": "Can you ask me a number question?",
+              "ko": "숫자로 답하는 질문을 해 볼래?"
+            },
+            "usablePhrases": [
+              "How heavy is it?",
+              "Is it too heavy for me?"
+            ]
+          }
+        ],
+        "more": [
+          {
+            "no": 1,
+            "en": "What was on your bear's head?",
+            "ko": "네 곰 인형은 머리에 뭘 쓰고 있었어?",
+            "targets": [
+              "wool"
+            ],
+            "goals": [
+              "talk-6-1-1"
+            ],
+            "ask": "re_ask",
+            "hintKo": "작은 털모자를 쓰고 있었어.",
+            "hints": [
+              "A little ___ cap was on its head.",
+              "A little wool cap was on its head."
+            ],
+            "answerExample": "A little wool cap was on its head.",
+            "easyQuestion": {
+              "en": "Was it something warm?",
+              "ko": "따뜻한 거였어?"
+            },
+            "usablePhrases": [
+              "It was very small.",
+              "It was warm and soft."
+            ]
+          },
+          {
+            "no": 2,
+            "en": "Who was with your bear at the lost and found?",
+            "ko": "분실물 센터에서 누가 네 곰 인형이랑 같이 있었어?",
+            "targets": [
+              "guy"
+            ],
+            "goals": [
+              "talk-6-1-2"
+            ],
+            "ask": "re_ask",
+            "hintKo": "파란 재킷을 입은 남자였어.",
+            "hints": [
+              "It was a ___ in a blue jacket.",
+              "It was a guy in a blue jacket."
+            ],
+            "answerExample": "It was a guy in a blue jacket. He was so funny.",
+            "easyQuestion": {
+              "en": "Was the person nice?",
+              "ko": "좋은 사람이었어?"
+            },
+            "usablePhrases": [
+              "He was so funny.",
+              "I was very happy."
+            ]
+          },
+          {
+            "no": 3,
+            "en": "Where was your bear at the lost and found?",
+            "ko": "분실물 센터에서 네 곰 인형은 어디에 있었어?",
+            "targets": [
+              "cotton"
+            ],
+            "goals": [
+              "talk-6-1-2"
+            ],
+            "ask": "re_ask",
+            "hintKo": "면 가방 안에 있었어.",
+            "hints": [
+              "It was in a ___ bag.",
+              "It was in a cotton bag."
+            ],
+            "answerExample": "It was in a cotton bag.",
+            "easyQuestion": {
+              "en": "Was your bear in something soft?",
+              "ko": "부드러운 것 안에 있었어?"
+            },
+            "usablePhrases": [
+              "It was in a big bag.",
+              "It was very safe."
+            ]
+          },
+          {
+            "no": 4,
+            "en": "Can you carry your big bear home?",
+            "ko": "큰 곰 인형을 집까지 들고 갈 수 있어?",
+            "targets": [
+              "weight"
+            ],
+            "goals": [
+              "talk-6-1-1"
+            ],
+            "ask": "re_ask",
+            "hintKo": "응, 무게는 문제없어.",
+            "hints": [
+              "Yes, the ___ is not a problem.",
+              "Yes, the weight is not a problem."
+            ],
+            "answerExample": "Yes, the weight is not a problem.",
+            "easyQuestion": {
+              "en": "Is your bear too heavy for you?",
+              "ko": "곰 인형이 너한테 너무 무거워?"
+            },
+            "usablePhrases": [
+              "It is not too heavy.",
+              "My arms are strong."
+            ]
+          },
+          {
+            "no": 5,
+            "en": "There is a toy robot, and it can talk! What is your question?",
+            "ko": "분실물 센터에 장난감 로봇도 있는데, 말을 할 수 있어! 뭐가 궁금해?",
+            "targets": [
+              "voice"
+            ],
+            "goals": [
+              "talk-6-1-3"
+            ],
+            "ask": "re_ask",
+            "hintKo": "로봇 목소리가 웃겨?",
+            "hints": [
+              "Is its ___ funny?",
+              "Is its voice funny?"
+            ],
+            "answerExample": "Is its voice funny?",
+            "easyQuestion": {
+              "en": "Can you ask me about the robot?",
+              "ko": "로봇에 대해 물어볼래?"
+            },
+            "usablePhrases": [
+              "Can it sing?",
+              "What is its name?"
+            ]
+          }
+        ],
+        "flow": [
+          "After the first question, the teacher follows the child's answer.",
+          "The scene is one phone call about a toy bear on the subway: what the bear is like, who was next to it, the person on the phone, and the lost and found with the bear in a big bag and a toy robot.",
+          "The teacher or the child can be the person on the phone, and they can change.",
+          "The teacher brings in cotton when the child says the bear is soft or cute, guy when the talk reaches the people on the subway, voice when it reaches the phone call, and weight when it reaches the big bag with the bear in it.",
+          "The teacher says a new word once in a clear sentence before the child uses it.",
+          "When the child talks about a toy or a thing they lost, that story comes first and the phone call can wait.",
+          "The scene is something to play with, not a list of questions to finish."
+        ],
+        "todayTopicsKo": [
+          "내가 아끼는 인형",
+          "지하철에 두고 내린 물건",
+          "전화로 물어보기",
+          "물건을 찾아 준 사람"
+        ],
+        "closingLines": [
+          {
+            "en": "The toy bear is full of soft cotton.",
+            "ko": "곰 인형에는 부드러운 솜이 가득 들어 있어."
+          },
+          {
+            "en": "A tall guy was next to the bear.",
+            "ko": "키 큰 남자가 곰 인형 옆에 있었어."
+          },
+          {
+            "en": "The voice on the phone was very kind.",
+            "ko": "전화 목소리가 아주 친절했어."
+          },
+          {
+            "en": "The weight of the bear was a problem.",
+            "ko": "곰 인형은 무게가 문제였어."
+          }
+        ],
+        "safeLines": [
+          {
+            "en": "Oh, I see!",
+            "ko": "아, 그렇구나!"
+          },
+          {
+            "en": "Okay, I am listening!",
+            "ko": "응, 듣고 있어!"
+          }
+        ],
+        "endCondition": "마무리 물음에 답하거나 그만하기를 고르면 정리로 간다.",
+        "missions": [
+          {
+            "ko": "내 곰 인형이 어떻게 생겼는지 말해요.",
+            "en": "Say what your bear is like.",
+            "goals": [
+              "talk-6-1-1"
+            ]
+          },
+          {
+            "ko": "지하철에 있던 곰 인형 이야기를 해요.",
+            "en": "Tell the story of your bear on the subway.",
+            "goals": [
+              "talk-6-1-2"
+            ]
+          },
+          {
+            "ko": "전화한 이야기를 해요.",
+            "en": "Talk about your phone call.",
+            "goals": [
+              "talk-6-1-2"
+            ]
+          },
+          {
+            "ko": "곰 인형이 든 큰 가방에 대해 선생님에게 물어봐요.",
+            "en": "Ask about the big bag.",
+            "goals": [
+              "talk-6-1-3"
+            ]
+          }
+        ],
+        "farewell": {
+          "en": "Goodbye, {NAME}! That was so much fun. See you next time!",
+          "ko": "잘 가, {NAME}! 오늘 정말 재미있었어. 다음에 또 보자!"
+        },
+        "safetyFarewell": {
+          "en": "Bye for now, {NAME}! Let's start a new story soon!",
+          "ko": "그럼 이만 안녕, {NAME}! 곧 새 이야기를 시작하자!"
+        },
+        "praiseLines": [
+          "Wow!",
+          "Great!",
+          "Nice!",
+          "That was good!"
+        ]
+      }
+    },
+    {
+      "kind": "reinforce",
+      "lessonNo": 9,
+      "variant": 1,
+      "revision": 11,
+      "correction": 1,
+      "generation": {
+        "method": "generated",
+        "model": "claude-opus-5-6",
+        "effort": "xhigh",
+        "briefHash": "b3958fc181e9de42a0fd69ecba104d140d2df13de84db3067ed6ff3b8216fd84",
+        "agentHash": "259027cdfc8e1f71e943b3867e1ef42c9fb6bf9ea7a84e85fac6144b0d0012f9",
+        "createdOn": "2026-12-29"
+      },
+      "title": "사라진 고래 뼈",
+      "newWords": [],
+      "unitWords": [
+        "bone",
+        "mouse",
+        "brown",
+        "wool",
+        "cotton",
+        "guy",
+        "voice",
+        "weight"
+      ],
+      "card": {
+        "topic": "잃어버린 물건을 묻고 답하기 · 박물관에서 사라진 고래 뼈 찾기",
+        "targetExpressions": [
+          "How big was the bone?",
+          "The guy with the keys can help me.",
+          "The room was quiet, but my voice was big.",
+          "The weight of the whale is on it.",
+          "No, it was light brown."
+        ],
+        "goals": [
+          "talk-6-1-1",
+          "talk-6-1-2",
+          "talk-6-1-3"
+        ],
+        "greetingTurns": 1,
+        "greeting": {
+          "firstLine": {
+            "en": "Hi, {NAME}! Good to see you again! What was fun today?",
+            "ko": "안녕, {NAME}! 또 만나서 반가워! 오늘은 뭐가 재미있었어?"
+          }
+        },
+        "todayWords": [],
+        "required": [
+          {
+            "no": 1,
+            "en": "Let's find the lost part of the museum's big whale! What do you want to ask first?",
+            "ko": "박물관에서 사라진 고래의 한 부분을 같이 찾아보자! 먼저 뭘 물어보고 싶어?",
+            "targets": [
+              "bone"
+            ],
+            "goals": [
+              "talk-6-1-3"
+            ],
+            "ask": "re_ask",
+            "hintKo": "뼈가 얼마나 컸어?",
+            "hints": [
+              "How big was the ___?",
+              "How big was the bone?"
+            ],
+            "answerExample": "How big was the bone?",
+            "easyQuestion": {
+              "en": "Can you ask me about its size?",
+              "ko": "크기를 물어볼래?"
+            },
+            "usablePhrases": [
+              "Was it very big?",
+              "Where was it yesterday?"
+            ]
+          },
+          {
+            "no": 2,
+            "en": "Who can help you at the museum?",
+            "ko": "박물관에서 누가 너를 도와줄 수 있어?",
+            "targets": [
+              "guy"
+            ],
+            "goals": [
+              "talk-6-1-1"
+            ],
+            "ask": "re_ask",
+            "hintKo": "열쇠를 가진 남자가 도와줄 수 있어.",
+            "hints": [
+              "The ___ with the keys can help me.",
+              "The guy with the keys can help me."
+            ],
+            "answerExample": "The guy with the keys can help me.",
+            "easyQuestion": {
+              "en": "Is there a person with keys?",
+              "ko": "열쇠를 가진 사람이 있어?"
+            },
+            "usablePhrases": [
+              "He can open the doors.",
+              "He is very kind."
+            ]
+          },
+          {
+            "no": 3,
+            "en": "What was the big whale room like for you?",
+            "ko": "커다란 고래 방에 들어가니까 어땠어?",
+            "targets": [
+              "voice"
+            ],
+            "goals": [
+              "talk-6-1-2"
+            ],
+            "ask": "re_ask",
+            "hintKo": "방은 조용한데 내 목소리는 컸어.",
+            "hints": [
+              "The room was quiet, but my ___ was big.",
+              "The room was quiet, but my voice was big."
+            ],
+            "answerExample": "The room was quiet, but my voice was big. I was surprised.",
+            "easyQuestion": {
+              "en": "Was the room quiet?",
+              "ko": "방이 조용했어?"
+            },
+            "usablePhrases": [
+              "It was very quiet.",
+              "I was surprised."
+            ]
+          },
+          {
+            "no": 4,
+            "en": "What can you see on the card by the whale?",
+            "ko": "고래 옆 설명 카드에 뭐가 보여?",
+            "targets": [
+              "weight"
+            ],
+            "goals": [
+              "talk-6-1-1"
+            ],
+            "ask": "re_ask",
+            "hintKo": "고래의 무게가 적혀 있어.",
+            "hints": [
+              "The ___ of the whale is on it.",
+              "The weight of the whale is on it."
+            ],
+            "answerExample": "The weight of the whale is on it.",
+            "easyQuestion": {
+              "en": "Is there a big number on the card?",
+              "ko": "카드에 큰 숫자가 있어?"
+            },
+            "usablePhrases": [
+              "There is a big number.",
+              "The whale is very heavy."
+            ]
+          },
+          {
+            "no": 5,
+            "en": "Were you alone in the big whale room?",
+            "ko": "커다란 고래 방에 너 혼자 있었어?",
+            "targets": [
+              "mouse"
+            ],
+            "goals": [
+              "talk-6-1-2"
+            ],
+            "ask": "re_ask",
+            "hintKo": "아니, 작은 쥐가 거기 있었어.",
+            "hints": [
+              "No, a little ___ was there.",
+              "No, a little mouse was there."
+            ],
+            "answerExample": "No, a little mouse was there. It was so sleepy.",
+            "easyQuestion": {
+              "en": "Was a small animal there?",
+              "ko": "작은 동물이 거기 있었어?"
+            },
+            "usablePhrases": [
+              "It was so sleepy.",
+              "It was so cute."
+            ]
+          },
+          {
+            "no": 6,
+            "en": "Where was the lost part of the whale?",
+            "ko": "고래의 사라진 부분은 어디에 있었어?",
+            "targets": [
+              "bone"
+            ],
+            "goals": [
+              "talk-6-1-2"
+            ],
+            "ask": "re_ask",
+            "hintKo": "뼈는 큰 상자 밑에 있었어.",
+            "hints": [
+              "The ___ was under a big box.",
+              "The bone was under a big box."
+            ],
+            "answerExample": "The bone was under a big box. I was so excited.",
+            "easyQuestion": {
+              "en": "Was it in the whale room?",
+              "ko": "고래 방에 있었어?"
+            },
+            "usablePhrases": [
+              "It was under a box.",
+              "I was so excited."
+            ]
+          }
+        ],
+        "more": [
+          {
+            "no": 1,
+            "en": "Was the old bone white?",
+            "ko": "그 오래된 뼈는 하얀색이었어?",
+            "targets": [
+              "brown"
+            ],
+            "goals": [
+              "talk-6-1-1"
+            ],
+            "ask": "re_ask",
+            "hintKo": "아니, 연한 갈색이었어.",
+            "hints": [
+              "No, it was light ___.",
+              "No, it was light brown."
+            ],
+            "answerExample": "No, it was light brown.",
+            "easyQuestion": {
+              "en": "Was it the color of coffee with milk?",
+              "ko": "우유를 넣은 커피 색이었어?"
+            },
+            "usablePhrases": [
+              "It was not white.",
+              "It was very old."
+            ]
+          },
+          {
+            "no": 2,
+            "en": "What can you put in the box with the bone?",
+            "ko": "상자에 뼈랑 같이 뭘 넣어 줄까?",
+            "targets": [
+              "cotton"
+            ],
+            "goals": [
+              "talk-6-1-1"
+            ],
+            "ask": "re_ask",
+            "hintKo": "부드러운 솜을 넣어 줄 수 있어.",
+            "hints": [
+              "I can put soft ___ in it.",
+              "I can put soft cotton in it."
+            ],
+            "answerExample": "I can put soft cotton in it.",
+            "easyQuestion": {
+              "en": "Is something soft good for the bone?",
+              "ko": "뼈한테는 부드러운 게 좋을까?"
+            },
+            "usablePhrases": [
+              "Something soft is good.",
+              "Paper is okay too."
+            ]
+          },
+          {
+            "no": 3,
+            "en": "Were you warm or cold in the big museum?",
+            "ko": "커다란 박물관에서 따뜻했어, 아니면 추웠어?",
+            "targets": [
+              "wool"
+            ],
+            "goals": [
+              "talk-6-1-2"
+            ],
+            "ask": "re_ask",
+            "hintKo": "내 털 코트가 아주 따뜻했어.",
+            "hints": [
+              "My ___ coat was so warm.",
+              "My wool coat was so warm."
+            ],
+            "answerExample": "My wool coat was so warm.",
+            "easyQuestion": {
+              "en": "Was your coat warm?",
+              "ko": "네 코트는 따뜻했어?"
+            },
+            "usablePhrases": [
+              "I was not cold.",
+              "My coat was very warm."
+            ]
+          },
+          {
+            "no": 4,
+            "en": "There is a toy horse at the museum shop! What do you want to know about it?",
+            "ko": "박물관 가게에 장난감 말이 있어! 그 말에 대해 뭐가 궁금해?",
+            "targets": [
+              "brown"
+            ],
+            "goals": [
+              "talk-6-1-3"
+            ],
+            "ask": "re_ask",
+            "hintKo": "진한 갈색이야?",
+            "hints": [
+              "Is it dark ___?",
+              "Is it dark brown?"
+            ],
+            "answerExample": "Is it dark brown?",
+            "easyQuestion": {
+              "en": "Can you ask me about its color?",
+              "ko": "무슨 색인지 물어볼래?"
+            },
+            "usablePhrases": [
+              "Is it very small?",
+              "Is it white or gray?"
+            ]
+          },
+          {
+            "no": 5,
+            "en": "Who was kind to you at the museum?",
+            "ko": "박물관에서 누가 너한테 친절하게 해 줬어?",
+            "targets": [
+              "guy"
+            ],
+            "goals": [
+              "talk-6-1-2"
+            ],
+            "ask": "re_ask",
+            "hintKo": "가게에 있던 남자가 친절하게 해 줬어.",
+            "hints": [
+              "A ___ at the shop was kind to me.",
+              "A guy at the shop was kind to me."
+            ],
+            "answerExample": "A guy at the shop was kind to me. I was so glad.",
+            "easyQuestion": {
+              "en": "Was it a friend?",
+              "ko": "친구였어?"
+            },
+            "usablePhrases": [
+              "My friend was there.",
+              "I was so glad."
+            ]
+          }
+        ],
+        "flow": [
+          "After the first question, the teacher follows the child's answer.",
+          "The scene is one museum and the search for a lost whale bone: the person with the keys, the big quiet whale room, the whale's card, a little animal, and the old bone in the end.",
+          "The teacher or the child can be the person who works at the museum, and they can change.",
+          "The teacher tells a little about the lost bone and leaves the rest for the child to ask about.",
+          "The teacher uses guy again when the talk reaches the people at the museum, voice and mouse in the whale room, weight at the whale's card, and brown and cotton when the old bone is back.",
+          "When the child talks about a real museum trip or a thing they lost, that story comes first and the whale can wait.",
+          "The scene is something to play with, not a list of questions to finish."
+        ],
+        "todayTopicsKo": [
+          "박물관에 갔던 날",
+          "사라진 고래 뼈",
+          "박물관에서 본 신기한 것",
+          "물건을 잃어버렸을 때 내 기분"
+        ],
+        "closingLines": [
+          {
+            "en": "The guy with the keys was very kind.",
+            "ko": "열쇠를 가진 남자는 아주 친절했어."
+          },
+          {
+            "en": "The room was quiet, but my voice was big.",
+            "ko": "방은 조용한데 내 목소리는 컸어."
+          },
+          {
+            "en": "A little mouse was in the whale room.",
+            "ko": "작은 쥐가 고래 방에 있었어."
+          },
+          {
+            "en": "The bone was under a big box.",
+            "ko": "뼈는 큰 상자 밑에 있었어."
+          },
+          {
+            "en": "The old bone was light brown.",
+            "ko": "그 오래된 뼈는 연한 갈색이었어."
+          }
+        ],
+        "safeLines": [
+          {
+            "en": "Oh, okay!",
+            "ko": "오, 그렇구나!"
+          },
+          {
+            "en": "Okay, I hear you!",
+            "ko": "응, 잘 들었어!"
+          }
+        ],
+        "endCondition": "마무리 물음에 답하거나 그만하기를 고르면 정리로 간다.",
+        "missions": [
+          {
+            "ko": "사라진 고래 뼈에 대해 선생님에게 물어봐요.",
+            "en": "Ask about the whale bone.",
+            "goals": [
+              "talk-6-1-3"
+            ]
+          },
+          {
+            "ko": "커다란 고래 방 이야기를 해요.",
+            "en": "Talk about the big whale room.",
+            "goals": [
+              "talk-6-1-2"
+            ]
+          },
+          {
+            "ko": "뼈가 어떤 뼈였는지 말해요.",
+            "en": "Say what the bone was like.",
+            "goals": [
+              "talk-6-1-1"
+            ]
+          },
+          {
+            "ko": "뼈를 다시 찾은 이야기를 해요.",
+            "en": "Tell the story of the lost bone.",
+            "goals": [
+              "talk-6-1-2"
+            ]
+          }
+        ],
+        "farewell": {
+          "en": "Bye, {NAME}! Thank you for the fun talk. See you again soon!",
+          "ko": "안녕, {NAME}! 재미있게 이야기해 줘서 고마워. 곧 또 만나자!"
+        },
+        "safetyFarewell": {
+          "en": "Bye for now, {NAME}! Let's start a new story soon!",
+          "ko": "그럼 이만 안녕, {NAME}! 곧 새 이야기를 시작하자!"
+        },
+        "praiseLines": [
+          "Wow!",
+          "Great!",
+          "Nice!",
+          "That was good!"
+        ]
+      }
     }
   ]
 }

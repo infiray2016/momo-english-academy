@@ -53,7 +53,7 @@ import {
   greetingTalkLesson,
   insertTalkLesson,
   openTalkSession,
-  reachSafetyCap,
+  restAi,
   saidRun,
   skipStartPrep,
   talkHousehold,
@@ -485,11 +485,9 @@ test.describe("필수 경로 가 — 회화 아이 말풍선(AC-23f)", () => {
     context,
   }) => {
     const greeting = "I'm good.";
-    const { page, profileId } = await openTalkAt(context, 1, () => [
-      saidRun(greeting),
-    ]);
-    // 이 턴에서 하루 안전 상한에 닿는다 — 서버가 쉬는 안내를 돌려준다
-    await reachSafetyCap(profileId);
+    const { page } = await openTalkAt(context, 1, () => [saidRun(greeting)]);
+    // 이 턴에서 'AI 쉬는 중'이 된다 — 서버가 쉬는 안내를 돌려준다
+    await restAi();
     await untilChildTurn(page);
     // 쉬는 안내는 AI 없이 바로 온다 — 요청을 붙잡아 반응 앞의 표본을 잡는다
     const release = await delayTurnRequests(page, FAST_REPLY_HOLD_MS);

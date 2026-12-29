@@ -22,6 +22,7 @@ export function snapshotNumber(snapshot: unknown, key: string): number {
 
 /**
  * 그 회차의 최소 수업 수. cells 는 그 단원의 목록 칸 후보(listableLessonsOf 를 지난 것)이고, 주제 변형은 같은 칸(종류 · 번호) 하나로 센다.
+ * 시작한 뒤에 더한 수업까지 세면 하던 아이의 조건이 오르므로 시작 개정 이하의 칸만 센다(운영 열기 FR-O10).
  */
 export async function readMinLessons({
   db,
@@ -33,11 +34,18 @@ export async function readMinLessons({
     typeof unitProgress.$inferSelect,
     "area" | "level" | "startRevision" | "settingsSnapshot"
   >;
-  cells: readonly Pick<LessonRow | LessonCellView, "kind" | "lessonNo">[];
+  cells: readonly Pick<
+    LessonRow | LessonCellView,
+    "kind" | "lessonNo" | "revision"
+  >[];
 }): Promise<number> {
   const assigned = new Set(
     cells
-      .filter((c) => c.kind === "assigned" || c.kind === "alphabet")
+      .filter(
+        (c) =>
+          (c.kind === "assigned" || c.kind === "alphabet") &&
+          c.revision <= startRevision,
+      )
       .map((c) => `${c.kind}:${c.lessonNo}`),
   );
   const spec =

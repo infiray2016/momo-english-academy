@@ -43,7 +43,7 @@ const newestFirst = [desc(parentAlerts.createdAt), desc(parentAlerts.id)];
 const timeZoneOf = ({ db }: Pick<ParentContext, "db">) =>
   getSetting("app.timezone", appTimezoneSchema, { db });
 
-/** 확인하지 않은 알림 수. 하루 안전 상한이 풀리는 때가 지났으면 상태를 읽을 때 그 알림도 풀리므로(C46) 상태를 먼저 읽는다. */
+/** 확인하지 않은 알림 수. 옛 판이 남긴 하루 상한 행은 상태를 읽을 때 그 알림과 함께 풀리므로(C46 · C343) 상태를 먼저 읽는다. */
 export async function countOpenAlerts({
   db,
   profileId,

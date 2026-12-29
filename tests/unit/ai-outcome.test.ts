@@ -106,9 +106,9 @@ describe("6.1 비용", () => {
     expect(() => parseUsd4("0.12345")).toThrow();
     expect(() => parseUsd4("-1")).toThrow();
     expect(usdToMicros(0.1 + 0.2)).toBe(300_000);
-    // 12절 ai.daily_cost_alert_usd(1.0) 같은 설정값도 정수로
+    // 12절 ai.daily_cost_alert_usd(5) 같은 설정값도 정수로
     expect(usdToMicros(TEST_SETTINGS["ai.daily_cost_alert_usd"].value)).toBe(
-      1_000_000,
+      5_000_000,
     );
     expect(sumToMicros("12.345678")).toBe(12_345_678);
     expect(sumToMicros(null)).toBe(0);

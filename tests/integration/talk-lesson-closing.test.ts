@@ -4,7 +4,7 @@
 // Anthropic 으로 부른다. 끝맺음은 응답 뒤 할 일(tasks)을 돌려 runTalkClosing 을 부른다.
 // 증명: (가) AC-8c(끝맺음 max_tokens · feedback 기다림) · AC-16b(요약 한국어 · 가림 · 상한 · 다음 대화 요청에 최근 n 개) · AC-16c(보낸 메시지 지움)
 // · 끝맺음 두 요청이면 호출 하나 · AC-15f(참여 완료 뒤 떠난 대화는 talk.idle_close_minutes 뒤 첫 홈 진입에 한 번, 그 전 다른 기기 홈 진입은 닫지
-// 않음) · 홈 진입 정리 (다) · 옛 꼴 대기 기록 건너뜀(정한 것 2). (다) 1-가 하루 안전 상한 회화 셋 · 같은 시도 id 겹침 · 두 기기 · 선생님 말
+// 않음) · 홈 진입 정리 (다) · 옛 꼴 대기 기록 건너뜀(정한 것 2). (다) 'AI 쉬는 중' 회화 셋 · 같은 시도 id 겹침 · 두 기기 · 선생님 말
 // 없는 마지막 턴 다시 받기(AC-15f) · AC-2c 다시 하기. 숫자는 TEST_SETTINGS 에서 읽는다. 아이 이름 · 연락처는 지어낸 값이다.
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -23,7 +23,6 @@ import {
   talkTurns,
 } from "@/db/schema/learning";
 import { aiCalls } from "@/db/schema/operations";
-import { insertAiCall } from "@/server/ai/store";
 import {
   advanceTalkLesson,
   chooseLessonMoreTalk,
@@ -48,7 +47,6 @@ import { startLessonSession } from "@/server/session";
 import { TEST_SETTINGS } from "../fixtures/settings";
 import {
   CLOSING_MARK,
-  capAtCurrentCalls,
   DISPLAY_NAME,
   ENGLISH_NAME,
   harnessOf,
@@ -59,6 +57,7 @@ import {
   NOW,
   requestsOf,
   resetHousehold,
+  restAi,
   sessionOf,
   setHouseholdSetting,
   setupTalkDb,
@@ -66,6 +65,7 @@ import {
   type TalkHarness,
   TURN_MARK,
   turnsOf,
+  wakeAi,
 } from "./talk-fixture";
 
 type LessonRow = typeof lessons.$inferSelect;
@@ -262,28 +262,6 @@ async function callsOf(purpose: string) {
   return (
     await db.select().from(aiCalls).where(eq(aiCalls.profileId, profileId))
   ).filter((r) => r.purpose === purpose);
-}
-
-/** 그 프로필의 오늘 호출 한 행(AI 를 부르지 않은 대화에서 하루 안전 상한을 지금 수로 두려고). */
-async function usedCallToday(): Promise<void> {
-  await insertAiCall(db, {
-    profileId,
-    sessionId: null,
-    calledAt: NOW,
-    learningDay: TODAY,
-    purpose: "talk_turn",
-    requestedModel: TEST_SETTINGS["ai.model.talk_turn.1-3"].value,
-    answeredModel: TEST_SETTINGS["ai.model.talk_turn.1-3"].value,
-    inputTokens: 0,
-    outputTokens: 0,
-    cacheWriteTokens: 0,
-    cacheReadTokens: 0,
-    costUsd: "0.000000",
-    priceMissing: false,
-    latencyMs: null,
-    status: "success",
-    errorCode: null,
-  });
 }
 
 /** 선생님 말 없는 아이 행 하나(앞 요청이 저장 전에 끊긴 꼴 — 마지막 선생님 행 턴 번호). */
@@ -642,14 +620,14 @@ describe("새 꼴 홈 진입 정리(closeIdleTalks)", () => {
   });
 });
 
-// ── (다) 1-가 하루 안전 상한 ────────────────────────────────────
+// ── (다) 'AI 쉬는 중' ────────────────────────────────────────────
 
-describe("1-가 하루 안전 상한(새 꼴 회화, a 회4 · C80)", () => {
-  it("1-가 안전 상한(회화): 상한 날에는 새 회화 수업이 시작되지 않고 참여 완료 전 도중이면 그 턴에서 쉬는 안내를 돌려주며 세션은 진행으로 남고 다음 학습일에 같은 시도 id 로 이어 받는다", async () => {
+describe("'AI 쉬는 중'(새 꼴 회화, a 회4 · C80)", () => {
+  it("AI 쉬는 중(회화): 쉬는 동안에는 새 회화 수업이 시작되지 않고 참여 완료 전 도중이면 그 턴에서 쉬는 안내를 돌려주며 세션은 진행으로 남고 풀린 뒤에 같은 시도 id 로 이어 받는다", async () => {
     const sessionId = await start();
     await inTalk(sessionId);
     await talkedOnce(sessionId);
-    await capAtCurrentCalls(db, profileId);
+    await restAi(db);
     expect(
       await startLessonSession(
         { lessonId: second.id, confirmAbort: true },
@@ -664,6 +642,7 @@ describe("1-가 하루 안전 상한(새 꼴 회화, a 회4 · C80)", () => {
     const view = await loadTalkLessonView({ sessionId }, h.deps());
     expect(view?.resting).toBe(true);
     expect(view?.retryTurn?.clientAttemptId).toBe("rest-1");
+    await wakeAi(db);
     h.clock.now = NEXT_DAY;
     h.fake.push(lessonTurnRule({ tori_en: "Welcome back!" }));
     const again = await say(sessionId, { clientAttemptId: "rest-1" });
@@ -674,11 +653,10 @@ describe("1-가 하루 안전 상한(새 꼴 회화, a 회4 · C80)", () => {
     expect(rows.at(-1)?.text?.split("\n")[0]).toBe("Welcome back!");
   });
 
-  it("1-가 안전 상한(회화): 쉬는 날 참여가 거의 없는 '그만하기'는 확인 뒤 끝맺음 턴 없이 중단되고 풀린 학습일의 홈 진입도 끝맺음을 부르지 않는다", async () => {
+  it("AI 쉬는 중(회화): 쉬는 동안 참여가 거의 없는 '그만하기'는 확인 뒤 끝맺음 턴 없이 중단되고 풀린 뒤의 홈 진입도 끝맺음을 부르지 않는다", async () => {
     const sessionId = await start();
     await inTalk(sessionId);
-    await usedCallToday();
-    await capAtCurrentCalls(db, profileId);
+    await restAi(db);
     expect(
       await stopTalkLesson({ sessionId, confirmed: false }, h.deps()),
     ).toEqual({ ok: false, reason: "needs_confirm" });
@@ -696,16 +674,17 @@ describe("1-가 하루 안전 상한(새 꼴 회화, a 회4 · C80)", () => {
       expect(r.sentUserMessage).toBeNull();
       expect(r.toriRewrite).toBeNull();
     }
+    await wakeAi(db);
     h.clock.now = NEXT_DAY;
     expect(await closeIdleTalks({ profileId, at: NEXT_DAY }, h.deps())).toBe(0);
     expect(requestsOf(h, CLOSING_MARK)).toBe(0);
   });
 
-  it("1-가 안전 상한(회화): 쉬는 날 참여가 있는 '그만하기'는 참여 완료 · 끝맺음 대기만 두고 끝맺음 턴은 상한이 풀린 학습일의 첫 홈 진입에서 한 번 불린다", async () => {
+  it("AI 쉬는 중(회화): 쉬는 동안 참여가 있는 '그만하기'는 참여 완료 · 끝맺음 대기만 두고 끝맺음 턴은 풀린 뒤의 첫 홈 진입에서 한 번 불린다", async () => {
     const sessionId = await start();
     await inTalk(sessionId);
     await talkedOnce(sessionId);
-    await capAtCurrentCalls(db, profileId);
+    await restAi(db);
     const stopped = await stopTalkLesson(
       { sessionId, confirmed: false },
       h.deps(),
@@ -719,6 +698,7 @@ describe("1-가 하루 안전 상한(새 꼴 회화, a 회4 · C80)", () => {
     h.fake.push(lessonClosingRule());
     expect(await closeIdleTalks({ profileId, at: NOW }, h.deps())).toBe(0);
     expect(requestsOf(h, CLOSING_MARK)).toBe(0);
+    await wakeAi(db);
     h.clock.now = NEXT_DAY;
     expect(await closeIdleTalks({ profileId, at: NEXT_DAY }, h.deps())).toBe(1);
     expect(requestsOf(h, CLOSING_MARK)).toBe(1);

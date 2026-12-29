@@ -222,7 +222,7 @@ describe("기기 상태", () => {
     });
   });
 
-  it("AC-28j 선생님 목소리의 쉬는 까닭과 다음 확인 시각을 읽고, 안전 상한은 풀리는 때가 지나면 정상이다", async () => {
+  it("AC-28j 선생님 목소리의 쉬는 까닭과 다음 확인 시각을 읽고, 없앤 글자 수 상한으로 적힌 지난 행은 풀리는 때 전이어도 정상이다", async () => {
     await setHouseholdSetting(db, "tts.mode", "all");
     expect((await readDeviceStatus(ctx)).voice).toEqual({ state: "ok" });
     const nextCheckAt = new Date(NOW.getTime() + MS_PER_MINUTE);
@@ -239,25 +239,29 @@ describe("기기 상태", () => {
     await db.update(ttsStatus).set({
       reason: "safety_chars",
       nextCheckAt: null,
-      resumesAt: minutesAgo(1),
+      resumesAt: new Date(NOW.getTime() + MS_PER_MINUTE),
     });
     expect((await readDeviceStatus(ctx)).voice).toEqual({ state: "ok" });
   });
 
-  describe("하루 안전 상한이 풀리는 때가 지난 뒤 기록 탭을 먼저 열어도(C46)", () => {
+  describe("하루 상한으로 쉬는 중이라고 적힌 지난 행이 있을 때 기록 탭을 먼저 열어도(C46 · C343)", () => {
     beforeEach(async () => {
       await updateAiStatus(db, minutesAgo(60), () => ({
         ...AI_STATUS_CLEAR,
         resting: true,
         reason: "daily_cap",
         startedAt: minutesAgo(60),
-        resumesAt: minutesAgo(10),
-        nextCheckAt: minutesAgo(10),
+        resumesAt: new Date(NOW.getTime() + 10 * MS_PER_MINUTE),
+        nextCheckAt: new Date(NOW.getTime() + 10 * MS_PER_MINUTE),
       }));
     });
 
     it("그 알림을 세지 않는다", async () => {
-      expect(await countOpenAlerts({ ...ctx, now: minutesAgo(30) })).toBe(1);
+      expect(
+        (await db.select().from(parentAlerts)).filter(
+          (a) => a.acknowledgedAt === null,
+        ),
+      ).toHaveLength(1);
       expect(await countOpenAlerts(ctx)).toBe(0);
     });
 

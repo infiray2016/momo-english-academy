@@ -1,6 +1,7 @@
 import "server-only";
 // 시드 판 고르기 읽기(plan-p07a 파일별 값 4, 5절 시드 판 · 요청자 결정 R5 · 4절 단원 미리보기).
 // 시작 개정 이하 행만 SQL 로 걸러 읽고, 칸 고르기는 pickByCell · pickVersion 하나로 한다(고르기를 SQL 에 두지 않는다).
+// 하던 단원에 나중에 더한 수업은 시작 개정보다 뒤라, 수업 목록 · 세션 시작은 readLessonsOfRound 로 읽는다(운영 열기 FR-O10).
 // 단원 · 단계 평가 · 배치 평가의 시작 개정은 시작할 때의 currentSeedRevision() 이다(5절). 시작 전 단원은 그 값을 넘긴다.
 // 돌려주는 행은 Drizzle 선택 형 그대로이고, 내용 JSON 의 Zod 풀기는 부르는 쪽(P10~P12)이 P4a 규격으로 한다.
 import { and, eq, isNotNull, lte, max, ne } from "drizzle-orm";
@@ -8,6 +9,7 @@ import type { Area, LESSON_KINDS, PlacementArea } from "@/core/seed/structure";
 import {
   latestRevision,
   pickByCell,
+  pickByCellForRound,
   pickVersion,
 } from "@/core/seed/version-pick";
 import {
@@ -48,6 +50,25 @@ const KIND_ORDER: readonly string[] = [
 
 export type LessonRow = typeof lessons.$inferSelect;
 
+// 아래 셋은 readLessonsOfUnit · readLessonsOfRound 가 함께 쓴다(조회 조건 · 칸 · 차례가 한쪽만 바뀌지 않게).
+/** 그 단원의 수업 행(토리 이야기와 변형 없는 행은 빼고, 판은 거르지 않음). */
+const unitLessonsWhere = (input: { area: Area; level: number; unit: number }) =>
+  and(
+    eq(lessons.area, input.area),
+    eq(lessons.level, input.level),
+    eq(lessons.unit, input.unit),
+    ne(lessons.kind, "tori_story"),
+    isNotNull(lessons.topicVariant),
+  );
+/** 수업 칸(종류 · 번호 · 변형). */
+const lessonCellOf = (r: LessonRow) =>
+  `${r.kind}:${r.lessonNo}:${r.topicVariant}`;
+/** 종류 차례, 그다음 수업 번호 · 변형. */
+const byLessonOrder = (a: LessonRow, b: LessonRow) =>
+  KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) ||
+  a.lessonNo - b.lessonNo ||
+  (a.topicVariant ?? 0) - (b.topicVariant ?? 0);
+
 /** 그 단원 칸마다 고른 lessons 행(종류 차례 assigned · reinforce · alphabet · remedial, 그다음 수업 번호 · 변형). */
 export async function readLessonsOfUnit(
   input: { area: Area; level: number; unit: number; startRevision: number },
@@ -57,26 +78,30 @@ export async function readLessonsOfUnit(
     .select()
     .from(lessons)
     .where(
-      and(
-        eq(lessons.area, input.area),
-        eq(lessons.level, input.level),
-        eq(lessons.unit, input.unit),
-        ne(lessons.kind, "tori_story"),
-        isNotNull(lessons.topicVariant),
-        lte(lessons.revision, input.startRevision),
-      ),
+      and(unitLessonsWhere(input), lte(lessons.revision, input.startRevision)),
     );
-  const picked = pickByCell(
+  const picked = pickByCell(rows, lessonCellOf, input.startRevision);
+  return [...picked.values()].sort(byLessonOrder);
+}
+
+/**
+ * 단원 회차가 여는 lessons 행(수업 목록 · 세션 시작): 시작한 때 있던 수업은 readLessonsOfUnit 과 같고, 시작한 뒤에 더한 수업(종류 · 번호)은
+ * 처음 들어온 개정의 가장 높은 정정이다(운영 열기 FR-O10, pickByCellForRound). 차례도 readLessonsOfUnit 과 같다.
+ */
+export async function readLessonsOfRound(
+  input: { area: Area; level: number; unit: number; startRevision: number },
+  { db = getDb() }: SeedReadOptions = {},
+): Promise<LessonRow[]> {
+  const rows = await db.select().from(lessons).where(unitLessonsWhere(input));
+  const picked = pickByCellForRound(
     rows,
-    (r) => `${r.kind}:${r.lessonNo}:${r.topicVariant}`,
+    {
+      slotOf: (r) => `${r.kind}:${r.lessonNo}`,
+      cellOf: lessonCellOf,
+    },
     input.startRevision,
   );
-  return [...picked.values()].sort(
-    (a, b) =>
-      KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) ||
-      a.lessonNo - b.lessonNo ||
-      (a.topicVariant ?? 0) - (b.topicVariant ?? 0),
-  );
+  return [...picked.values()].sort(byLessonOrder);
 }
 
 export type LevelSpecRow = typeof levelSpecs.$inferSelect;

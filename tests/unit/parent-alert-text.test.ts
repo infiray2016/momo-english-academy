@@ -100,7 +100,6 @@ const SAMPLES: { [kind: string]: Partial<AlertRecord>[] } = {
       profileCallsToday: 160,
       householdCostTodayMicros: 2_100_000,
       householdCostMonthMicros: 24_000_000,
-      claudeCostMonthMicros: 0,
       learningDay: "2026-12-22",
       monthKey: "2026-12",
     },
@@ -109,10 +108,9 @@ const SAMPLES: { [kind: string]: Partial<AlertRecord>[] } = {
       dailyCostAlertUsd: 2,
       monthlyCostAlertUsd: 12,
       monthlyAlertMultiples: [1, 2, 4],
-      consoleLimitUsd: 50,
-      consoleAlertRatio: 0.8,
     },
   ).map(({ thresholdKey, value }) => ({ thresholdKey, value })),
+  // 더 만들지 않는 알림(C343) — 지난 행의 꼴
   console_near_limit: [
     {
       thresholdKey: "ai.console_alert_ratio:2026-12",

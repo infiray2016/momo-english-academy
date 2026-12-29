@@ -25,10 +25,10 @@ import type { Db } from "@/server/db";
 import { messageBody } from "../fixtures/ai/fake-anthropic";
 import { TEST_SETTINGS } from "../fixtures/settings";
 import {
-  capAtCurrentCalls,
   harnessOf,
   NOW,
   resetHousehold,
+  restAi,
   setHouseholdSetting,
   setupTalkDb,
   type TalkDb,
@@ -274,11 +274,11 @@ describe("AC-27g 이야기 방식의 힌트 받는 서버 액션(묶음 S2)", ()
   });
 
   it("AC-27g 'AI 쉬는 중'이면 부르지 않고 다시 받기 없이 문구만, 저장된 단은 그대로 낸다", async () => {
-    const { profileId, sessionId } = await session();
+    const { sessionId } = await session();
     await teacherRow(sessionId, "Where do you go on weekends?");
     h.fake.push(hintOk());
     expect((await reveal(sessionId)).ok).toBe(true);
-    await capAtCurrentCalls(db, profileId);
+    await restAi(db);
     const calls = h.fake.requests.length;
     expect((await reveal(sessionId, { tier: 1 })).ok).toBe(true);
     await childRow(sessionId, { text: "I go to the park." });

@@ -9,6 +9,7 @@ import {
   latestRevision,
   levelSpecCell,
   pickByCell,
+  pickByCellForRound,
   pickVersion,
   planVersionRows,
   SEED_TABLES,
@@ -126,7 +127,7 @@ describe("판 고르기(AC-17a)", () => {
     expect(pickVersion(rows, 4)?.tag).toBe("4.0");
   });
 
-  it("AC-17a 판 고르기: 시작 개정 이하 행이 없는 칸(뒤 개정에 생긴 칸)은 열지 않는다", () => {
+  it("AC-17a 판 고르기: 시작 개정만 보는 고르기는 시작 개정 이하 행이 없는 칸(뒤 개정에 생긴 칸)을 고르지 않는다(하던 단원의 수업은 회차용 고르기 — AC-O10)", () => {
     expect(pickVersion([row(4, 0), row(5, 0)], 3)).toBeUndefined();
     expect(pickVersion([], 3)).toBeUndefined();
     const cells = [
@@ -142,6 +143,65 @@ describe("판 고르기(AC-17a)", () => {
   it("5절 시드 최신 개정: 행들의 가장 큰 개정이고 행이 없으면 0 이다", () => {
     expect(latestRevision([])).toBe(0);
     expect(latestRevision([row(2, 3), row(4, 0), row(1, 0)])).toBe(4);
+  });
+});
+
+describe("회차용 판 고르기(AC-O10)", () => {
+  type LessonRow = Row & { no: number; variant: number };
+  const lesson = (
+    no: number,
+    variant: number,
+    revision: number,
+    correction = 0,
+  ): LessonRow => ({ no, variant, ...row(revision, correction) });
+  const pick = (rows: readonly LessonRow[], startRevision: number) =>
+    Object.fromEntries(
+      [
+        ...pickByCellForRound(
+          rows,
+          {
+            slotOf: (r) => String(r.no),
+            cellOf: (r) => `${r.no}:${r.variant}`,
+          },
+          startRevision,
+        ),
+      ].map(([cell, r]) => [cell, r.tag]),
+    );
+
+  it("AC-O10 시작한 뒤에 더한 수업은 처음 들어온 개정으로 고르고, 시작한 때 있던 수업은 시작 개정 이하의 판 그대로다", () => {
+    const rows = [lesson(1, 1, 3), lesson(1, 1, 5), lesson(2, 1, 5)];
+    expect(pick(rows, 3)).toEqual({ "1:1": "3.0", "2:1": "5.0" });
+    expect(pick(rows, 5)).toEqual({ "1:1": "5.0", "2:1": "5.0" });
+  });
+
+  it("AC-O10 뒤 개정이 더한 수업을 바꿔도 처음 들어온 개정에 머물고, 그 개정의 정정은 닿는다(행 차례와 관계없다)", () => {
+    const rows = [
+      lesson(2, 1, 6, 1),
+      lesson(2, 1, 5, 1),
+      lesson(2, 1, 6),
+      lesson(2, 1, 5),
+    ];
+    expect(pick(rows, 3)).toEqual({ "2:1": "5.1" });
+    expect(pick([...rows].reverse(), 3)).toEqual({ "2:1": "5.1" });
+  });
+
+  it("AC-O10 뒤에 더한 주제 변형은 있던 수업에서도 더한 수업에서도 고르지 않고, 함께 들어온 변형은 모두 고른다", () => {
+    const rows = [
+      lesson(1, 1, 3),
+      lesson(1, 2, 5),
+      lesson(2, 1, 5),
+      lesson(2, 2, 5),
+      lesson(2, 3, 6),
+    ];
+    expect(pick(rows, 3)).toEqual({ "1:1": "3.0", "2:1": "5.0", "2:2": "5.0" });
+  });
+
+  it("AC-O10 시작한 때 수업이 하나도 없던 단원은 수업마다 처음 들어온 개정으로 고르고, 행이 없으면 비어 있다", () => {
+    expect(pick([lesson(1, 1, 4), lesson(2, 1, 5)], 3)).toEqual({
+      "1:1": "4.0",
+      "2:1": "5.0",
+    });
+    expect(pick([], 3)).toEqual({});
   });
 });
 

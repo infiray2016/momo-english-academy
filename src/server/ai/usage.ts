@@ -1,6 +1,6 @@
 import "server-only";
 // 부모 화면 'AI 사용량'의 자료(부모 화면 1차 spec 설계 5 · AC-P11 · AC-8b · AC-8h, 묶음 가). ai_calls 를 (목적 · 모델 · 세션 · 학습일 · 상태)로 묶어 한 번
-// 읽고 나머지는 순수 함수 aiUsageOf 가 센다. 비용과 호출은 집 전체이고, 알림 기준 · 안전 상한과 견주는 오늘 호출 수만 그 아이의 것이다.
+// 읽고 나머지는 순수 함수 aiUsageOf 가 센다. 비용과 호출은 집 전체이고, 알림 기준과 견주는 오늘 호출 수만 그 아이의 것이다.
 // 하루는 학습일, 달은 호출 시각의 달력 달이다(C63 (1)). 확인 호출은 호출 수와 비용 합에 넣지 않는다(6.6). 셀 수 없는 값은 null 로 둔다.
 import { and, count, eq, inArray, max, ne, sql, sum } from "drizzle-orm";
 import { z } from "zod";
@@ -121,7 +121,7 @@ function slowest(values: readonly (number | null)[]): number | null {
 
 const sentOf = (l: AiUsageLine) =>
   l.inputTokens + l.cacheReadTokens + l.cacheWriteTokens;
-/** 안전 상한으로 막은 호출은 부른 것이 아니다(dailyUsage 와 같은 셈). */
+/** 하루 상한이 있던 때 막은 호출(safety_cap)은 부른 것이 아니다(dailyUsage 와 같은 셈). */
 const callsOf = (lines: readonly AiUsageLine[]) =>
   total(lines, (l) => (l.status === "safety_cap" ? 0 : l.calls));
 const partOf = (lines: readonly AiUsageLine[]): SumPart => ({
@@ -406,9 +406,9 @@ export async function readAiUsage(
 
 // ── 부모 화면 조각 ───────────────────────────────────────────────
 
-/** 'AI 쉬는 중' 안내에 쓰는 값(까닭 · 풀리는 시각 · 다음 확인 시각 · 확인 간격). */
+/** 'AI 쉬는 중' 안내에 쓰는 값(까닭 · 풀리는 시각 · 다음 확인 시각 · 확인 간격). 하루 상한(daily_cap)으로는 쉬지 않는다(C343). */
 export type AiRestView = {
-  reason: AiRestReason;
+  reason: Exclude<AiRestReason, "daily_cap">;
   resumesAt: Date | null;
   nextCheckAt: Date | null;
   probeIntervalMinutes: number;
@@ -420,9 +420,11 @@ export async function readAiRest({
   now,
 }: Pick<ParentContext, "db" | "now">): Promise<AiRestView | null> {
   const status = await readAiStatus(db, now);
-  if (!aiRestingAt(status, now) || status.reason === null) return null;
+  const { reason } = status;
+  if (!aiRestingAt(status, now) || reason === null || reason === "daily_cap")
+    return null;
   return {
-    reason: status.reason,
+    reason,
     resumesAt: status.resumesAt,
     nextCheckAt: status.nextCheckAt,
     probeIntervalMinutes: await getSetting(
@@ -438,7 +440,6 @@ const panelSettings = {
   "app.day_start_hour": appDayStartHourSchema,
   // 아이마다 다른 값(나머지는 집 전체 값)
   [DAILY_CALL_ALERT_KEY]: dailyCallAlertSchema,
-  "ai.safety_daily_calls": z.int().min(1),
   "ai.daily_cost_alert_usd": z.number().positive(),
   "ai.monthly_cost_alert_usd": z.number().positive(),
   "parent.forecast_min_days": z.int().min(1),
@@ -451,8 +452,8 @@ export type AiUsagePanelData = {
   month: AiUsage;
   day: AiUsage;
   forecastMicros: number | null;
-  /** 이 아이의 오늘 호출 수와 두 기준. */
-  child: { callsToday: number; alertCalls: number; safetyCalls: number };
+  /** 이 아이의 오늘 호출 수와 알림 기준. */
+  child: { callsToday: number; alertCalls: number };
   /** 집 전체 비용 알림 기준(마이크로달러). */
   alerts: { dayMicros: number; monthMicros: number };
   timeZone: string;
@@ -485,7 +486,6 @@ export async function readAiUsagePanel(
     child: {
       callsToday: own.profileCalls,
       alertCalls: s[DAILY_CALL_ALERT_KEY],
-      safetyCalls: s["ai.safety_daily_calls"],
     },
     alerts: {
       dayMicros: usdToMicros(s["ai.daily_cost_alert_usd"]),

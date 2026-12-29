@@ -2,13 +2,13 @@
 // 중'(core/tts/down.ts)과 서로를 바꾸지 않는다. 들어감 · 이어진 실패 세기 · 풀림 · 다음 확인 시각을 정하는 순수 함수만 둔다(DB 읽기 · 쓰기와
 // 알림 행은 서버 몫). 시각은 부르는 쪽이 넘긴다.
 //
-// 들어가는 조건 넷: (1) 하루 안전 상한 → 다음 학습일 시작에 시각만 보고 풂. (2) 콘솔 지출 한도 오류 한 번. (3) 연결 · 서버 오류 · 타임아웃 · 그
-// 밖의 429 가 성공 없이 ai.down_after_failures 번(서로 다른 때로 셈 — 앞서 센 실패에서 ai.down_failure_gap_seconds 넘게 지난 실패만 새로 세고,
-// ai.down_failure_window_minutes 넘게 지났으면 1 부터 다시 셈). (4) 계정 오류(401 · 402 · 403) 한 번. (2)~(4)는 확인 호출이 성공하면 풀린다.
+// 들어가는 조건 셋: (1) 콘솔 지출 한도 오류 한 번. (2) 연결 · 서버 오류 · 타임아웃 · 그 밖의 429 가 성공 없이 ai.down_after_failures 번(서로
+// 다른 때로 셈 — 앞서 센 실패에서 ai.down_failure_gap_seconds 넘게 지난 실패만 새로 세고, ai.down_failure_window_minutes 넘게 지났으면 1 부터
+// 다시 셈). (3) 계정 오류(401 · 402 · 403) 한 번. 모두 확인 호출이 성공하면 풀린다. 하루 상한은 없앴다(C343): 까닭이 daily_cap 인 지난 행은
+// 쉬지 않는 것으로 읽는다.
 import { type AttemptFailure, classifyFailure } from "@/core/ai/failure";
-import { nextLearningDayStart } from "@/core/tts/down";
 
-/** 쉬는 까닭(ai_status.reason). */
+/** 쉬는 까닭(ai_status.reason). daily_cap 은 새로 적지 않고 지난 행 · 지난 알림에만 있다. */
 export type AiRestReason =
   | "daily_cap"
   | "console_limit"
@@ -20,7 +20,7 @@ export type AiStatus = Readonly<{
   resting: boolean;
   reason: AiRestReason | null;
   startedAt: Date | null;
-  /** 풀리는 때: 안전 상한은 다음 학습일 시작, 콘솔 한도는 오류 글의 시각. 연결 · 계정은 비운다. */
+  /** 풀리는 때: 콘솔 한도 오류 글의 시각. 연결 · 계정은 비운다. */
   resumesAt: Date | null;
   nextCheckAt: Date | null;
   /** 실패한 확인 호출 수(연결 장애 간격 차례의 자리). */
@@ -170,21 +170,18 @@ function restHard(
   };
 }
 
-/** 이 순간 쉬는 중인가. 안전 상한은 풀리는 때가 지나면 행을 고치지 않아도 쉬지 않는다. */
-export function aiRestingAt(status: AiStatus, now: Date): boolean {
-  if (!status.resting) return false;
-  if (status.reason === "daily_cap")
-    return status.resumesAt === null || now < status.resumesAt;
-  return true;
+/** 이 순간 쉬는 중인가. 하루 상한(daily_cap)으로 쉬는 중이라고 적힌 지난 행은 풀리는 때 전이어도 쉬지 않는다(C343). */
+export function aiRestingAt(status: AiStatus, _now: Date): boolean {
+  return status.resting && status.reason !== "daily_cap";
 }
 
-/** 이 순간의 상태: 안전 상한의 풀리는 때가 지났으면 처음 상태다. */
+/** 이 순간의 상태: 하루 상한으로 쉬는 중이라고 적힌 지난 행은 처음 상태로 읽는다. */
 export function aiStatusAt(status: AiStatus, now: Date): AiStatus {
   if (status.resting && !aiRestingAt(status, now)) return AI_STATUS_CLEAR;
   return status;
 }
 
-/** 확인 호출을 보낼 때인가. 안전 상한은 확인 호출로 풀지 않는다. */
+/** 확인 호출을 보낼 때인가. 하루 상한으로 적힌 지난 행은 쉬는 중이 아니라 확인할 것이 없다. */
 export function aiProbeDue(status: AiStatus, now: Date): boolean {
   return (
     status.resting &&
@@ -234,31 +231,9 @@ export function aiStatusAfterCall(
   return { ...from, ...count };
 }
 
-/** 하루 안전 상한에 닿은 뒤의 상태(다른 까닭으로 이미 쉬는 중이면 그대로). 풀리는 시각과 다음 확인 시각은 다음 학습일 시작이다(AC-8p). */
-export function aiStatusDailyCap(
-  status: AiStatus,
-  at: Date,
-  rules: Pick<AiDownRules, "timeZone" | "dayStartHour">,
-): AiStatus {
-  if (aiRestingAt(status, at)) return status;
-  const resumesAt = nextLearningDayStart(
-    at,
-    rules.timeZone,
-    rules.dayStartHour,
-  );
-  return {
-    ...AI_STATUS_CLEAR,
-    resting: true,
-    reason: "daily_cap",
-    startedAt: at,
-    resumesAt,
-    nextCheckAt: resumesAt,
-  };
-}
-
 /**
  * 확인 호출 하나가 끝난 뒤의 상태. 답을 받으면 풀리고 셈과 확인 차례가 0 이 된다. 콘솔 한도 · 계정 오류면 까닭을 그것으로 바꾸고, 그 밖의
- * 실패는 까닭을 두고 확인 차례를 하나 올린다(C17). 안전 상한이거나 이미 풀린 상태면 그대로다.
+ * 실패는 까닭을 두고 확인 차례를 하나 올린다(C17). 하루 상한으로 적힌 지난 행이거나 이미 풀린 상태면 그대로다.
  */
 export function aiStatusAfterProbe(
   status: AiStatus,

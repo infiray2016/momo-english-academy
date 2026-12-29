@@ -4,7 +4,7 @@
 // - 결과 판: 별 자리가 세로는 제목 위, 가로는 오른쪽 열이고 단추 줄('다음 수업' · '홈')이 판 안에 있다(설계 5.4 · D-10).
 // - 세션: 진행 표시는 활동 묶음 막대(점 아님, 지금 묶음 aria-current)이고 틀의 '다음'은 판 안 아래(D-7 · D-10).
 // - 첫 실행 종이는 높이 = 내용(D-14).
-// 화면 검토 사진(E2E_PHOTOS 때만)은 family-<화면>-<portrait|landscape>.png 다. 쉼은 하루 안전 상한(talk.ts reachSafetyCap), 막힘은 가짜 음성의
+// 화면 검토 사진(E2E_PHOTOS 때만)은 family-<화면>-<portrait|landscape>.png 다. 쉼은 'AI 쉬는 중'(talk.ts restAi), 막힘은 가짜 음성의
 // not-allowed, 앱 오류는 시험 DB 설정 행 하나를 지워 만든다(plan 정한 것 6 — 앱 코드에 시험용 갈래 없음).
 // 상태: '작성됨'(tsc · lint) — 이 Mac 에서는 돌릴 수 없고(내장 Postgres, plan 위험 7) 11-01 뒤 CI e2e 첫 실행에서 확인한다.
 import type { Page } from "@playwright/test";
@@ -38,7 +38,7 @@ import {
   openLessonSession,
 } from "./lessons";
 import { photo } from "./photos";
-import { failingRun, reachSafetyCap } from "./talk";
+import { failingRun, restAi } from "./talk";
 
 /** 아이 화면 글(정본 · spec 설계 6 문구 표 그대로). */
 const T = {
@@ -238,7 +238,7 @@ test("AC-23e (4) D-1 쉼: 세션 도중 쉬는 안내는 세션 판 안 가운�
   await atLevel({ area: "writing", level: sample.level }, async (profileId) => {
     const lesson = await insertSampleLesson({ sample });
     const sessionId = await openLessonSession(profileId, lesson);
-    await reachSafetyCap(profileId);
+    await restAi();
     await page.goto(`/session/${sessionId}`);
     await expect(page.locator("[data-activity][data-hydrated]")).toHaveCount(1);
     await expect(

@@ -1,9 +1,7 @@
-// 'AI 음성 쉬는 중'의 순수 판정(읽어 주기 AI 음성 plan 묶음 나 · AC-28j 의 순수 몫, spec 설계 5 · 13절 C229 (5)). 들어가는 조건 셋 · 서로 다른
-// 때로 세기 · 성공이면 처음으로 · 확인 호출 간격과 풀림 · 안전 상한은 다음 학습일. 규칙 값은 시드 기본값(ai.down_*)과 spec 잠정값이다.
+// 'AI 음성 쉬는 중'의 순수 판정(읽어 주기 AI 음성 plan 묶음 나 · AC-28j 의 순수 몫, spec 설계 5 · 13절 C229 (5)). 들어가는 조건 둘 · 서로 다른
+// 때로 세기 · 성공이면 처음으로 · 확인 호출 간격과 풀림 · 없앤 글자 수 상한의 지난 행. 규칙 값은 시드 기본값(ai.down_*)과 spec 잠정값이다.
 import { describe, expect, it } from "vitest";
-import { learningDayOf } from "@/core/learning-day";
 import {
-  nextLearningDayStart,
   TTS_STATUS_CLEAR,
   type TtsDownRules,
   type TtsStatus,
@@ -11,7 +9,6 @@ import {
   ttsRestingAt,
   ttsRestStarted,
   ttsStatusAfterCall,
-  ttsStatusAfterChars,
   ttsStatusAfterProbe,
   ttsStatusAt,
 } from "@/core/tts/down";
@@ -21,7 +18,6 @@ const RULES: TtsDownRules = {
   failureGapMs: 20_000,
   retryMinutes: [5, 15, 30],
   probeIntervalMinutes: 60,
-  safetyDailyChars: 300000,
   timeZone: "Asia/Seoul",
   dayStartHour: 4,
 };
@@ -102,23 +98,6 @@ describe("계정 · 권한 오류로 들어감", () => {
     expect(ttsRestStarted(TTS_STATUS_CLEAR, status, T0)).toBe(true);
     expect(ttsRestStarted(status, status, later(1000))).toBe(false);
   });
-
-  it("지난 학습일의 안전 상한 행이 풀린 때가 지난 채 남아 있어도 오늘 새로 쉬게 되면 새로 들어간 것이다", () => {
-    const yesterday = ttsStatusAfterChars(
-      TTS_STATUS_CLEAR,
-      { dayChars: RULES.safetyDailyChars, at: later(-24 * 60 * MINUTE) },
-      RULES,
-    );
-    expect(yesterday.resting).toBe(true);
-    expect(ttsRestingAt(yesterday, T0)).toBe(false);
-    const today = ttsStatusAfterCall(
-      yesterday,
-      { result: "account", at: T0 },
-      RULES,
-    );
-    expect(today).toMatchObject({ resting: true, reason: "account" });
-    expect(ttsRestStarted(yesterday, today, T0)).toBe(true);
-  });
 });
 
 describe("쉬는 동안과 확인 호출", () => {
@@ -196,54 +175,31 @@ describe("쉬는 동안과 확인 호출", () => {
   });
 });
 
-describe("글자 수 안전 상한", () => {
-  it("그 학습일 글자 수가 상한에 닿으면 다음 학습일 시작까지 쉬고, 확인 호출을 보내지 않는다", () => {
-    const below = ttsStatusAfterChars(
-      TTS_STATUS_CLEAR,
-      { dayChars: RULES.safetyDailyChars - 1, at: T0 },
-      RULES,
-    );
-    expect(below).toEqual(TTS_STATUS_CLEAR);
-    const status = ttsStatusAfterChars(
-      TTS_STATUS_CLEAR,
-      { dayChars: RULES.safetyDailyChars, at: T0 },
-      RULES,
-    );
-    // 서울 12:00 의 다음 학습일 시작은 다음 날 서울 04:00 = 2026-12-04T19:00Z.
-    expect(status).toMatchObject({
-      resting: true,
-      reason: "safety_chars",
-      resumesAt: new Date("2026-12-04T19:00:00Z"),
-      nextCheckAt: null,
-    });
-    expect(ttsProbeDue(status, later(24 * 60 * MINUTE))).toBe(false);
+describe("하루 글자 수 상한으로 쉬는 중이라고 적힌 지난 행(C343)", () => {
+  const past: TtsStatus = {
+    ...TTS_STATUS_CLEAR,
+    resting: true,
+    reason: "safety_chars",
+    startedAt: T0,
+    resumesAt: later(16 * 60 * MINUTE),
+  };
+
+  it("AC-O11 풀리는 시각 전이어도 쉬지 않고 처음 상태로 읽으며, 확인 호출도 보내지 않는다", () => {
+    for (const status of [past, { ...past, resumesAt: null }])
+      for (const at of [T0, later(MINUTE), later(24 * 60 * MINUTE)]) {
+        expect(ttsRestingAt(status, at)).toBe(false);
+        expect(ttsStatusAt(status, at)).toEqual(TTS_STATUS_CLEAR);
+        expect(ttsProbeDue(status, at)).toBe(false);
+      }
   });
 
-  it("다음 학습일 시작에 시각만 보고 풀린다", () => {
-    const status = ttsStatusAfterChars(
+  it("AC-O11 그 행이 있어도 계정 오류로는 그대로 쉬고, 새로 들어간 것으로 본다", () => {
+    const at = later(MINUTE);
+    const status = ttsStatusAfterCall(past, { result: "account", at }, RULES);
+    expect(status).toMatchObject({ resting: true, reason: "account" });
+    expect(ttsRestStarted(past, status, at)).toBe(true);
+    expect(ttsStatusAfterCall(past, { result: "ok", at }, RULES)).toEqual(
       TTS_STATUS_CLEAR,
-      { dayChars: RULES.safetyDailyChars, at: T0 },
-      RULES,
     );
-    const resume = new Date("2026-12-04T19:00:00Z");
-    expect(ttsRestingAt(status, new Date(resume.getTime() - 1))).toBe(true);
-    expect(ttsRestingAt(status, resume)).toBe(false);
-    expect(ttsStatusAt(status, resume)).toEqual(TTS_STATUS_CLEAR);
-    expect(
-      ttsStatusAfterProbe(status, { result: "ok", at: later(1) }, RULES),
-    ).toBe(status);
-  });
-
-  it("다음 학습일 시작은 학습일이 바뀌는 첫 순간이다(경계 앞뒤)", () => {
-    for (const instant of [
-      T0,
-      new Date("2026-12-04T18:59:59.999Z"),
-      new Date("2026-12-31T19:30:00Z"),
-    ]) {
-      const next = nextLearningDayStart(instant, RULES.timeZone, 4);
-      const day = (d: Date) => learningDayOf(d, RULES.timeZone, 4);
-      expect(day(next)).not.toBe(day(instant));
-      expect(day(new Date(next.getTime() - 1))).toBe(day(instant));
-    }
   });
 });

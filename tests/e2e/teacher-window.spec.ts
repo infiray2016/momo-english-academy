@@ -42,7 +42,7 @@ import {
   greetingTalkLesson,
   insertTalkLesson,
   openTalkSession,
-  reachSafetyCap,
+  restAi,
   saidRun,
   skipStartPrep,
   speechRecord,
@@ -457,7 +457,7 @@ test.describe("회화 세션 선생님 창(차례 7)", () => {
     await photo(page, "teacher-window-round");
   });
 
-  test("AC-19c 선생님 창은 마이크를 쓸 수 없는 기기의 막힌 안내 · 1-가 하루 안전 상한의 쉼 안내에는 없다", async ({
+  test("AC-19c 선생님 창은 마이크를 쓸 수 없는 기기의 막힌 안내 · 'AI 쉬는 중'의 쉼 안내에는 없다", async ({
     context,
   }) => {
     const blocked = await openWindowTalk(context, [], {
@@ -480,7 +480,7 @@ test.describe("회화 세션 선생님 창(차례 7)", () => {
 
     await resetHousehold();
     const profileId = await talkHousehold(1);
-    await reachSafetyCap(profileId);
+    await restAi();
     const row = await insertTalkLesson({ level: 1 });
     const sessionId = await openTalkSession(profileId, row);
     const page = await speechPage(context, talkScript([]));
