@@ -302,15 +302,23 @@ describe("회화 6단계 단원 1 을 여는 재료(13절 C346)", () => {
     expect(tiers.map((t) => t.kind)).toEqual(["ko", "frame", "sentence"]);
   });
 
-  it("C346 (나) 6-1 의 첫 묶음은 배정 수업 한 장이고, 새 낱말은 단원 규격의 앞 넷이며 카드의 목표는 단원 목표 셋이다", () => {
+  it("C346 (나) 6-1 은 배정 수업 두 장과 다지기 한 장이고, 첫 장의 새 낱말은 단원 규격의 앞 넷이며 카드의 목표는 단원 목표 셋이다", () => {
     const file = readJson("seed/lessons/talk/6/1.json") as {
       area: string;
       level: number;
       unit: number;
-      lessons: { newWords: string[]; card: { goals: string[] } }[];
+      lessons: {
+        kind: string;
+        newWords: string[];
+        card: { goals: string[] };
+      }[];
     };
     expect([file.area, file.level, file.unit]).toEqual(["talk", 6, 1]);
-    expect(file.lessons).toHaveLength(1);
+    expect(file.lessons.map((l) => l.kind)).toEqual([
+      "assigned",
+      "assigned",
+      "reinforce",
+    ]);
     const [lesson] = file.lessons;
     expect(lesson?.newWords).toEqual(unitOf(6).words.slice(0, 4));
     expect(unitOf(6).goals?.map((g) => g.id)).toEqual([
