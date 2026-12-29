@@ -1,5 +1,5 @@
 // 회화 화면의 목소리 기록을 보낸다(13절 C363, 꼴은 core/tts/voice-note). 같은 일 · 같은 까닭은 한 화면에서 한 번만 보낸다. 새로 불러오기 바로
-// 앞에도 보내므로 keepalive 를 쓴다(없으면 쪽이 바뀔 때 요청이 끊긴다). 실패는 삼킨다: 기록 때문에 수업이 멈추지 않는다. 글은 싣지 않는다.
+// 앞에도 보내므로 keepalive 를 쓴다(그래도 쪽이 바뀌며 끊길 수 있어, 새로 불러온 쪽이 여는 기록에 까닭을 함께 싣는다). 실패는 삼킨다: 기록 때문에 수업이 멈추지 않는다. 글은 싣지 않는다.
 import { MIC_BROWSER_MAX } from "@/core/profile/start";
 import type { VoiceNote, VoiceNoteEvent } from "@/core/tts/voice-note";
 

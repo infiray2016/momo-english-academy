@@ -2512,7 +2512,12 @@ function TalkLessonFrameBody({
       const ae = event.ae ?? iosAudioStateOf(doc?.output.state());
       noter?.note({ ...event, ...(ae === undefined ? {} : { ae }) });
     };
-    if (doc) noteVoice({ did: "open_ai" });
+    // 새로 불러온 쪽이면 그 까닭(sw)도 남긴다: 새로 불러오기 직전에 보낸 기록은 쪽이 바뀌며 끊길 수 있다
+    if (doc)
+      noteVoice({
+        did: "open_ai",
+        ...(voiceStart.sw === null ? {} : { why: voiceStart.sw }),
+      });
     else if (ttsViewRef.current && (voiceStart.start.ttsDoc || path !== null)) {
       // 떠나는 문서(곧 새로 불러옴)는 남기지 않는다
       const why = talkOpenWhyOf({

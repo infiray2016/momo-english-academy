@@ -1537,6 +1537,15 @@ async function voiceNotesOf(sessionId: string): Promise<string[]> {
     .map((note) => [note.did, note.why].filter(Boolean).join(" "));
 }
 
+/**
+ * 쪽을 새로 불러온 수업의 기록. 새로 불러오기 직전에 보낸 줄(reload)은 쪽이 바뀌며 끊길 수 있어 있든 없든 받고, 그 까닭은 새 쪽이 연 줄로 본다.
+ * 보내는 차례(reload 를 먼저 알린 뒤 새로 불러옴)는 단위 시험(tts-ios-voice-port)이 지킨다.
+ */
+async function keptNotesOf(sessionId: string): Promise<string[]> {
+  const notes = await voiceNotesOf(sessionId);
+  return notes.filter((note) => !note.startsWith("reload "));
+}
+
 /** 새로 불러온 쪽 · 다시 연 쪽에서 '시작!'을 누르고 아이 차례까지. */
 async function restart(page: Page) {
   await expect(page.locator("[data-talk-start]")).toBeVisible({
@@ -1725,10 +1734,9 @@ test.describe("iPad 범위 안 수업 — 끝까지 AI 음성(tts.keep_ai 켬, 1
       const [old] = await docRecords(o.page);
       expect(old?.spoken ?? ["(기록 없음)"]).toEqual([]);
       expect(await chatCalls()).toBe(ai);
-      expect(await voiceNotesOf(o.sessionId)).toEqual([
+      expect(await keptNotesOf(o.sessionId)).toEqual([
         "open_ai",
-        "reload mic",
-        "open_ai",
+        "open_ai mic",
         "guide mic",
       ]);
     });
@@ -1788,9 +1796,8 @@ test.describe("iPad 범위 안 수업 — 끝까지 AI 음성(tts.keep_ai 켬, 1
       await restart(o.page);
       expect((await fakeAudioRecord(o.page)).sounded).toBeGreaterThan(0);
       expect(await deviceSpoken(o.page)).toEqual([]);
-      expect(await voiceNotesOf(o.sessionId)).toEqual([
+      expect(await keptNotesOf(o.sessionId)).toEqual([
         "open_ai",
-        "reload resting",
         "open_device resting",
         "open_ai",
       ]);
