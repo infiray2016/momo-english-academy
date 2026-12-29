@@ -1626,9 +1626,10 @@ test.describe("iPad 범위 안 수업 — 끝까지 AI 음성(tts.keep_ai 켬, 1
           timeout: STREAM_END_MS,
         });
         await untilChildTurn(o.page);
-        expect(o.seen.filter((r) => r.text === FRIEND_LINE)).toHaveLength(
-          KEEP_TRIES,
-        );
+        // 읽을 차례가 온 뒤 KEEP_TRIES 번까지이고, 차례 전에 미리 받으려던 요청이 하나 더 있을 수 있다(AC-31l)
+        const asked = o.seen.filter((r) => r.text === FRIEND_LINE).length;
+        expect(asked).toBeGreaterThanOrEqual(KEEP_TRIES);
+        expect(asked).toBeLessThanOrEqual(KEEP_TRIES + 1);
         expect((await fakeAudioRecord(o.page)).sounded).toBe(sounded + 1);
         expect(await deviceSpoken(o.page)).toEqual([]);
         await expectLoads(o, 1);

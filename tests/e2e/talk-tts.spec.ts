@@ -523,6 +523,12 @@ test.describe("회화 AI 음성 — 끝까지 AI 음성(tts.keep_ai 켬, 13절 C
         await page.locator("[data-child-turn] [data-speak]").click();
         await expectLines(page, SHOWN.friend);
         await untilChildTurn(page);
+        // 첫 문장은 두 번 시작해 소리가 나지 않고, 다음 문장은 한 번에 난다
+        const last = await fakeAudioRecord(page);
+        expect(last.starts.length).toBe(
+          again.starts.length + 2 + (SHOWN.friend.length - 1),
+        );
+        expect(last.sounded).toBe(again.sounded + SHOWN.friend.length - 1);
       }),
     );
     expect(await deviceSpoken(page)).toEqual([]);

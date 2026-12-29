@@ -803,6 +803,38 @@ describe("끝까지 AI 음성: 다시 받기 · 소리 출력 새로 만들기(1
     };
   }
 
+  it("AC-31l 시계가 상한보다 0.5ms 이른 때 타이머가 울려도 그 문장이 끝난다(기다림이 멈춘 채 남지 않음)", async () => {
+    const endpoint = fakeEndpoint([], {
+      after: ttsKeepClient.keepWaitMs * 10,
+      result: "ok",
+    });
+    // 타이머보다 늦게 가는 시계: 첫 타이머가 울리는 때 상한까지 0.5ms 가 남는다
+    const startedAt = performance.now();
+    let behind = 0;
+    const doc = createTtsDocument({
+      openWake: false,
+      request: endpoint.request,
+      output: createTtsAudioOutput(),
+      now: () => performance.now() - behind,
+    });
+    doc.beginLesson(keepContext());
+    const deadline = startedAt + ttsKeepClient.keepWaitMs;
+    let ready: unknown;
+    void doc
+      .whenReady(line("Here we go."), {
+        deadline,
+        keep: { retryWaitsMs: ttsKeepClient.keepRetryWaitsMs },
+      })
+      .then((r) => {
+        ready = r;
+      });
+    behind = 0.5;
+    await vi.advanceTimersByTimeAsync(ttsKeepClient.keepWaitMs);
+    expect(ready).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(ready).toEqual({ ok: false, none: true, why: "timeout" });
+  });
+
   it("AC-31m 첫 누름은 깨우기만 하고, 깨지 않은 채 tts.start_timeout_ms 가 지난 뒤의 누름에서만 새로 만들고 옛것을 닫는다", async () => {
     const c = contexts();
     const output = createTtsAudioOutput({ createContext: c.create });
