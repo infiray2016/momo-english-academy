@@ -8,7 +8,7 @@ import { IOS_AUDIO_STATES, IOS_SWITCH_WHYS } from "./ios-voice";
 export const VOICE_NOTE_KIND = "voice_note";
 
 /**
- * 한 일: open_ai AI 음성으로 엶 · open_device 기기 음성으로 엶 · silent 그 문장만 소리 없음 · press '한 번 더 눌러 주세요' 안내 ·
+ * 한 일: open_ai AI 음성으로 엶(새로 불러온 쪽이면 그 까닭과 함께) · open_device 기기 음성으로 엶 · silent 그 문장만 소리 없음 · press '한 번 더 눌러 주세요' 안내 ·
  * reload 새로 불러옴 · guide '이 탭을 닫고 새로 열기' 안내.
  */
 export const VOICE_NOTE_DIDS = [
