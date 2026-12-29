@@ -7,6 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import postgres from "postgres";
 import { accessKeyMaterial, decodeAccessCodeHash } from "@/core/access-token";
+import { poolUrlOf } from "@/db/pool-url";
 import { accessTokenOf, readTtsCredentials } from "@/server/tts/credentials";
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -47,7 +48,7 @@ export function missingKeys(
 async function databaseReady(env: Env): Promise<boolean> {
   const url = env.DATABASE_URL?.trim();
   if (!url) return false;
-  const sql = postgres(url, {
+  const sql = postgres(poolUrlOf(url), {
     prepare: false, // 트랜잭션 풀러용(scripts/db-ping.ts 와 같다)
     max: 1,
     connect_timeout: TIMEOUT_MS / 1000,

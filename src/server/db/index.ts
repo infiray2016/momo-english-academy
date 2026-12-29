@@ -4,6 +4,7 @@ import "server-only";
 // 모듈을 읽을 때는 연결하지 않는다(빌드가 DB 를 요구하지 않게).
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
+import { poolUrlOf } from "@/db/pool-url";
 import * as content from "@/db/schema/content";
 import * as learning from "@/db/schema/learning";
 import * as operations from "@/db/schema/operations";
@@ -24,7 +25,7 @@ export function createDb(
   url: string,
   { max = POOL_MAX }: { max?: number } = {},
 ) {
-  const client = postgres(url, { prepare: false, max });
+  const client = postgres(poolUrlOf(url), { prepare: false, max });
   return drizzle({ client, schema });
 }
 
