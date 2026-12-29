@@ -3,7 +3,11 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { LessonBoard } from "@/app/(child)/[area]/lessons/lesson-board";
+import {
+  LessonBoard,
+  ListBandDetail,
+} from "@/app/(child)/[area]/lessons/lesson-board";
+import { HomeCards, startHereAreaOf } from "@/app/(child)/home-cards";
 import { AreaConditions } from "@/app/(parent)/parent/panels/conditions";
 import { LevelChangeView } from "@/app/(parent)/parent/panels/level-change";
 import { ProgressCellsView } from "@/app/(parent)/parent/panels/progress-cells";
@@ -11,15 +15,19 @@ import {
   type LessonCellView,
   type ListInput,
   lessonListState,
+  lessonSlotCount,
+  lessonsShort,
   newLessonLeft,
   type SessionLite,
 } from "@/core/lesson-list/state";
 import { conditionsOf, lessonCondition } from "@/core/parent/conditions";
+import { alertViewOf } from "@/core/parent/text/alerts";
 import { conditionLine } from "@/core/parent/text/progress";
 import {
   checkFirstRunInput,
   type FirstRunInput,
   householdRowsOf,
+  rangeEndThresholdKey,
   trackStartsOf,
 } from "@/core/profile/start";
 import {
@@ -29,9 +37,12 @@ import {
   placementStartOf,
 } from "@/core/seed/open-levels";
 import { todayDone } from "@/core/today/done";
+import type { HomeCard } from "@/server/home";
 import { loadableSettings } from "../fixtures/seed/loadable";
 import { TEST_SETTINGS } from "../fixtures/settings";
 
+vi.mock("client-only", () => ({}));
+vi.mock("@/server/actions/session", () => ({}));
 vi.mock("next/navigation", () => ({
   redirect: () => {},
   unstable_rethrow: () => {},
@@ -440,5 +451,128 @@ describe("부모 화면", () => {
       true,
       false,
     ]);
+  });
+});
+
+// ── 고침 2: 홈과 아이 화면의 채울 수 없는 수 ──
+
+describe("홈 카드", () => {
+  const card = (area: HomeCard["area"], over = {}): HomeCard => ({
+    area,
+    gate: null,
+    level: 1,
+    unit: 1,
+    thisWeek: 0,
+    today: { done: false, newLessonDone: false },
+    firstLesson: true,
+    ...over,
+  });
+  const html = (one: HomeCard) =>
+    renderToStaticMarkup(createElement(HomeCards, { cards: [one] }));
+
+  it("AC-O4 보일 수업이 없는 카드는 준비 중이라고 알리고 시작 단추를 두지 않으며, 누르면 목록으로 간다", () => {
+    const empty = html(card("reading", { empty: true }));
+    expect(empty).toContain(EMPTY_TEXT);
+    expect(empty).not.toMatch(/첫 수업을 해 봐요|시작!|이번 주|여기부터 해요/);
+    expect(empty).toContain('href="/reading/lessons"');
+    // 전에 수업을 한 영역이면 이번 주에 한 날은 그대로 보인다
+    const before = html(
+      card("reading", { empty: true, firstLesson: false, thisWeek: 2 }),
+    );
+    expect(before).toContain(EMPTY_TEXT);
+    expect(before).toContain("이번 주 2일");
+    expect(before).not.toContain("오늘 아직이에요");
+  });
+
+  it("AC-O4 '여기부터 해요'는 보일 수업이 없는 카드를 건너뛴다", () => {
+    const done = { today: { done: true, newLessonDone: true } };
+    const talk = card("talk", { empty: true });
+    const cards = [card("reading", { empty: true }), card("writing"), talk];
+    expect(startHereAreaOf(cards, true)).toBe("writing");
+    expect(
+      startHereAreaOf(
+        [card("reading", done), card("writing", done), talk],
+        true,
+      ),
+    ).toBeUndefined();
+  });
+});
+
+describe("지금 단원의 수업이 최소 수업 수보다 적을 때", () => {
+  it("AC-O4 다음 단원에 수업이 있어도 '더 하면 열려요' 대신 준비 중이다", () => {
+    const html = boardHtml(listInput({ lessonsShort: true }));
+    expect(html).toContain(NEXT_TEXT);
+    expect(html).not.toContain("더 하면 열려요");
+  });
+
+  it("AC-O4 회화 위 띠의 끝낸 대화는 분모와 막대 없이 끝낸 수만 적는다", () => {
+    const band = (talks: { done: number; min?: number }) =>
+      renderToStaticMarkup(
+        createElement(ListBandDetail, {
+          area: "talk",
+          band: {
+            level: 3,
+            unit: 1,
+            cells: [],
+            bars: {
+              kind: "talk",
+              known: { n: 0, of: 30 },
+              talks,
+              friendship: { n: 3, max: 10, teacherName: "미나" },
+            },
+          },
+        }),
+      );
+    const short = band({ done: 1 });
+    expect(short).toContain("끝낸 대화 1번");
+    expect(short).not.toContain("끝낸 대화 1/");
+    expect(short.match(/width:/g)).toHaveLength(2);
+    expect(band({ done: 1, min: 6 })).toContain("끝낸 대화 1/6");
+    expect(band({ done: 1, min: 6 }).match(/width:/g)).toHaveLength(3);
+  });
+
+  it("부모 화면과 목록이 같은 조건을 쓴다: 보강은 세지 않고, 같은 번호의 주제 변형은 하나로 센다", () => {
+    const cells = [
+      cell(1),
+      cell(1, { variant: 2 }),
+      cell(2),
+      cell(1, { kind: "remedial" }),
+    ];
+    const available = lessonSlotCount(cells);
+    expect(available).toBe(2);
+    expect(lessonsShort({ available, min: 3 })).toBe(true);
+    expect(lessonsShort({ available, min: 2 })).toBe(false);
+    expect(
+      lessonCondition("reading", { done: 0, min: 2, available })?.onlyLessons,
+    ).toBeUndefined();
+  });
+});
+
+describe("준비 범위 알림의 글", () => {
+  const record = (thresholdKey: string) =>
+    alertViewOf(
+      {
+        id: "a",
+        kind: "seed_range_end_near",
+        thresholdKey,
+        value: { level: 4, through: 4 },
+        learningDay: TODAY,
+        createdAt: NOW,
+        acknowledgedAt: null,
+      } as Parameters<typeof alertViewOf>[0],
+      "Asia/Seoul",
+    );
+  it("가장 높은 단계를 적고, 기준 키에 그 단계가 들어 더 높은 단계가 열리면 새 알림이 된다", () => {
+    const key = rangeEndThresholdKey("writing", 4);
+    expect(key).not.toBe(rangeEndThresholdKey("writing", 6));
+    expect(JSON.stringify(record(key))).toContain(
+      "쓰기 수업은 지금 4단계가 가장 높은 단계입니다",
+    );
+  });
+
+  it("앞서 만든 알림(기준 키에 단계가 없음)은 이름과 글이 그대로다", () => {
+    const text = JSON.stringify(record("seed.range_end_alert_margin:writing"));
+    expect(text).toContain("쓰기 수업 준비 범위");
+    expect(text).toContain("쓰기 수업은 4단계까지 준비되어 있습니다.");
   });
 });

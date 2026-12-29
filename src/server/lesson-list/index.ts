@@ -17,6 +17,8 @@ import {
   type ListState,
   type ListView,
   lessonListState,
+  lessonSlotCount,
+  lessonsShort,
   newLessonLeft,
   type SessionLite,
   unitGateOf,
@@ -515,6 +517,7 @@ async function listInputOf({
     round: current,
     cells: lessonsByUnit[unit] ?? [],
   });
+  const available = lessonSlotCount(lessonsByUnit[unit] ?? []);
   const gate = unitGateOf({
     unit,
     roundStartedAt: current.startedAt,
@@ -556,6 +559,7 @@ async function listInputOf({
     practice: [],
     reviewDue: false,
     unitsPerLevel: UNITS_PER_LEVEL,
+    lessonsShort: lessonsShort({ available, min: minLessons }),
     ...(tutor ? { tutor } : {}),
     ...(band
       ? {
@@ -568,6 +572,7 @@ async function listInputOf({
             rounds,
             current,
             minLessons,
+            available,
           }),
           nextUnitEmpty:
             unit < UNITS_PER_LEVEL &&

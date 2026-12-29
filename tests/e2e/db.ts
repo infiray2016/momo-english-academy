@@ -287,6 +287,33 @@ export async function withLessonLevels<T>(
   }
 }
 
+/** 그 동안만 그 단계의 수업을 치운다(빈 단계의 화면). 되돌림은 withHouseholdSetting 과 같은 꼴이고, 같은 id 로 다시 넣는다. */
+export async function withoutLessonLevel<T>(
+  area: LessonRow["area"],
+  level: number,
+  fn: () => Promise<T>,
+): Promise<T> {
+  const { lessons } = content;
+  const rows = await e2eDb()
+    .delete(lessons)
+    .where(and(eq(lessons.area, area), eq(lessons.level, level)))
+    .returning();
+  let restored = false;
+  const restore = async () => {
+    if (restored) return;
+    restored = true;
+    const at = pendingRestores.indexOf(restore);
+    if (at >= 0) pendingRestores.splice(at, 1);
+    if (rows.length > 0) await e2eDb().insert(lessons).values(rows);
+  };
+  pendingRestores.push(restore);
+  try {
+    return await fn();
+  } finally {
+    await restore();
+  }
+}
+
 /** e2e 전용 세션 넣기(P11 전에는 세션을 끝낼 길이 없어 끝낸 세션을 그 학습일로 넣는다). 넣은 id 를 차례대로 돌려준다. */
 export async function insertSessions(
   rows: readonly (typeof learning.sessions.$inferInsert)[],

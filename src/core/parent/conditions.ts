@@ -1,6 +1,6 @@
 // 단원 통과 조건 가운데 지금 셀 수 있는 둘(부모 화면 1차 묶음 라 — 정본 3.2 · spec 설계 2-3): 정규 수업 수(회화는 끝낸 대화)와 학습일.
 // 단어 숙달과 최근 성적은 단원 통과 판정(P12)이 생긴 뒤에 더한다. DB · 시계를 가져오지 않는다.
-import type { SessionKind } from "@/core/lesson-list/state";
+import { lessonsShort, type SessionKind } from "@/core/lesson-list/state";
 import type { Area } from "@/core/seed/structure";
 
 export type Condition = {
@@ -36,9 +36,7 @@ export const lessonCondition = (
     ? null
     : {
         ...row(area === "talk" ? "talks" : "lessons", lessons),
-        ...(lessons.available < lessons.min
-          ? { onlyLessons: lessons.available }
-          : {}),
+        ...(lessonsShort(lessons) ? { onlyLessons: lessons.available } : {}),
       };
 
 export function conditionsOf({

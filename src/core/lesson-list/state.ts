@@ -94,8 +94,8 @@ export type BandFacts = {
   known: { n: number; of: number };
   /** 읽기 · 쓰기 · 말하기: 최근 정규 수업 칸(오래된 것부터). */
   recent?: RecentCell[];
-  /** 회화: 끝낸 대화 n / 최소 수업 수. */
-  talks?: { done: number; min: number };
+  /** 회화: 끝낸 대화 n / 최소 수업 수. 지금 단원의 수업이 그보다 적으면 채울 수 없는 수라 min 이 없다(lessonsShort). */
+  talks?: { done: number; min?: number };
   /** 회화: 친한 정도 n / talk.friendship_max 와 이름 자리(고르기 전 null — '선생님'). */
   friendship?: { n: number; max: number; teacherName: string | null };
 };
@@ -135,6 +135,8 @@ export type ListInput = {
   unitsPerLevel: number;
   /** 쓰기 6~12 첫 세션 · 첨삭 상태(그 밖 영역 · 단계는 비움). feedbackReady 는 이 가운데 ready 의 ref 다. */
   writingDrafts?: WritingDraft[];
+  /** 지금 단원에 있는 수업이 최소 수업 수보다 적은가(lessonsShort). */
+  lessonsShort?: boolean;
   /** 다음 단원에 수업이 하나도 없는가(목록 화면을 그릴 때만 채운다). */
   nextUnitEmpty?: boolean;
   /** 위 띠 막대 재료(서버가 채움). 없으면 단원 칸은 지난 통과 단원으로 그리고 막대는 숨긴다. */
@@ -183,7 +185,7 @@ export type HereStart =
 export type LockLine =
   | { kind: "lessons"; n: number }
   | { kind: "days"; n: number }
-  /** 다음 단원에 수업이 아직 없다. 어떤 조건을 채워도 열리지 않으므로 다른 줄보다 앞선다. */
+  /** 다음 단원에 수업이 아직 없거나 지금 단원의 수업이 모자란다. 어떤 조건을 채워도 열리지 않으므로 다른 줄보다 앞선다. */
   | { kind: "preparing" }
   | { kind: "words" }
   | { kind: "score" };
@@ -302,6 +304,25 @@ function itemOf(input: ListInput, c: LessonCellView): LessonItem {
 }
 
 const byNo = (a: LessonCellView, b: LessonCellView) => a.lessonNo - b.lessonNo;
+
+/** 단원을 열면 바로 보이는 수업의 수. 보강은 발급된 때에만 보이므로 세지 않고, 주제 변형은 같은 칸(종류 · 번호) 하나로 센다. */
+export const lessonSlotCount = (
+  cells: readonly { kind: string; lessonNo: number }[],
+): number =>
+  new Set(
+    cells
+      .filter((c) => c.kind !== "remedial")
+      .map((c) => `${c.kind}:${c.lessonNo}`),
+  ).size;
+
+/** 단원에 있는 수업이 최소 수업 수보다 적은가. 그러면 최소 수업 수를 채울 수 없으므로 아이 화면과 부모 화면 모두 그 수를 말하지 않는다. */
+export const lessonsShort = ({
+  available,
+  min,
+}: {
+  available: number;
+  min: number;
+}): boolean => available < min;
 
 /** 잠긴 다음 단원 한 줄: 수업 수 → 학습일 → 단어 → 성적 가운데 맨 앞 하나(4절). */
 function lockLine(gate: UnitGate): LockLine | null {
@@ -436,7 +457,7 @@ export function lessonListState(input: ListInput): ListView {
             line:
               paused || input.state === "practice"
                 ? null
-                : input.nextUnitEmpty
+                : input.nextUnitEmpty || input.lessonsShort
                   ? { kind: "preparing" }
                   : lockLine(input.gate),
           }

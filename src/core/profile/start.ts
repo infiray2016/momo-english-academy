@@ -112,9 +112,20 @@ export function startLevelKey(area: Area): string {
   return `profile.start_level.${area}`;
 }
 
-/** 범위 끝 알림의 기준 키(영역마다 한 번, P9a createAlertOnce 의 key 꼴). */
-export function rangeEndThresholdKey(area: Area): string {
-  return `${RANGE_MARGIN_KEY}:${area}`;
+/** 범위 끝 알림의 기준 키(P9a createAlertOnce 의 key 꼴). 영역과 가장 높은 열린 단계마다 한 번이라, 더 높은 단계가 열리면 다시 알린다. */
+export function rangeEndThresholdKey(area: Area, through: number): string {
+  return `${RANGE_MARGIN_KEY}:${area}:${through}`;
+}
+
+/** 범위 끝 알림의 기준 키가 가리키는 영역. 앞서 만든 알림의 키에는 단계가 없다(byLevel 거짓). */
+export function rangeEndKeyOf(
+  key: string | null,
+): { area: Area; byLevel: boolean } | undefined {
+  const [head, name, level] = key?.split(":") ?? [];
+  const area = AREAS.find((a) => a === name);
+  return head === RANGE_MARGIN_KEY && area
+    ? { area, byLevel: level !== undefined }
+    : undefined;
 }
 
 /** 첫 실행 저장이 읽는 집 전체 설정 키 모두(서버가 한 번에 읽는다). */
@@ -480,7 +491,7 @@ export function unitEntryOf(input: {
     entry.rangeAlert = {
       profileId,
       kind: "seed_range_end_near",
-      thresholdKey: rangeEndThresholdKey(area),
+      thresholdKey: rangeEndThresholdKey(area, through),
       value: { level, through },
       learningDay: learningDayOf(
         now,

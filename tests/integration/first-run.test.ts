@@ -339,7 +339,7 @@ describe("첫 실행 저장", () => {
         ],
         [
           "seed_range_end_near",
-          "seed.range_end_alert_margin:reading",
+          `seed.range_end_alert_margin:reading:${DEV_SEED_THROUGH}`,
           { level: 1, through: DEV_SEED_THROUGH },
         ],
       ].sort(),

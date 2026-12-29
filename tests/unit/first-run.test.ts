@@ -469,7 +469,7 @@ describe("집 행 만들기", () => {
       ],
       [
         "seed_range_end_near",
-        "seed.range_end_alert_margin:speaking",
+        `seed.range_end_alert_margin:speaking:${THROUGH}`,
         { level: CAP + 1, through: THROUGH },
       ],
     ]);

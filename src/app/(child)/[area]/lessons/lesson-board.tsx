@@ -65,7 +65,8 @@ const TEXT = {
   /** 위 띠 막대 이름(4절 '첫 화면' 행 — 홈 카드에서 옮김). */
   known: (n: number, of: number) => `아는 단어 ${n}/${of}`,
   recent: "최근 성적",
-  talks: (n: number, of: number) => `끝낸 대화 ${n}/${of}`,
+  talks: (n: number, of?: number) =>
+    of === undefined ? `끝낸 대화 ${n}번` : `끝낸 대화 ${n}/${of}`,
   friendship: (name: string | null, n: number, max: number) =>
     `${TEACHER_TEXT.friendship(name)} ${n}/${max}`,
   hereStart: "여기부터 해요",
@@ -208,13 +209,19 @@ export function ListBandDetail({
             <RecentBar cells={bars.recent} />
           ) : (
             <>
-              <BandBar
-                area={area}
-                name="talks"
-                label={TEXT.talks(bars.talks.done, bars.talks.min)}
-                value={bars.talks.done}
-                max={bars.talks.min}
-              />
+              {bars.talks.min === undefined ? (
+                <span data-bar="talks" data-size-guide="">
+                  {TEXT.talks(bars.talks.done)}
+                </span>
+              ) : (
+                <BandBar
+                  area={area}
+                  name="talks"
+                  label={TEXT.talks(bars.talks.done, bars.talks.min)}
+                  value={bars.talks.done}
+                  max={bars.talks.min}
+                />
+              )}
               <BandBar
                 area={area}
                 name="friendship"

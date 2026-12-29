@@ -39,3 +39,18 @@ export async function openLevels(
     );
   };
 }
+
+/** 그 영역 · 단계의 수업을 모두 치운다. 되돌리는 함수를 돌려준다. */
+export async function closeLevel(
+  db: Db,
+  area: Area,
+  level: number,
+): Promise<() => Promise<void>> {
+  const rows = await db
+    .delete(lessons)
+    .where(and(eq(lessons.area, area), eq(lessons.level, level)))
+    .returning();
+  return async () => {
+    await db.insert(lessons).values(rows);
+  };
+}

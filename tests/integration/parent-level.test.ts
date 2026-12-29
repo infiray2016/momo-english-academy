@@ -411,7 +411,9 @@ describe("단계 변경", () => {
       db
         .select()
         .from(parentAlerts)
-        .where(eq(parentAlerts.thresholdKey, rangeEndThresholdKey("talk")));
+        .where(
+          eq(parentAlerts.thresholdKey, rangeEndThresholdKey("talk", THROUGH)),
+        );
     await change(2);
     expect(await alerts()).toHaveLength(0);
     await change(THROUGH, 1);

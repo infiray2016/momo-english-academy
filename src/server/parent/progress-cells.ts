@@ -91,6 +91,7 @@ export async function readProgressCells(
       rounds,
       current,
       minLessons: counts.min,
+      available: counts.available,
     });
     const spec = await readUnitSpec(
       { area, level, unit, startRevision: current.startRevision },

@@ -2,6 +2,7 @@ import "server-only";
 // 수업 목록에 보이는 수업을 고르는 규칙. 목록 · 부모 화면의 수업 수 · 열린 단계(server/seed/open-levels)가 함께 써서 '열렸다고 한 단계에 보이는
 // 수업이 있다'. server/profile 이 열린 단계를 읽으므로 이 파일은 server/profile 을 가져오지 않는다(순환).
 import { z } from "zod";
+import { lessonSlotCount } from "@/core/lesson-list/state";
 import { talkCardKindOf } from "@/core/seed/schema/talk";
 import type { Area } from "@/core/seed/structure";
 import type { DbOrTx } from "@/server/db";
@@ -26,16 +27,12 @@ export function listableLessonsOf<R extends Pick<LessonRow, "content">>(
   );
 }
 
-/** 단원을 열면 바로 보이는 수업의 수(순수). 보강은 발급된 때에만 보이므로 세지 않고, 주제 변형은 같은 칸(종류 · 번호) 하나로 센다. */
+/** 단원을 열면 바로 보이는 수업의 수(순수). */
 export function shownLessonCount(
   area: Area,
   rows: readonly Pick<LessonRow, "content" | "kind" | "lessonNo">[],
 ): number {
-  return new Set(
-    listableLessonsOf(area, rows)
-      .filter((row) => row.kind !== "remedial")
-      .map((row) => `${row.kind}:${row.lessonNo}`),
-  ).size;
+  return lessonSlotCount(listableLessonsOf(area, rows));
 }
 
 /** AI 읽기 수업을 목록에 보이고 여는가. 설정이 아직 없는 DB 에서는 꺼진 것으로 본다(고정 수업의 목록이 이 설정 때문에 멈추지 않게). */

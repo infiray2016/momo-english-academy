@@ -11,7 +11,7 @@ import {
   restReasonName,
   times,
 } from "@/core/parent/text/usage-ai";
-import { rangeEndThresholdKey } from "@/core/profile/start";
+import { rangeEndKeyOf } from "@/core/profile/start";
 import { AREAS, type Area } from "@/core/seed/structure";
 import type { DeviceVerdict } from "@/core/speech/device";
 import {
@@ -226,15 +226,17 @@ const micBody = (title: string, value: Fields, line?: string): Body => ({
   ]),
 });
 function rangeEndBody(thresholdKey: string | null, value: Fields): Body {
-  const area = AREAS.find((a) => rangeEndThresholdKey(a) === thresholdKey);
+  const key = rangeEndKeyOf(thresholdKey);
   const through = numberIn(value.through);
-  const name = area === undefined ? "수업" : `${areaName(area)} 수업`;
+  const name = key === undefined ? "수업" : `${areaName(key.area)} 수업`;
   return {
     title: `${name} 준비 범위`,
     lines: present([
       through === null
         ? null
-        : `${name}은 ${through}단계까지 준비되어 있습니다.`,
+        : key?.byLevel
+          ? `${name}은 지금 ${through}단계가 가장 높은 단계입니다.`
+          : `${name}은 ${through}단계까지 준비되어 있습니다.`,
     ]),
   };
 }

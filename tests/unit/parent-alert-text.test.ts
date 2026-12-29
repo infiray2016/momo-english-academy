@@ -138,7 +138,7 @@ const SAMPLES: { [kind: string]: Partial<AlertRecord>[] } = {
   speech_silent: [{ value: { code: "no-speech", browser: "Windows Chrome" } }],
   seed_range_end_near: [
     {
-      thresholdKey: rangeEndThresholdKey("reading"),
+      thresholdKey: rangeEndThresholdKey("reading", 6),
       value: { level: 5, through: 6 },
     },
   ],

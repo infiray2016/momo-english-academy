@@ -355,7 +355,7 @@ export function PlacementFlow({
           >
             {TEXT.result(area, screen.start)}
           </p>
-          {area === "speaking" ? (
+          {screen.talkOpen ? (
             <p className="text-2xl">{TEACHER_TEXT.meetTeacher}</p>
           ) : null}
           {screen.usedSpares ? <p className="text-xl">{TEXT.spares}</p> : null}

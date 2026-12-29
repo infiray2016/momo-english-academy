@@ -178,6 +178,8 @@ export type PlacementScreen =
       start: number;
       alphabet: boolean;
       usedSpares: boolean;
+      /** 말하기: 회화의 지금 단계에 수업이 있는가('이제 회화 선생님을 만날 수 있어요'를 보일 때). */
+      talkOpen: boolean;
     };
 
 /** 화면이 쓰는 음성 설정(말하기 배치). */
@@ -229,7 +231,7 @@ function numberSetting(values: Record<string, unknown>, key: string): number {
 }
 
 async function trackOf(
-  db: Db | Tx,
+  db: DbOrTx,
   profileId: string,
   area: PlacementArea | "talk",
 ) {
@@ -360,6 +362,14 @@ async function pictureLookup(
   return (word) => found.get(word) ?? { meaningKo: word, catalogued: false };
 }
 
+/** 회화의 지금 단계가 열려 있는가. */
+async function isTalkOpen(db: DbOrTx, profileId: string): Promise<boolean> {
+  const talk = await trackOf(db, profileId, "talk");
+  if (!talk || talk.level === null) return false;
+  const open = await readOpenLevels({ db, profileId });
+  return open.talk.includes(talk.level);
+}
+
 async function screenOf(
   // 트랜잭션 안에서는 그 트랜잭션 연결로 읽는다(바깥 연결을 또 잡아 풀이 차면 서로 기다리지 않게 — Codex 지적 3)
   db: DbOrTx,
@@ -377,6 +387,8 @@ async function screenOf(
       start: test.placementStartLevel ?? step.result.start,
       alphabet: step.result.alphabet,
       usedSpares: step.result.usedSpares,
+      talkOpen:
+        area === "speaking" && (await isTalkOpen(db, session.profileId)),
     };
   }
   const entry = form.get(formKey(step.level, step.slot, step.no));
@@ -807,6 +819,9 @@ async function answerUnsafe(
         start: finish.track.level,
         alphabet: next.result.alphabet,
         usedSpares: next.result.usedSpares,
+        talkOpen:
+          area === "speaking" &&
+          open.talk.includes(finish.talkTrack?.level ?? talk?.level ?? 0),
       },
     } as const;
   });

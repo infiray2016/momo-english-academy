@@ -39,7 +39,7 @@ import {
 } from "../fixtures/seed/dev-tree";
 import { filesOf } from "../fixtures/seed/loadable";
 import { TEST_SETTINGS } from "../fixtures/settings";
-import { openLevels } from "./open-lessons";
+import { closeLevel, openLevels } from "./open-lessons";
 import { createTestDatabase, type TestDatabase } from "./test-db";
 
 const LOADED_AT = new Date("2026-10-17T10:00:00+09:00");
@@ -246,6 +246,7 @@ describe("배치 평가 서버", () => {
       start: DEV_SEED_THROUGH,
       alphabet: false,
       usedSpares: false,
+      talkOpen: false,
     });
     const [track] = await db
       .select()
@@ -345,10 +346,14 @@ describe("배치 평가 서버", () => {
       await openLevels(db, "speaking", upper),
       await openLevels(db, "talk", upper),
     ];
-    const done = await withThrough(LEVEL_MAX, async () =>
-      runToEnd(await start("speaking"), () => true),
-    );
-    for (const undo of restore) await undo();
+    let done: PlacementScreen;
+    try {
+      done = await withThrough(LEVEL_MAX, async () =>
+        runToEnd(await start("speaking"), () => true),
+      );
+    } finally {
+      for (const undo of restore) await undo();
+    }
     if (done.kind !== "done") throw new Error("끝나야 한다");
     expect(done.start).toBeGreaterThan(cap);
     const tracks = await db
@@ -380,11 +385,15 @@ describe("배치 평가 서버", () => {
       await openLevels(db, "talk", [3]),
     ];
     // 3단계까지 맞히고 그 위는 틀린다. 앱의 계산은 2단계다
-    const done = await withThrough(6, async () =>
-      runToEnd(await start("speaking"), (s) => s.level <= 3),
-    );
-    for (const undo of restore) await undo();
-    expect(done).toMatchObject({ kind: "done", start: 3 });
+    let done: PlacementScreen;
+    try {
+      done = await withThrough(6, async () =>
+        runToEnd(await start("speaking"), (s) => s.level <= 3),
+      );
+    } finally {
+      for (const undo of restore) await undo();
+    }
+    expect(done).toMatchObject({ kind: "done", start: 3, talkOpen: true });
     const tracks = await db
       .select()
       .from(profileTracks)
@@ -397,6 +406,17 @@ describe("배치 평가 서버", () => {
       .from(levelTests)
       .where(eq(levelTests.profileId, profileId));
     expect(test?.placementStartLevel).toBe(3);
+  });
+
+  it("AC-O4 회화의 시작 단계에 수업이 없으면 말하기 배치 결과에 회화 선생님을 만난다는 말을 싣지 않는다", async () => {
+    await household();
+    const restore = await closeLevel(db, "talk", 1);
+    try {
+      const done = await runToEnd(await start("speaking"), () => true);
+      expect(done).toMatchObject({ kind: "done", start: 1, talkOpen: false });
+    } finally {
+      await restore();
+    }
   });
 
   it("배치 평가: 예비 문항을 쓴 말하기 배치는 speaking_placement_listening 알림이고 결과에 예비 사용이 실린다", async () => {

@@ -2,9 +2,17 @@
 // 홈의 오늘 완료. 시험용 시드에 2026-12-29 의 수업 꼴(고정 1 · 3 · 4, 회화 3 · 4 · 6, 읽기 6 은 AI 읽기 수업만)을 만들어 놓고 본다.
 import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import { AVATARS, TOPIC_BUNDLES } from "@/core/profile/start";
-import type { Area } from "@/core/seed/structure";
+import { AREAS, type Area } from "@/core/seed/structure";
 import { lessons } from "@/db/schema/content";
 import {
   profiles,
@@ -16,6 +24,7 @@ import { parentAlerts, parentAuth, settings } from "@/db/schema/operations";
 import type { Db } from "@/server/db";
 import { readHome } from "@/server/home";
 import { readLessonList } from "@/server/lesson-list";
+import { shownLessonCount } from "@/server/lesson-list/listable";
 import { addChild } from "@/server/parent/children";
 import { type ParentContext, readParentContext } from "@/server/parent/context";
 import {
@@ -26,6 +35,7 @@ import {
 import { readProgressCells } from "@/server/parent/progress-cells";
 import { readFirstRunView, saveFirstRun } from "@/server/profile";
 import { readOpenLevels } from "@/server/seed/open-levels";
+import { readLessonsOfUnit } from "@/server/seed/read";
 import { openLevels } from "./open-lessons";
 import {
   NOW,
@@ -132,6 +142,106 @@ async function listOf(area: Area) {
 }
 const INVALID = { ok: false, reason: "invalid" };
 
+describe("열린 단계 세기", () => {
+  it("AC-O3 한 번에 읽어 센 결과가 단계마다 목록과 같은 함수로 읽은 결과와 같고, 질의는 셋이다", async () => {
+    // 판이 여럿인 자리: 회화 2단계는 새 판이 옛 꼴 카드라 닫히고, 5단계는 옛 꼴 카드의 새 판이 새 꼴이라 열린다
+    const [talk] = await db
+      .select()
+      .from(lessons)
+      .where(and(eq(lessons.area, "talk"), eq(lessons.level, 3)));
+    if (!talk) throw new Error("회화 수업 없음");
+    const { id: _id, ...row } = talk;
+    const old = { card: { situation: "x" } };
+    const made = await db
+      .insert(lessons)
+      .values([
+        { ...row, level: 2 },
+        { ...row, level: 2, revision: row.revision + 1, content: old },
+        { ...row, level: 5, revision: row.revision + 1 },
+        // 보강만 있는 단계는 닫혀 있다
+        { ...row, area: "writing", level: 2, kind: "remedial", content: {} },
+      ])
+      .returning({ id: lessons.id });
+    try {
+      const expected = {} as Record<Area, number[]>;
+      for (const area of AREAS) {
+        expected[area] = [];
+        for (let level = 1; level <= TUTOR_LEVEL; level += 1) {
+          const rows = await readLessonsOfUnit(
+            { area, level, unit: 1, startRevision: row.revision + 9 },
+            { db },
+          );
+          const tutor = area === "reading" && level === TUTOR_LEVEL;
+          if (tutor || shownLessonCount(area, rows) > 0)
+            expected[area].push(level);
+        }
+      }
+      const select = vi.spyOn(db, "select");
+      const open = await readOpenLevels({ db });
+      expect(select).toHaveBeenCalledTimes(3);
+      select.mockRestore();
+      expect(open).toEqual(expected);
+      expect(open.talk).toEqual([3, 4, 5, 6]);
+      expect(open.writing).toEqual([1, 3, 4]);
+    } finally {
+      for (const { id } of made)
+        await db.delete(lessons).where(eq(lessons.id, id));
+    }
+  });
+});
+
+describe("홈 카드", () => {
+  const emptyOf = async () =>
+    (await readHome({ db, now: NOW }))?.cards
+      .filter((c) => c.empty)
+      .map((c) => c.area);
+
+  it("AC-O4 말하기를 따라 빈 1단계에서 시작한 회화 카드만 보일 수업이 없다고 표시하고, 수업이 들어오면 풀린다", async () => {
+    await enter({ reading: 1, writing: 1, speaking: 1 });
+    expect(await emptyOf()).toEqual(["talk"]);
+    // 단원을 시작한 뒤에 들어온 수업도 목록에 보이므로 카드도 풀린다
+    const [talk] = await db
+      .select()
+      .from(lessons)
+      .where(and(eq(lessons.area, "talk"), eq(lessons.level, 3)));
+    if (!talk) throw new Error("회화 수업 없음");
+    const { id: _id, ...row } = talk;
+    const [added] = await db
+      .insert(lessons)
+      .values({ ...row, level: 1, revision: row.revision + 5 })
+      .returning({ id: lessons.id });
+    try {
+      expect((await listOf("talk")).empty).toBeUndefined();
+      expect(await emptyOf()).toEqual([]);
+    } finally {
+      await db.delete(lessons).where(eq(lessons.id, added?.id ?? ""));
+    }
+  });
+
+  it("AC-O4 AI 읽기 수업만 있는 단계의 카드는 보통 카드이고, 스위치를 끄면 목록과 함께 비었다고 표시한다", async () => {
+    await enter({ reading: TUTOR_LEVEL });
+    expect(await emptyOf()).toEqual([]);
+    await setTutor("off");
+    expect((await listOf("reading")).empty).toBe(true);
+    expect(await emptyOf()).toEqual(["reading"]);
+  });
+
+  it("보일 수업을 읽지 못해도 홈은 열리고 카드는 보통 카드다", async () => {
+    await enter({ reading: TUTOR_LEVEL });
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      await setHouseholdSetting(db, "lesson.tutor_mode", "broken");
+      expect(await emptyOf()).toEqual([]);
+      expect(log).toHaveBeenCalledWith(
+        "보일 수업 읽기 실패(SettingInvalidError)",
+      );
+    } finally {
+      log.mockRestore();
+      await setTutor("on");
+    }
+  });
+});
+
 describe("첫 실행", () => {
   it("AC-O3 읽기 6단계를 고를 수 있다: 고정 수업이 없어도 AI 읽기 수업이 있으면 열린 단계다", async () => {
     const view = await readFirstRunView({ db });
@@ -200,6 +310,20 @@ describe("부모의 단계 바꾸기", () => {
       .from(parentAlerts)
       .where(eq(parentAlerts.kind, "seed_range_end_near"));
     expect(alerts.map((a) => a.value)).toEqual([{ level: 4, through: 4 }]);
+    // 더 높은 단계가 열린 뒤에 다시 가까워지면 한 번 더 알린다
+    const close = await openLevels(db, "writing", [5]);
+    try {
+      await change(ctx, "writing", 5);
+      await change(ctx, "writing", 4);
+    } finally {
+      await close();
+    }
+    expect(
+      await db
+        .select({ key: parentAlerts.thresholdKey })
+        .from(parentAlerts)
+        .where(eq(parentAlerts.kind, "seed_range_end_near")),
+    ).toHaveLength(2);
   });
 
   it("AC-O3 아이가 둘이어도 같다: 더하는 아이도 열린 단계만 고르고, 한 아이의 단계만 바뀐다", async () => {
@@ -242,6 +366,41 @@ describe("수업 목록과 부모의 수업 수", () => {
     const reading = await listOf("reading");
     expect(reading.empty).toBeUndefined();
     expect(reading.lockedNext?.line).toMatchObject({ kind: "lessons" });
+  });
+
+  it("AC-O4 지금 단원의 수업이 최소 수업 수보다 적으면 다음 단원에 수업이 있어도 준비 중이고, 회화 띠의 끝낸 대화에 분모가 없다", async () => {
+    const { profileId } = await enter({ writing: 4, talk: 3 });
+    await db.insert(sessions).values({
+      profileId,
+      area: "talk",
+      level: 3,
+      unit: 1,
+      kind: "regular",
+      status: "completed",
+      startedAt: NOW,
+      completedAt: NOW,
+      learningDay: TODAY,
+    });
+    const close = await openLevels(db, "writing", [5]);
+    await db
+      .update(lessons)
+      .set({ level: 4, unit: 2 })
+      .where(and(eq(lessons.area, "writing"), eq(lessons.level, 5)));
+    try {
+      expect((await listOf("writing")).lockedNext).toEqual({
+        unit: 2,
+        line: { kind: "preparing" },
+      });
+    } finally {
+      await close();
+    }
+    expect((await listOf("talk")).band.bars).toMatchObject({
+      kind: "talk",
+      talks: { done: 1 },
+    });
+    expect(JSON.stringify((await listOf("talk")).band.bars)).not.toContain(
+      '"min"',
+    );
   });
 
   it("그 단원에 있는 수업이 최소 수업 수보다 적으면 지금 있는 수업 수가 함께 온다", async () => {
