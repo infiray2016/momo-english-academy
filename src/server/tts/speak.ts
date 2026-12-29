@@ -10,6 +10,7 @@ import { createHash } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { learningDayOf } from "@/core/learning-day";
+import { VoiceChoiceKey } from "@/core/tts/choice";
 import type { TtsCallResult } from "@/core/tts/down";
 import { ttsRestingAt } from "@/core/tts/down";
 import { type TtsTextKind, ttsRecordKeyOf } from "@/core/tts/key";
@@ -87,6 +88,8 @@ const SpeakRequestSchema = z.strictObject({
     .string()
     .regex(/^[a-z0-9_-]{1,40}$/)
     .optional(),
+  /** 부모가 고른 후보의 key(13절 C362). 없거나 명단에 없는 후보이면 지금 목소리다. */
+  voice: VoiceChoiceKey.optional(),
   rate: z.number().refine(Number.isFinite),
   kind: z.enum(["fixed", "named", "made"]),
   sessionId: z.uuid().optional(),
@@ -180,66 +183,64 @@ async function recordAfter(task: AfterRecord): Promise<void> {
   }
 }
 
-/**
- * 합성 끝점 처리. 접근 확인은 끝점이 먼저 했다. 답은 소리 바이트(200)이거나 JSON 한 줄이다:
- * 503 resting · 504 timeout · 429 limit · 502 error · 400 invalid · 403 · 413.
- */
-export async function handleTtsSpeak(
-  request: Request,
-  deps: TtsSpeakDeps = {},
-): Promise<Response> {
+/** 요청 하나가 쓰는 자원과 시각. */
+type TtsRun = Required<Omit<TtsSpeakDeps, "now">> & {
+  at: Date;
+  nowMs: number;
+  /** 요청을 받은 때(monotonic). */
+  started: number;
+};
+/** 시험이 넘기지 않은 자원을 채운다. started 는 요청을 받은 때다. */
+export function ttsRunOf(deps: TtsSpeakDeps, started?: number): TtsRun {
   const monotonic = deps.monotonic ?? (() => performance.now());
-  const started = monotonic();
-  if (!isSameOrigin(request)) return json({ t: "error" }, HTTP_FORBIDDEN);
-  if (declaredTooLarge(request)) return json({ t: "error" }, HTTP_TOO_LARGE);
-  const raw = await request.text();
-  if (raw.length > BODY_MAX_CHARS) return json({ t: "error" }, HTTP_TOO_LARGE);
-  let body: unknown;
-  try {
-    body = JSON.parse(raw);
-  } catch {
-    return json({ t: "invalid" }, HTTP_BAD_REQUEST);
-  }
-  const parsed = SpeakRequestSchema.safeParse(body);
-  if (!parsed.success) return json({ t: "invalid" }, HTTP_BAD_REQUEST);
-  const input = parsed.data;
-
-  const db = deps.db ?? getDb();
-  const env = deps.env ?? process.env;
-  const fetch = deps.fetch ?? globalThis.fetch;
   const at = (deps.now ?? appNow)();
-  const nowMs = at.getTime();
-  const schedule =
-    deps.schedule ??
-    ((task: () => Promise<unknown>) => {
-      void task();
-    });
+  return {
+    db: deps.db ?? getDb(),
+    env: deps.env ?? process.env,
+    fetch: deps.fetch ?? globalThis.fetch,
+    schedule:
+      deps.schedule ??
+      ((task: () => Promise<unknown>) => {
+        void task();
+      }),
+    roster: deps.roster ?? rosterOf,
+    monotonic,
+    at,
+    nowMs: at.getTime(),
+    started: started ?? monotonic(),
+  };
+}
 
-  let config: TtsServerConfig;
+/** 설정 묶음. 읽지 못하면 오류 이름만 남기고 null 이다(답은 502 error). */
+export async function ttsConfigOf({
+  db,
+  nowMs,
+  roster,
+}: TtsRun): Promise<TtsServerConfig | null> {
   try {
-    config = await cachedTtsConfig(db, {
-      nowMs,
-      roster: deps.roster ?? rosterOf,
-    });
+    return await cachedTtsConfig(db, { nowMs, roster });
   } catch (error) {
     logFailure("설정", errorName(error));
-    return json({ t: "error" }, HTTP_BAD_GATEWAY);
+    return null;
   }
-  const { settings } = config;
-  const voice = voiceNameOf({
-    use: input.use,
-    teacher: input.teacher,
-    lang: input.lang,
-    family: settings.voiceFamily,
-    roster: config.roster,
-    materialVoice: settings.materialVoice,
-  });
-  if (
-    voice === undefined ||
-    !isAllowedTtsRate(input.rate, allowedTtsRates(input.use, config.rateInputs))
-  )
-    return json({ t: "invalid" }, HTTP_BAD_REQUEST);
+}
+export const ttsErrorAnswer = () => json({ t: "error" }, HTTP_BAD_GATEWAY);
+export const ttsInvalidAnswer = () => json({ t: "invalid" }, HTTP_BAD_REQUEST);
 
+/** 목소리 이름과 빠르기가 정해진 읽기 하나. */
+export type TtsSynthesis = Pick<
+  TtsSpeakRequest,
+  "text" | "use" | "lang" | "rate" | "kind" | "sessionId"
+> & { voice: string };
+
+/** '쉬는 중' 확인 → 인증 값 → 접근 토큰 → 합성 하나 → 답. 기록과 상태 판정은 응답 뒤에 한다. 합성 끝점과 부모 화면의 '듣기'가 함께 쓴다. */
+export async function synthesizeSpeech(
+  input: TtsSynthesis,
+  config: TtsServerConfig,
+  { db, env, fetch, schedule, monotonic, at, nowMs, started }: TtsRun,
+): Promise<Response> {
+  const { settings } = config;
+  const { voice } = input;
   const kind: TtsTextKind = input.kind;
   const keyParts = {
     family: settings.voiceFamily,
@@ -397,4 +398,49 @@ export async function handleTtsSpeak(
       "cache-control": "no-store",
     },
   });
+}
+
+/**
+ * 합성 끝점 처리. 접근 확인은 끝점이 먼저 했다. 답은 소리 바이트(200)이거나 JSON 한 줄이다:
+ * 503 resting · 504 timeout · 429 limit · 502 error · 400 invalid · 403 · 413.
+ */
+export async function handleTtsSpeak(
+  request: Request,
+  deps: TtsSpeakDeps = {},
+): Promise<Response> {
+  const monotonic = deps.monotonic ?? (() => performance.now());
+  const started = monotonic();
+  if (!isSameOrigin(request)) return json({ t: "error" }, HTTP_FORBIDDEN);
+  if (declaredTooLarge(request)) return json({ t: "error" }, HTTP_TOO_LARGE);
+  const raw = await request.text();
+  if (raw.length > BODY_MAX_CHARS) return json({ t: "error" }, HTTP_TOO_LARGE);
+  let body: unknown;
+  try {
+    body = JSON.parse(raw);
+  } catch {
+    return json({ t: "invalid" }, HTTP_BAD_REQUEST);
+  }
+  const parsed = SpeakRequestSchema.safeParse(body);
+  if (!parsed.success) return json({ t: "invalid" }, HTTP_BAD_REQUEST);
+  const input = parsed.data;
+
+  const run = ttsRunOf(deps, started);
+  const config = await ttsConfigOf(run);
+  if (config === null) return ttsErrorAnswer();
+  const { settings } = config;
+  const voice = voiceNameOf({
+    use: input.use,
+    teacher: input.teacher,
+    lang: input.lang,
+    family: settings.voiceFamily,
+    roster: config.roster,
+    materialVoice: settings.materialVoice,
+    voice: input.voice,
+  });
+  if (
+    voice === undefined ||
+    !isAllowedTtsRate(input.rate, allowedTtsRates(input.use, config.rateInputs))
+  )
+    return ttsInvalidAnswer();
+  return synthesizeSpeech({ ...input, voice }, config, run);
 }

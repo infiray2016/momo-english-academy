@@ -8,6 +8,7 @@ import { z } from "zod";
 import { monthKeyOf } from "@/core/ai/cost-alert";
 import { learningDayOf } from "@/core/learning-day";
 import { BANDS } from "@/core/level-band";
+import { speedFactorsOf } from "@/core/tts/choice";
 import { type TtsCost, ttsCostOf, ttsCostTotal } from "@/core/tts/cost";
 import type { TtsDownRules } from "@/core/tts/down";
 import type { TtsRateInputs } from "@/core/tts/rate";
@@ -102,6 +103,7 @@ export function ttsServerConfigOf(
       slowRateFactor: readKey(read, SLOW_RATE_FACTOR_KEY, positive),
       rateFactor: tts.rateFactor,
       rateFactorKo: tts.rateFactorKo,
+      speedFactors: speedFactorsOf(tts.speedFactors),
     },
     downRules: {
       downAfterFailures: readKey(

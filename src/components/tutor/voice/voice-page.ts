@@ -22,20 +22,21 @@ const LIMIT_MS = 8000;
 const spokenText = (text: string): string =>
   normalizeTtsText(text.replace(/(^|\D)~\s*/g, "$1"));
 
-/** 소리를 청하는 데 드는 수업의 값: 세션 id 와, 서버가 설정에서 정한 빠르기. */
-export type VoiceLesson = {
-  lessonId: string;
-  rates: NonNullable<LiveView["voice"]>["rates"];
-};
+/** 소리를 청하는 데 드는 수업의 값: 세션 id 와, 서버가 설정에서 정한 빠르기, 부모가 고른 목소리와 말 빠르기의 배수. */
+export type VoiceLesson = { lessonId: string } & Pick<
+  NonNullable<LiveView["voice"]>,
+  "rates" | "voices" | "speedFactor"
+>;
 export const ttsRequestOf = (
   { text, lang }: Part,
-  { lessonId, rates }: VoiceLesson,
+  { lessonId, rates, voices }: VoiceLesson,
 ): TtsRequestBody => ({
   text: spokenText(text),
   ...(lang === "en"
     ? { use: "teacher_en", lang: "en-US" }
     : { use: "teacher_ko", lang: "ko-KR" }),
   teacher: TEACHER,
+  ...(voices?.[TEACHER] ? { voice: voices[TEACHER] } : {}),
   rate: rates[lang],
   kind: "made",
   sessionId: lessonId,
@@ -61,6 +62,9 @@ export const player = createVoicePlayer({
         ? requestTtsAudio(ttsRequestOf(part, lesson), { signal })
         : { ok: false, failure: "aborted" },
     LIMIT_MS,
+    undefined,
+    undefined,
+    () => lesson?.speedFactor ?? 1,
   ),
   clock: () => performance.now(),
   rest: (ms) => new Promise((done) => setTimeout(done, ms)),
@@ -75,7 +79,12 @@ export const setTapLesson = (view: LiveView | null) => {
   const { lessonId = null, voice } = view ?? {};
   const next =
     view && voice && lessonId !== null && canSound(view)
-      ? { lessonId, rates: voice.rates }
+      ? {
+          lessonId,
+          rates: voice.rates,
+          voices: voice.voices,
+          speedFactor: voice.speedFactor,
+        }
       : null;
   if (next && next.lessonId !== lesson?.lessonId) player.renew();
   lesson = next;

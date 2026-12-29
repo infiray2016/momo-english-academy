@@ -8,6 +8,7 @@ import {
   screenVoicesReady,
   TALK_SCREEN_USES,
   type TtsRosterTeacher,
+  voiceChoiceKeysOf,
   voiceNameOf,
 } from "@/core/tts/voice";
 
@@ -55,6 +56,55 @@ describe("AI 목소리 고르기", () => {
         family: "fam_a",
       });
     expect(of("mina")).not.toBe(of("leo"));
+  });
+
+  it("고른 후보의 이름을 쓰고, 고르지 않았거나 명단에 없는 후보이면 지금 목소리다(13절 C362)", () => {
+    const [mina, leo] = ROSTER;
+    if (!mina || !leo) throw new Error("명단 없음");
+    const roster: TtsRosterTeacher[] = [
+      {
+        ...mina,
+        voice: {
+          ...mina.voice,
+          aiChoices: {
+            fam_a: [
+              { key: "alto", en: "en-US-FamA-Alto", ko: "ko-KR-FamA-Alto" },
+              { key: "dawn", en: "en-US-FamA-Dawn", ko: "ko-KR-FamA-Dawn" },
+            ],
+          },
+        },
+      },
+      leo,
+    ];
+    const nameOf = (
+      voice: string | undefined,
+      over: Partial<Parameters<typeof voiceNameOf>[0]> = {},
+    ) =>
+      voiceNameOf({
+        roster,
+        materialVoice: "en-US-FamA-Book",
+        use: "teacher_en",
+        teacher: "mina",
+        lang: "en-US",
+        family: "fam_a",
+        voice,
+        ...over,
+      });
+    expect(nameOf("dawn")).toBe("en-US-FamA-Dawn");
+    expect(nameOf("dawn", { use: "teacher_ko", lang: "ko-KR" })).toBe(
+      "ko-KR-FamA-Dawn",
+    );
+    for (const voice of [undefined, "", "alto", "gone"])
+      expect(nameOf(voice)).toBe("en-US-FamA-Alto");
+    // 다른 선생님 · 후보가 없는 계열 · 글 자료에는 닿지 않는다
+    expect(nameOf("dawn", { teacher: "leo" })).toBe("en-US-FamA-Bass");
+    expect(nameOf("dawn", { family: "fam_b" })).toBe("en-US-FamB-Breeze");
+    expect(nameOf("dawn", { use: "material" })).toBe("en-US-FamA-Book");
+    expect(voiceChoiceKeysOf(roster[0] ?? leo, "fam_a")).toEqual([
+      "alto",
+      "dawn",
+    ]);
+    expect(voiceChoiceKeysOf(leo, "fam_a")).toEqual([]);
   });
 
   it("계열 키만 바꾸면 모든 선생님 쓰임의 이름이 바뀐다", () => {

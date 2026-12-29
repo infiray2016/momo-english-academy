@@ -217,7 +217,7 @@ describe("합성 끝점 앞머리", () => {
       good({ use: "material" }), // 글 자료 목소리가 비어 있다(켜는 판 3 앞)
       good({ lang: "ko-KR" }), // 영어 목소리에 한국어
       good({ lang: "fr-FR" }),
-      good({ rate: 0.77 }),
+      good({ rate: 0.71 }),
       good({ rate: 3 }),
       good({ teacher: "tori" }),
       good({ teacher: undefined }),

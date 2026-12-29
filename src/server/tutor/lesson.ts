@@ -6,6 +6,7 @@ import { and, eq } from "drizzle-orm";
 import { fillNameDeep } from "@/core/ai/mask";
 import { learningDayOf } from "@/core/learning-day";
 import { TUTOR_KIND } from "@/core/seed/structure";
+import { lessonVoiceOf } from "@/core/tts/choice";
 import type {
   LiveView,
   SlimView,
@@ -198,7 +199,11 @@ export async function withTutorLesson<T>(
       found.row.closedAt === null
         ? await sourceOrNull(db, found.row, kit)
         : null,
-    screen: await readTutorScreen(level, { profileId, db }),
+    screen: await readTutorScreen(
+      level,
+      { profileId, db },
+      lessonVoiceOf(found.session.voice),
+    ),
     day: await readTutorDay({ profileId, db }),
   };
 

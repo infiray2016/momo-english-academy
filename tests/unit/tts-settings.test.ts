@@ -34,6 +34,8 @@ const SPEC_VALUES: Readonly<Record<string, unknown>> = {
   "tts.region": "global",
   "tts.rate_factor": 1.0,
   "tts.rate_factor_ko": 1.0,
+  "tts.speed_factor.slow": 0.85,
+  "tts.speed_factor.fast": 1.15,
   "tts.fetch_timeout_ms": 2500,
   "tts.timeout_ms": 1500,
   "tts.timeout_ms_per_char": 10,
@@ -65,8 +67,8 @@ const IPAD = { name: "iPad Safari 26.1" };
 const IPHONE = { name: "iPhone Safari 26.1" };
 
 describe("AI 음성 설정 읽기", () => {
-  it("키 목록은 첫 판 열여덟과 iPad 키 셋을 더한 스물하나이고 겹치지 않으며 모두 tts. 로 시작한다", () => {
-    expect(TTS_SETTING_KEYS).toHaveLength(21);
+  it("키 목록은 첫 판 열여덟과 iPad 키 셋, 말 빠르기 둘을 더한 스물셋이고 겹치지 않으며 모두 tts. 로 시작한다", () => {
+    expect(TTS_SETTING_KEYS).toHaveLength(23);
     for (const key of IOS_KEYS) expect(TTS_SETTING_KEYS).toContain(key);
     expect(new Set(TTS_SETTING_KEYS).size).toBe(TTS_SETTING_KEYS.length);
     expect(TTS_SETTING_KEYS.every((key) => key.startsWith("tts."))).toBe(true);
@@ -85,6 +87,7 @@ describe("AI 음성 설정 읽기", () => {
       region: "global",
       rateFactor: 1,
       rateFactorKo: 1,
+      speedFactors: { slow: 0.85, fast: 1.15 },
       fetchTimeoutMs: 2500,
       timeoutMs: 1500,
       timeoutMsPerChar: 10,

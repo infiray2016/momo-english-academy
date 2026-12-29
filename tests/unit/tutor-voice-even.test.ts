@@ -64,6 +64,35 @@ describe("문장 부호가 설명하는 쉼", () => {
   });
 });
 
+describe("말 빠르기에 맞춘 쉼(13절 C362)", () => {
+  const paused = soundOf(400, -270, 400);
+  it("느리게 읽은 소리는 270ms 를 쉼으로 보지 않고, '보통'은 지금처럼 본다", () => {
+    expect(pausesOf(paused)).toEqual([270]);
+    expect(pausesOf(paused, 1)).toEqual([270]);
+    expect(pausesOf(paused, 0.85)).toEqual([]);
+    expect(pausesOf(soundOf(400, -300, 400), 0.85)).toEqual([300]);
+    expect(pausesOf(soundOf(400, -230, 400), 1.15)).toEqual([230]);
+  });
+  it.each([
+    [0.85, 1],
+    [1, 3],
+  ])("배수 %d 에서 270ms 쉼이 낀 소리를 %d번 청한다", async (factor, times) => {
+    let asked = 0;
+    const fetchSound = evenFetcherOf(
+      async () => {
+        asked += 1;
+        return okOf();
+      },
+      8000,
+      async () => paused,
+      undefined,
+      () => factor,
+    );
+    await fetchSound(en, new AbortController());
+    expect(asked).toBe(times);
+  });
+});
+
 const EVEN = [900];
 const FAILED = { ok: false, failure: "error" } as const;
 const okOf = (size = 8) =>

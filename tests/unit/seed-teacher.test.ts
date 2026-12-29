@@ -822,6 +822,7 @@ describe("명단 검사", () => {
 
 // 읽어 주기 AI 음성 켜는 판 1 묶음 가(spec 설계 7 '검사' · 5절 명단 자료 · C227 · C229 (1)): 명단의 AI 목소리 묶음 검사와 설정 적재의 계열 검사.
 describe("AI 목소리 묶음(명단 검사 · 적재의 계열 검사)", () => {
+  type Choices = { key: string; en: string; ko: string }[];
   const ctx = {
     lexicon: index.lexicon,
     forbidden: index.forbidden,
@@ -836,6 +837,7 @@ describe("AI 목소리 묶음(명단 검사 · 적재의 계열 검사)", () => 
   ): TeachersFile => {
     const r = teacherRoster();
     for (const t of r.teachers) {
+      delete t.voice.aiChoices;
       t.voice.ai = {
         [family]: { en: `en-US-Fake-${t.key}`, ko: `ko-KR-Fake-${t.key}` },
       };
@@ -846,7 +848,10 @@ describe("AI 목소리 묶음(명단 검사 · 적재의 계열 검사)", () => 
   /** 견본 명단에서 AI 목소리 묶음을 뺀 명단(선택 칸이 아예 없는 경우). */
   const noVoices = (): TeachersFile => {
     const r = teacherRoster();
-    for (const t of r.teachers) delete t.voice.ai;
+    for (const t of r.teachers) {
+      delete t.voice.ai;
+      delete t.voice.aiChoices;
+    }
     return r;
   };
   const at = (r: TeachersFile, i: number) => {
@@ -989,10 +994,60 @@ describe("AI 목소리 묶음(명단 검사 · 적재의 계열 검사)", () => 
     );
   });
 
-  it("AC-28n · AC-28b 저장소의 설정 시드와 시험 설정은 AI 음성 키 스물하나(첫 판 열여덟 · iPad 키 셋)을 다 갖고(tts.mode off), 그 계열이 저장소 명단에 있다", () => {
+  it("저장소 명단의 후보는 선생님마다 여섯이고 첫째가 지금 목소리다(13절 C362)", () => {
+    const nameOf = (key: string) => key[0]?.toUpperCase() + key.slice(1);
+    const choicesOf = (r: TeachersFile) =>
+      r.teachers.map((t) => t.voice.aiChoices?.chirp3_hd ?? []);
+    const choices = choicesOf(seedRoster());
+    expect(choices.map((list) => list.map(({ key }) => key))).toEqual([
+      ["sulafat", "leda", "aoede", "zephyr", "autonoe", "laomedeia"],
+      ["puck", "achird", "sadachbia", "fenrir", "zubenelgenubi", "umbriel"],
+    ]);
+    for (const { key, en, ko } of choices.flat())
+      expect([en, ko]).toEqual([
+        `en-US-Chirp3-HD-${nameOf(key)}`,
+        `ko-KR-Chirp3-HD-${nameOf(key)}`,
+      ]);
+    expect(choicesOf(teacherRoster())).toEqual(choices);
+  });
+
+  it.each<[string, (choices: Choices) => void, string]>([
+    ["후보가 여섯이 아님", (c) => c.pop(), ""],
+    ["key 가 겹침", (c) => Object.assign(c[2], { key: c[1]?.key }), ".2.key"],
+    ["첫째가 지금 목소리가 아님", (c) => c.push(...c.splice(0, 1)), ".0"],
+    [
+      "영어 칸의 한국어 이름",
+      (c) => Object.assign(c[3], { en: "ko-KR-A" }),
+      ".3.en",
+    ],
+    [
+      "한국어 칸의 영어 이름",
+      (c) => Object.assign(c[4], { ko: "en-US-A" }),
+      ".4.ko",
+    ],
+  ])("명단 검사가 어긋난 후보를 잡는다: %s", (_, edit, where) => {
+    const roster = teacherRoster();
+    edit(at(roster, 1).voice.aiChoices?.chirp3_hd ?? []);
+    expect(paths(roster)).toEqual([
+      `teachers.1.voice.aiChoices.chirp3_hd${where}`,
+    ]);
+  });
+
+  it("후보는 ai 의 계열마다 있어야 하고 key 는 소문자다", () => {
+    const roster = teacherRoster();
+    at(roster, 0).voice.aiChoices = {};
+    expect(paths(roster)).toEqual(["teachers.0.voice.aiChoices.chirp3_hd"]);
+    const loud = teacherRoster();
+    Object.assign(at(loud, 0).voice.aiChoices?.chirp3_hd?.[0] ?? {}, {
+      key: "Sulafat",
+    });
+    expect(TeachersFileSchema.safeParse(loud).success).toBe(false);
+  });
+
+  it("AC-28n · AC-28b 저장소의 설정 시드와 시험 설정은 AI 음성 키 스물셋(첫 판 열여덟 · iPad 키 셋 · 말 빠르기 둘)을 다 갖고(tts.mode off), 그 계열이 저장소 명단에 있다", () => {
     const seed = seedSettings();
     const seedValues = new Map(seed.settings.map((r) => [r.key, r.value]));
-    expect(TTS_SETTING_KEYS).toHaveLength(21);
+    expect(TTS_SETTING_KEYS).toHaveLength(23);
     for (const key of TTS_SETTING_KEYS) {
       const row = seed.settings.find((r) => r.key === key);
       expect(row, key).toBeDefined();

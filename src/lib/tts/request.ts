@@ -13,6 +13,8 @@ export type TtsRequestBody = {
   use: VoiceUse;
   lang: string;
   teacher?: string;
+  /** 부모가 고른 목소리 후보의 key(13절 C362). 고르지 않았으면 이 칸이 없다. */
+  voice?: string;
   rate: number;
   kind: TtsTextKind;
   sessionId?: string;

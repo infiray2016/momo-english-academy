@@ -4,7 +4,10 @@ import {
   teacherReaderOf,
 } from "@/components/tutor/voice/teacher-voice";
 import { settle, voiceKit } from "@/components/tutor/voice/voice-kit";
-import { ttsRequestOf } from "@/components/tutor/voice/voice-page";
+import {
+  ttsRequestOf,
+  type VoiceLesson,
+} from "@/components/tutor/voice/voice-page";
 import type {
   LiveSay,
   LiveSound,
@@ -91,6 +94,20 @@ describe("선생님의 말을 스스로 읽기", () => {
       lang: "en-US",
       rate: 0.85,
     });
+  });
+  it("부모가 고른 미나의 목소리가 있을 때만 그 후보를 함께 보낸다(13절 C362)", () => {
+    const hi = { text: "Hi.", lang: "en" } as const;
+    const lesson = { lessonId: "L", rates };
+    const plain = ttsRequestOf(hi, lesson);
+    expect(
+      ttsRequestOf(hi, { ...lesson, voices: { mina: "leda", leo: "fenrir" } }),
+    ).toEqual({ ...plain, voice: "leda" });
+    const none: VoiceLesson["voices"][] = [undefined, {}, { leo: "fenrir" }];
+    for (const voices of none)
+      expect(JSON.stringify(ttsRequestOf(hi, { ...lesson, voices }))).toBe(
+        JSON.stringify(plain),
+      );
+    expect(plain).not.toHaveProperty("voice");
   });
   it("'~을 보다'의 물결표는 소리로 보내지 않고, 수 사이의 것은 둔다", () => {
     const textOf = (text: string) =>

@@ -19,9 +19,11 @@ import {
   ttsThinkingOf,
   ttsWaitCutInOf,
 } from "@/core/conversation/tts-turn";
+import type { LessonVoice } from "@/core/tts/choice";
 import { TTS_SETTING_KEYS } from "@/core/tts/settings";
 import { ttsLineFor } from "@/lib/tts/gate";
 import { talkTtsViewOf } from "@/server/tts/config";
+import { teacherRoster } from "../fixtures/seed/builders";
 import { testSettingValues } from "../fixtures/settings";
 
 describe("글의 갈래와 표지(plan 정한 것 14 · 어긋남 12)", () => {
@@ -235,6 +237,32 @@ describe("세션 쪽 AI 음성 자료(server/tts/config 순수 몫, 접점 사)"
       for (const word of ["Mina", "Rio", "Tori", "knownWords", "exempt"])
         expect(text).not.toContain(word);
     }
+  });
+});
+
+describe("수업에 적힌 목소리와 말 빠르기(13절 C362)", () => {
+  const values = testSettingValues();
+  const viewOf = (voice?: LessonVoice | null) =>
+    talkTtsViewOf({
+      read: (key) => (key === "tts.mode" ? "all" : values[key]),
+      roster: teacherRoster().teachers,
+      resting: false,
+      voice,
+    });
+  it("고른 목소리와 배수를 곱한 빠르기를 준다", () => {
+    const view = viewOf({ voices: { leo: "fenrir" }, speed: "slow" });
+    expect(view?.voices).toEqual({ leo: "fenrir" });
+    expect(view?.settings).toEqual({
+      ...viewOf()?.settings,
+      rateFactor: 0.85,
+      rateFactorKo: 0.85,
+    });
+  });
+  it("고르지 않은 수업의 자료는 목소리를 고르는 칸이 생기기 전과 같다", () => {
+    const before = viewOf();
+    expect(viewOf(null)).toEqual(before);
+    expect(viewOf({ voices: {}, speed: "normal" })).toEqual(before);
+    expect(before).not.toHaveProperty("voices");
   });
 });
 

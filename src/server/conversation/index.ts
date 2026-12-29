@@ -128,6 +128,7 @@ import {
   speechSettingsFrom,
 } from "@/core/speech/listen";
 import { type TeacherView, teacherViewOf } from "@/core/teacher/roster";
+import { type LessonVoice, lessonVoiceOf } from "@/core/tts/choice";
 import { images, lessons, vocab } from "@/db/schema/content";
 import { attempts, profiles, sessions, talkTurns } from "@/db/schema/learning";
 import { type Db, type DbOrTx, getDb, type Tx } from "@/server/db";
@@ -275,7 +276,13 @@ export async function readTalkSessionArea(
   { sessionId }: { sessionId: string },
   { db = getDb() }: { db?: Db } = {},
 ): Promise<
-  | { area: "talk"; status: string; open: boolean }
+  | {
+      area: "talk";
+      status: string;
+      open: boolean;
+      /** 그 수업의 목소리와 말 빠르기(13절 C362). */
+      voice: LessonVoice | null;
+    }
   | { area: "reading" | "writing" | "speaking"; status: string }
   | undefined
 > {
@@ -287,12 +294,18 @@ export async function readTalkSessionArea(
       area: sessions.area,
       status: sessions.status,
       talkSegment: sessions.talkSegment,
+      voice: sessions.voice,
     })
     .from(sessions)
     .where(and(eq(sessions.id, sessionId), eq(sessions.profileId, profile.id)));
   if (!row) return undefined;
   if (row.area === "talk")
-    return { area: "talk", status: row.status, open: isTalkOpen(row) };
+    return {
+      area: "talk",
+      status: row.status,
+      open: isTalkOpen(row),
+      voice: lessonVoiceOf(row.voice),
+    };
   return { area: row.area, status: row.status };
 }
 

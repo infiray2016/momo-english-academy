@@ -1,5 +1,5 @@
 import "server-only";
-// 설정 탭에서 부모가 고르는 설정값의 읽기와 쓰기(13절 C287 · C333 · C343): 읽기 수업의 두 값과 알림 기준 둘. 아이별 값은 그 아이의 행에만 쓰고 기본 행은
+// 설정 탭에서 부모가 고르는 설정값의 읽기와 쓰기(13절 C287 · C333 · C343): 읽기 수업의 두 값과 알림 기준 둘. 쓰는 함수는 목소리(voice.ts)도 쓴다. 아이별 값은 그 아이의 행에만 쓰고 기본 행은
 // 두며, 집 전체 값은 기본 행을 고친다. 바꾸면 이전 값과 시각을 settings_history 에 남긴다(12절).
 import { and, eq, inArray, isNull, max, or } from "drizzle-orm";
 import { z } from "zod";
@@ -67,16 +67,16 @@ export type ChangeSettingsOutcome =
   | { ok: true }
   | { ok: false; reason: "invalid" | "unavailable" };
 
-type Change = {
+export type SettingChange = {
   key: string;
   scope: "household" | "profile";
-  value: number | boolean;
+  value: number | boolean | string;
 };
 
 /** 받은 값을 한 거래로 쓴다. 지금 값과 같은 것은 쓰지 않는다. */
-async function writeSettings(
+export async function writeSettings(
   { db, profileId, now }: ParentContext,
-  changes: readonly Change[],
+  changes: readonly SettingChange[],
 ): Promise<ChangeSettingsOutcome> {
   try {
     await db.transaction(async (tx) => {
@@ -152,7 +152,7 @@ export async function changeReadingSettings(
   const parsed = ReadingSettingsInputSchema.safeParse(input);
   if (!parsed.success) return { ok: false, reason: "invalid" };
   const { checkCount, extraPractice } = parsed.data;
-  const changes: Change[] = [];
+  const changes: SettingChange[] = [];
   if (checkCount !== undefined)
     changes.push({ key: CHECK_COUNT_KEY, scope: "profile", value: checkCount });
   if (extraPractice !== undefined)
