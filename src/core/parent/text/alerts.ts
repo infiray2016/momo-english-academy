@@ -256,6 +256,7 @@ function bodyOf(
     case "cost":
       return costBody(thresholdKey, value);
     case "console_near_limit":
+      // 더 만들지 않는 알림이다(C343). 지난 행만 보인다
       return measured(
         present([monthOf(thresholdKey), "Claude 비용"]).join(" "),
         value,

@@ -17,7 +17,6 @@ import {
   aiRestingAt,
   aiStatusAfterCall,
   aiStatusAt,
-  aiStatusDailyCap,
 } from "@/core/ai/down";
 import { learningDayOf } from "@/core/learning-day";
 import { aiStatus, parentAlerts } from "@/db/schema/operations";
@@ -77,11 +76,9 @@ function statusOfRow(row: typeof aiStatus.$inferSelect | undefined): AiStatus {
 }
 
 /**
- * 이 순간의 상태(행이 없으면 처음 상태). 하루 안전 상한의 풀리는 때가 지났으면 이 읽기가 시각만 보고 푼다(C46 — 홈 · 부모 화면 · 카드 누름
- * 가운데 먼저 온 요청). 던지지 않는다: 읽지 못하면 '쉬지 않음'으로 이어 가, 이 한 행 때문에 홈과 AI 수업이 멈추거나 초고의 첨삭 실패 수가
- * 늘지 않게 한다. 하루 안전 상한은 사용량으로 따로 막는다(preCallGate).
- * 예외: 상한 설정을 그 학습일 안에 올린 때는 사용량이 아니라 이 행이 막고 있다(AC-8h). 그 사이 읽기에 실패하면 새 상한 안의 호출이
- * 나가고, 행은 지워지지 않아 다음 읽기부터 다시 막는다.
+ * 이 순간의 상태(행이 없으면 처음 상태). 하루 상한으로 쉬는 중이라고 적힌 지난 행이 있으면 이 읽기가 곧바로 푼다(C343 — 홈 · 부모 화면 ·
+ * 카드 누름 가운데 먼저 온 요청). 던지지 않는다: 읽지 못하면 '쉬지 않음'으로 이어 가, 이 한 행 때문에 홈과 AI 수업이 멈추거나 초고의 첨삭
+ * 실패 수가 늘지 않게 한다.
  */
 export async function readAiStatus(db: Db, at: Date): Promise<AiStatus> {
   try {
@@ -207,18 +204,6 @@ export function afterResponse(task: () => Promise<unknown>): void {
     after(task);
   } catch {
     // next 의 after 는 요청 밖에서 던진다
-  }
-}
-
-/** 하루 안전 상한에 닿았음을 상태에 남긴다. 던지지 않는다: 남기지 못해도 부르는 쪽은 상한으로 막는다. */
-export async function enterDailyCap(db: Db, at: Date): Promise<void> {
-  try {
-    const rules = await aiDownRulesOf(db);
-    await updateAiStatus(db, at, (locked) =>
-      aiStatusDailyCap(locked, at, rules),
-    );
-  } catch (error) {
-    console.error(`AI 쉬는 중 기록 실패(안전 상한, ${dbErrorTag(error)})`);
   }
 }
 

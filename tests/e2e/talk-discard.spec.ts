@@ -32,7 +32,6 @@ import {
   dead,
   discardScript,
   discardTraceOf,
-  dropSafetyCap,
   heldRun,
   installDiscardWatch,
   lateSpeechRun,
@@ -61,10 +60,9 @@ import {
   deafRun,
   greetingTalkLesson,
   insertTalkLesson,
-  liftSafetyCap,
   openTalkSession,
   pastTurnInFlight,
-  reachSafetyCap,
+  restAi,
   saidRun,
   skipStartPrep,
   speechRecord,
@@ -73,6 +71,7 @@ import {
   talkLessonCard,
   talkLessonReply,
   talkTurnRequests,
+  wakeAi,
   withoutSceneOpener,
 } from "./talk";
 
@@ -1080,7 +1079,7 @@ test.describe("iPad 버리는 듣기 — 대화 차례(3단계)", () => {
         ]);
         const o = await openTalk(context, s);
         await untilChildTurn(o.page);
-        await reachSafetyCap(o.profileId);
+        await restAi();
         await sayUntilDiscardOpen(o, 2);
         const rest = o.page.locator("[data-ai-rest]");
         await expect(rest).toBeVisible({ timeout: STREAM_END_MS });
@@ -1088,9 +1087,7 @@ test.describe("iPad 버리는 듣기 — 대화 차례(3단계)", () => {
           .poll(async () => (await recognizersOf(o.page, s))[1]?.close)
           .toBe("stop");
         expect(await startsOf(o.page)).toBe(2);
-        await liftSafetyCap(o.profileId);
-        // 풀린 뒤 인사 · 대화 두 턴을 본다 — 상한 행(1)이 남으면 인사 호출 하나로 다시 쉰다(CI 42361488670)
-        await dropSafetyCap(o.profileId);
+        await wakeAi();
         await pastTurnInFlight(o.sessionId);
         await pushFakeAi([talkLessonReply({ tori_en: GREETING_REPLY })]);
         await rest.locator('[data-button-size="small"]').click();

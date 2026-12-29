@@ -62,7 +62,7 @@ export const E2E_LESSON_NO = {
   speakingQuestions: 91,
   /** 말하기 1단계 단원 1: 따라 말하기 문장만(speaking AC-5f 일치율 결과 말). */
   speakingRepeatSentences: 92,
-  /** 말하기 1단계 단원 1: 질문 답 하나(speaking AC-5f 하루 안전 상한). */
+  /** 말하기 1단계 단원 1: 질문 답 하나(speaking AC-5f 'AI 쉬는 중'). */
   speakingCapQuestion: 93,
   /** 말하기 1단계 단원 1: 듣기 이해만(speech-feedback 듣기 — 93 에서 옮김). */
   speechFeedbackListening: 94,

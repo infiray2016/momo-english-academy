@@ -1,4 +1,4 @@
-// AI 음성 설정 · 기기 판정 · 빠르기(읽어 주기 AI 음성 plan 묶음 나 · 접점 가 · 정한 것 5, spec 설계 10 · 설계 3 '빠르기'). 키 열아홉이 하나라도
+// AI 음성 설정 · 기기 판정 · 빠르기(읽어 주기 AI 음성 plan 묶음 나 · 접점 가 · 정한 것 5, spec 설계 10 · 설계 3 '빠르기'). 키 열여덟이 하나라도
 // 빠지면 던지고(조용한 기본값 없음), 기기 판정이 버리는 듣기와 같은 함수를 부르며, 빠르기 허용 집합이 구간 × 배수에서 나온다.
 // 시험 값은 spec 설계 10 의 기본값이다(시드 · 시험 설정에 키를 넣는 일은 묶음 가 몫이라 여기서 따로 둔다).
 import { describe, expect, it } from "vitest";
@@ -43,7 +43,6 @@ const SPEC_VALUES: Readonly<Record<string, unknown>> = {
   "tts.ios_fallback_scope": "lesson",
   "tts.fallback_streak_max": 3,
   "tts.down_failure_gap_seconds": 20,
-  "tts.safety_daily_chars": 300000,
   "tts.price_usd_per_million_chars.chirp3_hd": 30,
   "tts.free_chars_per_month.chirp3_hd": 1000000,
   "tts.ios_deaf_after": 2,
@@ -66,8 +65,8 @@ const IPAD = { name: "iPad Safari 26.1" };
 const IPHONE = { name: "iPhone Safari 26.1" };
 
 describe("AI 음성 설정 읽기", () => {
-  it("키 목록은 첫 판 열아홉과 iPad 키 셋을 더한 스물둘이고 겹치지 않으며 모두 tts. 로 시작한다", () => {
-    expect(TTS_SETTING_KEYS).toHaveLength(22);
+  it("키 목록은 첫 판 열여덟과 iPad 키 셋을 더한 스물하나이고 겹치지 않으며 모두 tts. 로 시작한다", () => {
+    expect(TTS_SETTING_KEYS).toHaveLength(21);
     for (const key of IOS_KEYS) expect(TTS_SETTING_KEYS).toContain(key);
     expect(new Set(TTS_SETTING_KEYS).size).toBe(TTS_SETTING_KEYS.length);
     expect(TTS_SETTING_KEYS.every((key) => key.startsWith("tts."))).toBe(true);
@@ -95,7 +94,6 @@ describe("AI 음성 설정 읽기", () => {
       iosFallbackScope: "lesson",
       fallbackStreakMax: 3,
       downFailureGapMs: 20_000,
-      safetyDailyChars: 300000,
       iosDeafAfter: 2,
       iosSwitchAfter: 3,
       iosOpenWaitMs: 3000,
@@ -174,7 +172,6 @@ describe("AI 음성 설정 읽기", () => {
     ["tts.prefetch_concurrency", 0],
     ["tts.ios_fallback_scope", "page"],
     ["tts.fallback_streak_max", 0],
-    ["tts.safety_daily_chars", -1],
     ["tts.material_voice.chirp3_hd", null],
     ["tts.free_chars_per_month.chirp3_hd", 0.5],
   ])("키 %s 의 꼴이 틀린 값(%j)이면 던진다", (key, value) => {
@@ -198,7 +195,7 @@ describe("AI 음성 설정 읽기", () => {
     expect(() => ttsModeFrom(readFrom({}))).toThrow("tts.mode");
   });
 
-  it("AC-N42 화면에 내려 주는 값은 접점 가의 아홉 칸과 iPad 키 셋 세 칸뿐이다(리전 · 서버 상한 · 안전 상한 · 계열 없음)", () => {
+  it("AC-N42 화면에 내려 주는 값은 접점 가의 아홉 칸과 iPad 키 셋 세 칸뿐이다(리전 · 서버 상한 · 계열 없음)", () => {
     const client = ttsClientSettingsOf(ttsSettingsFrom(readFrom(SPEC_VALUES)));
     expect(Object.keys(client).sort()).toEqual(
       [

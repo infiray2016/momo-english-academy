@@ -62,10 +62,11 @@ test("AC-12a · AC-12f 홈의 부모 메뉴에서 PIN 으로 열면 학습 현�
   const nav = page.getByRole("navigation", { name: TAB_TEXT.nav });
   await expect(nav.getByRole("link")).toHaveCount(SHOWN.length);
   for (const { id, name, path } of [...SHOWN.slice(1), SHOWN[0]]) {
-    await nav.getByRole("link", { name, exact: true }).click();
+    // '기록'에는 확인하지 않은 알림 수가 늦게 붙어(시험 DB 는 1단계도 범위 끝이라 늘 하나 있다) 이름이 '기록'에서 '기록 1 …'로 바뀐다. 주소로 찾고 앞 글만 본다
+    await nav.locator(`a[href="${path}"]`).click();
     await expect(tabBody(page, id)).toHaveCount(1);
     expect(new URL(page.url()).pathname).toBe(path);
-    await expect(nav.locator('[aria-current="page"]')).toHaveText(name);
+    await expect(nav.locator('[aria-current="page"]')).toContainText(name);
   }
 
   await page.getByRole("button", { name: DOOR_TEXT.toChild }).click();

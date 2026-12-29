@@ -69,6 +69,12 @@ jobs:
   e2e: # P2b 가 켰다(가짜 음성 e2e, 다-2). Playwright 가 스스로 빌드하고 띄운다(playwright.config.ts webServer)
     if: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.e2e) || (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'e2e') && (github.event.action != 'labeled' || github.event.label.name == 'e2e')) }}
     runs-on: ubuntu-24.04
+    # 시험은 집 하나의 DB 를 함께 써서 한 기계에서 하나씩 돈다(playwright.config 의 workers 1). 한 대로는 65~72분이 걸려(2026-12-29)
+    # 열일곱 대에 나눈다(scripts/e2e-shard.ts. 긴 회화 파일 셋은 시험 단위로 일곱 대에, 나머지는 걸린 시간으로 열 대에. checks · e2e-local 과 더해 공개 저장소의 동시 작업 한도 20 안). 대마다 임시 DB · 가짜 AI · Next 서버를 따로 띄우므로 도는 시험과 순서 규칙은 그대로다
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
     timeout-minutes: 100 # 실측 38.3분(2026-11-15, 228건) → 45분 제한에 끊김(11-16, 231건 · 160건까지 실패 0) → 54.1분(11-18, 238건). 설치가 느린 날(위 25분)까지 넣어 넉넉히(검토 I-2 의 21~27분은 옛 값)
     steps:
       - uses: actions/checkout@v7
@@ -84,7 +90,7 @@ jobs:
       - uses: actions/cache/restore@v4
         with:
           path: ~/apt-debs
-          key: apt-debs-webkit-${{ runner.os }}-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: apt-debs-webkit-${{ runner.os }}-${{ github.job }}-${{ matrix.shard }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
             apt-debs-webkit-${{ runner.os }}-
       - run: |
@@ -102,14 +108,14 @@ jobs:
         continue-on-error: true
         with:
           path: ~/apt-debs
-          key: apt-debs-webkit-${{ runner.os }}-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}
-      - run: pnpm e2e
+          key: apt-debs-webkit-${{ runner.os }}-${{ github.job }}-${{ matrix.shard }}-${{ github.run_id }}-${{ github.run_attempt }}
+      - run: pnpm e2e $(node --import tsx scripts/e2e-shard.ts ${{ matrix.shard }} 17) --reporter=list # list: 시험마다 걸린 시간이 기록에 남는다(묶음을 고르게 나눌 때 본다)
         env:
           E2E_PHOTOS: "1" # 화면 검토 사진(tests/e2e/photos.ts) — 이 Mac 은 로컬 e2e 를 못 돌려 CI 에서 받는다(P11 차례 2)
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: e2e-photos
+          name: e2e-photos-${{ matrix.shard }}
           path: test-results/photos
           if-no-files-found: ignore
       # 실패 증거(e2e 첫 실행 분류 우려 4, 2026-11-05): 실패한 시험의 error-context.md(화면 ARIA 꼴 · 오류)와 trace 가 있으면 올린다.
@@ -117,7 +123,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: e2e-failure-evidence
+          name: e2e-failure-evidence-${{ matrix.shard }}
           path: |
             test-results/**/error-context.md
             test-results/**/trace.zip

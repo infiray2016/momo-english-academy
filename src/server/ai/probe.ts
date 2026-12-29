@@ -2,7 +2,7 @@ import "server-only";
 // 'AI 쉬는 중'을 푸는 확인 호출(정본 8절 '확인 호출' · C1 · C17 · C29 · C46, 부모 화면 1차 묶음 가). 홈과 부모 화면의 응답 뒤 일(runEntryWork)과
 // 아이 화면 관문(session/ai-gate.ts — '다시 해 볼래요')이 부른다. 연결 · 콘솔 한도 · 계정으로 쉬는 중이고 다음 확인 시각이 지났을 때만, 그
 // 시각을 먼저 미루는 데 성공한 요청 하나만 보낸다. 입력은 아이 정보가 없는 고정 한 낱말이고, ai_calls 에 목적 '확인'으로 profile_id 를 비워
-// 남긴다. 하루 호출 수 · 비용 알림 · 안전 상한 셈에는 들지 않는다(store.ts 의 셈이 probe 를 뺀다).
+// 남긴다. 하루 호출 수 · 비용 알림 셈에는 들지 않는다(store.ts 의 셈이 probe 를 뺀다).
 import type Anthropic from "@anthropic-ai/sdk";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";

@@ -11,6 +11,7 @@ import { sessions } from "@/db/schema/learning";
 import { loadSeed } from "@/server/seed/load";
 import {
   currentSeedRevision,
+  readLessonsOfRound,
   readLessonsOfUnit,
   readLevelSpec,
   readLevelTestForm,
@@ -346,6 +347,62 @@ describe("판 고르기 읽기(AC-17a)", () => {
     );
     expect(targetTurnsOf(latest)).toBe(targetTurns + 1);
     expect(latest && versionOf(latest)).toBe("5.0");
+  });
+});
+
+describe("하던 단원에 더한 수업 읽기(AC-O10)", () => {
+  it("AC-O10 단원을 시작한 뒤에 적재한 새 수업은 처음 들어온 개정과 그 정정으로 읽고, 있던 수업의 판과 시작 개정만 보는 읽기는 그대로다", async () => {
+    const full = loadableSeed();
+    const without = structuredClone(full);
+    for (const f of without.lessons) {
+      if (f.area !== AREA || f.level !== LEVEL || f.unit !== 1) continue;
+      const at = f.lessons.findIndex(
+        (l) => l.kind === "reinforce" && l.lessonNo === 3,
+      );
+      f.lessons.splice(at, 1);
+    }
+    for (const { file } of without.checks)
+      file.records = file.records.filter((r) => r.cell !== UNIT1_LESSON4);
+    // 수업이 하나 덜 찬 단원을 넣는다(만드는 대로 올리는 적재 — partial)
+    const loadPartial = async (tree: SeedTree) => {
+      const report = await loadSeed(testDb.db, {
+        files: filesOf(tree),
+        partial: true,
+        now: NOW,
+      });
+      expect(report.violations).toEqual([]);
+      expect(report.outcome).toBe("loaded");
+    };
+    await loadPartial(without);
+    const start = await current();
+    const input = { area: AREA, level: LEVEL, unit: 1, startRevision: start };
+    const readRound = async () =>
+      (await readLessonsOfRound(input, { db: testDb.db })).map(
+        (r) => `${r.kind}:${r.lessonNo} ${versionOf(r)}`,
+      );
+    const before = ["assigned:1 1.0", "assigned:2 1.0", "remedial:1 1.0"];
+    expect(await readRound()).toEqual(before);
+
+    // 개정 2: 새 수업(다지기 3)을 더하고, 있던 수업(보강 1)도 바꾼다
+    const second = bump(bump(full, UNIT1_LESSON4, v(2)), UNIT1_LESSON5, v(2));
+    await load(second);
+    const added = (version: string) => [
+      "assigned:1 1.0",
+      "assigned:2 1.0",
+      `reinforce:3 ${version}`,
+      "remedial:1 1.0",
+    ];
+    expect(await readRound()).toEqual(added("2.0"));
+    // 개정 3 이 그 수업을 바꿔도 2.0 에 머물고, 정정 2.1 은 닿는다
+    await load(bump(second, UNIT1_LESSON4, v(3)));
+    expect(await readRound()).toEqual(added("2.0"));
+    await load(bump(second, UNIT1_LESSON4, v(2, 1)));
+    expect(await readRound()).toEqual(added("2.1"));
+    // 시작 개정만 보는 읽기(최소 수업 수 · 다시 하기 · 부모 화면)는 전과 같다
+    const kept = await readLessonsOfUnit(input, { db: testDb.db });
+    expect(kept.map((r) => `${r.kind}:${r.lessonNo} ${versionOf(r)}`)).toEqual(
+      before,
+    );
   });
 });
 

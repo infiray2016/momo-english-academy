@@ -30,7 +30,6 @@ import {
   PRICE_MISSING_MODEL,
   type PriceBook,
 } from "@/core/ai/cost";
-import { preCallGate } from "@/core/ai/cost-alert";
 import { type AiAttemptResult, aiRestingAt } from "@/core/ai/down";
 import { classifyFailure, type FailureReason } from "@/core/ai/failure";
 import { inlineJsonSchemaRefs } from "@/core/ai/inline-refs";
@@ -49,11 +48,10 @@ import {
   getAnthropicClient,
   sendAttempt,
 } from "@/server/ai/client";
-import { enterDailyCap, noteAiCall, readAiStatus } from "@/server/ai/status";
+import { noteAiCall, readAiStatus } from "@/server/ai/status";
 import {
   type AiCallRow,
   createAlertOnce,
-  dailyUsage,
   insertAiCall,
   loadPriceBook,
   sameErrorCount,
@@ -87,15 +85,13 @@ const DOWN_AFTER_FAILURES_KEY = "ai.down_after_failures";
 export const BASE_SETTING_SCHEMAS = {
   "app.timezone": appTimezoneSchema,
   "app.day_start_hour": appDayStartHourSchema,
-  "ai.safety_daily_calls": z.int().min(1),
-  "ai.safety_daily_cost_usd": z.number().positive(),
   [DOWN_AFTER_FAILURES_KEY]: z.int().min(1),
 } as const;
 
 // ── 결과 꼴(값 5 — index.ts 가 다시 내보낸다. 형 순환을 피하려고 여기에 둔다) ──
 
 export type AiFailureReason =
-  /** 부르지 않음: 하루 안전 상한이거나 다른 까닭으로 'AI 쉬는 중'(부르는 쪽은 둘을 같게 다룬다, 8절 '동안'). */
+  /** 부르지 않음: 'AI 쉬는 중'(콘솔 한도 · 연결 장애 · 계정 오류, 8절 '동안'). 이름은 하루 상한이 있던 때의 것이다. */
   | "safety_cap"
   | FailureReason
   | "refusal"
@@ -343,8 +339,6 @@ export async function runAiCall<I extends LevelContext, O, R>(
     logConfigProblem(purpose, error);
     return fail("config");
   }
-  const safetyDailyCalls = values["ai.safety_daily_calls"] as number;
-  const safetyDailyCostUsd = values["ai.safety_daily_cost_usd"] as number;
   const downAfterFailures = values[DOWN_AFTER_FAILURES_KEY] as number;
 
   const baseRow = {
@@ -371,19 +365,8 @@ export async function runAiCall<I extends LevelContext, O, R>(
       ...row,
     });
 
-  // 3. 호출 앞 판정('AI 쉬는 중' · 하루 안전 상한, 6.1 · 8절 · C15). safety_cap 행은 안전 상한으로 막은 호출에만 남긴다
-  const [status, usage] = await Promise.all([
-    readAiStatus(db, t0),
-    dailyUsage(db, { profileId: ctx.profileId, learningDay }),
-  ]);
-  const resting = aiRestingAt(status, t0);
-  const gate = preCallGate(usage, { safetyDailyCalls, safetyDailyCostUsd });
-  if (resting && status.reason !== "daily_cap") return fail("safety_cap");
-  if (resting || !gate.allowed) {
-    if (!resting) await enterDailyCap(db, t0);
-    await record({ status: "safety_cap", calledAt: t0 });
-    return fail("safety_cap");
-  }
+  // 3. 호출 앞 판정('AI 쉬는 중', 6.1 · 8절). 부르지 않았으므로 행을 남기지 않는다. 호출 수와 비용으로는 막지 않는다(C343)
+  if (aiRestingAt(await readAiStatus(db, t0), t0)) return fail("safety_cap");
 
   // 4 · 5. 목록 · 가림 · 규칙 · 요청 본문 · 클라이언트
   let lists: OutputCheckLists;

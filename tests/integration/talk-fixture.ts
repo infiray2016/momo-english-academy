@@ -2,6 +2,7 @@
 // Anthropic(fetch 주입, SSE 'stream' 응답) 의존 · 응답 뒤 할 일 모으기, 고정 시계, 턴 · 세션 행 읽기, 설정 바꾸기. 옛 흐름 견본(옛 꼴 카드 ·
 // 옛 액션으로 대화를 미는 도우미)은 묶음 12 가 지웠다 — 시험용 시드의 회화 카드는 새 꼴이다. 아이 이름 · 연락처는 지어낸 값(앱 안 이름 Momo)이다.
 import { and, eq, isNull } from "drizzle-orm";
+import { AI_STATUS_CLEAR } from "@/core/ai/down";
 import { AVATARS, TOPIC_BUNDLES } from "@/core/profile/start";
 import { LEVEL_MAX } from "@/core/seed/structure";
 import { profiles, sessions, talkTurns } from "@/db/schema/learning";
@@ -13,6 +14,7 @@ import {
   settings,
 } from "@/db/schema/operations";
 import { createAnthropicClient } from "@/server/ai/client";
+import { AI_STATUS_ROW_ID } from "@/server/ai/status";
 import type { TalkServerDeps } from "@/server/conversation";
 import type { Db } from "@/server/db";
 import { readHouseholdProfile, saveFirstRun } from "@/server/profile";
@@ -29,7 +31,7 @@ import {
 } from "../fixtures/seed/dev-tree";
 import { filesOf } from "../fixtures/seed/loadable";
 import { TEST_SETTINGS } from "../fixtures/settings";
-import { createTestDatabase, seedSettings, type TestDatabase } from "./test-db";
+import { createTestDatabase, type TestDatabase } from "./test-db";
 
 export const LOADED_AT = new Date("2026-10-20T10:00:00+09:00");
 export const SAVED_AT = new Date("2026-10-20T11:00:00+09:00");
@@ -401,20 +403,25 @@ export async function sessionOf(db: Db, sessionId: string) {
   return row;
 }
 
-/** 프로필의 하루 안전 상한을 지금까지 호출 수로 둔다(그 학습일은 쉼 — 1-가 C80). */
-export async function capAtCurrentCalls(db: Db, profileId: string) {
-  const calls = await db
-    .select({ id: aiCalls.id })
-    .from(aiCalls)
-    .where(eq(aiCalls.profileId, profileId));
-  await seedSettings(db, [
-    {
-      key: "ai.safety_daily_calls",
-      scope: "profile",
-      value: Math.max(1, calls.length),
-      profileId,
-    },
-  ]);
+/** 'AI 쉬는 중'(연결 장애)으로 둔다. 다음 확인 시각은 NEXT_DAY 뒤라 그동안 확인 호출을 보낼 때가 아니다. */
+export async function restAi(db: Db) {
+  const row = {
+    ...AI_STATUS_CLEAR,
+    resting: true,
+    reason: "connection" as const,
+    startedAt: NOW,
+    nextCheckAt: new Date(NEXT_DAY.getTime() + MS_PER_MINUTE),
+    checkModel: SONNET,
+  };
+  await db
+    .insert(aiStatus)
+    .values({ id: AI_STATUS_ROW_ID, ...row })
+    .onConflictDoUpdate({ target: aiStatus.id, set: row });
+}
+
+/** 'AI 쉬는 중'이 풀린 뒤로 둔다. */
+export async function wakeAi(db: Db) {
+  await db.delete(aiStatus);
 }
 
 /** 집 전체 설정 하나를 바꾼다(시험이 되돌린다). */

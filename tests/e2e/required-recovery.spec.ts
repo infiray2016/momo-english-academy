@@ -1,10 +1,10 @@
 // 필수 경로 나(정본 9절 · 15절 AC-23g, UI · UX plan 묶음 0-마 · spec 설계 4 N-1~N-20 · 4.1 복구 예외 둘, C179): 오류 · 막힘 · 쉼을 보이는 아이
 // 화면마다 같은 자리로 돌아가는 길이 있고, 그 사이 홈('/') 요청이 0회다(route-watch — 문서 이동과 미리 읽기 아닌 RSC 만 셈, 정한 것 7).
 // - 막힘 셋(N-1 말하기 세션 · N-2 회화 · N-3 말하기 배치): 마이크 막힘 → 막힘 판의 큰 '다시 해 볼래요'(작은 '홈') → 같은 활동 · 턴 · 문항.
-// - 쉼 셋(N-5 세션 · N-6 회화 · N-7 결과 '다음 수업' · 마무리 '다음 이야기'): 하루 안전 상한을 채워 쉼 → 큰 '홈' · 작은 '다시 해 볼래요' →
-//   아직 쉬면 '아직 쉬고 있어요 …' → 상한을 풀고 '다시 해 볼래요' → 같은 자리(결과 · 마무리는 그 수업 시작).
+// - 쉼 셋(N-5 세션 · N-6 회화 · N-7 결과 '다음 수업' · 마무리 '다음 이야기'): 'AI 쉬는 중'으로 두어 쉼 → 큰 '홈' · 작은 '다시 해 볼래요' →
+//   아직 쉬면 '아직 쉬고 있어요 …' → 쉬는 것을 풀고 '다시 해 볼래요' → 같은 자리(결과 · 마무리는 그 수업 시작).
 // - 목록 쉼(N-8)은 화면을 떠나지 않고 누른 카드 아래 한 줄 칸, 다시 누르면 다시 판정. 홈 '첨삭이 왔어요'(N-9)는 둘째 세션(고쳐 쓰기)이라
-//   상한 날에도 막지 않고 바로 열린다(C80). N-10 홈 닫힌 카드 다시 확인 줄.
+//   쉬는 중에도 막지 않고 바로 열린다(C80). N-10 홈 닫힌 카드 다시 확인 줄.
 // - N-15 앱 오류: 시험 DB 의 설정 행 하나(speech.skip_notice_seconds)를 지워 서버 그리기가 던지게 → '잠깐 문제가 생겼어요' → 행 되돌림 →
 //   큰 '다시 해 볼래요' → data-trouble-retrying 이 붙어 판이 바뀔 때까지 남고 같은 화면(plan 정한 것 6 · 0-나 fix 1 재검토 보탬).
 // - N-16 없는 주소: 모르는 세션 id · 틀린 꼴 id → '찾는 화면이 없어요' + 큰 '홈'(홈으로 보내지 않음, 남의 세션은 단위 · 통합 몫).
@@ -57,16 +57,16 @@ import {
   failingRun,
   greetingTalkLesson,
   insertTalkLesson,
-  liftSafetyCap,
   openTalkSession,
   pastTurnInFlight,
-  reachSafetyCap,
+  restAi,
   saidRun,
   skipStartPrep,
   TURN_MARK,
   talkHousehold,
   talkLessonReply,
   talkScript,
+  wakeAi,
   withoutSceneOpener,
 } from "./talk";
 
@@ -434,7 +434,7 @@ test.describe("필수 경로 나 — 막힘 셋(AC-23g · R-47 · [승인 UX3])"
 test.describe("필수 경로 나 — 쉼(AC-23g · R-49 · R-50 · [승인 UX4])", () => {
   test.setTimeout(LONG);
 
-  test("AC-23g N-5 세션 도중 쉼: 큰 '홈' · 작은 '다시 해 볼래요', 아직 쉬면 '아직 쉬고 있어요 …', 상한이 풀리면 같은 세션의 같은 활동으로 돌아오고 그 사이 홈 요청이 0회다", async ({
+  test("AC-23g N-5 세션 도중 쉼: 큰 '홈' · 작은 '다시 해 볼래요', 아직 쉬면 '아직 쉬고 있어요 …', 쉬는 것이 풀리면 같은 세션의 같은 활동으로 돌아오고 그 사이 홈 요청이 0회다", async ({
     page,
   }) => {
     const sample = guidedSample(5);
@@ -443,7 +443,7 @@ test.describe("필수 경로 나 — 쉼(AC-23g · R-49 · R-50 · [승인 UX4])
       async (profileId) => {
         const lesson = await insertSampleLesson({ sample });
         const sessionId = await openLessonSession(profileId, lesson);
-        await reachSafetyCap(profileId);
+        await restAi();
         await page.goto(`/session/${sessionId}`);
         await expect(
           page.locator("[data-activity][data-hydrated]"),
@@ -458,7 +458,7 @@ test.describe("필수 경로 나 — 쉼(AC-23g · R-49 · R-50 · [승인 UX4])
         await expect(rest.locator("[data-ai-rest-still]")).toHaveText(
           T.restStill,
         );
-        await liftSafetyCap(profileId);
+        await wakeAi();
         await rest.locator('[data-button-size="small"]').click();
         await expect(rest).toHaveCount(0, { timeout: WAIT_MS });
         await expect(page).toHaveURL(new RegExp(`/session/${sessionId}$`));
@@ -469,16 +469,16 @@ test.describe("필수 경로 나 — 쉼(AC-23g · R-49 · R-50 · [승인 UX4])
     );
   });
 
-  test("AC-23g N-6 회화 도중 쉼: 아이 말 뒤 쉼 → 큰 '홈' · 작은 '다시 해 볼래요', 상한이 풀리면 같은 시도 id 로 그 턴이 이어져('시작!' 없이) 다음 선생님 말이 오고 그 사이 홈 요청이 0회다", async ({
+  test("AC-23g N-6 회화 도중 쉼: 아이 말 뒤 쉼 → 큰 '홈' · 작은 '다시 해 볼래요', 쉬는 것이 풀리면 같은 시도 id 로 그 턴이 이어져('시작!' 없이) 다음 선생님 말이 오고 그 사이 홈 요청이 0회다", async ({
     context,
   }) => {
     const greeting = "I'm good.";
-    const { page, profileId, sessionId } = await openTalkAt(context, 1, () => [
+    const { page, sessionId } = await openTalkAt(context, 1, () => [
       saidRun(greeting),
     ]);
     const watch = watchHomeRequests(page);
     await untilChildTurn(page);
-    await reachSafetyCap(profileId);
+    await restAi();
     await sendTurn(page);
     const rest = page.locator("[data-ai-rest]");
     await expect(rest).toContainText(T.talkRest, { timeout: WAIT_MS });
@@ -491,8 +491,8 @@ test.describe("필수 경로 나 — 쉼(AC-23g · R-49 · R-50 · [승인 UX4])
     );
     expect(child).toHaveLength(1);
     const attemptId = child[0]?.clientAttemptId;
-    // 상한을 풀고, 그 아이 행을 서버 진행 창 너머로 물린다(0-가 검토 M4 — 실제로는 그만큼 기다린 뒤의 다시 보냄)
-    await liftSafetyCap(profileId);
+    // 쉬는 것을 풀고, 그 아이 행을 서버 진행 창 너머로 물린다(0-가 검토 M4 — 실제로는 그만큼 기다린 뒤의 다시 보냄)
+    await wakeAi();
     await pastTurnInFlight(sessionId);
     await pushFakeAi([talkLessonReply({ tori_en: "Great! Let's talk." })]);
     await rest.locator('[data-button-size="small"]').click();
@@ -508,7 +508,7 @@ test.describe("필수 경로 나 — 쉼(AC-23g · R-49 · R-50 · [승인 UX4])
     expectNoHome(watch);
   });
 
-  test("AC-23g N-7 결과 '다음 수업' 쉼: 큰 단추 자리에 안내 · 큰 '홈' · 작은 '다시 해 볼래요', 상한이 풀리면 그 수업이 시작되고 그 사이 홈 요청이 0회다", async ({
+  test("AC-23g N-7 결과 '다음 수업' 쉼: 큰 단추 자리에 안내 · 큰 '홈' · 작은 '다시 해 볼래요', 쉬는 것이 풀리면 그 수업이 시작되고 그 사이 홈 요청이 0회다", async ({
     page,
   }) => {
     const sample = guidedSample(5);
@@ -536,7 +536,7 @@ test.describe("필수 경로 나 — 쉼(AC-23g · R-49 · R-50 · [승인 UX4])
           },
         ]);
         if (!doneId) throw new Error("끝낸 세션 없음");
-        await reachSafetyCap(profileId);
+        await restAi();
         await page.goto(`/result/${doneId}`);
         await expect(page.locator("[data-result][data-hydrated]")).toHaveCount(
           1,
@@ -551,7 +551,7 @@ test.describe("필수 경로 나 — 쉼(AC-23g · R-49 · R-50 · [승인 UX4])
           T.restStill,
           { timeout: WAIT_MS },
         );
-        await liftSafetyCap(profileId);
+        await wakeAi();
         await rest.locator('[data-button-size="small"]').click();
         await expect(page).toHaveURL(/\/session\/[0-9a-f-]+$/, {
           timeout: WAIT_MS,
@@ -567,10 +567,10 @@ test.describe("필수 경로 나 — 쉼(AC-23g · R-49 · R-50 · [승인 UX4])
     );
   });
 
-  test("AC-23g N-7 회화 마무리 '다음 이야기' 쉼: 셋째 장은 그대로 큰 단추 자리에 안내 · 큰 '홈' · 작은 '다시 해 볼래요', 상한이 풀리면 그 수업이 시작되고 그 사이 홈 요청이 0회다", async ({
+  test("AC-23g N-7 회화 마무리 '다음 이야기' 쉼: 셋째 장은 그대로 큰 단추 자리에 안내 · 큰 '홈' · 작은 '다시 해 볼래요', 쉬는 것이 풀리면 그 수업이 시작되고 그 사이 홈 요청이 0회다", async ({
     context,
   }) => {
-    const { page, profileId, card } = await openTalkAt(context, 1, (c) => [
+    const { page, card } = await openTalkAt(context, 1, (c) => [
       saidRun("I'm good."),
       saidRun(c.closingLines[0]?.en ?? ""),
     ]);
@@ -599,7 +599,7 @@ test.describe("필수 경로 나 — 쉼(AC-23g · R-49 · R-50 · [승인 UX4])
     await page.getByRole("button", { name: T.next, exact: true }).click();
     const third = page.locator('[data-closing-card="3"]');
     await expect(third).toBeVisible();
-    await reachSafetyCap(profileId);
+    await restAi();
     await third.getByRole("button", { name: T.nextStory }).click();
     const rest = third.locator("[data-ai-rest]");
     await expect(rest).toContainText(T.talkRest, { timeout: WAIT_MS });
@@ -608,7 +608,7 @@ test.describe("필수 경로 나 — 쉼(AC-23g · R-49 · R-50 · [승인 UX4])
     await expect(rest.locator("[data-ai-rest-still]")).toHaveText(T.restStill, {
       timeout: WAIT_MS,
     });
-    await liftSafetyCap(profileId);
+    await wakeAi();
     await rest.locator('[data-button-size="small"]').click();
     await expect(page).toHaveURL(/\/session\/[0-9a-f-]+$/, {
       timeout: WAIT_MS,
@@ -626,39 +626,36 @@ test.describe("필수 경로 나 — 목록 · 홈은 화면을 떠나지 않는
     page,
   }) => {
     const sample = guidedSample(5);
-    await atLevel(
-      { area: "writing", level: sample.level },
-      async (profileId) => {
-        await insertSampleLesson({ sample });
-        await reachSafetyCap(profileId);
-        await page.goto("/writing/lessons");
-        await expect(
-          page.locator("[data-lesson-board][data-hydrated]"),
-        ).toHaveCount(1);
-        const watch = watchHomeRequests(page);
-        const card = page.locator('[data-lesson="assigned-1"]');
-        await card.click();
-        const line = page.locator("[data-lesson-wait] [data-ai-rest-line]");
-        await expect(line).toContainText(T.writingRest, { timeout: WAIT_MS });
-        await expect(page).toHaveURL(/\/writing\/lessons$/);
-        await card.click();
-        await expect(line.locator("[data-ai-rest-still]")).toHaveText(
-          T.restStill,
-          { timeout: WAIT_MS },
-        );
-        await liftSafetyCap(profileId);
-        await card.click();
-        await expect(page).toHaveURL(/\/session\/[0-9a-f-]+$/, {
-          timeout: WAIT_MS,
-        });
-        expectNoHome(watch);
-      },
-    );
+    await atLevel({ area: "writing", level: sample.level }, async () => {
+      await insertSampleLesson({ sample });
+      await restAi();
+      await page.goto("/writing/lessons");
+      await expect(
+        page.locator("[data-lesson-board][data-hydrated]"),
+      ).toHaveCount(1);
+      const watch = watchHomeRequests(page);
+      const card = page.locator('[data-lesson="assigned-1"]');
+      await card.click();
+      const line = page.locator("[data-lesson-wait] [data-ai-rest-line]");
+      await expect(line).toContainText(T.writingRest, { timeout: WAIT_MS });
+      await expect(page).toHaveURL(/\/writing\/lessons$/);
+      await card.click();
+      await expect(line.locator("[data-ai-rest-still]")).toHaveText(
+        T.restStill,
+        { timeout: WAIT_MS },
+      );
+      await wakeAi();
+      await card.click();
+      await expect(page).toHaveURL(/\/session\/[0-9a-f-]+$/, {
+        timeout: WAIT_MS,
+      });
+      expectNoHome(watch);
+    });
   });
 
-  // N-9 의 '첨삭이 왔어요' 경우: 첨삭이 온 쪽지가 여는 것은 둘째 세션(고쳐 쓰기)이고 둘째 세션은 AI 를 부르지 않아 상한 날에도 막지 않는다
+  // N-9 의 '첨삭이 왔어요' 경우: 첨삭이 온 쪽지가 여는 것은 둘째 세션(고쳐 쓰기)이고 둘째 세션은 AI 를 부르지 않아 쉬는 중에도 막지 않는다
   // (13절 C80 · server/session/index.ts 수업 시작의 rewrite 갈래, e2e 첫 실행 묶음 N — 컨트롤러 결정 (가) C80 유지). 쉼 한 줄 칸은 목록 쉼(N-8)이 본다
-  test("AC-23g N-9 홈 '첨삭이 왔어요'(C80): 하루 안전 상한에 닿은 날에도 쪽지를 누르면 같은 초고의 둘째 세션(고쳐 쓰기)이 바로 열리고 홈을 다시 읽지 않는다", async ({
+  test("AC-23g N-9 홈 '첨삭이 왔어요'(C80): 'AI 쉬는 중'에도 쪽지를 누르면 같은 초고의 둘째 세션(고쳐 쓰기)이 바로 열리고 홈을 다시 읽지 않는다", async ({
     page,
   }) => {
     const sample = compositionSample();
@@ -667,7 +664,7 @@ test.describe("필수 경로 나 — 목록 · 홈은 화면을 떠나지 않는
       async (profileId) => {
         const lesson = await insertSampleLesson({ sample });
         await insertReadyDraft(profileId, lesson);
-        await reachSafetyCap(profileId);
+        await restAi();
         await page.goto("/");
         await expect(
           page.locator("[data-home-cards][data-hydrated]"),

@@ -37,7 +37,7 @@ import { photo } from "./photos";
 import {
   insertTalkLesson,
   openTalkSession,
-  reachSafetyCap,
+  restAi,
   speechRecord,
   talkHousehold,
   talkScript,
@@ -326,11 +326,11 @@ test.describe("선생님을 골라요(차례 6)", () => {
     expect(await teacherKeyOf(profileId)).toBeNull();
   });
 
-  test("AC-19b 1-가 하루 안전 상한 날에는 '선생님을 골라요'보다 '선생님이 잠깐 쉬어요'가 먼저다", async ({
+  test("AC-19b 'AI 쉬는 중'에는 '선생님을 골라요'보다 '선생님이 잠깐 쉬어요'가 먼저다", async ({
     context,
   }) => {
     const profileId = await talkHousehold(1, { teacherKey: null });
-    await reachSafetyCap(profileId);
+    await restAi();
     const { page } = await openSession(context, profileId);
     await expect(page.getByText(T.rest)).toBeVisible();
     await expect(choice(page)).toHaveCount(0);

@@ -120,7 +120,7 @@ function VoiceState({ status: { voice, timeZone } }: { status: DeviceStatus }) {
   if (voice.state === "off") return <p>{DEVICE_TEXT.deviceVoice}</p>;
   if (voice.state === "ok") return <p>{DEVICE_TEXT.ok}</p>;
   const { reason, resumesAt, nextCheckAt } = voice;
-  // 안전 상한은 풀리는 시각만, 나머지는 다음 확인 시각만 정해진다
+  // 지금은 다음 확인 시각만 정해진다. 풀리는 시각은 옛 판이 남긴 행에만 있을 수 있다(C343)
   const facts: Fact[] = [[AI_REST_TEXT.reason, voiceReasonName(reason)]];
   if (resumesAt !== null)
     facts.push([AI_REST_TEXT.resumesAt, instantText(resumesAt, timeZone)]);

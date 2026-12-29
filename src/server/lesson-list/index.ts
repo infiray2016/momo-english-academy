@@ -39,7 +39,7 @@ import {
   snapshotNumber,
 } from "@/server/lesson-list/min-lessons";
 import { type HouseholdProfile, readHouseholdProfile } from "@/server/profile";
-import { type LessonRow, readLessonsOfUnit } from "@/server/seed/read";
+import { type LessonRow, readLessonsOfRound } from "@/server/seed/read";
 import { aiRestingToday } from "@/server/session/ai-gate";
 import {
   appDayStartHourSchema,
@@ -410,7 +410,7 @@ async function listInputOf({
     ),
   ].sort((a, b) => a - b);
 
-  // 수업 칸: 지금 단원과 통과한 단원(그 회차의 시작 개정으로 고른 판)
+  // 수업 칸: 지금 단원과 통과한 단원(그 회차의 시작 개정으로 고른 판, 시작한 뒤에 더한 수업은 처음 들어온 판)
   const bundle = Number(profile.topicBundle);
   const lessonsByUnit: Record<number, LessonCellView[]> = {};
   for (const u of [...unitsPassed, unit]) {
@@ -424,7 +424,7 @@ async function listInputOf({
     lessonsByUnit[u] = pickVariant(
       listableLessonsOf(
         area,
-        await readLessonsOfUnit(
+        await readLessonsOfRound(
           { area, level, unit: u, startRevision },
           { db },
         ),

@@ -69,7 +69,8 @@ import {
 } from "../fixtures/seed/dev-tree";
 import { filesOf } from "../fixtures/seed/loadable";
 import { TEST_SETTINGS } from "../fixtures/settings";
-import { createTestDatabase, seedSettings, type TestDatabase } from "./test-db";
+import { restAi, wakeAi } from "./talk-fixture";
+import { createTestDatabase, type TestDatabase } from "./test-db";
 
 const LOADED_AT = new Date("2026-10-17T10:00:00+09:00");
 const SAVED_AT = new Date("2026-10-17T11:00:00+09:00");
@@ -921,7 +922,7 @@ describe("쓰기 6~12 첫 세션", () => {
     ]);
   });
 
-  it("AC-8n 거절이 아닌 까닭으로 같은 초고의 첨삭이 ai.feedback_max_attempts 번 실패하면 '첨삭 못 함'이 되고 부모 알림이 생기며 안전 상한 · 설정 문제는 실패 수에 들지 않는다", async () => {
+  it("AC-8n 거절이 아닌 까닭으로 같은 초고의 첨삭이 ai.feedback_max_attempts 번 실패하면 '첨삭 못 함'이 되고 부모 알림이 생기며 쉬는 중 · 설정 문제는 실패 수에 들지 않는다", async () => {
     const { fake, deps } = harness([
       { when: { purpose: "thinkout" }, reply: thinkoutReply(true) },
       { when: { purpose: "writing_feedback" }, reply: serverError },
@@ -936,27 +937,11 @@ describe("쓰기 6~12 첫 세션", () => {
       };
     expect(await runFeedback({ attemptId }, deps)).toBe(true);
     expect(await counts()).toMatchObject({ state: "pending", failures: 1 });
-    // 안전 상한: 그 학습일 호출 수(지금 1)에 닿게 프로필 상한을 1 로 — 부르지 않고 셈 그대로
-    await seedSettings(db, [
-      {
-        key: "ai.safety_daily_calls",
-        scope: "profile",
-        value: 1,
-        profileId: profile.id,
-      },
-    ]);
+    // 'AI 쉬는 중': 부르지 않고 셈 그대로
+    await restAi(db);
     expect(await runFeedback({ attemptId }, deps)).toBe(true);
     expect(await counts()).toMatchObject({ state: "pending", failures: 1 });
-    await db
-      .delete(settings)
-      .where(
-        and(
-          eq(settings.key, "ai.safety_daily_calls"),
-          eq(settings.profileId, profile.id),
-        ),
-      );
-    // 안전 상한으로 든 'AI 쉬는 중'은 상한을 되돌려도 그 학습일에 풀리지 않는다(AC-8h). 다음 학습일로 옮기는 대신 비운다
-    await db.delete(aiStatus);
+    await wakeAi(db);
     // 설정 문제(금지어 목록 없음): 부르지 않고 셈 그대로
     expect(
       await runFeedback(

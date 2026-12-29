@@ -27,6 +27,23 @@ export function migrationCountOf(root: string): number {
   return journal.entries.length;
 }
 
+/** 이 판의 코드가 읽는 설정 키(시드의 목록). 하나라도 DB 에 없으면 그 값을 읽는 화면이나 AI 호출이 실패한다. */
+export function settingKeysOf(root: string): string[] {
+  const file = JSON.parse(
+    readFileSync(path.join(root, "seed/settings.json"), "utf8"),
+  ) as { settings: { key: string }[] };
+  return file.settings.map((s) => s.key);
+}
+
+/** DB 에 없는 설정 키(순수). */
+export function missingKeys(
+  needed: readonly string[],
+  present: readonly string[],
+): string[] {
+  const have = new Set(present);
+  return needed.filter((key) => !have.has(key));
+}
+
 async function databaseReady(env: Env): Promise<boolean> {
   const url = env.DATABASE_URL?.trim();
   if (!url) return false;
@@ -37,13 +54,20 @@ async function databaseReady(env: Env): Promise<boolean> {
     onnotice: () => {},
   });
   try {
-    const [settings] = await sql<
-      { n: number }[]
-    >`select count(*)::int as n from settings`;
+    const settings = await sql<
+      { key: string }[]
+    >`select distinct key from settings`;
+    const missing = missingKeys(
+      settingKeysOf("."),
+      settings.map((s) => s.key),
+    );
+    // 키의 이름은 비밀이 아니다(공개 저장소의 시드에 있다). 무엇을 넣어야 하는지 빌드 기록에서 바로 보이게 한다
+    if (missing.length > 0)
+      console.log(`운영 확인: DB 에 없는 설정 ${missing.join(" ")}`);
     const [applied] = await sql<
       { n: number }[]
     >`select count(*)::int as n from drizzle.__drizzle_migrations`;
-    return (settings?.n ?? 0) > 0 && (applied?.n ?? 0) >= migrationCountOf(".");
+    return missing.length === 0 && (applied?.n ?? 0) >= migrationCountOf(".");
   } finally {
     await sql.end({ timeout: 5 }).catch(() => {});
   }
@@ -72,7 +96,7 @@ async function voiceReady(env: Env): Promise<boolean> {
 }
 
 export const PROD_CHECKS: readonly ProdCheck[] = [
-  { name: "데이터베이스와 마이그레이션", run: databaseReady },
+  { name: "데이터베이스 · 마이그레이션 · 설정값", run: databaseReady },
   {
     name: "가족 코드",
     run: (env) => decodeAccessCodeHash(accessKeyMaterial(env)) !== null,

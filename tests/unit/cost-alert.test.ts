@@ -1,4 +1,4 @@
-// AC-8a · AC-N2 호출 앞 판정 · 비용 알림 판정 · 대화 안전 상한 · 달 열쇠(plan-p09c 증명 표). 값은 모두 TEST_SETTINGS 에서 읽는다.
+// AC-8a · AC-N2 · AC-O11 비용 알림 판정 · 대화 안전 상한 · 달 열쇠(plan-p09c 증명 표). 값은 모두 TEST_SETTINGS 에서 읽는다.
 import { describe, expect, it } from "vitest";
 import { usdToMicros } from "@/core/ai/cost";
 import {
@@ -6,7 +6,6 @@ import {
   type CostAlertSettings,
   dueCostAlerts,
   monthKeyOf,
-  preCallGate,
   talkSafetyOf,
 } from "@/core/ai/cost-alert";
 import { learningDayOf } from "@/core/learning-day";
@@ -20,12 +19,6 @@ const alertSettings: CostAlertSettings = {
   dailyCostAlertUsd: TEST_SETTINGS["ai.daily_cost_alert_usd"].value,
   monthlyCostAlertUsd: TEST_SETTINGS["ai.monthly_cost_alert_usd"].value,
   monthlyAlertMultiples: [...TEST_SETTINGS["ai.monthly_alert_multiples"].value],
-  consoleLimitUsd: TEST_SETTINGS["ai.console_limit_usd"].value,
-  consoleAlertRatio: TEST_SETTINGS["ai.console_alert_ratio"].value,
-};
-const safety = {
-  safetyDailyCalls: TEST_SETTINGS["ai.safety_daily_calls"].value,
-  safetyDailyCostUsd: TEST_SETTINGS["ai.safety_daily_cost_usd"].value,
 };
 const micros = (usd: number) => usdToMicros(usd);
 const DAY = "2026-10-20";
@@ -36,7 +29,6 @@ function usage(over: Partial<Parameters<typeof dueCostAlerts>[0]> = {}) {
     profileCallsToday: 0,
     householdCostTodayMicros: 0,
     householdCostMonthMicros: 0,
-    claudeCostMonthMicros: 0,
     learningDay: DAY,
     monthKey: MONTH,
     ...over,
@@ -44,7 +36,7 @@ function usage(over: Partial<Parameters<typeof dueCostAlerts>[0]> = {}) {
 }
 
 describe("AC-8a 판정", () => {
-  it("AC-8a · AC-N2 알림 기준 셋(하루 호출 · 하루 비용 · 월 비용)에 닿으면 알림을 내고 호출은 허용한다", () => {
+  it("AC-8a · AC-N2 알림 기준 셋(하루 호출 · 하루 비용 · 월 비용)에 닿으면 알림을 낸다", () => {
     const below = usage({
       profileCallsToday: alertSettings.dailyCallAlert - 1,
       householdCostTodayMicros: micros(alertSettings.dailyCostAlertUsd) - 1,
@@ -67,42 +59,7 @@ describe("AC-8a 판정", () => {
     expect(alerts.map((a) => a.once)).toEqual(["day", "day", "key"]);
     expect(alerts[0]?.scope).toBe("profile");
     expect(alerts[1]?.scope).toBe("household");
-    // 알림 기준에 닿아도 호출은 막지 않는다(안전 상한보다 훨씬 아래)
-    expect(
-      preCallGate(
-        {
-          profileCalls: reached.profileCallsToday,
-          householdCostMicros: reached.householdCostTodayMicros,
-        },
-        safety,
-      ),
-    ).toEqual({ allowed: true });
     expect(AI_ALERT_KINDS).toContain("cost");
-  });
-
-  it("AC-8a 하루 안전 상한 둘(호출 수 · 비용)에 닿을 때만 막는다", () => {
-    const limitMicros = micros(safety.safetyDailyCostUsd);
-    expect(
-      preCallGate(
-        {
-          profileCalls: safety.safetyDailyCalls - 1,
-          householdCostMicros: limitMicros - 1,
-        },
-        safety,
-      ),
-    ).toEqual({ allowed: true });
-    expect(
-      preCallGate(
-        { profileCalls: safety.safetyDailyCalls, householdCostMicros: 0 },
-        safety,
-      ),
-    ).toEqual({ allowed: false, reason: "safety_calls" });
-    expect(
-      preCallGate(
-        { profileCalls: 0, householdCostMicros: limitMicros },
-        safety,
-      ),
-    ).toEqual({ allowed: false, reason: "safety_cost" });
   });
 
   it("AC-8a 월 비용 알림은 배수 1 · 2 · 4 마다 하나씩이다", () => {
@@ -165,32 +122,28 @@ describe("AC-8a 판정", () => {
     ).toEqual({ close: true, alert: false });
   });
 
-  it("AC-8a 그달 Claude 비용이 콘솔 한도 × 비율(56달러)에 닿으면 콘솔 한도 근접 알림(목소리 비용은 넣지 않는다)", () => {
-    const near = Math.round(
-      micros(alertSettings.consoleLimitUsd) * alertSettings.consoleAlertRatio,
-    );
-    expect(near).toBe(micros(56));
-    const kinds = (cost: number) =>
-      dueCostAlerts(usage({ claudeCostMonthMicros: cost }), alertSettings)
-        .filter((a) => a.kind === "console_near_limit")
-        .map((a) => ({ key: a.thresholdKey, once: a.once, scope: a.scope }));
-    expect(kinds(near - 1)).toEqual([]);
-    expect(
+  it("AC-O11 하루 5달러 · 한 달 25달러에서 알림이 나오고, 그달 비용이 콘솔 한도 근접 기준이던 56달러를 넘어도 그 알림은 나오지 않는다", () => {
+    const at = (day: number, month: number) =>
       dueCostAlerts(
         usage({
-          householdCostMonthMicros: near,
-          claudeCostMonthMicros: near - 1,
+          householdCostTodayMicros: micros(day),
+          householdCostMonthMicros: micros(month),
         }),
         alertSettings,
-      ).some((a) => a.kind === "console_near_limit"),
-    ).toBe(false);
-    expect(kinds(near)).toEqual([
-      {
-        key: `ai.console_alert_ratio:${MONTH}`,
-        once: "key",
-        scope: "household",
-      },
+      );
+    expect(at(4.99, 24.99)).toEqual([]);
+    expect(at(5, 25).map((a) => a.thresholdKey)).toEqual([
+      "ai.daily_cost_alert_usd",
+      `ai.monthly_cost_alert_usd:x1:${MONTH}`,
     ]);
+    const over = at(0, 57);
+    expect(over.map((a) => a.thresholdKey)).toEqual([
+      `ai.monthly_cost_alert_usd:x1:${MONTH}`,
+      `ai.monthly_cost_alert_usd:x2:${MONTH}`,
+    ]);
+    expect(over.every((a) => a.kind === "cost")).toBe(true);
+    // 지난 알림 행의 이름은 남아 있다
+    expect(AI_ALERT_KINDS).toContain("console_near_limit");
   });
 
   it("AC-8a 한국 시간 1일 0시 30분은 새 달이다", () => {

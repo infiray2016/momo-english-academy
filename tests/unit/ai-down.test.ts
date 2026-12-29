@@ -1,4 +1,4 @@
-// 'AI 쉬는 중'의 순수 판정(정본 8절 표 · C1 · C17 · C18 과 보완 1 · C46, 부모 화면 1차 묶음 가). 들어가는 조건 넷 · 한 차례를 하나로 세기 · 서로
+// 'AI 쉬는 중'의 순수 판정(정본 8절 표 · C1 · C17 · C18 과 보완 1 · C46, 부모 화면 1차 묶음 가). 들어가는 조건 셋 · 한 차례를 하나로 세기 · 서로
 // 다른 때로 세기 · 확인 호출 간격과 까닭 바꾸기 · 풀림. 규칙 값은 시험용 설정값에서 읽는다. 콘솔 한도 오류 글은 손으로 만든 고정값이다(실제 표본 H12 대기).
 import { describe, expect, it } from "vitest";
 import {
@@ -12,11 +12,9 @@ import {
   aiStatusAfterCall,
   aiStatusAfterProbe,
   aiStatusAt,
-  aiStatusDailyCap,
   consoleResumeAtOf,
 } from "@/core/ai/down";
 import { type AttemptFailure, httpFailureOf } from "@/core/ai/failure";
-import { learningDayOf } from "@/core/learning-day";
 import { consoleLimitBody, errorBody } from "../fixtures/ai/fake-anthropic";
 import { TEST_SETTINGS } from "../fixtures/settings";
 
@@ -353,30 +351,34 @@ describe("확인 호출 뒤", () => {
   });
 });
 
-describe("하루 안전 상한", () => {
-  it("AC-8p 풀리는 시각과 다음 확인 시각이 다음 학습일 시작이고, 확인 호출 없이 그 시각에 풀린다", () => {
-    const status = aiStatusDailyCap(AI_STATUS_CLEAR, T0, RULES);
-    const resumes = status.resumesAt as Date;
-    expect(status).toMatchObject({ resting: true, reason: "daily_cap" });
-    expect(status.nextCheckAt).toEqual(resumes);
-    const dayOf = (at: Date) =>
-      learningDayOf(at, RULES.timeZone, RULES.dayStartHour);
-    expect(dayOf(new Date(resumes.getTime() - 1))).toBe(dayOf(T0));
-    expect(dayOf(resumes)).not.toBe(dayOf(T0));
+describe("하루 상한으로 쉬는 중이라고 적힌 지난 행(C343)", () => {
+  const past: AiStatus = {
+    ...AI_STATUS_CLEAR,
+    resting: true,
+    reason: "daily_cap",
+    startedAt: T0,
+    resumesAt: later(16 * 60),
+    nextCheckAt: later(16 * 60),
+  };
 
-    const before = new Date(resumes.getTime() - 1);
-    expect(aiRestingAt(status, before)).toBe(true);
-    expect(aiStatusAt(status, before)).toEqual(status);
-    expect(aiRestingAt(status, resumes)).toBe(false);
-    expect(aiProbeDue(status, resumes)).toBe(false);
-    expect(aiStatusAt(status, resumes)).toEqual(AI_STATUS_CLEAR);
-    expect(
-      aiStatusAfterProbe(status, { result: ANSWERED, at: before }, RULES),
-    ).toEqual(status);
+  it("AC-O11 풀리는 시각 전이어도 쉬지 않고 처음 상태로 읽으며, 확인 호출도 보내지 않는다", () => {
+    for (const status of [past, { ...past, resumesAt: null }])
+      for (const at of [T0, later(1), later(24 * 60)]) {
+        expect(aiRestingAt(status, at)).toBe(false);
+        expect(aiStatusAt(status, at)).toEqual(AI_STATUS_CLEAR);
+        expect(aiProbeDue(status, at)).toBe(false);
+      }
   });
 
-  it("다른 까닭으로 이미 쉬는 중이면 그대로 둔다", () => {
-    const down = downByConnection();
-    expect(aiStatusDailyCap(down, later(1), RULES)).toEqual(down);
+  it("AC-O11 그 행이 있어도 콘솔 한도 · 연결 장애로는 그대로 쉰다", () => {
+    expect(call(past, [consoleFailure("workspace")], 1)).toMatchObject({
+      resting: true,
+      reason: "console_limit",
+      startedAt: later(1),
+    });
+    let status = past;
+    for (let i = 0; i < RULES.downAfterFailures; i++)
+      status = call(status, [CONNECTION], (i * (GAP_SECONDS + 1)) / 60);
+    expect(status).toMatchObject({ resting: true, reason: "connection" });
   });
 });

@@ -116,7 +116,6 @@ export function ttsServerConfigOf(
         z.array(positive).min(1),
       ),
       probeIntervalMinutes: readKey(read, PROBE_INTERVAL_KEY, positive),
-      safetyDailyChars: tts.safetyDailyChars,
       timeZone: readKey(read, TIMEZONE_KEY, appTimezoneSchema),
       dayStartHour: readKey(read, DAY_START_HOUR_KEY, appDayStartHourSchema),
     },
@@ -158,24 +157,8 @@ export async function insertTtsCall(
   await db.insert(ttsCalls).values(row);
 }
 
-/** 하루 · 달 셈에 드는 행: 확인 호출이 아니고 Google 이 소리를 돌려준 행(청구되는 글자, 안전 상한과 비용이 같은 수를 본다). */
+/** 하루 · 달 셈에 드는 행: 확인 호출이 아니고 Google 이 소리를 돌려준 행(청구되는 글자). */
 const billedRow = and(ne(ttsCalls.use, "probe"), eq(ttsCalls.result, "ok"));
-
-/** 그 학습일의 합성 글자 수(확인 호출 제외 — 안전 상한 셈, spec 설계 5 · 8). */
-export async function ttsDayChars(
-  db: DbOrTx,
-  learningDay: string,
-): Promise<number> {
-  const [row] = await db
-    .select({
-      chars: sql<number>`coalesce(sum(${ttsCalls.chars}), 0)::int8`.mapWith(
-        Number,
-      ),
-    })
-    .from(ttsCalls)
-    .where(and(eq(ttsCalls.learningDay, learningDay), billedRow));
-  return row?.chars ?? 0;
-}
 
 /** 한 기간의 합성 비용(계열을 더한 값). */
 export type TtsCostPart = Readonly<{

@@ -36,8 +36,6 @@ const watchSettings = {
   "ai.daily_cost_alert_usd": z.number().positive(),
   "ai.monthly_cost_alert_usd": z.number().positive(),
   "ai.monthly_alert_multiples": z.array(z.number().positive()),
-  "ai.console_limit_usd": z.number().positive(),
-  "ai.console_alert_ratio": z.number().positive(),
   [DAILY_CALL_ALERT_KEY]: dailyCallAlertSchema,
 };
 
@@ -64,7 +62,6 @@ export async function raiseCostAlertsIfDue({
     profileCallsToday: 0,
     householdCostTodayMicros: today.householdCostMicros + voice.day.micros,
     householdCostMonthMicros: claudeMonth + voice.monthTotal.micros,
-    claudeCostMonthMicros: claudeMonth,
     learningDay,
     monthKey,
   };
@@ -80,8 +77,6 @@ export async function raiseCostAlertsIfDue({
         dailyCostAlertUsd: s["ai.daily_cost_alert_usd"],
         monthlyCostAlertUsd: s["ai.monthly_cost_alert_usd"],
         monthlyAlertMultiples: s["ai.monthly_alert_multiples"],
-        consoleLimitUsd: s["ai.console_limit_usd"],
-        consoleAlertRatio: s["ai.console_alert_ratio"],
       },
     ).filter((alert) => alert.scope === scope);
   const due: AlertOnce[] = [];

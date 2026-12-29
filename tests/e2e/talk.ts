@@ -6,6 +6,7 @@
 import type { Page } from "@playwright/test";
 import { and, desc, eq, inArray, max } from "drizzle-orm";
 import type { TalkLessonOutput } from "../../src/core/ai/calls/talk-lesson";
+import { AI_STATUS_CLEAR } from "../../src/core/ai/down";
 import type { TalkPrepMode } from "../../src/core/conversation/lesson-turns";
 import { learningDayOf } from "../../src/core/learning-day";
 import type { TalkLesson } from "../../src/core/seed/schema/lesson";
@@ -16,7 +17,7 @@ import type {
 } from "../../src/core/speech/script";
 import { lessons, vocab } from "../../src/db/schema/content";
 import { talkTurns, vocabProgress } from "../../src/db/schema/learning";
-import { aiCalls, aiStatus, settings } from "../../src/db/schema/operations";
+import { aiStatus, settings } from "../../src/db/schema/operations";
 import { SEED_REVISION_TABLES } from "../../src/db/schema/seed-revision";
 import type { FakeSpeechRecord } from "../../src/lib/speech/fake-web-speech";
 import {
@@ -324,52 +325,28 @@ export function deafRun(): RecognitionRun {
   };
 }
 
-/**
- * 1-가 하루 안전 상한에 닿은 날(C80): 이 프로필의 ai.safety_daily_calls 를 1 로 두고 오늘 학습일 호출 한 행을 넣는다(쓰기 e2e 와 같은 꼴).
- */
-export async function reachSafetyCap(profileId: string): Promise<void> {
-  const db = e2eDb();
-  const [version] = await db
-    .select({ v: max(settings.version) })
-    .from(settings);
-  await db.insert(settings).values({
-    key: "ai.safety_daily_calls",
-    scope: "profile",
-    profileId,
-    value: 1,
-    version: Number(version?.v ?? 0) + 1,
-  });
-  const at = new Date();
-  await db.insert(aiCalls).values({
-    profileId,
-    sessionId: null,
-    calledAt: at,
-    learningDay: learningDayOf(
-      at,
-      TEST_SETTINGS["app.timezone"].value,
-      TEST_SETTINGS["app.day_start_hour"].value,
-    ),
-    purpose: "talk_turn",
-    requestedModel: TALK_MODEL_LOW,
-    answeredModel: TALK_MODEL_LOW,
-    inputTokens: 0,
-    outputTokens: 0,
-    cacheWriteTokens: 0,
-    cacheReadTokens: 0,
-    costUsd: "0.000000",
-    priceMissing: false,
-    latencyMs: null,
-    status: "success",
-    errorCode: null,
-  });
+/** 쉬는 동안 확인 호출이 나가지 않게 멀리 두는 다음 확인 시각(시험 값). */
+const REST_HOLD_MS = 24 * 60 * 60 * 1000;
+
+/** 'AI 쉬는 중'(연결 장애)으로 둔다. 다음 확인 시각이 멀어 시험이 풀 때(wakeAi)까지 쉰다. 집 전체의 상태 한 행이고 resetHousehold 가 비운다. */
+export async function restAi(): Promise<void> {
+  const now = new Date();
+  const row = {
+    ...AI_STATUS_CLEAR,
+    resting: true,
+    reason: "connection" as const,
+    startedAt: now,
+    nextCheckAt: new Date(now.getTime() + REST_HOLD_MS),
+    checkModel: TALK_MODEL_LOW,
+  };
+  await e2eDb()
+    .insert(aiStatus)
+    .values({ id: 1, ...row })
+    .onConflictDoUpdate({ target: aiStatus.id, set: row });
 }
 
-/**
- * 하루 안전 상한을 푼다(그 프로필의 호출 기록과 쉬는 상태를 지움 — 같은 판정 함수 aiRestingToday 가 다시 읽으면 쉬지 않음, 묶음 0-가 writing.spec 과 같은 꼴).
- * 프로필 상한 설정 행(1)은 그대로라 그 뒤 호출 하나가 쌓이면 다시 쉰다 — 시험은 풀린 뒤 한 턴 · 한 수업만 본다.
- */
-export async function liftSafetyCap(profileId: string): Promise<void> {
-  await e2eDb().delete(aiCalls).where(eq(aiCalls.profileId, profileId));
+/** 'AI 쉬는 중'을 푼다. */
+export async function wakeAi(): Promise<void> {
   await e2eDb().delete(aiStatus);
 }
 

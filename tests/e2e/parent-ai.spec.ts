@@ -168,12 +168,11 @@ test("AC-8h · AC-8p 까닭마다 안내가 다르고, 연결 장애 · 계정 �
 }) => {
   const { pin } = await insertHousehold();
   const until = new Date(Date.now() + 60 * MS_PER_MINUTE);
-  await rest({ reason: "daily_cap", resumesAt: until, nextCheckAt: until });
+  await rest({ reason: "connection", resumesAt: null, nextCheckAt: until });
   await openUsage(page, pin);
-  for (const reason of ["daily_cap", "connection", "account"] as const) {
-    const resumesAt = reason === "daily_cap" ? until : null;
+  for (const reason of ["connection", "account"] as const) {
     await clearStatus();
-    await rest({ reason, resumesAt, nextCheckAt: until });
+    await rest({ reason, resumesAt: null, nextCheckAt: until });
     await page.reload();
     const notice = page.locator(`[data-ai-rest-reason="${reason}"]`);
     await expect(notice).toContainText(
@@ -182,21 +181,19 @@ test("AC-8h · AC-8p 까닭마다 안내가 다르고, 연결 장애 · 계정 �
         probeIntervalMinutes: INTERVAL,
       }),
     );
-    await expect(notice.locator("[data-resumes-at]")).toHaveText(
-      resumesAt === null ? "" : instantText(until, TZ),
-    );
+    await expect(notice.locator("[data-resumes-at]")).toHaveText("");
     await expect(notice.locator("[data-next-check-at]")).toHaveText(
       instantText(until, TZ),
     );
   }
 });
 
-test("AC-8p 하루 안전 상한은 풀리는 시각이 지난 뒤 첫 홈 요청에서 AI 호출 없이 풀린다", async ({
+test("AC-O11 없앤 하루 상한으로 쉬는 중이라고 적힌 지난 행은 풀리는 시각 전이어도 첫 홈 요청에서 AI 호출 없이 풀린다", async ({
   page,
 }) => {
   await atWritingFive(async () => {
-    const past = new Date(Date.now() - MS_PER_MINUTE);
-    await rest({ reason: "daily_cap", resumesAt: past, nextCheckAt: past });
+    const later = new Date(Date.now() + 60 * MS_PER_MINUTE);
+    await rest({ reason: "daily_cap", resumesAt: later, nextCheckAt: later });
     const probes = () => countRows(aiCalls, eq(aiCalls.purpose, "probe"));
     const before = await probes();
     await page.goto("/");

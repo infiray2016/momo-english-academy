@@ -3,8 +3,10 @@ import { describe, expect, it } from "vitest";
 import {
   checkProdEnv,
   migrationCountOf,
+  missingKeys,
   PROD_CHECKS,
   type ProdCheck,
+  settingKeysOf,
 } from "../../scripts/check-prod-env";
 
 const SECRET = "postgres://user:very-secret@host/db";
@@ -81,5 +83,13 @@ describe("운영 빌드 확인(scripts/check-prod-env.ts)", () => {
     expect(migrationCountOf(".")).toBe(
       readdirSync("drizzle").filter((f) => f.endsWith(".sql")).length,
     );
+  });
+
+  it("시드의 설정 키가 DB 에 하나라도 없으면 그 키를 돌려준다(12-29 첫 배포 전에 19개가 빠져 있었다)", () => {
+    const needed = settingKeysOf(".");
+    expect(needed).toContain("ai.down_failure_gap_seconds");
+    expect(new Set(needed).size).toBe(needed.length);
+    expect(missingKeys(needed, [...needed, "더.있는.키"])).toEqual([]);
+    expect(missingKeys(["가", "나", "다"], ["나"])).toEqual(["가", "다"]);
   });
 });

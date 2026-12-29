@@ -56,7 +56,6 @@ import {
 import { TEST_SETTINGS } from "../fixtures/settings";
 import { chatSayBody } from "./talk-chat-requests";
 import {
-  capAtCurrentCalls,
   harnessOf,
   MS_PER_MINUTE,
   NEXT_DAY,
@@ -263,7 +262,7 @@ describe("콘솔 한도", () => {
     for (const call of [h.check, h.feedback])
       expect(await call()).toMatchObject({ ok: false, reason: "safety_cap" });
     expect(h.fake.requests).toHaveLength(1);
-    // 상한으로 막은 것이 아니므로 safety_cap 행은 남기지 않는다
+    // 부르지 않은 호출의 행은 남기지 않는다
     expect((await db.select().from(aiCalls)).map((r) => r.status)).toEqual([
       "limit",
     ]);
@@ -506,40 +505,34 @@ describe("계정 확인 필요", () => {
   });
 });
 
-describe("하루 안전 상한", () => {
-  async function capped() {
-    await harness([{ reply: { kind: "network-error" } }]).feedback();
-    await capAtCurrentCalls(db, profileId);
-    expect(await aiRestingToday({ profileId, at: NOW }, { db })).toBe(true);
-  }
-
-  it("AC-8p 풀리는 시각과 다음 확인 시각이 같은 다음 학습일 시작이고, 그 뒤 첫 홈 요청에서 AI 호출 없이 풀린다", async () => {
-    await capped();
-    expect(await readAiRest({ db, now: NOW })).toMatchObject({
+describe("하루 상한으로 쉬는 중이라고 적힌 지난 행(C343)", () => {
+  const past = () =>
+    rest({
       reason: "daily_cap",
       resumesAt: NEXT_LEARNING_DAY,
       nextCheckAt: NEXT_LEARNING_DAY,
     });
-    const [alert] = await restAlerts();
-    expect(alert?.value).toMatchObject({
-      reason: "daily_cap",
-      until: NEXT_LEARNING_DAY.toISOString(),
-    });
-    // 하루 안전 상한은 확인 호출로 풀지 않는다
-    const late = await probeAt(new Date(NEXT_LEARNING_DAY.getTime() - 1));
-    expect(late.outcome).toBe("not_due");
-    const home = await readHome({ db, now: NEXT_DAY });
+
+  it("AC-O11 풀리는 시각 전의 첫 홈 요청에서 AI 호출 없이 풀리고, 홈 카드와 부모 화면에 쉬는 안내가 없다", async () => {
+    await past();
+    expect(await readAiRest({ db, now: NOW })).toBeNull();
+    await db.delete(aiStatus);
+    await past();
+    const home = await readHome({ db, now: NOW });
+    expect(home?.cards.length).toBeGreaterThan(0);
     expect(home?.cards.some((card) => card.aiRest)).toBe(false);
-    expect(await readAiStatus(db, NEXT_DAY)).toEqual(AI_STATUS_CLEAR);
-    expect(late.requests).toHaveLength(0);
+    expect(await readAiStatus(db, NOW)).toEqual(AI_STATUS_CLEAR);
     expect(await probeRows()).toHaveLength(0);
   });
 
-  it("AC-8h 상한 설정을 올려도 그 학습일 안에는 풀리지 않는다", async () => {
-    await capped();
-    await db.delete(aiCalls);
-    const end = new Date(NEXT_LEARNING_DAY.getTime() - 1);
-    expect(await aiRestingToday({ profileId, at: end }, { db })).toBe(true);
+  it("AC-O11 관문이 열리고 확인 호출은 나가지 않는다", async () => {
+    await past();
+    expect(await aiRestingToday({ profileId, at: NOW }, { db })).toBe(false);
+    await db.delete(aiStatus);
+    await past();
+    const probe = await probeAt(NEXT_DAY);
+    expect(probe.outcome).toBe("not_due");
+    expect(probe.requests).toHaveLength(0);
   });
 
   it("AC-8h 6.6 의 '많이' 하루(높은 단계, 월 약 104달러 ÷ 30일)만큼 기록해도 쉬지 않는다", async () => {
@@ -592,19 +585,6 @@ describe("상태 한 행을 읽지 못함", () => {
     const h = harness([{ reply: { kind: "network-error" } }]);
     expect(await h.feedback()).toMatchObject({ ok: false });
     expect(h.fake.requests).toHaveLength(1);
-  });
-
-  it("하루 안전 상한은 사용량으로 그대로 막는다", async () => {
-    await harness([{ reply: { kind: "network-error" } }]).feedback();
-    await capAtCurrentCalls(db, profileId);
-    await breakRead();
-    expect(await aiRestingToday({ profileId, at: NOW }, { db })).toBe(true);
-    const h = harness([{ reply: { kind: "network-error" } }]);
-    expect(await h.feedback()).toMatchObject({
-      ok: false,
-      reason: "safety_cap",
-    });
-    expect(h.fake.requests).toHaveLength(0);
   });
 });
 

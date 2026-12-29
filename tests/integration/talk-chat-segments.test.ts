@@ -14,7 +14,6 @@ import { readTalkMove, talkMoveOf } from "@/core/conversation/move";
 import { TalkLessonSchema } from "@/core/seed/schema/lesson";
 import { lessons } from "@/db/schema/content";
 import { attempts, sessions, talkTurns } from "@/db/schema/learning";
-import { insertAiCall } from "@/server/ai/store";
 import {
   advanceTalkLesson,
   chooseLessonMoreTalk,
@@ -28,10 +27,10 @@ import { messageBody } from "../fixtures/ai/fake-anthropic";
 import { TEST_SETTINGS } from "../fixtures/settings";
 import {
   CHAT_SYSTEM_MARK,
-  capAtCurrentCalls,
   harnessOf,
   NOW,
   resetHousehold,
+  restAi,
   setHouseholdSetting,
   setupTalkDb,
   type TalkDb,
@@ -325,29 +324,6 @@ async function expectChatOpeningRow(sessionId: string) {
   expect(move?.chat).toBeDefined();
 }
 
-/** 오늘 호출 하나를 남기고 하루 안전 상한을 그 수로 둔다('AI 쉬는 중' — 1-가 C80). */
-async function restToday(profileId: string) {
-  await insertAiCall(db, {
-    profileId,
-    sessionId: null,
-    calledAt: NOW,
-    learningDay: "2026-10-22",
-    purpose: "talk_turn",
-    requestedModel: "claude-sonnet-5-5",
-    answeredModel: null,
-    inputTokens: 0,
-    outputTokens: 0,
-    cacheWriteTokens: 0,
-    cacheReadTokens: 0,
-    costUsd: "0.000000",
-    priceMissing: false,
-    latencyMs: null,
-    status: "error",
-    errorCode: null,
-  });
-  await capAtCurrentCalls(db, profileId);
-}
-
 // ── 수업 열기(AC-27a · AC-27e) ───────────────────────────────────────
 
 describe("AC-27a 수업을 열 때 조건 넷이 서야 이야기 방식(묶음 S2)", () => {
@@ -461,8 +437,8 @@ describe("AC-27a 수업을 열 때 조건 넷이 서야 이야기 방식(묶음 
   });
 
   it("AC-27e 'AI 쉬는 중'이어도 토막 넘김은 행 없이 신호 start 를 내고, 턴 길이 호출 없이 카드 인사 첫 줄 행을 넣는다(조용함 기다림 없음)", async () => {
-    const { profileId, sessionId } = await newSession("chat");
-    await restToday(profileId);
+    const { sessionId } = await newSession("chat");
+    await restAi(db);
     const moved = await advanceTalkLesson({ sessionId, to: "talk" }, h.deps());
     expect(moved).toMatchObject({ ok: true, leadTurn: "start" });
     expect(await rowsOf(sessionId)).toEqual([]);

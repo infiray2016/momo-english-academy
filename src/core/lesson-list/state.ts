@@ -115,7 +115,7 @@ export type ListInput = {
    */
   currentPassed: boolean;
   unitsPassed: number[];
-  /** 단원 번호 → 프로필 변형으로 고른 수업 칸(서버가 readLessonsOfUnit 로). */
+  /** 단원 번호 → 프로필 변형으로 고른 수업 칸(서버가 readLessonsOfRound 로). */
   lessonsByUnit: Record<number, LessonCellView[]>;
   sessions: SessionLite[];
   gate: UnitGate;

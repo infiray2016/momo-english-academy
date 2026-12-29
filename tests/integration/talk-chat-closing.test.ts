@@ -30,7 +30,6 @@ import {
   vocabProgress,
 } from "@/db/schema/learning";
 import { aiCalls } from "@/db/schema/operations";
-import { insertAiCall } from "@/server/ai/store";
 import {
   chooseLessonMoreTalk,
   closeIdleTalks,
@@ -64,13 +63,13 @@ import { TEST_SETTINGS } from "../fixtures/settings";
 import { chatOpenBody, chatSayBody } from "./talk-chat-requests";
 import {
   CLOSING_MARK,
-  capAtCurrentCalls,
   harnessOf,
   lessonClosingRule,
   MS_PER_MINUTE,
   NOW,
   requestsOf,
   resetHousehold,
+  restAi,
   setHouseholdSetting,
   setupTalkDb,
   type TalkDb,
@@ -251,29 +250,6 @@ async function stateOf(sessionId: string): Promise<TalkLessonState> {
   });
   if (any?.kind !== "new") throw new Error("새 꼴 상태가 아니다");
   return any.state;
-}
-
-/** 오늘 호출 하나를 남기고 하루 안전 상한을 그 수로 둔다('AI 쉬는 중' — 1-가 C80). */
-async function restToday(profileId: string) {
-  await insertAiCall(db, {
-    profileId,
-    sessionId: null,
-    calledAt: NOW,
-    learningDay: "2026-10-22",
-    purpose: "talk_turn",
-    requestedModel: "claude-sonnet-5-5",
-    answeredModel: null,
-    inputTokens: 0,
-    outputTokens: 0,
-    cacheWriteTokens: 0,
-    cacheReadTokens: 0,
-    costUsd: "0.000000",
-    priceMissing: false,
-    latencyMs: null,
-    status: "error",
-    errorCode: null,
-  });
-  await capAtCurrentCalls(db, profileId);
 }
 
 async function rowsOf(sessionId: string) {
@@ -525,7 +501,7 @@ describe("AC-27i 닫는 세 길에서 남은 평가를 한 번 부르고 비교 
   it("AC-27i 'AI 쉬는 중'인 날 닫으면 평가를 부르지 않고 기다림으로 남긴 채 비교 표지 행만 쓴다", async () => {
     const { profileId, sessionId } = await chatSession();
     await seed(sessionId, "talk", TALK_TO_CLOSING);
-    await restToday(profileId);
+    await restAi(db);
     h.fake.push(evalRule(2));
     const out = await stopTalkLesson({ sessionId, confirmed: false }, h.deps());
     expect(out.ok).toBe(true);
@@ -874,7 +850,7 @@ describe("AC-29d 이야기 방식 수업의 끝인사는 카드 끝인사이고 
     // 'AI 쉬는 중'인 날의 그만하기
     const resting = await chatSession();
     await seed(resting.sessionId, "talk", TALK_TO_CLOSING);
-    await restToday(resting.profileId);
+    await restAi(db);
     const restingFarewell = cardFarewellOf(await stateOf(resting.sessionId));
     const out = await stopNow(resting.sessionId);
     if (!out.ok) throw new Error(`그만하기 실패: ${out.reason}`);
@@ -892,14 +868,14 @@ describe("AC-29d 이야기 방식 수업의 끝인사는 카드 끝인사이고 
 describe("AC-29e 참여 완료 뒤 쉬는 중으로 닫힌 이야기 방식 수업은 끝인사 → 마무리 첫 장(묶음 B3)", () => {
   it("AC-29e 아이 차례 · 조용함 입구 모두 닫는 줄이 lines 빈 목록 · 카드 끝인사 · farewellOnly 이고, 닫힌 수업의 마무리 자료도 같은 표지 · 별(중단 아님)이다", async () => {
     for (const via of ["child", "quiet"] as const) {
-      const { profileId, sessionId } = await chatSession();
+      const { sessionId } = await chatSession();
       await seed(sessionId, "talk", TALK_AFTER_COMPLETE);
       await db
         .update(sessions)
         .set({ status: "completed", completedAt: NOW })
         .where(eq(sessions.id, sessionId));
       const expected = cardFarewellOf(await stateOf(sessionId));
-      await restToday(profileId);
+      await restAi(db);
       const lines =
         via === "child"
           ? await turnLines(chatSayBody(sessionId, "I like cats."))
