@@ -66,9 +66,9 @@ describe("대화 거리", () => {
     expect(kinds).toEqual(["regular", "remedial", "practice", "untried"]);
   });
 
-  it("지난 학습일이 어제면 어제, 더 앞이면 지난 날이다", () => {
+  it("오늘의 것이 아니면, 지난 학습일이 어제여도 지난 것이다", () => {
     expect(topicWhenOf("2027-01-01", "2027-01-01")).toBe("today");
-    expect(topicWhenOf("2026-12-31", "2027-01-01")).toBe("yesterday");
+    expect(topicWhenOf("2026-12-31", "2027-01-01")).toBe("earlier");
     expect(topicWhenOf("2026-12-29", "2027-01-01")).toBe("earlier");
   });
 });

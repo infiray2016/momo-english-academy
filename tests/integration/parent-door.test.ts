@@ -64,11 +64,13 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/server/clock", () => ({ now: () => request.now }));
 
 import {
+  changeParentPin,
   closeParentDoor,
   openParentDoor,
   resetParentPin,
 } from "@/server/actions/parent-door";
 import {
+  changePin,
   openWithPin,
   RECOVERY_HASH_ENV,
   readDoorView,
@@ -307,6 +309,86 @@ describe("복구 코드(AC-P1)", () => {
   });
 });
 
+describe("PIN 바꾸기(AC-P1)", () => {
+  const change = (value: unknown, newPin: unknown, now = BASE) =>
+    changePin({ pin: value, newPin }, { now, db: testDb.db, env });
+
+  it("AC-P1 지금 PIN 이 맞으면 새 PIN 으로 바뀌고 셈이 0 이 되며, 다른 기기의 세션은 닫히고 새 토큰은 열려 있다", async () => {
+    const other = await open(pin);
+    if (!other.ok) throw new Error("열리지 않았습니다");
+    await open(otherPin(pin));
+    const next = otherPin(pin);
+    const changed = await change(pin, next, at(1));
+    if (!changed.ok) throw new Error("바뀌지 않았습니다");
+    expect(await pinRow()).toMatchObject({ failedCount: 0, lockedUntil: null });
+    expect(await sessionAt(other.token, at(1))).toBe("closed");
+    expect(await sessionAt(changed.token, at(1))).toBe("open");
+    expect(await sessionAt(changed.token, at(1 + SESSION_MINUTES))).toBe(
+      "expired",
+    );
+    expect((await open(next, at(1))).ok).toBe(true);
+    expect(await open(pin, at(1))).toMatchObject({ reason: "wrong" });
+  });
+
+  it("AC-P1 지금 PIN 이 틀리면 PIN 화면과 같은 셈에 들고 PIN 은 그대로다", async () => {
+    const before = await pinRow();
+    await open(otherPin(pin));
+    for (let left = MAX_ATTEMPTS - 2; left > 0; left -= 1) {
+      expect(await change(otherPin(pin), randomPin())).toEqual({
+        ok: false,
+        reason: "wrong",
+        remaining: left,
+        lockMinutes: LOCK_MINUTES,
+      });
+    }
+    const locked = { ok: false, reason: "locked", until: "15:42" };
+    expect(await change(otherPin(pin), randomPin())).toEqual(locked);
+    expect(await open(pin, at(1))).toEqual(locked);
+    expect((await pinRow())?.pinHash).toBe(before?.pinHash);
+  });
+
+  it("AC-P1 잠긴 동안에는 맞는 PIN 도 확인하지 않아 바뀌지 않고, 행도 그대로다", async () => {
+    await lockDoor();
+    const locked = await pinRow();
+    for (const value of [pin, otherPin(pin)]) {
+      expect(await change(value, randomPin(), at(1))).toEqual({
+        ok: false,
+        reason: "locked",
+        until: "15:42",
+      });
+    }
+    expect(await pinRow()).toEqual(locked);
+    expect((await change(pin, otherPin(pin), at(LOCK_MINUTES))).ok).toBe(true);
+  });
+
+  it("AC-P1 PIN 의 꼴이 틀리면 지금 PIN 을 보지 않아 세지 않고 바뀌지 않는다", async () => {
+    const before = await pinRow();
+    for (const value of ["", "12345", "1234567", "abcdef", null, 1]) {
+      for (const now of [pin, otherPin(pin)])
+        expect(await change(now, value)).toEqual({
+          ok: false,
+          reason: "invalid",
+        });
+      expect(await change(value, randomPin())).toEqual({
+        ok: false,
+        reason: "invalid",
+      });
+    }
+    expect(await pinRow()).toEqual(before);
+  });
+
+  it("AC-P1 세션 열쇠가 없으면 바꾸지 않는다", async () => {
+    const before = await pinRow();
+    expect(
+      await changePin(
+        { pin, newPin: otherPin(pin) },
+        { now: BASE, db: testDb.db, env: {} },
+      ),
+    ).toEqual({ ok: false, reason: "unavailable" });
+    expect(await pinRow()).toEqual(before);
+  });
+});
+
 describe("문 서버 액션", () => {
   beforeEach(() => {
     vi.stubEnv("DATABASE_URL", testDb.url);
@@ -350,6 +432,34 @@ describe("문 서버 액션", () => {
     expect(request.deleted).toEqual([
       { name: PARENT_COOKIE_NAME, path: "/parent" },
     ]);
+    await expect(requireParent()).rejects.toThrow("/parent");
+  });
+
+  it("AC-P1 PIN 바꾸기는 접근 쿠키와 부모 세션이 있어야 하고, 바꾼 기기는 새 쿠키로 열려 있으며 다른 기기는 닫힌다", async () => {
+    const next = otherPin(pin);
+    await expect(changeParentPin({ pin, newPin: next })).rejects.toThrow("401");
+    await giveAccess();
+    await expect(changeParentPin({ pin, newPin: next })).rejects.toThrow(
+      "/parent",
+    );
+    const other = await open(pin);
+    if (!other.ok) throw new Error("열리지 않았습니다");
+    await openParentDoor(pin);
+    request.set.length = 0;
+    const wrong = await changeParentPin({ pin: next, newPin: next });
+    expect(wrong).toMatchObject({ ok: false, reason: "wrong" });
+    expect(request.set).toEqual([]);
+
+    // 답에는 토큰이 없다
+    expect(await changeParentPin({ pin, newPin: next })).toEqual({ ok: true });
+    expect(request.set).toMatchObject([
+      {
+        name: PARENT_COOKIE_NAME,
+        options: { httpOnly: true, path: "/parent", secure: true },
+      },
+    ]);
+    await expect(requireParent()).resolves.toBeUndefined();
+    request.jar.set(PARENT_COOKIE_NAME, other.token);
     await expect(requireParent()).rejects.toThrow("/parent");
   });
 

@@ -725,7 +725,7 @@ async function startUnsafe(
 }
 
 /**
- * 되살림(AC-2e · plan-p11b 값 9): 같은 칸(영역 · 단계 · 단원 · 종류 · 수업 번호 · 변형)의 가장 최근 첫 세션이 중단된 것이면 그 세션의
+ * 되살림(AC-2e · plan-p11b 값 9): 같은 칸(영역 · 단계 · 단원 · 종류 · 수업 번호 · 변형)의 가장 최근 첫 세션이 중단 · 보관된 것이면 그 세션의
  * 마지막 초고 진행 글과 생각 꺼내기 끝(실패 아닌 것)을 새 첫 세션에 시도로 옮긴다 — 생각 꺼내기는 끝 시도 { restored } 로 건너뛰고
  * (AI 다시 안 부름, a 정할 것 마), 초고 글은 진행 시도로 화면 자료에 채워진다. 가장 최근 첫 세션이 끝난 것(첨삭 못 함 포함)이면
  * 되살리지 않는다(빈 새 초고 — AC-8k).
@@ -766,13 +766,14 @@ async function restoreDraftInto(
           sessions.lessonId,
           sameCell.map((c) => c.id),
         ),
-        inArray(sessions.status, ["aborted", "completed"]),
+        inArray(sessions.status, ["aborted", "archived", "completed"]),
       ),
     );
   const latest = firsts
     .filter((f) => f.id !== sessionId)
     .sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime())[0];
-  if (latest?.status !== "aborted") return;
+  // 보관(부모의 단계 변경)된 초고도 중단된 것처럼 되살린다
+  if (!latest || latest.status === "completed") return;
   const rows = await tx
     .select()
     .from(attempts)
@@ -856,8 +857,12 @@ export async function saveSessionAttempts(
               and(
                 inArray(sessions.id, ids),
                 eq(sessions.profileId, profile.id),
-                // 중단된 쓰기 첫 세션의 늦은 초고 진행 시도도 받는다(아래 — AC-2e · 위험 3)
-                inArray(sessions.status, ["in_progress", "aborted"]),
+                // 중단 · 보관된 쓰기 첫 세션의 늦은 초고 진행 시도도 받는다(아래 — AC-2e · 위험 3)
+                inArray(sessions.status, [
+                  "in_progress",
+                  "aborted",
+                  "archived",
+                ]),
               ),
             )
         : [];
@@ -882,7 +887,7 @@ export async function saveSessionAttempts(
       contexts.set(session.id, {
         ctx,
         scoring: scoringOf(ctx, groups, lemmas, words),
-        lateOnly: session.status === "aborted",
+        lateOnly: session.status !== "in_progress",
         batch: new Map(),
       });
     }
@@ -890,7 +895,7 @@ export async function saveSessionAttempts(
     const rows: (typeof attempts.$inferInsert)[] = [];
     for (const { attempt, input } of valid) {
       const found = contexts.get(attempt.sessionId);
-      // 중단된 세션은 쓰기 첫 세션의 초고 진행 시도만 남긴다(다른 수업을 골라 중단된 뒤 대기열이 늦게 닿아도 글이 남게 — 값 9)
+      // 중단 · 보관된 세션은 쓰기 첫 세션의 초고 진행 시도만 남긴다(다른 수업을 골라 중단된 뒤 대기열이 늦게 닿아도 글이 남게 — 값 9)
       const late =
         found?.lateOnly === true &&
         input.kind === "draft" &&

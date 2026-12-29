@@ -6,16 +6,18 @@ import "server-only";
 import { and, eq, isNull, notInArray, or } from "drizzle-orm";
 import { cache } from "react";
 import { z } from "zod";
+import { nameRejectionOf } from "@/core/profile/name-check";
 import type { Teacher } from "@/core/seed/schema/teachers";
 import { TEACHER_KEY } from "@/core/seed/structure";
 import {
+  resolveTeacher,
   type TeacherView,
   teacherViewOf,
   visibleTeachers,
 } from "@/core/teacher/roster";
 import { profiles } from "@/db/schema/learning";
-import { type DbOrTx, getDb } from "@/server/db";
-import { readHouseholdProfile } from "@/server/profile";
+import { type Db, type DbOrTx, getDb } from "@/server/db";
+import { nameForbiddenWords, readHouseholdProfile } from "@/server/profile";
 import { loadSeedList, type SeedListOptions } from "@/server/seed-lists";
 
 /** 명단(명단 차례). 없거나 규격이 틀리면 던진다(SeedListError). */
@@ -124,4 +126,84 @@ export async function chooseTeacherFor(
     )
     .returning({ id: profiles.id });
   return written.length > 0 ? { ok: true } : { ok: false, reason: "already" };
+}
+
+// ── 바꾸기(부모 화면 — 정본 03 '선생님을 골라요' 행의 1-나 몫 · C130) ────────────
+
+export type ChangeTeacherOutcome =
+  | { ok: true; nameKo: string }
+  | { ok: false; reason: "unknown" | "hidden" | "not_chosen" };
+
+/**
+ * 고른 선생님 바꾸기(부모 화면). 명단 밖 키면 unknown, 그 아이에게 보이지 않으면 hidden, 아이가 아직 고르지 않았으면 not_chosen(처음 고르기는 아이의
+ * 몫이다). 프로필의 키만 바꾼다 — 진행 중인 회화는 처음 스냅숏의 키로 끝나고, 친한 정도 · 열린 이야기 · 지난 대화 요약은 프로필 단위라 그대로 이어진다.
+ */
+export async function changeTeacherFor(
+  { db, profileId }: { db: Db; profileId: string },
+  input: unknown,
+  { roster = rosterOf() }: { roster?: readonly Teacher[] } = {},
+): Promise<ChangeTeacherOutcome> {
+  const parsed = ChooseTeacherInputSchema.safeParse(input);
+  const next = roster.find((t) => t.key === parsed.data?.key);
+  if (!next) return { ok: false, reason: "unknown" };
+  return db.transaction(async (tx) => {
+    // 부르는 이름과 함께 고쳐도 같은 이름이 남지 않게 프로필 행을 잠그고 본다(아래 saveNicknameFor 도 같다)
+    const [profile] = await tx
+      .select()
+      .from(profiles)
+      .where(eq(profiles.id, profileId))
+      .for("update");
+    if (!profile || !resolveTeacher(roster, profile.teacherKey))
+      return { ok: false, reason: "not_chosen" };
+    if (!teacherChoicesOf(roster, profile).some((t) => t.key === next.key))
+      return { ok: false, reason: "hidden" };
+    await tx
+      .update(profiles)
+      .set({ teacherKey: next.key })
+      .where(eq(profiles.id, profileId));
+    return { ok: true, nameKo: next.nameKo };
+  });
+}
+
+// ── 부르는 이름(부모 화면과 프리뷰 관찰 쪽이 함께 쓴다 — AC-28q · C237) ────────────
+
+export type SaveNicknameOutcome =
+  | {
+      ok: true;
+      /** 저장된 닉네임(비웠으면 null). */
+      nickname: string | null;
+    }
+  | { ok: false; reason: "rejected" | "no_profile" };
+
+/**
+ * 닉네임 넣기 · 고치기 · 비우기. 앞뒤 빈칸을 뺀 값이 비면 닉네임을 비우고(호칭은 영어 이름), 아니면 첫 실행과 같은 거부 검사(꼴 · 금지어)에 고른
+ * 선생님의 이름을 더해 본다. 수업 낱말이라는 까닭으로는 거부하지 않는다. DB 오류는 던진다.
+ */
+export async function saveNicknameFor(
+  { db, profileId }: { db: Db; profileId: string },
+  raw: string,
+): Promise<SaveNicknameOutcome> {
+  const nickname = raw.trim() || null;
+  return db.transaction(async (tx) => {
+    const [profile] = await tx
+      .select({ teacherKey: profiles.teacherKey })
+      .from(profiles)
+      .where(eq(profiles.id, profileId))
+      .for("update");
+    if (!profile) return { ok: false, reason: "no_profile" };
+    const teacher = resolveTeacher(rosterOf(), profile.teacherKey);
+    if (
+      nickname !== null &&
+      nameRejectionOf(nickname, {
+        forbidden: nameForbiddenWords(),
+        teacherNames: teacher ? [teacher.nameEn] : [],
+      }) !== undefined
+    )
+      return { ok: false, reason: "rejected" };
+    await tx
+      .update(profiles)
+      .set({ toriNickname: nickname })
+      .where(eq(profiles.id, profileId));
+    return { ok: true, nickname };
+  });
 }

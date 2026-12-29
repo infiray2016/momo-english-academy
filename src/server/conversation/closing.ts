@@ -4,6 +4,7 @@ import {
   asc,
   eq,
   gte,
+  inArray,
   isNull,
   like,
   ne,
@@ -770,7 +771,8 @@ export async function runTalkClosing(
         .join("");
     }
     await db.transaction(async (tx) => {
-      await tx
+      // 기다림 상한을 넘겨 끝난 호출이면 그 사이 부모가 대화를 지웠거나 다른 호출이 닫았을 수 있다. 아직 기다리는 기록에만 쓴다
+      const written = await tx
         .update(attempts)
         .set({
           aiFeedback: next,
@@ -781,7 +783,14 @@ export async function runTalkClosing(
                 ? "feedback_failed"
                 : "awaiting_feedback",
         })
-        .where(eq(attempts.id, head.attempt.id));
+        .where(
+          and(
+            eq(attempts.id, head.attempt.id),
+            eq(attempts.status, "awaiting_feedback"),
+          ),
+        )
+        .returning({ id: attempts.id });
+      if (written.length === 0) return;
       if (next.state === "ready" && summary !== null && summary !== "")
         await tx.insert(talkSummaries).values({
           profileId,
@@ -875,8 +884,8 @@ const idleSettings = {
 /**
  * 홈 진입 정리(홈 쪽 after() — 10절 · 8절 '끝맺음 없이 떠난 대화' · 값 3). (가) 완료 · 대화 안 닫힘 · 마지막 턴이
  * talk.idle_close_minutes 보다 오래된 회화 → 정리로 닫고 끝맺음 대기(마무리는 안 보임) — 그 전이면 다른 기기가 쓰는 중으로 보고 닫지 않는다
- * (8절 '같은 프로필의 동시 사용' · AC-15f). (나) 끝맺음 대기 · 실패 < 2 · 잡기 낡음 → 다시. (다) 중단된 회화(그만하기 · 다른 수업 ·
- * 시간 지남)로 끝맺음 기록이 없는 것 → 이음매 · 보낸 메시지 지움 · 건너뜀 기록. 1-가 하루 안전 상한이면 끝맺음은 부르지 않고 정리만.
+ * (8절 '같은 프로필의 동시 사용' · AC-15f). (나) 끝맺음 대기 · 실패 < 2 · 잡기 낡음 → 다시. (다) 중단 · 보관된 회화(그만하기 · 다른 수업 ·
+ * 시간 지남 · 부모의 단계 변경)로 끝맺음 기록이 없는 것 → 이음매 · 보낸 메시지 지움 · 건너뜀 기록. 1-가 하루 안전 상한이면 끝맺음은 부르지 않고 정리만.
  * 한 진입에 끝맺음 많아야 IDLE_CLOSINGS_PER_ENTRY. 부른 끝맺음 수를 돌려준다.
  */
 export async function closeIdleTalks(
@@ -935,7 +944,8 @@ export async function closeIdleTalks(
       .where(
         and(
           talkOf,
-          eq(sessions.status, "aborted"),
+          // 보관은 부모의 단계 변경으로 닫힌 것
+          inArray(sessions.status, ["aborted", "archived"]),
           notExists(closingOf(sessions.id)),
         ),
       );

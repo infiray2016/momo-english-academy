@@ -642,6 +642,45 @@ describe("쓰기 6~12 첫 세션", () => {
     });
   });
 
+  it("AC-2e · 3.2 부모의 단계 변경으로 보관된 첫 세션의 초고도 늦게 온 것까지 받아 두고, 그 수업을 다시 열면 채워진다", async () => {
+    const one = await openComposition(1);
+    const progress = (text: string) => ({
+      clientAttemptId: randomUUID(),
+      sessionId: one.sessionId,
+      activityNo: one.draftNo,
+      input: { v: 1, kind: "draft", step: "progress", text },
+    });
+    await saveSessionAttempts([progress("I have a dog.")], sessionDeps());
+    await db
+      .update(sessions)
+      .set({ status: "archived" })
+      .where(eq(sessions.id, one.sessionId));
+    const late = progress("I have a dog. We play.");
+    const ignored = {
+      clientAttemptId: randomUUID(),
+      sessionId: one.sessionId,
+      activityNo: 1,
+      input: final("preview", { shownWords: [] }),
+    };
+    expect(
+      await saveSessionAttempts([late, ignored], sessionDeps()),
+    ).toMatchObject({ ok: true, rejected: [] });
+    const kept = (
+      await db
+        .select({ id: attempts.clientAttemptId })
+        .from(attempts)
+        .where(eq(attempts.sessionId, one.sessionId))
+    ).map((k) => k.id);
+    expect(kept).toContain(late.clientAttemptId);
+    expect(kept).not.toContain(ignored.clientAttemptId);
+    const again = await openComposition(1);
+    expect(again.sessionId).not.toBe(one.sessionId);
+    expect(again.view.composition).toMatchObject({
+      draftText: "I have a dog. We play.",
+    });
+    expect((await sessionRow(one.sessionId))?.status).toBe("archived");
+  });
+
   it("AC-2e 중단된 첫 세션의 마지막 초고 글이 같은 수업의 새 첫 세션 화면 자료에 채워지고 중단 뒤 늦게 온 초고 시도도 받는다", async () => {
     const { fake, deps } = harness([
       { when: { purpose: "thinkout" }, reply: thinkoutReply(true) },

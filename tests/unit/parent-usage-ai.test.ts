@@ -38,6 +38,7 @@ const usage = (over: Partial<AiUsage> = {}): AiUsage => ({
 });
 const data = (over: Partial<AiUsagePanelData> = {}): AiUsagePanelData => ({
   rest: null,
+  monthKey: "2026-10",
   month: usage(),
   day: usage(),
   forecastMicros: null,
@@ -48,7 +49,12 @@ const data = (over: Partial<AiUsagePanelData> = {}): AiUsagePanelData => ({
   ...over,
 });
 const html = (over: Partial<AiUsagePanelData> = {}) =>
-  renderToStaticMarkup(createElement(UsageAiView, { data: data(over) }));
+  renderToStaticMarkup(
+    createElement(UsageAiView, {
+      data: data(over),
+      today: "2026-10-20",
+    }),
+  );
 
 const RESUMES = new Date("2026-11-01T00:00:00Z");
 const NEXT = new Date("2026-10-20T04:00:00Z");
@@ -146,16 +152,103 @@ describe("사용량", () => {
     expect(out).not.toContain("이야기 5");
   });
 
+  const purpose = (costMicros: number) => ({
+    purpose: "talk_turn" as const,
+    models: ["claude-sonnet-5-5"],
+    calls: 3,
+    sentTokens: 10,
+    receivedTokens: 5,
+    costMicros,
+  });
+  const costDay = (learningDay: string, costMicros: number) => ({
+    learningDay,
+    calls: 3,
+    costMicros,
+    voiceMicros: 10_000,
+  });
+  /** 이번 달과 오늘에 기록이 있는 집. */
+  const used = (): Partial<AiUsagePanelData> => ({
+    month: usage({
+      calls: 6,
+      costMicros: 600_000,
+      voice: {
+        chars: 90,
+        costMicros: 20_000,
+        failures: 0,
+        unpricedFamilies: [],
+      },
+      byPurpose: [purpose(600_000)],
+      byDay: [costDay("2026-10-18", 400_000), costDay("2026-10-20", 200_000)],
+    }),
+    day: usage({
+      calls: 12,
+      costMicros: 200_000,
+      voice: {
+        chars: 40,
+        costMicros: 10_000,
+        failures: 0,
+        unpricedFamilies: [],
+      },
+      byPurpose: [purpose(200_000)],
+    }),
+    forecastMicros: 961_000,
+  });
+  const totalsOf = (out: string) =>
+    [
+      ...out.matchAll(
+        /<dt[^>]*>([^<]*)<\/dt><dd class="font-heading[^>]*>([^<]*)</g,
+      ),
+    ].map((m) => [m[1], m[2]]);
+
+  it("AI 사용량(AC-P11): 큰 숫자 넷(이번 달 · 월말 예상 · 알림 기준 · 오늘과 호출 수)이 먼저이고 같은 값을 아래에서 되풀이하지 않는다", () => {
+    const out = html(used());
+    expect(totalsOf(out)).toEqual([
+      ["이번 달", "0.62달러"],
+      ["월말 예상", "0.96달러"],
+      ["알림 기준", "12.00달러"],
+      ["오늘 · 호출 12번", "0.21달러"],
+    ]);
+    expect(out.indexOf("오늘 · 호출 12번")).toBeLessThan(
+      out.indexOf("data-cost-bars"),
+    );
+    for (const once of ["0.62달러", "0.96달러", "12.00달러", "12번"])
+      expect(out.split(once), once).toHaveLength(2);
+    // Claude 와 선생님 목소리의 나눔은 비용 표에 남는다
+    expect(out).toMatch(/선생님 목소리<\/th><td[^>]*><span[^>]*>0\.01달러/);
+    expect(out).toContain("하루 알림 기준");
+  });
+
+  it("AI 사용량(AC-P11): 일별 비용 막대는 1일부터 오늘까지이고 날마다 값이 글로도 있다", () => {
+    const out = html(used());
+    const bars = out.match(/<ol data-cost-bars.*?<\/ol>/)?.[0] ?? "";
+    expect(bars.match(/data-bar=""/g)).toHaveLength(20);
+    for (const bar of bars.match(/<span[^>]*data-bar=""[^>]*>/g) ?? [])
+      expect(bar).toContain('aria-hidden="true"');
+    expect(bars).toContain(">10월 18일 0.41달러<");
+    expect(bars).toContain(">10월 19일 0.00달러<");
+    expect(bars).toContain(">10월 20일 0.21달러<");
+    expect(out).toContain("10월 1일 – 20일");
+  });
+
+  it("AI 사용량(AC-P4): 기록이 없는 달에는 막대 대신 기록 없음이 한 번만 있다", () => {
+    const out = html();
+    expect(out).not.toContain("data-cost-bars");
+    expect(out.split(USAGE_AI_TEXT.noRecord)).toHaveLength(2);
+  });
+
   it("AI 사용량(AC-P11): 그 아이만 센 칸과 집 전체를 센 표를 이름으로 가른다", () => {
-    const titles = [...html().matchAll(/<h3[^>]*>([^<]*)</g)].map((m) => m[1]);
+    const titles = [...html(used()).matchAll(/<h3[^>]*>([^<]*)</g)].map(
+      (m) => m[1],
+    );
     const [own, ...others] = titles.filter((t) => t?.includes("아이"));
     expect(own).toBe(USAGE_AI_TEXT.childToday);
     expect(others).toEqual([]);
     const household = titles.filter((t) => t !== own);
     expect(household.length).toBeGreaterThan(0);
     for (const title of household) expect(title).toMatch(/^집 전체 · /);
-    // 그 아이의 수(견본 12)는 그 칸 바로 아래에 있다
-    expect(html().split(USAGE_AI_TEXT.childToday)[1]).toMatch(
+    // 그 아이의 호출 수(견본 12)는 집 전체의 수와 다를 때만 그 칸에 있다
+    const own12 = html({ day: usage({ calls: 20 }) });
+    expect(own12.split(USAGE_AI_TEXT.childToday)[1]).toMatch(
       /^<\/h3><dl[^>]*><dt[^>]*>호출<\/dt><dd>12번/,
     );
   });
@@ -163,8 +256,8 @@ describe("사용량", () => {
   it("AI 사용량(AC-P11): 월말 예상은 값이 있을 때만 보이고, 셀 수 없는 값은 0 으로 적지 않는다", () => {
     expect(html()).not.toContain(USAGE_AI_TEXT.forecast);
     expect(html({ forecastMicros: 31_000_000 })).toContain("31.00달러");
-    const out = html();
-    expect(out).toContain(USAGE_AI_TEXT.unknown);
+    const out = html(used());
+    expect(out).toContain(`>${USAGE_AI_TEXT.unknown}<`);
     expect(out).not.toContain("0.0초");
     expect(out).not.toContain("NaN");
   });
@@ -174,6 +267,7 @@ describe("사용량", () => {
     for (const name of names) expect(html()).not.toContain(name);
     const out = html({
       month: usage({
+        calls: 2,
         unpriced: 2,
         voice: {
           chars: 10,

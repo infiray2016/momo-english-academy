@@ -4,13 +4,14 @@ import type { ReactNode } from "react";
 import { AREA_TONE } from "@/components/activities/common";
 import { FOCUS_RING } from "@/components/board/board";
 import { ParentCard } from "@/components/parent/card";
+import { lessonCondition } from "@/core/parent/conditions";
 import {
-  lessonsText,
   levelText,
   HOME_TEXT as TEXT,
   unitPlace,
   unitText,
 } from "@/core/parent/text/home";
+import { conditionLine } from "@/core/parent/text/progress";
 import { cn } from "@/lib/utils";
 import type { ParentContext } from "@/server/parent/context";
 import {
@@ -90,7 +91,7 @@ export function ProgressCellsView({
                   ))}
                 </div>
                 <p className="text-ink-soft tabular-nums">
-                  {lessonsText(at.lessons.done, at.lessons.min)}
+                  {conditionLine(lessonCondition(area, at.lessons))}
                 </p>
               </>
             )}

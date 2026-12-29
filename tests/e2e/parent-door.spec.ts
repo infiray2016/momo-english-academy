@@ -14,6 +14,8 @@ const TABS = Object.entries(TAB_TEXT.tabs).map(([id, name]) => ({
   name,
   path: id === "home" ? "/parent" : `/parent/${id}`,
 }));
+/** 이름이 보이는 탭. 분석은 만들기 전이라 이름이 없다(tabs.tsx 의 unbuilt). */
+const SHOWN = TABS.filter(({ id }) => id !== "analysis");
 
 test.beforeEach(resetHousehold);
 test.afterAll(closeE2eDb);
@@ -58,7 +60,8 @@ test("AC-12a · AC-12f 홈의 부모 메뉴에서 PIN 으로 열면 학습 현�
   expect(cookie).toMatchObject({ httpOnly: true, path: "/parent" });
 
   const nav = page.getByRole("navigation", { name: TAB_TEXT.nav });
-  for (const { id, name, path } of [...TABS.slice(1), TABS[0]]) {
+  await expect(nav.getByRole("link")).toHaveCount(SHOWN.length);
+  for (const { id, name, path } of [...SHOWN.slice(1), SHOWN[0]]) {
     await nav.getByRole("link", { name, exact: true }).click();
     await expect(tabBody(page, id)).toHaveCount(1);
     expect(new URL(page.url()).pathname).toBe(path);
@@ -107,6 +110,69 @@ test("AC-12a PIN 을 parent.pin_max_attempts 번 틀리면 잠겨 맞는 PIN 도
   await expect(page.locator("[data-parent-tab]")).toHaveCount(0);
   await page.reload();
   await expect(status).toHaveText(/^\d{2}:\d{2}까지 잠김$/);
+});
+
+test("AC-P1 설정 탭에서 PIN 을 바꾸면 이 화면은 열려 있고 다른 기기의 부모 화면은 닫히며, 다음에는 새 PIN 으로 연다", async ({
+  page,
+  context,
+}) => {
+  const { pin } = await insertHousehold();
+  const next = otherPin(pin);
+  await page.goto("/parent");
+  await enterPin(page, pin);
+  await expect(tabBody(page, "home")).toHaveCount(1);
+  // 다른 기기에 열린 세션 대신 지금 쿠키를 적어 둔다
+  const old = (await context.cookies()).find(
+    ({ name }) => name === PARENT_COOKIE,
+  );
+  if (!old) throw new Error("부모 쿠키가 없다");
+
+  await page.goto("/parent/settings");
+  const form = page.locator("[data-pin-change][data-hydrated]");
+  const field = (label: string) => form.getByLabel(label, { exact: true });
+  const fill = async (now: string, first: string, again: string) => {
+    await field(DOOR_TEXT.nowPin).fill(now);
+    await field(DOOR_TEXT.newPin).fill(first);
+    await field(DOOR_TEXT.newPinAgain).fill(again);
+  };
+  const submit = form.getByRole("button", {
+    name: DOOR_TEXT.changePin,
+    exact: true,
+  });
+  const status = form.getByRole("status");
+  await form
+    .getByRole("button", {
+      name: `${DOOR_TEXT.parentPin} ${DOOR_TEXT.change}`,
+      exact: true,
+    })
+    .click();
+  await expect(field(DOOR_TEXT.nowPin)).toBeFocused();
+  await fill(pin, next, pin);
+  await submit.click();
+  await expect(status).toHaveText(DOOR_TEXT.mismatch);
+  // 지금 PIN 이 틀리면 남은 횟수를 알리고 세 칸을 비운다
+  await fill(next, next, next);
+  await submit.click();
+  await expect(status).toContainText("번 더 틀리면");
+  for (const label of [
+    DOOR_TEXT.nowPin,
+    DOOR_TEXT.newPin,
+    DOOR_TEXT.newPinAgain,
+  ])
+    await expect(field(label)).toHaveValue("");
+  await fill(pin, next, next);
+  // 두 번 눌러도 한 번만 바뀐다(둘째 번이 나가면 옛 PIN 이라 '불일치'가 보인다)
+  await submit.dblclick();
+  await expect(status).toHaveText(DOOR_TEXT.changed);
+  await expect(form.locator("input")).toHaveCount(0);
+
+  await page.reload();
+  await expect(tabBody(page, "settings")).toHaveCount(1);
+  await context.addCookies([old]);
+  await page.goto("/parent/settings");
+  await expect(pinInput(page)).toBeVisible();
+  await enterPin(page, next);
+  await expect(page.locator("[data-parent-tab]")).toHaveCount(1);
 });
 
 test("AC-N5 접근 쿠키가 없으면 부모 주소는 401 이다", async ({

@@ -66,7 +66,8 @@ export function WeekView({ week }: { week: WeekSummary }) {
               {
                 key: "multi",
                 cells: [
-                  <span key="name" className="whitespace-nowrap">
+                  // 폭 390 에서 요일 칸이 밀리지 않게 두 줄로 접는다
+                  <span key="name" className="block text-balance break-keep">
                     {TEXT.multi}
                   </span>,
                   ...week.days.map((d) =>

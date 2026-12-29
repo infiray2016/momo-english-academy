@@ -53,6 +53,7 @@ vi.mock("@/server/profile", () => ({
 
 import ParentError from "@/app/(parent)/parent/error";
 import { PinForm } from "@/app/(parent)/parent/pin-form";
+import { PinChangeForm } from "@/app/(parent)/parent/settings/pin-change-form";
 import { PARENT_TABS, renderPanel } from "@/app/(parent)/parent/tabs";
 import { DOOR_TEXT } from "@/core/parent/text/door";
 import type { ParentContext } from "@/server/parent/context";
@@ -87,6 +88,10 @@ describe("탭 목록과 조각 배치", () => {
     );
     expect(PARENT_TABS.filter((t) => t.badge).map((t) => t.id)).toEqual([
       "records",
+    ]);
+    // 분석은 새 읽기 수업의 기록 방식이 정해진 뒤에 만든다(C337). 그때까지 이름이 보이지 않는다
+    expect(PARENT_TABS.filter((t) => t.unbuilt).map((t) => t.id)).toEqual([
+      "analysis",
     ]);
   });
 
@@ -206,6 +211,17 @@ describe("'아이 화면으로'(AC-12f)", () => {
     );
     expect(shown).toMatch(closingForm);
     expect(shown).not.toContain("<a ");
+  });
+});
+
+describe("부모 PIN 칸", () => {
+  it("AC-P1 처음에는 '설정됨'과 '변경'만 있고 PIN 칸은 없으며, 상태를 읽어 주는 자리는 빈 채로 있다", () => {
+    const shown = renderToStaticMarkup(createElement(PinChangeForm));
+    expect(shown).toContain(DOOR_TEXT.pinSet);
+    expect(shown).toContain('aria-label="부모 PIN 변경"');
+    expect(shown).not.toContain("<input");
+    // 빈 동안 높이와 간격을 차지하지 않되 화면에서 없애지 않는다
+    expect(shown).toMatch(/<p role="status" class="sr-only"><\/p>/);
   });
 });
 

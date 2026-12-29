@@ -446,6 +446,8 @@ const panelSettings = {
 
 export type AiUsagePanelData = {
   rest: AiRestView | null;
+  /** 이번 달('YYYY-MM', 앱의 시간대). */
+  monthKey: string;
   month: AiUsage;
   day: AiUsage;
   forecastMicros: number | null;
@@ -471,6 +473,7 @@ export async function readAiUsagePanel(
   ]);
   return {
     rest,
+    monthKey: monthKeyOf(now, s["app.timezone"]),
     month,
     day,
     forecastMicros: forecastMonthMicros({

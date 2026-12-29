@@ -626,6 +626,8 @@ const JUDGE_ALLOWED = new Set([
   // 서버 chat-eval.ts · chat-hint.ts 의 평가 상태 · 판정 행 · 평가 쓰기 계산을 옮긴 core 모듈(13절 C243 보완 10 (1))
   "src/core/conversation/chat-rows.ts",
   "src/server/conversation/closing.ts",
+  // '이 대화 지우기'가 판정 기록의 글 칸을 비운다. 값을 '말했다'나 흐름에 넘기지 않는다(부모 화면 1차 묶음 마)
+  "src/server/parent/talk-log.ts",
 ]);
 
 /** 공식 학습 근거 · 흐름의 자리: '말했다' · '말함' 기록 쓰기 · '안다' · 단원 통과 · 승급 · 흐름(위치 되짚기 · 참여 완료 · 기회). */

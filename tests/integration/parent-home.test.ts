@@ -595,7 +595,7 @@ describe("대화 거리", () => {
     expect(await db.select().from(aiCalls)).toEqual([]);
   });
 
-  it("AC-12g 오늘 복습만 했으면 지난 학습일의 것을 어제의 대화 거리로 보인다", async () => {
+  it("AC-12g 오늘 복습만 했으면 지난 학습일의 것을 지난 대화 거리로 보인다", async () => {
     await session({ area: "talk", kind: "review" });
     await session({
       area: "talk",
@@ -604,7 +604,7 @@ describe("대화 거리", () => {
       learningDay: YESTERDAY,
     });
     expect(await readTopic(ctx)).toMatchObject({
-      when: "yesterday",
+      when: "earlier",
       day: YESTERDAY,
     });
   });
@@ -624,7 +624,7 @@ describe("대화 거리", () => {
     });
     await childTurn(talk, 1, daysAgo(1));
     expect(await readTopic(ctx)).toMatchObject({
-      when: "yesterday",
+      when: "earlier",
       day: YESTERDAY,
     });
   });

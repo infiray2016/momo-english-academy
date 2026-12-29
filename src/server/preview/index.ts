@@ -13,14 +13,8 @@ import "server-only";
 //   이름과 같은 닉네임을 받지 않는다. 수업 낱말이라는 까닭으로는 거부하지 않는다. 영어 이름 칸은 고치지 않는다(가림의 재료). 바꾼 호칭은
 //   다음에 여는 수업부터 쓰인다(회화 화면 자료가 수업을 열 때 프로필을 읽는다).
 // 아이 이름 · 오류 글을 로그에 내지 않는다(오류 이름 · 코드만 — dbErrorTag).
-import { and, desc, eq, max } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { nameRejectionOf } from "@/core/profile/name-check";
-import {
-  firstRunSettingKeys,
-  type SettingRead,
-  unitEntryOf,
-} from "@/core/profile/start";
 import {
   AREAS,
   type Area,
@@ -29,15 +23,12 @@ import {
   LEVEL_MIN,
   UNITS_PER_LEVEL,
 } from "@/core/seed/structure";
-import { resolveTeacher } from "@/core/teacher/roster";
-import { profiles, profileTracks, unitProgress } from "@/db/schema/learning";
-import { progressEvents, settings } from "@/db/schema/operations";
+import { profiles, profileTracks } from "@/db/schema/learning";
 import { type Db, getDb } from "@/server/db";
 import { dbErrorTag } from "@/server/db/safe-error";
-import { nameForbiddenWords, readHouseholdProfile } from "@/server/profile";
-import { currentSeedRevision } from "@/server/seed/read";
-import { getSettings } from "@/server/settings";
-import { readHouseholdTeacher, rosterOf } from "@/server/teacher";
+import { moveTrack, readEntrySource } from "@/server/parent/level";
+import { readHouseholdProfile } from "@/server/profile";
+import { readHouseholdTeacher, saveNicknameFor } from "@/server/teacher";
 
 /** 단원 바로 가기 입력에 단계가 없을 때의 단계(가장 낮은 단계 — 지난 꼴의 입력과 같게 읽는다). */
 export const PREVIEW_JUMP_DEFAULT_LEVEL = LEVEL_MIN;
@@ -146,8 +137,8 @@ export type NicknameOutcome =
 const NicknameInputSchema = z.strictObject({ nickname: z.string() });
 
 /**
- * 호칭 칸의 닉네임 넣기 · 고치기 · 비우기(spec 설계 6). 운영 배포면 refused, 꼴이 틀린 입력은 invalid. 앞뒤 빈칸을 뺀 값이 비면 닉네임을
- * 비우고(호칭은 영어 이름), 아니면 거부 검사(nameRejectionOf — 금지어 · 고른 선생님의 영어 이름)를 지난 값만 넣는다. 이름은 로그에 내지 않는다.
+ * 호칭 칸의 닉네임 넣기 · 고치기 · 비우기(spec 설계 6). 운영 배포면 refused, 꼴이 틀린 입력은 invalid. 거부 검사와 저장은 부모 화면과 같은
+ * 함수(server/teacher saveNicknameFor)가 한다. 이름은 로그에 내지 않는다.
  */
 export async function saveNicknameForPreviewFor(
   input: unknown,
@@ -156,24 +147,13 @@ export async function saveNicknameForPreviewFor(
   if (!previewToolsAllowed(env)) return { ok: false, reason: "refused" };
   const parsed = NicknameInputSchema.safeParse(input);
   if (!parsed.success) return { ok: false, reason: "invalid" };
-  const nickname = parsed.data.nickname.trim();
   try {
     const profile = await readHouseholdProfile({ db });
     if (!profile) return { ok: false, reason: "no_profile" };
-    if (nickname !== "") {
-      const teacher = resolveTeacher(rosterOf(), profile.teacherKey);
-      const rejection = nameRejectionOf(nickname, {
-        forbidden: nameForbiddenWords(),
-        teacherNames: teacher ? [teacher.nameEn] : [],
-      });
-      if (rejection !== undefined) return { ok: false, reason: "rejected" };
-    }
-    const saved = nickname === "" ? null : nickname;
-    await db
-      .update(profiles)
-      .set({ toriNickname: saved })
-      .where(eq(profiles.id, profile.id));
-    return { ok: true, nickname: saved };
+    return await saveNicknameFor(
+      { db, profileId: profile.id },
+      parsed.data.nickname,
+    );
   } catch (error) {
     logFailure("호칭 칸 저장", error);
     return { ok: false, reason: "unavailable" };
@@ -211,8 +191,8 @@ const JumpInputSchema = z
 
 /**
  * 단원 바로 가기(컨트롤러 덧 · 회화 plan 정한 것 21). 운영 배포면 refused, 그 단계에 없는 단원 · 단계 밖 · 꼴이 틀린 입력은 invalid.
- * 한 트랜잭션: 그 영역의 지금 단계 · 단원 행(profile_tracks)을 고른 단계 · 단원으로 → 그 단원 회차가 없거나 newRound 면 단원 들기
- * (unitEntryOf)의 회차를 넣음(회차 번호 = 마지막 + 1, 없으면 unitEntryOf 의 첫 회차) → 사건 한 행.
+ * 한 트랜잭션(server/parent/level moveTrack): 그 영역의 지금 단계 · 단원 행(profile_tracks)을 고른 단계 · 단원으로 → 그 단원 회차가 없거나
+ * newRound 면 단원 들기(unitEntryOf)의 회차를 넣음(회차 번호 = 마지막 + 1, 없으면 unitEntryOf 의 첫 회차) → 사건 한 행.
  */
 export async function jumpUnitForPreviewFor(
   input: unknown,
@@ -225,82 +205,28 @@ export async function jumpUnitForPreviewFor(
   try {
     const profile = await readHouseholdProfile({ db });
     if (!profile) return { ok: false, reason: "no_profile" };
-    const keys = firstRunSettingKeys();
-    const values: Record<string, unknown> = await getSettings(
-      Object.fromEntries(keys.map((k) => [k, z.unknown()])),
-      { db },
-    );
-    const read: SettingRead = (key) => values[key];
-    const seedRevision = await currentSeedRevision({ db });
+    const from = await readEntrySource(db);
     const at = now();
     return await db.transaction(async (tx) => {
-      const [track] = await tx
-        .select()
-        .from(profileTracks)
-        .where(
-          and(
-            eq(profileTracks.profileId, profile.id),
-            eq(profileTracks.area, area),
-          ),
-        )
-        .for("update");
-      if (!track) return { ok: false, reason: "no_profile" } as const;
-      const [version] = await tx
-        .select({ v: max(settings.version) })
-        .from(settings);
-      const entry = unitEntryOf({
+      // 옮기는 일은 부모의 단계 변경과 같은 함수다(server/parent/level). 범위 끝 알림(moved.entry.rangeAlert)은 여기서 넣지 않는다
+      const moved = await moveTrack(tx, {
         profileId: profile.id,
         area,
-        level,
-        unit,
-        // 부모가 정한 시작과 같은 갈래(parent_adjustment · parent) — 까닭 글은 아래에서 preview_jump 로
-        source: "first_run",
-        read,
-        seedRevision,
-        settingsVersion: Number(version?.v ?? 0),
+        to: { level, unit },
+        newRound,
+        source: PREVIEW_JUMP_SOURCE,
+        from,
         now: at,
       });
-      await tx
-        .update(profileTracks)
-        .set({ level, unit })
-        .where(eq(profileTracks.id, track.id));
-      const [last] = await tx
-        .select({
-          round: unitProgress.round,
-          startRevision: unitProgress.startRevision,
-        })
-        .from(unitProgress)
-        .where(
-          and(
-            eq(unitProgress.profileId, profile.id),
-            eq(unitProgress.area, area),
-            eq(unitProgress.level, level),
-            eq(unitProgress.unit, unit),
-          ),
-        )
-        .orderBy(desc(unitProgress.round))
-        .limit(1);
-      // 있는 회차를 쓰거나(옛 회차 · 그 세션은 그대로), 새 회차를 단원 들기와 같은 복사본 · 시작 개정(지금 최신)으로 넣는다
-      const started = newRound || !last;
-      const round = started
-        ? last
-          ? last.round + 1
-          : entry.unitProgress.round
-        : last.round;
-      if (started)
-        await tx.insert(unitProgress).values({ ...entry.unitProgress, round });
-      await tx.insert(progressEvents).values({
-        ...entry.event,
-        target: { area, source: PREVIEW_JUMP_SOURCE },
-        oldValue: { level: track.level, unit: track.unit },
-      });
+      if (!moved) return { ok: false, reason: "no_profile" } as const;
+      const { round, startRevision, started } = moved;
       return {
         ok: true,
         area,
         level,
         unit,
         round,
-        startRevision: started ? seedRevision : last.startRevision,
+        startRevision,
         started,
       } as const;
     });

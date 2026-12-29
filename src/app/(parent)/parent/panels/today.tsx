@@ -1,9 +1,11 @@
 // '오늘' 조각(부모 화면 1차 묶음 나 · 정본 4절 '오늘 영어로 말한 문장' · '영역별 오늘 한 수업', AC-12f · AC-12h). 영역마다 마지막에 한 수업 한 줄을
 // 보이고, 줄을 펼치면 그날 한 수업마다 제목 · 종류 · 상태 · 걸린 시간 · 결과가 있다.
+import { ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
 import { AREA_TONE } from "@/components/activities/common";
-import { FOCUS_RING } from "@/components/board/board";
+import { FOCUS_RING, ICON_STROKE } from "@/components/board/board";
 import { ParentCard } from "@/components/parent/card";
+import { Dotted } from "@/components/parent/dotted";
 import { ParentTable } from "@/components/parent/table";
 import type { AreaActivities } from "@/core/parent/activity";
 import {
@@ -100,20 +102,32 @@ function AreaRow({ area, activities }: AreaActivities) {
     return (
       <div
         data-today-area={area}
-        // 펼치는 줄의 세모만큼 들여 영역 칩을 나란히 맞춘다
-        className={cn(ROW, "border-t border-ink-off-edge pl-4")}
+        // 펼치는 줄의 표지(size-5 와 gap-1)만큼 들여 영역 칩을 나란히 맞춘다
+        className={cn(ROW, "border-t border-ink-off-edge pl-6")}
       >
         <AreaChip area={area} />
         <span className="ml-auto text-ink-soft">{TEXT.notDone}</span>
       </div>
     );
   return (
-    <details data-today-area={area} className="border-t border-ink-off-edge">
-      {/* 펼침 표지(세모)를 남기려고 summary 는 그대로 두고 안쪽 줄만 나란히 놓는다 */}
-      <summary className={cn("cursor-pointer rounded-md", FOCUS_RING)}>
-        <span
-          className={cn(ROW, "inline-flex w-[calc(100%-1.5rem)] align-middle")}
-        >
+    <details
+      data-today-area={area}
+      className="group/area border-t border-ink-off-edge"
+    >
+      {/* 브라우저의 세모는 두 줄로 접힐 때 줄 가운데로 내려가서, 첫 줄 높이(h-12)에 맞춘 표지를 따로 둔다 */}
+      <summary
+        className={cn(
+          "flex cursor-pointer list-none items-start gap-1 rounded-md [&::-webkit-details-marker]:hidden",
+          FOCUS_RING,
+        )}
+      >
+        <span aria-hidden className="flex h-12 shrink-0 items-center">
+          <ChevronRight
+            className="size-5 group-open/area:rotate-90"
+            strokeWidth={ICON_STROKE}
+          />
+        </span>
+        <span className={cn(ROW, "min-w-0 flex-1")}>
           <AreaChip area={area} />
           <span>{titleText(last)}</span>
           {activities.length > 1 ? (
@@ -122,7 +136,7 @@ function AreaRow({ area, activities }: AreaActivities) {
             </span>
           ) : null}
           <span className="ml-auto text-ink-soft tabular-nums">
-            {summaryText(last)}
+            <Dotted text={summaryText(last)} />
           </span>
         </span>
       </summary>

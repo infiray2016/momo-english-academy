@@ -1,8 +1,9 @@
 // 'AI 사용량' 조각(부모 화면 1차 묶음 가 · spec 설계 5 · 정본 4절 'AI 쉬는 중' 행, AC-8b · AC-8h · AC-8p · AC-P11). 쉬는 중이면 맨 위에 까닭 ·
-// 풀리는 시각 · 다음 확인 시각을 보이고 버튼은 두지 않는다. 이 화면을 여는 것만으로 AI 를 부르지 않는다(확인 호출은 응답 뒤 일).
+// 풀리는 시각 · 다음 확인 시각을 보이고 버튼은 두지 않는다. 그 아래는 목업 판 3 의 차례대로 큰 숫자 넷과 일별 비용 막대가 먼저다. 이 화면을 여는 것만으로 AI 를 부르지 않는다(확인 호출은 응답 뒤 일).
 import type { ReactNode } from "react";
 import { ParentCard } from "@/components/parent/card";
 import { ParentTable, type ParentTableRow } from "@/components/parent/table";
+import { rangeText } from "@/core/parent/text/home";
 import {
   AI_REST_TEXT,
   amount,
@@ -23,40 +24,93 @@ import {
   seconds,
   USAGE_AI_TEXT as TEXT,
   times,
+  todayCallsText,
 } from "@/core/parent/text/usage-ai";
+import { costDaysOf } from "@/core/parent/usage-days";
+import { cn } from "@/lib/utils";
 import type { ParentContext } from "@/server/parent/context";
 import {
   type AiUsage,
   type AiUsagePanelData,
   readAiUsagePanel,
 } from "@/server/session/ai-gate";
+import { Total, Totals } from "./today";
 
 /** '비용이 큰 수업'에 보이는 줄 수(spec 설계 5 '비용이 큰 수업 다섯' — 화면 꼴 상수). */
 const SESSION_ROWS = 5;
+/** 일별 비용 막대의 가장 긴 길이(rem). */
+const COST_BAR_REM = 5;
 
 export async function UsageAiPanel(ctx: ParentContext): Promise<ReactNode> {
-  return <UsageAiView data={await readAiUsagePanel(ctx)} />;
+  const data = await readAiUsagePanel(ctx);
+  return <UsageAiView data={data} today={ctx.today} />;
 }
 
-export function UsageAiView({ data }: { data: AiUsagePanelData }) {
-  const { month, day } = data;
+const totalMicros = (usage: AiUsage) =>
+  usage.costMicros + usage.voice.costMicros;
+
+export function UsageAiView({
+  data,
+  today,
+}: {
+  data: AiUsagePanelData;
+  /** 오늘 학습일. */
+  today: string;
+}) {
+  const { monthKey, month, day, child, forecastMicros } = data;
+  const days = costDaysOf({
+    byDay: month.byDay.map((d) => ({
+      learningDay: d.learningDay,
+      micros: d.costMicros + d.voiceMicros,
+    })),
+    monthKey,
+    today,
+  });
+  const anyCall = month.calls + day.calls > 0;
   return (
-    <ParentCard title={TEXT.title}>
+    <ParentCard
+      title={TEXT.title}
+      right={
+        days[0] ? (
+          <span className="text-ink-soft">
+            {rangeText(days[0].day, days.at(-1)?.day ?? today)}
+          </span>
+        ) : null
+      }
+    >
       <RestNotice data={data} />
+      <Totals>
+        <Total name={TEXT.month}>{dollars(totalMicros(month))}</Total>
+        {forecastMicros === null ? null : (
+          <Total name={TEXT.forecast}>{dollars(forecastMicros)}</Total>
+        )}
+        <Total name={TEXT.alertAt}>{dollars(data.alerts.monthMicros)}</Total>
+        <Total name={todayCallsText(day.calls)}>
+          {dollars(totalMicros(day))}
+        </Total>
+      </Totals>
+      <Part title={householdPart(TEXT.dailyCost)}>
+        {days.length === 0 ? (
+          <p>{TEXT.noRecord}</p>
+        ) : (
+          <CostBars days={days} today={today} />
+        )}
+      </Part>
       <CostTable data={data} />
       <Part title={TEXT.childToday}>
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 tabular-nums">
-          <Fact name={TEXT.calls}>{times(data.child.callsToday)}</Fact>
-          <Fact name={TEXT.alertAt}>{times(data.child.alertCalls)}</Fact>
-          <Fact name={TEXT.safetyAt}>{times(data.child.safetyCalls)}</Fact>
+          {/* 집 전체의 오늘 호출 수(위의 큰 숫자)와 같으면 되풀이하지 않는다 */}
+          {child.callsToday === day.calls ? null : (
+            <Fact name={TEXT.calls}>{times(child.callsToday)}</Fact>
+          )}
+          <Fact name={TEXT.alertAt}>{times(child.alertCalls)}</Fact>
+          <Fact name={TEXT.safetyAt}>{times(child.safetyCalls)}</Fact>
         </dl>
       </Part>
       <RangeTables name={TEXT.day} usage={day} data={data} />
       <RangeTables name={TEXT.month} usage={month} data={data} />
-      <Part title={householdPart(TEXT.byDay)}>
-        {month.byDay.length === 0 ? (
-          <p>{TEXT.noRecord}</p>
-        ) : (
+      {month.byDay.length === 0 ? null : (
+        <Part title={householdPart(TEXT.byDay)}>
           <ParentTable
             caption={householdPart(TEXT.byDay)}
             head={[TEXT.date, TEXT.calls, TEXT.claude, TEXT.voice, TEXT.total]}
@@ -73,18 +127,70 @@ export function UsageAiView({ data }: { data: AiUsagePanelData }) {
               ],
             }))}
           />
-        )}
-      </Part>
-      <Part title={householdPart(TEXT.quality)}>
-        <ParentTable
-          caption={householdPart(TEXT.quality)}
-          head={[TEXT.item, TEXT.day, TEXT.month]}
-          rows={qualityRows(day, month)}
-        />
-      </Part>
+        </Part>
+      )}
+      {anyCall || month.voice.chars + month.voice.failures > 0 ? (
+        <Part title={householdPart(TEXT.quality)}>
+          <ParentTable
+            caption={householdPart(TEXT.quality)}
+            head={[TEXT.item, TEXT.day, TEXT.month]}
+            rows={qualityRows(day, month)}
+          />
+        </Part>
+      ) : null}
       <p className="text-ink-soft">{countBasis(data.dayStartHour)}</p>
       <p className="text-ink-soft">{TEXT.costBasis}</p>
     </ParentCard>
+  );
+}
+
+/** 일별 비용 막대. 날짜와 값은 읽어 주는 글과 아래 '날짜별' 표에 있고, 보이는 날짜는 양 끝뿐이다(한 달이면 칸이 좁다). */
+function CostBars({
+  days,
+  today,
+}: {
+  days: readonly { day: string; micros: number }[];
+  today: string;
+}) {
+  const most = Math.max(...days.map((d) => d.micros));
+  return (
+    <div className="flex flex-col gap-1 tabular-nums">
+      <ol
+        data-cost-bars=""
+        className="flex items-end gap-px sm:gap-1"
+        style={{ height: `${COST_BAR_REM}rem` }}
+      >
+        {days.map(({ day, micros }) => (
+          <li key={day} className="flex h-full min-w-0 flex-1 items-end">
+            <span className="sr-only">{`${dayText(day)} ${dollars(micros)}`}</span>
+            <span
+              data-bar=""
+              aria-hidden="true"
+              className={cn(
+                "w-full rounded-t-sm",
+                micros === 0
+                  ? "h-1 bg-ink-off-edge"
+                  : cn(
+                      "min-h-1 border border-ink",
+                      day === today ? "bg-ink" : "bg-kraft",
+                    ),
+              )}
+              style={
+                micros === 0
+                  ? undefined
+                  : { height: `${(micros / most) * COST_BAR_REM}rem` }
+              }
+            />
+          </li>
+        ))}
+      </ol>
+      <div aria-hidden className="flex justify-between text-sm text-ink-soft">
+        <span>{dayText(days[0]?.day ?? today)}</span>
+        {days.length > 1 ? (
+          <span>{dayText(days.at(-1)?.day ?? today)}</span>
+        ) : null}
+      </div>
+    </div>
   );
 }
 
@@ -148,15 +254,15 @@ function RestNotice({ data: { rest, timeZone } }: { data: AiUsagePanelData }) {
   );
 }
 
-function CostTable({ data }: { data: AiUsagePanelData }) {
-  const { day, month, alerts, forecastMicros } = data;
-  const row = (
-    name: string,
-    today: number,
-    thisMonth: number,
-  ): ParentTableRow => ({
+/** 비용의 나눔. 합계 · 이번 달 알림 기준 · 월말 예상은 위의 큰 숫자에 있다. */
+function CostTable({
+  data: { day, month, alerts },
+}: {
+  data: AiUsagePanelData;
+}) {
+  const row = (name: string, today: string, thisMonth: string) => ({
     key: name,
-    cells: [name, ...valueCells([dollars(today), dollars(thisMonth)])],
+    cells: [name, ...valueCells([today, thisMonth])],
   });
   return (
     <Part title={householdPart(TEXT.cost)}>
@@ -164,32 +270,20 @@ function CostTable({ data }: { data: AiUsagePanelData }) {
         caption={householdPart(TEXT.cost)}
         head={[TEXT.item, TEXT.day, TEXT.month]}
         rows={[
-          row(TEXT.claude, day.costMicros, month.costMicros),
-          row(TEXT.voice, day.voice.costMicros, month.voice.costMicros),
+          row(TEXT.claude, dollars(day.costMicros), dollars(month.costMicros)),
           row(
-            TEXT.total,
-            day.costMicros + day.voice.costMicros,
-            month.costMicros + month.voice.costMicros,
+            TEXT.voice,
+            dollars(day.voice.costMicros),
+            dollars(month.voice.costMicros),
           ),
-          row(TEXT.alertAt, alerts.dayMicros, alerts.monthMicros),
-          ...(forecastMicros === null
-            ? []
-            : [
-                {
-                  key: TEXT.forecast,
-                  cells: [
-                    TEXT.forecast,
-                    ...valueCells(["", dollars(forecastMicros)]),
-                  ],
-                },
-              ]),
+          row(TEXT.dayAlertAt, dollars(alerts.dayMicros), ""),
         ]}
       />
     </Part>
   );
 }
 
-/** 한 기간의 종류마다 · 비용이 큰 수업(AC-8h — 오늘도 목적별 · 세션별로 보인다). */
+/** 한 기간의 종류별 · 비용이 큰 수업(AC-8h — 오늘도 목적별 · 세션별로 보인다). 기록이 없는 표는 두지 않는다. */
 function RangeTables({
   name,
   usage,
@@ -202,12 +296,11 @@ function RangeTables({
   const title = (part: string) => householdPart(name, part);
   return (
     <>
-      <Part title={title(TEXT.byPurpose)}>
-        {usage.byPurpose.length === 0 ? (
-          <p>{TEXT.noRecord}</p>
-        ) : (
+      {usage.byPurpose.length === 0 ? null : (
+        <Part title={title(TEXT.byPurpose)}>
           <ParentTable
             caption={title(TEXT.byPurpose)}
+            stack="plain"
             head={[
               TEXT.purpose,
               TEXT.model,
@@ -230,12 +323,13 @@ function RangeTables({
               ],
             }))}
           />
-        )}
-      </Part>
+        </Part>
+      )}
       {usage.bySession.length === 0 ? null : (
         <Part title={title(TEXT.bySession)}>
           <ParentTable
             caption={title(TEXT.bySession)}
+            stack="plain"
             head={[TEXT.lesson, TEXT.date, TEXT.calls, TEXT.cost]}
             rows={usage.bySession.slice(0, SESSION_ROWS).map((s) => ({
               key: s.sessionId ?? TEXT.outside,

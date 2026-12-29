@@ -1,7 +1,136 @@
-// '기기' 조각의 빈 자리(부모 화면 1차 묶음 0). 몸통은 묶음 사가 채운다.
+// '기기와 알림' 조각(부모 화면 1차 묶음 사 · 정본 03 '마이크' · '선생님 목소리' · 'AI 쉬는 중' 행, AC-5c · AC-24d · AC-28j). 쉬는 상태를 푸는 버튼은
+// 두지 않는다(T1). 까닭마다의 안내와 호출 내역은 사용량 탭에 있어 그리로 잇는다.
+import Link from "next/link";
 import type { ReactNode } from "react";
+import { FOCUS_RING } from "@/components/board/board";
+import { ParentCard } from "@/components/parent/card";
+import {
+  aiOkText,
+  DEVICE_TEXT,
+  DEVICES_ID,
+  voiceReasonName,
+} from "@/core/parent/text/alerts";
+import {
+  AI_REST_TEXT,
+  instantText,
+  restReasonName,
+  USAGE_AI_TEXT,
+} from "@/core/parent/text/usage-ai";
+import { cn } from "@/lib/utils";
+import { type DeviceStatus, readDeviceStatus } from "@/server/parent/alerts";
 import type { ParentContext } from "@/server/parent/context";
+import { MicRow } from "../settings/mic-row";
 
-export async function DevicesPanel(_ctx: ParentContext): Promise<ReactNode> {
-  return null;
+export async function DevicesPanel(ctx: ParentContext): Promise<ReactNode> {
+  return <DevicesView status={await readDeviceStatus(ctx)} />;
+}
+
+export function DevicesView({ status }: { status: DeviceStatus }) {
+  return (
+    <div id={DEVICES_ID}>
+      <ParentCard title={DEVICE_TEXT.title}>
+        <Row id="mic" name={DEVICE_TEXT.mic}>
+          <MicRow
+            speechSettings={status.speech}
+            discardMode={status.discardMode}
+            timeZone={status.timeZone}
+            lastAlert={status.lastMicAlert}
+          />
+        </Row>
+        <Row id="ai" name={DEVICE_TEXT.ai}>
+          <AiState status={status} />
+        </Row>
+        <Row id="voice" name={DEVICE_TEXT.voice}>
+          <VoiceState status={status} />
+        </Row>
+      </ParentCard>
+    </div>
+  );
+}
+
+function Row({
+  id,
+  name,
+  children,
+}: {
+  id: string;
+  name: string;
+  children: ReactNode;
+}) {
+  return (
+    <section
+      data-device={id}
+      className="flex flex-col gap-2 border-t border-ink-off-edge pt-4"
+    >
+      <h3 className="font-heading text-xl leading-tight">{name}</h3>
+      {children}
+    </section>
+  );
+}
+
+type Fact = readonly [name: string, value: string];
+
+function Facts({ facts }: { facts: readonly Fact[] }) {
+  return (
+    <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 tabular-nums">
+      {facts.map(([name, value]) => (
+        <div key={name} className="contents">
+          <dt className="text-ink-soft">{name}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function AiState({
+  status: { ai, aiAnsweredAt, timeZone },
+}: {
+  status: DeviceStatus;
+}) {
+  if (ai === null)
+    return <p data-ai-ok="">{aiOkText(aiAnsweredAt, timeZone)}</p>;
+  // 연결 장애와 계정 확인 필요는 풀리는 때가 정해지지 않아 칸을 비운다(C46 · AC-8p)
+  const textOf = (at: Date | null) =>
+    at === null ? "" : instantText(at, timeZone);
+  return (
+    <>
+      <p className="font-bold">{DEVICE_TEXT.aiRest}</p>
+      <Facts
+        facts={[
+          [AI_REST_TEXT.reason, restReasonName(ai.reason)],
+          [AI_REST_TEXT.resumesAt, textOf(ai.resumesAt)],
+          [AI_REST_TEXT.nextCheckAt, textOf(ai.nextCheckAt)],
+        ]}
+      />
+      <Link
+        href="/parent/usage"
+        className={cn(
+          "inline-flex min-h-11 w-fit items-center rounded-md border-2 border-ink bg-paper px-4",
+          FOCUS_RING,
+        )}
+      >
+        {USAGE_AI_TEXT.title}
+      </Link>
+    </>
+  );
+}
+
+function VoiceState({ status: { voice, timeZone } }: { status: DeviceStatus }) {
+  if (voice.state === "off") return <p>{DEVICE_TEXT.deviceVoice}</p>;
+  if (voice.state === "ok") return <p>{DEVICE_TEXT.ok}</p>;
+  const { reason, resumesAt, nextCheckAt } = voice;
+  // 안전 상한은 풀리는 시각만, 나머지는 다음 확인 시각만 정해진다
+  const facts: Fact[] = [[AI_REST_TEXT.reason, voiceReasonName(reason)]];
+  if (resumesAt !== null)
+    facts.push([AI_REST_TEXT.resumesAt, instantText(resumesAt, timeZone)]);
+  if (nextCheckAt !== null)
+    facts.push([AI_REST_TEXT.nextCheckAt, instantText(nextCheckAt, timeZone)]);
+  return (
+    <>
+      <p className="font-bold">{DEVICE_TEXT.voiceRest}</p>
+      <Facts facts={facts} />
+      {reason === "account" ? <p>{DEVICE_TEXT.voiceAccount}</p> : null}
+    </>
+  );
 }

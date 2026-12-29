@@ -11,18 +11,15 @@ import {
 } from "react";
 import { BigButton, SmallButton, StatusLine } from "@/components/board/board";
 import { ParentCard } from "@/components/parent/card";
+import { PIN_INPUT_CLASS, PinInput } from "@/components/parent/pin-input";
 import type { DoorOutcome } from "@/core/parent/door";
 import { DOOR_TEXT, doorMessage } from "@/core/parent/text/door";
-import { isPin, PIN_LENGTH } from "@/core/profile/start";
+import { isPin } from "@/core/profile/start";
 import {
   closeParentDoor,
   openParentDoor,
   resetParentPin,
 } from "@/server/actions/parent-door";
-
-const NOT_DIGIT = /\D/g;
-const INPUT_CLASS =
-  "min-h-14 w-full rounded-2xl border-2 border-ink-soft bg-paper px-4 text-2xl focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-ink";
 
 type Status = { tone: "info" | "ok" | "error"; text: string };
 const NO_STATUS: Status = { tone: "info", text: "" };
@@ -34,34 +31,6 @@ async function settled(call: Promise<DoorOutcome>): Promise<DoorOutcome> {
   } catch {
     return { ok: false, reason: "unavailable" };
   }
-}
-
-function PinInput({
-  label,
-  value,
-  onChange,
-  inputRef,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  inputRef?: React.Ref<HTMLInputElement>;
-}) {
-  return (
-    <label className="flex flex-col gap-2 text-lg">
-      {label}
-      <input
-        ref={inputRef}
-        type="password"
-        inputMode="numeric"
-        autoComplete="off"
-        maxLength={PIN_LENGTH}
-        value={value}
-        onChange={(e) => onChange(e.target.value.replace(NOT_DIGIT, ""))}
-        className={INPUT_CLASS}
-      />
-    </label>
-  );
 }
 
 export function PinForm({
@@ -173,7 +142,7 @@ export function PinForm({
               spellCheck={false}
               value={code}
               onChange={(e) => setCode(e.target.value)}
-              className={INPUT_CLASS}
+              className={PIN_INPUT_CLASS}
             />
           </label>
           <PinInput

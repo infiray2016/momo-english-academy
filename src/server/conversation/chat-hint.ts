@@ -6,7 +6,7 @@ import "server-only";
 // 표지 행이 정본이다(ai_question 에 그 칸을 두지 않음 — 컨트롤러 결정 (가), 검토 rev-chat-p35 M6). 6.4 를 지난 칸이 하나도 없어 만든 단이 없는
 // 응답도 실패로 센다(컨트롤러 결정 (다), spec 설계 7). 호출 입력의 '나간 say' 는 1~3단계에서 소리 줄로 뺀 문장까지 든 선생님 말 전체다(결정 (나)).
 // 화면 응답(chatHintReplyOf · chatExplainReplyOf)과 서버 액션은 묶음 S2 의 몫이다. 아이 이름 · 아이 말 글은 로그에 남기지 않는다.
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNotNull, isNull } from "drizzle-orm";
 import { z } from "zod";
 import {
   type TalkChatHintInput,
@@ -33,7 +33,7 @@ import {
   runAiCall,
 } from "@/server/ai/run";
 import { now } from "@/server/clock";
-import { type Db, getDb } from "@/server/db";
+import { type Db, getDb, type Tx } from "@/server/db";
 
 // ── 표지 행(spec 데이터 절 attempts 행 · 설계 7 m-4 (다)) ──────────────────────
 
@@ -365,6 +365,17 @@ export function chatHintStoreOf(
     eq(talkTurns.sessionId, sessionId),
     eq(talkTurns.speaker, "tori"),
   );
+  /** 부모가 지운 대화면 표지 행에 낱말을 남기지 않는다(AC-16c). 선생님 행을 잡아 지우기와 차례를 선다. */
+  const markToKeep = async (tx: Tx, mark: ChatHintMark) => {
+    const [row] = await tx
+      .select({ text: talkTurns.text })
+      .from(talkTurns)
+      .where(teacherRow)
+      .for("update");
+    if (row?.text !== null) return mark;
+    const { rangeOut: _, ...rest } = mark;
+    return rest;
+  };
   return {
     async stored() {
       const [row] = await db
@@ -423,7 +434,14 @@ export function chatHintStoreOf(
         const wrote = await tx
           .update(talkTurns)
           .set({ aiQuestion: chatAiQuestionOf(record) })
-          .where(and(teacherRow, isNull(talkTurns.aiQuestion)))
+          .where(
+            and(
+              teacherRow,
+              isNull(talkTurns.aiQuestion),
+              // 부모가 지운 대화의 행은 글이 비어 있다. 늦게 온 힌트를 넣지 않는다(AC-16c)
+              isNotNull(talkTurns.text),
+            ),
+          )
           .returning({ id: talkTurns.id });
         let ok = wrote.length > 0;
         if (!ok) {
@@ -442,7 +460,7 @@ export function chatHintStoreOf(
             input: ok
               ? mark
               : chatHintMarkOf({
-                  ...mark,
+                  ...(await markToKeep(tx, mark)),
                   state: "failed",
                   reason: "not_saved",
                 }),
@@ -457,15 +475,17 @@ export function chatHintStoreOf(
       });
     },
     async fail(id, mark) {
-      await db
-        .update(attempts)
-        .set({ input: mark })
-        .where(
-          and(
-            eq(attempts.clientAttemptId, id),
-            eq(attempts.sessionId, sessionId),
-          ),
-        );
+      await db.transaction(async (tx) => {
+        await tx
+          .update(attempts)
+          .set({ input: await markToKeep(tx, mark) })
+          .where(
+            and(
+              eq(attempts.clientAttemptId, id),
+              eq(attempts.sessionId, sessionId),
+            ),
+          );
+      });
     },
   };
 }

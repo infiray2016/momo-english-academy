@@ -2181,6 +2181,9 @@ export async function saveLessonFollowAlong(
         (state.session.status === "aborted" && state.segment !== "wrap_up")
       )
         return { ok: false, reason: "not_found" } as const;
+      // 부모가 지운 대화(차례의 글이 모두 빔)에는 글을 다시 저장하지 않는다(AC-16c)
+      if (state.rows.length > 0 && state.rows.every((r) => r.text === null))
+        return { ok: true, saved: false } as const;
       const follow = lessonFollowOf(
         lessonCoreOf(state),
         {

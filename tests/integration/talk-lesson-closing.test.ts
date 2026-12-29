@@ -543,6 +543,28 @@ describe("새 꼴 홈 진입 정리(closeIdleTalks)", () => {
     expect(h.fake.requests).toHaveLength(calls);
   });
 
+  it("홈 진입 정리 (다): 부모의 단계 변경으로 보관된 회화도 보낸 메시지 원문이 지워지고 보관 상태는 그대로다", async () => {
+    const sessionId = await start();
+    await inTalk(sessionId);
+    await talkedOnce(sessionId);
+    const kept = (await turnsOf(db, sessionId)).filter(
+      (r) => r.sentUserMessage !== null,
+    );
+    expect(kept.length).toBeGreaterThan(0);
+    await db
+      .update(sessions)
+      .set({ status: "archived" })
+      .where(eq(sessions.id, sessionId));
+    const calls = h.fake.requests.length;
+    expect(await closeIdleTalks({ profileId, at: NOW }, h.deps())).toBe(0);
+    for (const r of await turnsOf(db, sessionId)) {
+      expect(r.sentUserMessage).toBeNull();
+      expect(r.toriRewrite).toBeNull();
+    }
+    expect((await sessionOf(db, sessionId)).status).toBe("archived");
+    expect(h.fake.requests).toHaveLength(calls);
+  });
+
   it("회화 plan 정한 것 2 옛 꼴 카드 세션의 끝맺음 대기 기록은 runTalkClosing · 홈 진입 정리가 AI 없이 건너뜀으로 닫고 보낸 메시지를 지우며 끝맺음 상태는 none 이다", async () => {
     const original = second.content;
     const content = original as { card: Record<string, unknown> };

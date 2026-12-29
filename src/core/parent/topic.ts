@@ -3,7 +3,6 @@ import { z } from "zod";
 import type { Activity } from "@/core/parent/activity";
 import type { Area } from "@/core/seed/structure";
 import { NEW_LESSON_KINDS } from "@/core/today/done";
-import { addDays } from "./week";
 
 /** 표현 하나: 영어 · 한국어 뜻 · 예문(예문이 따로 없는 본보기 문장은 null). */
 export type TopicPhrase = { en: string; ko: string; example: string | null };
@@ -65,10 +64,9 @@ export function pickPhrases(
     .slice(0, max);
 }
 
-/** 대화 거리가 어느 날의 것인가. */
-export type TopicWhen = "today" | "yesterday" | "earlier";
+/** 대화 거리가 오늘의 것인가, 지난 학습일의 것인가. 지난 학습일이 어제여도 같은 이름을 쓴다(13절 C287 보완 1 (3)). */
+export type TopicWhen = "today" | "earlier";
 
 export function topicWhenOf(day: string, today: string): TopicWhen {
-  if (day === today) return "today";
-  return day === addDays(today, -1) ? "yesterday" : "earlier";
+  return day === today ? "today" : "earlier";
 }

@@ -13,7 +13,6 @@ import {
   durationText,
   HOME_TEXT,
   kindName,
-  lessonsText,
   rangeText,
   resultText,
   statusName,
@@ -134,16 +133,50 @@ describe("영역별 진도", () => {
               lessons: { done: 3, min: 8 },
             },
           },
-          { area: "talk", at: null },
+          {
+            area: "talk",
+            at: {
+              level: 1,
+              unit: 1,
+              topic: null,
+              cells: [],
+              lessons: { done: 2, min: 2 },
+            },
+          },
+          { area: "speaking", at: null },
         ],
       }),
     );
-    for (const text of ["4단계", "단원 2 · 형의 아침", lessonsText(3, 8)])
+    for (const text of ["4단계", "단원 2 · 형의 아침", "정규 수업 3 / 8회"])
       expect(html).toContain(text);
+    // 진도·단계 탭의 조건 줄과 같은 글이다
+    expect(html).toContain("완료한 대화 2 / 2회 · 충족");
     expect(html).toContain(`aria-label="${unitPlace(2, 5)}"`);
     expect(html.match(/data-unit-cell=/g)).toHaveLength(5);
     expect(html).toContain(HOME_TEXT.notStarted);
     expect(html).toContain('href="/parent/progress"');
+  });
+
+  it("알파벳 · 소리 단원은 번호 대신 이름으로 적는다", () => {
+    const html = renderToStaticMarkup(
+      createElement(ProgressCellsView, {
+        areas: [
+          {
+            area: "reading",
+            at: {
+              level: 1,
+              unit: 0,
+              topic: null,
+              cells: ["current"],
+              lessons: { done: 1, min: 4 },
+            },
+          },
+        ],
+      }),
+    );
+    expect(html).toContain("<p>알파벳 · 소리 단원</p>");
+    expect(html).toContain('aria-label="알파벳 · 소리 단원"');
+    expect(html).not.toMatch(/단원 0|0번째/);
   });
 });
 
@@ -152,7 +185,7 @@ describe("대화 거리", () => {
     const html = renderToStaticMarkup(
       createElement(TopicView, {
         data: {
-          when: "yesterday",
+          when: "earlier",
           day: "2026-12-22",
           phrases: [
             { en: "jump", ko: "뛰다", example: "I can jump." },
@@ -161,7 +194,7 @@ describe("대화 거리", () => {
         },
       }),
     );
-    for (const text of ["어제의 대화 거리", "jump", "뛰다", "I can jump."])
+    for (const text of ["지난 대화 거리", "jump", "뛰다", "I can jump."])
       expect(html).toContain(text);
     expect(html.split(HOME_TEXT.ask)).toHaveLength(2);
     expect(HOME_TEXT.ask).toBe("이 말을 언제 쓰는지 아이에게 물어봐 주세요");
@@ -221,8 +254,7 @@ describe("글", () => {
       ...(["completed", "aborted", "in_progress", "archived"] as const).map(
         statusName,
       ),
-      ...(["today", "yesterday", "earlier"] as const).map(topicTitle),
-      lessonsText(3, 8),
+      ...(["today", "earlier"] as const).map(topicTitle),
       unitPlace(2, 5),
       dateText(TODAY),
       rangeText("2026-12-28", "2027-01-03"),

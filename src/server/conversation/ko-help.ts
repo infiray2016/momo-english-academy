@@ -4,7 +4,7 @@ import "server-only";
 // → 세션 상태(그 프로필의 열린 회화 수업 · 아이 차례가 열림 · 마무리 고르기가 아님) → 같은 시도 id 확인 → 질문 저장(talk_ko_helps 한 행) → 한국어
 // 도움 호출 → 검사 · 대신 줄 → 같은 행에 답 채움 → 응답. talk_turns 는 읽기만 하고 고치지 않는다 — 한국어 문답은 학습 셈 어디에도 들지 않고
 // '모름'이나 학습 실패로 다루지 않는다(C221 · C226 (3), spec 설계 6). AI 호출에 아이 이름을 보내지 않는다(질문은 가린 글). 로그에는 오류 이름만 남긴다.
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, ne } from "drizzle-orm";
 import { z } from "zod";
 import {
   koHelpFallbackLineOf,
@@ -451,7 +451,14 @@ export async function runTalkKoHelpRequest(
         fallback: answer.fallback,
         answeredAt: deps.now(),
       })
-      .where(and(eq(talkKoHelps.id, row.id), isNull(talkKoHelps.answeredAt)))
+      .where(
+        and(
+          eq(talkKoHelps.id, row.id),
+          isNull(talkKoHelps.answeredAt),
+          // 부모가 지운 대화의 행은 질문이 비어 있다. 늦게 온 답을 넣지 않는다(AC-16c)
+          ne(talkKoHelps.question, ""),
+        ),
+      )
       .returning();
     if (saved) return okOfRow(saved);
     const [stored] = await db

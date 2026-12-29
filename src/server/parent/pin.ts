@@ -84,6 +84,29 @@ async function recordFailure(
   });
 }
 
+/** PIN 을 확인한다. 잠겨 있으면 보지 않고, 틀리면 센다. 문을 열 때와 PIN 을 바꿀 때가 같은 셈을 쓴다. */
+async function checkPin(
+  tx: Tx,
+  pin: string,
+  now: Date,
+  settings: DoorSettings,
+): Promise<{ ok: true; row: PinRow } | ({ ok: false } & DoorFailure)> {
+  const row = await lockPinRow(tx);
+  if (!row) return { ok: false, reason: "unavailable" };
+  const lockedUntil = activeLockOf(row, now);
+  if (lockedUntil) {
+    return {
+      ok: false,
+      reason: "locked",
+      until: clockLabel(lockedUntil, settings["app.timezone"]),
+    };
+  }
+  if (!(await verify(row.pinHash, pin))) {
+    return { ok: false, ...(await recordFailure(tx, row, now, settings)) };
+  }
+  return { ok: true, row };
+}
+
 export type OpenResult =
   | { ok: true; token: string }
   | ({ ok: false } & DoorFailure);
@@ -97,22 +120,9 @@ export async function openWithPin(
     return { ok: false, reason: "invalid" };
   const settings = await readDoorSettings(db);
   return db.transaction(async (tx) => {
-    const row = await lockPinRow(tx);
-    if (!row) return { ok: false, reason: "unavailable" } as const;
-    const lockedUntil = activeLockOf(row, now);
-    if (lockedUntil) {
-      return {
-        ok: false,
-        reason: "locked",
-        until: clockLabel(lockedUntil, settings["app.timezone"]),
-      } as const;
-    }
-    if (!(await verify(row.pinHash, pin))) {
-      return {
-        ok: false,
-        ...(await recordFailure(tx, row, now, settings)),
-      } as const;
-    }
+    const checked = await checkPin(tx, pin, now, settings);
+    if (!checked.ok) return checked;
+    const { row } = checked;
     const token = await issueParentToken({
       pinHash: row.pinHash,
       sessionMinutes: settings["parent.session_minutes"],
@@ -124,6 +134,38 @@ export async function openWithPin(
       .update(parentAuth)
       .set({ ...CLEAR_LOCK, updatedAt: now })
       .where(eq(parentAuth.id, row.id));
+    return { ok: true, token } as const;
+  });
+}
+
+/**
+ * 지금 PIN 이 맞으면 새 PIN 으로 바꾸고, 새 PIN 의 부모 세션 토큰을 준다. PIN 이 바뀌면 앞서 연 세션이 모두 무효라 바꾼 기기도 새 토큰이 있어야
+ * 한다. 새 PIN 의 꼴을 먼저 보아, 꼴이 틀린 요청은 지금 PIN 을 확인하지도 세지도 않는다.
+ */
+export async function changePin(
+  { pin, newPin }: { pin: unknown; newPin: unknown },
+  { now, db = getDb(), env = process.env }: DoorDeps,
+): Promise<OpenResult> {
+  if (typeof newPin !== "string" || !isPin(newPin))
+    return { ok: false, reason: "invalid" };
+  if (typeof pin !== "string" || !isPin(pin))
+    return { ok: false, reason: "invalid" };
+  const settings = await readDoorSettings(db);
+  return db.transaction(async (tx) => {
+    const checked = await checkPin(tx, pin, now, settings);
+    if (!checked.ok) return checked;
+    const pinHash = await hash(newPin);
+    const token = await issueParentToken({
+      pinHash,
+      sessionMinutes: settings["parent.session_minutes"],
+      now,
+      env,
+    });
+    if (!token) return { ok: false, reason: "unavailable" } as const;
+    await tx
+      .update(parentAuth)
+      .set({ ...CLEAR_LOCK, pinHash, updatedAt: now })
+      .where(eq(parentAuth.id, checked.row.id));
     return { ok: true, token } as const;
   });
 }

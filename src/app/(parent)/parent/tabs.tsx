@@ -52,6 +52,8 @@ export type ParentTab = {
   id: ParentTabId;
   group: ParentTabGroup;
   href: string;
+  /** 아직 만들지 않은 탭. 빈 화면으로 가지 않게 이름을 보이지 않는다. 조각을 채우는 묶음이 이 줄을 지운다. */
+  unbuilt?: true;
   /** 탭 이름 옆 수. */
   badge?: ParentPanel;
   /** 위에서부터 보이는 차례. */
@@ -78,6 +80,7 @@ export const PARENT_TABS: readonly ParentTab[] = [
     id: "analysis",
     group: "study",
     href: "/parent/analysis",
+    unbuilt: true,
     panels: [
       ["weekly-full", WeeklyFullPanel],
       ["skills", SkillsPanel],
@@ -175,7 +178,9 @@ function tabNav(current: ParentTabId, ctx: ParentContext): ReactNode {
             aria-labelledby={`parent-tabs-${group}`}
             className="flex flex-wrap gap-2"
           >
-            {PARENT_TABS.filter((tab) => tab.group === group).map((tab) => (
+            {PARENT_TABS.filter(
+              (tab) => tab.group === group && !tab.unbuilt,
+            ).map((tab) => (
               <li key={tab.id}>
                 <Link
                   href={tab.href}

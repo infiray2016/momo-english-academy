@@ -91,6 +91,37 @@ describe("spec 추적", () => {
     expect(result.counts["unknown-ac"]).toBe(0);
   });
 
+  it("spec 추적: 부모 화면의 꼴(AC-P1 · AC-P6b)도 뽑고, 15절에 없는 번호는 그대로 걸린다", () => {
+    const acs = parseSpecAcs(
+      [
+        "## 15. 수용 기준",
+        "",
+        "| AC | 기준 | 증명 |",
+        "|---|---|---|",
+        "| AC-P1 | 번호만 | 통합 |",
+        "| AC-P6b | 끼워 넣은 기준 | 통합 |",
+        "| AC-P | 번호가 없으면 꼴이 아니다 | 통합 |",
+        "",
+        "## 16. 다음 절",
+      ].join("\n"),
+    );
+    expect(acs.map((a) => a.ac)).toEqual(["AC-P1", "AC-P6b"]);
+    const result = trace({
+      specAcs: acs,
+      planAcs: [],
+      testAcs: extractTestAcs(
+        "tests/unit/x.test.ts",
+        `${call("it", "AC-P1 있는 번호")}\n${call("it", "AC-P2 없는 번호")}`,
+      ),
+      planPath: "plan.md",
+    });
+    expect(result.violations.map((v) => [v.rule, v.ac])).toContainEqual([
+      "unknown-ac",
+      "AC-P2",
+    ]);
+    expect(result.counts["unknown-ac"]).toBe(1);
+  });
+
   it("spec 추적: 증명 표에서 AC 행만 뽑고 '공통' 행은 뺀다", () => {
     const acs = parsePlanProofAcs(PLAN);
     expect(acs).toEqual([

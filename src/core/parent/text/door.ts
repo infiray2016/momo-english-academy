@@ -18,6 +18,16 @@ export const DOOR_TEXT = {
   back: "뒤로",
   changed: "PIN 변경됨",
   mismatch: "새 PIN 두 칸이 서로 다름",
+  // 설정 탭의 '부모 PIN' 칸
+  parentPin: "부모 PIN",
+  pinSet: "설정됨",
+  change: "변경",
+  cancel: "취소",
+  nowPin: `지금 PIN ${PIN_LENGTH}자리`,
+  /** 지금 PIN 이 틀렸을 때 부르는 이름. */
+  nowPinName: "지금 PIN",
+  /** 바꾸기의 응답이 오지 않은 때. 서버에서는 이미 바뀌었을 수 있다. */
+  noAnswer: "응답을 받지 못함 · PIN 화면이 다시 나오면 새 PIN 입력",
 } as const;
 
 export const TAB_TEXT = {
@@ -51,7 +61,7 @@ export function lockedMessage(until: string): string {
 /** 열리지 않은 까닭의 안내. wrongLabel 은 틀린 칸의 이름이다. */
 export function doorMessage(
   failure: DoorFailure,
-  wrongLabel: "PIN" | "복구 코드",
+  wrongLabel: "PIN" | "지금 PIN" | "복구 코드",
 ): string {
   switch (failure.reason) {
     case "wrong":

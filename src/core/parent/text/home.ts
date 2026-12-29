@@ -6,7 +6,7 @@ import type {
   RightOf,
 } from "@/core/parent/activity";
 import type { TopicWhen } from "@/core/parent/topic";
-import type { Area } from "@/core/seed/structure";
+import { ALPHABET_UNIT, type Area } from "@/core/seed/structure";
 
 export const HOME_TEXT = {
   today: "오늘",
@@ -29,7 +29,7 @@ export const HOME_TEXT = {
   /** 요일 칸을 읽어 주는 말(점은 글자가 아니다). */
   did: "학습함",
   didNot: "없음",
-  multi: "두 영역 이상",
+  multi: "두 영역 이상 한 날",
   notStarted: "시작 전",
   ask: "이 말을 언제 쓰는지 아이에게 물어봐 주세요",
 } as const;
@@ -58,7 +58,6 @@ const STATUS_NAME: Record<ActivityStatus, string> = {
 };
 const TOPIC_TITLE: Record<TopicWhen, string> = {
   today: "오늘의 대화 거리",
-  yesterday: "어제의 대화 거리",
   earlier: "지난 대화 거리",
 };
 /** 요일(getUTCDay 의 차례 — 일요일이 0). */
@@ -80,13 +79,15 @@ export const days = (n: number) => `${n}일`;
 export const pieces = (n: number) => `${n}개`;
 export const others = (n: number) => `외 ${n}개`;
 export const levelText = (level: number) => `${level}단계`;
-export const unitText = (unit: number, topic: string | null) =>
-  topic === null ? `단원 ${unit}` : `단원 ${unit} · ${topic}`;
+export const isAlphabet = (unit: number) => unit === ALPHABET_UNIT.unit;
+/** 번호가 0 인 단원은 이름으로 적는다(3.1). */
+const ALPHABET_NAME = "알파벳 · 소리 단원";
+export const unitText = (unit: number, topic: string | null) => {
+  if (isAlphabet(unit)) return ALPHABET_NAME;
+  return topic === null ? `단원 ${unit}` : `단원 ${unit} · ${topic}`;
+};
 export const unitPlace = (unit: number, units: number) =>
-  `단원 ${units}개 가운데 ${unit}번째`;
-/** 최소 수업 수는 채울 몫이 아니라 그보다 빨리 통과할 수 없다는 수다(3.2). */
-export const lessonsText = (done: number, min: number) =>
-  `정규 수업 ${done}개 · 최소 ${min}개`;
+  isAlphabet(unit) ? ALPHABET_NAME : `단원 ${units}개 가운데 ${unit}번째`;
 
 const MINUTES_PER_HOUR = 60;
 

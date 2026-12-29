@@ -12,7 +12,10 @@ export const USAGE_AI_TEXT = {
   claude: "Claude",
   voice: "선생님 목소리",
   total: "합계",
+  /** 위쪽 막대의 이름. */
+  dailyCost: "일별 비용",
   alertAt: "알림 기준",
+  dayAlertAt: "하루 알림 기준",
   safetyAt: "안전 상한",
   forecast: "월말 예상",
   /** 그 아이만 센 칸의 이름. 나머지 표는 모두 집 전체다(householdPart). */
@@ -22,11 +25,11 @@ export const USAGE_AI_TEXT = {
   calls: "호출",
   sent: "보낸 토큰",
   received: "받은 토큰",
-  byPurpose: "종류마다",
+  byPurpose: "종류별",
   bySession: "비용이 큰 수업",
   lesson: "수업",
   outside: "수업 밖",
-  byDay: "날마다",
+  byDay: "날짜별",
   date: "날짜",
   quality: "응답과 실패",
   item: "항목",
@@ -42,7 +45,8 @@ export const USAGE_AI_TEXT = {
   noRecord: "기록 없음",
   /** 셀 수 없는 값. */
   unknown: "없음",
-  costBasis: "앱이 센 어림값 · 청구 기준은 Anthropic 과 Google Cloud 콘솔",
+  costBasis:
+    "앱이 어림한 값입니다. 실제 청구액은 Anthropic 과 Google Cloud 콘솔에서 확인합니다.",
 } as const;
 
 /** 집 전체를 센 표의 이름. */
@@ -154,6 +158,9 @@ export function dollars(micros: number): string {
   return `${(micros / MICROS_PER_USD).toFixed(2)}달러`;
 }
 export const times = (n: number) => `${n.toLocaleString("en-US")}번`;
+/** 오늘 비용 아래의 이름('오늘 · 호출 86번'). */
+export const todayCallsText = (calls: number) =>
+  `${USAGE_AI_TEXT.day} · ${USAGE_AI_TEXT.calls} ${times(calls)}`;
 export const kinds = (n: number) => `${n}개`;
 export const amount = (n: number) => n.toLocaleString("en-US");
 export const chars = (n: number) => `${amount(n)}자`;
@@ -186,4 +193,4 @@ export function instantText(at: Date, timeZone: string): string {
 
 /** 하루와 달을 세는 기준. */
 export const countBasis = (dayStartHour: number) =>
-  `하루는 새벽 ${dayStartHour}시부터, 달은 1일 0시부터 셈(한국 시간)`;
+  `한국 시간으로 하루는 새벽 ${dayStartHour}시, 한 달은 1일 0시에 시작합니다.`;

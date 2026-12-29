@@ -8,6 +8,7 @@ import { ttsCalls } from "@/db/schema/tts";
 import { type AiCallRow, insertAiCall } from "@/server/ai/store";
 import { readAiUsage, readAiUsagePanel } from "@/server/ai/usage";
 import type { Db } from "@/server/db";
+import { readDeviceStatus } from "@/server/parent/alerts";
 import type { ParentContext } from "@/server/parent/context";
 import { insertTtsCall, type TtsCallInsert } from "@/server/tts/store";
 import { TEST_SETTINGS } from "../fixtures/settings";
@@ -228,5 +229,25 @@ describe("readAiUsage", () => {
           TEST_SETTINGS["ai.monthly_cost_alert_usd"].value * 1_000_000,
       },
     });
+  });
+
+  it("AI 사용량(AC-P11): 이번 달은 앱의 시간대로 정한다(1일 새벽은 세계 표준시로 아직 앞 달이다)", async () => {
+    const dawn = new Date("2026-11-01T01:00:00+09:00");
+    const data = await readAiUsagePanel({
+      ...ctx,
+      now: dawn,
+      today: dayOf(dawn),
+    });
+    expect(data.monthKey).toBe("2026-11");
+  });
+
+  it("기기 칸의 AI 확인 시각은 마지막으로 답을 받은 호출의 시각이고, 그 뒤의 실패로 바뀌지 않으며, 답한 적이 없으면 비어 있다", async () => {
+    await call(new Date(NOW.getTime() + 60_000), {
+      status: "timeout",
+      errorCode: "timeout",
+    });
+    expect((await readDeviceStatus(ctx)).aiAnsweredAt).toEqual(NOW);
+    await db.delete(aiCalls);
+    expect((await readDeviceStatus(ctx)).aiAnsweredAt).toBeNull();
   });
 });

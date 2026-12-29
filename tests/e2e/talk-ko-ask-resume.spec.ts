@@ -204,15 +204,20 @@ async function speakEnglish(
   reply = "Great! Tell me more.",
   shown = reply.split("!")[0] ?? reply,
 ) {
+  // 반응은 말풍선에 잠깐 보이다가 대화 기록 칸으로 옮겨 간다. 말풍선만 기다리면 확인 간격이 그 틈을 건너뛸 수 있어 두 자리를 함께 센다
+  const lines = page
+    .locator("[data-tori-bubble], [data-talk-log-teacher]")
+    .filter({ hasText: shown, visible: true });
+  const linesBefore = await lines.count();
   const before = await talkTurnRequests();
   await pushFakeAi([talkLessonReply({ tori_en: reply })]);
   await speakButton(page).click();
   await expect
     .poll(talkTurnRequests, { timeout: STREAM_END_MS })
     .toBe(before + 1);
-  await expect(page.locator("[data-tori-bubble]")).toContainText(shown, {
-    timeout: STREAM_END_MS,
-  });
+  await expect
+    .poll(() => lines.count(), { timeout: STREAM_END_MS })
+    .toBeGreaterThan(linesBefore);
   await untilChildTurn(page);
 }
 

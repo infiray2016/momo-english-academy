@@ -424,24 +424,29 @@ export function ChoiceButton({
 
 /**
  * 상태 줄(role=status): 오류는 경고 표 · 굵은 글, 잘 됨은 체크 표, 안내는 표 없음 — 색만으로 가르지 않는다(화면 검토 M-6).
- * 글이 비면 자리만 둔다(줄이 생겨도 화면이 뛰지 않게).
+ * 글이 비면 자리만 둔다(줄이 생겨도 화면이 뛰지 않게). collapse 를 켜면 빈 동안 높이도 간격도 차지하지 않고, 읽어 주는 자리만 남는다.
  */
 export function StatusLine({
   tone = "info",
   children,
   className,
+  collapse = false,
+  id,
 }: {
   tone?: "info" | "ok" | "error";
   children?: ReactNode;
   className?: string;
+  collapse?: boolean;
+  id?: string;
 }) {
   const shown = children !== undefined && children !== null && children !== "";
   return (
     <p
+      id={id}
       role="status"
       data-status-tone={shown ? tone : undefined}
       className={cn(
-        "flex min-h-8 items-center gap-2",
+        collapse && !shown ? "sr-only" : "flex min-h-8 items-center gap-2",
         shown && tone === "error" && "font-bold",
         className,
       )}
