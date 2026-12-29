@@ -20,6 +20,8 @@ import { SAVE_GRACE_MS, TURN_LIMIT_MS } from "@/server/tutor/call";
 import { ROUND_LOST_MS } from "@/server/tutor/lesson";
 import { closeTutorLesson } from "@/server/tutor/lesson-row";
 import { consoleLimitBody, errorBody } from "../fixtures/ai/fake-anthropic";
+import { pick } from "./children-fixture";
+import { jar } from "./cookie-jar";
 import { setupTalkDb, type TalkDb } from "./talk-fixture";
 import {
   answerRule,
@@ -38,6 +40,9 @@ import {
   turnsOf,
 } from "./tutor-fixture";
 
+// 집에 아이가 둘 이상이면 이 기기의 지금 아이를 쿠키에서 읽는다(여러 자녀)
+vi.mock("next/headers", async () => (await import("./cookie-jar")).fakeHeaders);
+
 let bed: TalkDb;
 let db: Db;
 let bench: TutorBench;
@@ -51,7 +56,11 @@ beforeEach(async () => {
   bench = benchOf(db);
   ({ sessionId } = await openLesson(db));
 });
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  jar.values.clear();
+  jar.closed = false;
+});
 
 /** 부르는 중까지 간 차례. done 을 기다리면 끝까지 간다. */
 async function startTurn(
@@ -894,14 +903,19 @@ describe("맺은 뒤", () => {
 });
 
 describe("받지 않는 요청", () => {
-  it("다른 아이의 수업과 없는 수업과 꼴이 어긋난 id 는 모두 404 missing 이다", async () => {
-    const [stranger] = await db
+  /** 집에 아이를 하나 더한다. 이 기기의 지금 아이는 처음 아이다. */
+  async function addSibling() {
+    const [first] = await db.select().from(profiles);
+    const [sibling] = await db
       .insert(profiles)
-      .values({
-        ...(await db.select().from(profiles))[0],
-        id: randomUUID(),
-      })
+      .values({ ...first, id: randomUUID() })
       .returning({ id: profiles.id });
+    pick(first.id);
+    return { first, sibling };
+  }
+
+  it("다른 아이의 수업과 없는 수업과 꼴이 어긋난 id 는 모두 404 missing 이다", async () => {
+    const { sibling: stranger } = await addSibling();
     await db
       .update(sessions)
       .set({ profileId: stranger.id })
@@ -925,6 +939,26 @@ describe("받지 않는 요청", () => {
       }
     }
     expect((await rowOf(db, sessionId)).phase).toBe("child");
+  });
+
+  it("AC-K10 형제가 둘이어도 수업을 연 아이의 기기에서만 이어지고, 호출은 그 아이의 것으로 남는다", async () => {
+    const { first, sibling } = await addSibling();
+    pick(sibling.id);
+    expect((await bench.open(sessionId)).status).toBe(404);
+    expect(
+      (await bench.turn(sessionId, turnBody(sessionId))).response.status,
+    ).toBe(404);
+    expect(await callsOf(db, sessionId)).toHaveLength(0);
+
+    pick(first.id);
+    bench.fake.push(answerRule(["좋아요."]));
+    const { response, done } = await bench.turn(sessionId, turnBody(sessionId));
+    // 응답을 내보낸 뒤에는 쿠키를 읽을 수 없다
+    jar.closed = true;
+    await linesOf(response);
+    await done;
+    const calls = await callsOf(db, sessionId);
+    expect(calls.map((call) => call.profileId)).toEqual([first.id]);
   });
 
   it("다른 곳에서 온 요청은 403, 큰 본문은 413, 읽을 수 없는 본문은 400 이다", async () => {
