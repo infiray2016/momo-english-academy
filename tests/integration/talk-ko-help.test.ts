@@ -6,11 +6,13 @@
 import { and, eq, isNull } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { talkMoveOf } from "@/core/conversation/move";
+import { learningDayOf } from "@/core/learning-day";
 import { TalkLessonSchema } from "@/core/seed/schema/lesson";
 import { LEVEL_MAX } from "@/core/seed/structure";
 import { lessons } from "@/db/schema/content";
 import { sessions, talkKoHelps, talkTurns } from "@/db/schema/learning";
 import { aiCalls, settings } from "@/db/schema/operations";
+import { dailyUsage } from "@/server/ai/store";
 import { loadTalkLessonView } from "@/server/conversation";
 import { runTalkKoHelpRequest } from "@/server/conversation/ko-help";
 import type { Db } from "@/server/db";
@@ -27,13 +29,13 @@ import {
 } from "../fixtures/seed/dev-tree";
 import { filesOf } from "../fixtures/seed/loadable";
 import {
-  capAtCurrentCalls,
   ENGLISH_NAME,
   harnessOf,
   LOADED_AT,
   LOW_MODEL,
   NOW,
   resetHousehold,
+  restAi,
   setHouseholdSetting,
   type TalkHarness,
 } from "./talk-fixture";
@@ -423,12 +425,22 @@ describe("수업 안 한국어 질문 길(통합)", () => {
     expect(view?.koHelps).toEqual([]);
   });
 
-  it("AC-N29 한국어 도움 호출은 하루 호출 셈에 든다 — 상한에 닿으면 'AI 쉬는 중'이고 행 · 호출이 없다", async () => {
+  it("AC-N29 한국어 도움은 하루 호출 셈에 들고, 'AI 쉬는 중'이면 쉬고 행 · 호출이 없다", async () => {
     const profileId = await resetHousehold(db, 1);
     const sessionId = await openSession(profileId);
     h.fake.push(expressionRule());
+    const usageOf = async () =>
+      (
+        await dailyUsage(db, {
+          profileId,
+          learningDay: learningDayOf(NOW, "Asia/Seoul", 4),
+        })
+      ).profileCalls;
+    const before = await usageOf();
     await ask(sessionId);
-    await capAtCurrentCalls(db, profileId);
+    // 도움도 하루 호출 수(알림이 쓰는 셈)에 든다
+    expect(await usageOf()).toBe(before + 1);
+    await restAi(db);
     expect(await ask(sessionId)).toEqual({ t: "resting" });
     expect(koHelpRequests()).toHaveLength(1);
     expect(await koHelpRows(sessionId)).toHaveLength(1);

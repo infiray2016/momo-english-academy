@@ -213,7 +213,7 @@ describe("readAiUsage", () => {
     expect(day.bySession.map((s) => s.sessionId)).toEqual([sessionId, null]);
   });
 
-  it("AI 사용량(AC-P11): 조각 자료에 월말 예상과 알림 기준 · 안전 상한 · 그 아이의 오늘 호출 수가 있고, 쉬지 않으면 안내가 없다", async () => {
+  it("AI 사용량(AC-P11): 조각 자료에 월말 예상과 알림 기준 · 그 아이의 오늘 호출 수가 있고, 쉬지 않으면 안내가 없다", async () => {
     const data = await readAiUsagePanel(ctx);
     expect(data).toMatchObject({
       rest: null,
@@ -221,7 +221,6 @@ describe("readAiUsage", () => {
       child: {
         callsToday: 2,
         alertCalls: TEST_SETTINGS["ai.daily_call_alert"].value,
-        safetyCalls: TEST_SETTINGS["ai.safety_daily_calls"].value,
       },
       alerts: {
         dayMicros: TEST_SETTINGS["ai.daily_cost_alert_usd"].value * 1_000_000,

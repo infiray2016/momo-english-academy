@@ -30,7 +30,7 @@ import {
   failingRun,
   insertTalkLesson,
   openTalkSession,
-  reachSafetyCap,
+  restAi,
   saidRun,
   skipStartPrep,
   speechRecord,
@@ -722,12 +722,12 @@ test.describe("회화 수업 다듬기 — 이야기 방식 수업(3단계 단�
     });
     await throughGreeting(o);
     await talkOnce(o, C_SHOWN.talk);
-    // 참여 완료(세션 완료) 뒤 하루 안전 상한 — 다음 턴 요청을 서버가 쉬는 중 닫기로 받는다(chat-turn.ts 쉬는 중 갈래)
+    // 참여 완료(세션 완료) 뒤 'AI 쉬는 중' — 다음 턴 요청을 서버가 쉬는 중 닫기로 받는다(chat-turn.ts 쉬는 중 갈래)
     await e2eDb()
       .update(sessions)
       .set({ status: "completed", completedAt: new Date() })
       .where(eq(sessions.id, o.sessionId));
-    await reachSafetyCap(o.profileId);
+    await restAi();
     await watchWrap(o.page);
     await sayOnce(o);
     const first = await expectFarewellOnly(o);

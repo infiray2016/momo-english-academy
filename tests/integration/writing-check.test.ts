@@ -68,6 +68,7 @@ import {
 } from "../fixtures/seed/dev-tree";
 import { filesOf } from "../fixtures/seed/loadable";
 import { TEST_SETTINGS } from "../fixtures/settings";
+import { restAi } from "./talk-fixture";
 import { createTestDatabase, type TestDatabase } from "./test-db";
 
 const LOADED_AT = new Date("2026-10-17T10:00:00+09:00");
@@ -751,7 +752,7 @@ describe("쓰기 4~5 확인", () => {
     );
   });
 
-  it("쓰기 4단계 여섯 자리: AI 가 실패하거나 하루 상한에 닿아도 앱 판정과 시드 '왜'로 짝까지 하고 끝난다(13절 C273)", async () => {
+  it("쓰기 4단계 여섯 자리: AI 가 실패하거나 쉬는 중이어도 앱 판정과 시드 '왜'로 짝까지 하고 끝난다(13절 C273)", async () => {
     const { sessionId, profileId, sentences, soloNo, spareNo, ...run } =
       await openSixPart(93);
     const { fake, deps } = harness([
@@ -784,17 +785,7 @@ describe("쓰기 4~5 확인", () => {
       reason: "incomplete",
       missing: [spareNo],
     });
-    // 오늘 부른 것이 이미 상한이다
-    const [version] = await db
-      .select({ v: max(settings.version) })
-      .from(settings);
-    await db.insert(settings).values({
-      key: "ai.safety_daily_calls",
-      scope: "profile",
-      profileId,
-      value: 1,
-      version: Number(version?.v ?? 0) + 1,
-    });
+    await restAi(db);
     const asked = fake.requests.length;
     expect((await run.load()).aiResting).toBe(false);
     expect(

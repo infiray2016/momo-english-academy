@@ -18,7 +18,7 @@ import { rosterOf } from "@/server/teacher";
 import { resetTtsTokenCache } from "@/server/tts/credentials";
 import { probeTtsIfDue, TTS_PROBE_TEXT } from "@/server/tts/probe";
 import { readTtsStatus } from "@/server/tts/status";
-import { ttsCostSummary, ttsDayChars } from "@/server/tts/store";
+import { ttsCostSummary } from "@/server/tts/store";
 import { TEST_SETTINGS } from "../fixtures/settings";
 import { createFakeGoogle } from "../fixtures/tts/fake-google";
 import { createTestDatabase, seedSettings, type TestDatabase } from "./test-db";
@@ -130,8 +130,7 @@ describe("확인 호출", () => {
         cacheKey: null,
       },
     ]);
-    // 확인 호출은 안전 상한 · 비용 셈에 없다
-    expect(await ttsDayChars(testDb.db, "2026-12-04")).toBe(0);
+    // 확인 호출은 글자 수 · 비용 셈에 없다
     expect((await ttsCostSummary(testDb.db, { at: NOW })).day.chars).toBe(0);
   });
 
@@ -203,7 +202,7 @@ describe("확인 호출", () => {
     });
   });
 
-  it("AC-28l 확인 호출: 안전 상한으로 쉬는 중이면 확인 호출로 풀지 않는다", async () => {
+  it("AC-O11 확인 호출: 없앤 글자 수 상한으로 적힌 지난 행이면 Google 을 부르지 않는다", async () => {
     await testDb.db.insert(ttsStatus).values({
       id: 1,
       resting: true,

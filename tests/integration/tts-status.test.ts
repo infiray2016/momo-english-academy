@@ -1,8 +1,8 @@
 // 'AI 음성 쉬는 중'과 합성 비용의 통합 몫(읽어 주기 AI 음성 묶음 다 — plan '증명' AC-10 · 12 = 정본 15절 AC-28j · AC-28l): 끝점의 응답 뒤
 // 작업이 tts_status 한 행을 고친다 — 서로 다른 때의 실패 ai.down_after_failures 번 · 같은 순간 실패는 한 번 · 성공이면 처음으로 · 계정 오류
-// 한 번 · 하루 글자 수 안전 상한, 쉬는 동안 끝점은 Google 을 부르지 않고 503, 부모 알림은 학습일에 한 번, 'AI 쉬는 중'(ai_status) · ai_calls
+// 한 번, 쉬는 동안 끝점은 Google 을 부르지 않고 503, 부모 알림은 학습일에 한 번, 'AI 쉬는 중'(ai_status) · ai_calls
 // 는 그대로. 하루 · 달 합성 비용 함수(무료분 경계 · 계열 둘 · 단가 없는 계열 · 확인 호출 제외). Google 은 가짜(fetch 주입)만 부른다.
-import { and, count, eq, isNull } from "drizzle-orm";
+import { count, eq } from "drizzle-orm";
 import {
   afterAll,
   afterEach,
@@ -13,13 +13,9 @@ import {
   it,
   vi,
 } from "vitest";
+import { TTS_STATUS_CLEAR } from "@/core/tts/down";
 import { allowedTtsRates } from "@/core/tts/rate";
-import {
-  aiCalls,
-  aiStatus,
-  parentAlerts,
-  settings,
-} from "@/db/schema/operations";
+import { aiCalls, aiStatus, parentAlerts } from "@/db/schema/operations";
 import { ttsCalls, ttsStatus } from "@/db/schema/tts";
 import { rosterOf } from "@/server/teacher";
 import { resetTtsTokenCache } from "@/server/tts/credentials";
@@ -34,7 +30,6 @@ import {
   resetTtsConfigCache,
   type TtsCallInsert,
   ttsCostSummary,
-  ttsDayChars,
   ttsServerConfigOf,
 } from "@/server/tts/store";
 import { TEST_SETTINGS, testSettingValues } from "../fixtures/settings";
@@ -43,6 +38,8 @@ import { createTestDatabase, seedSettings, type TestDatabase } from "./test-db";
 
 const NOW = new Date("2026-12-04T19:00:00+09:00");
 const MS_PER_SECOND = 1000;
+/** 없앤 하루 글자 수 상한의 값. */
+const OLD_CAP_CHARS = 300_000;
 const TEXT = "What is your favorite color?";
 
 let testDb: TestDatabase;
@@ -93,13 +90,6 @@ async function alerts() {
     .select()
     .from(parentAlerts)
     .where(eq(parentAlerts.kind, TTS_REST_ALERT_KIND));
-}
-async function setSetting(key: string, value: unknown) {
-  await testDb.db
-    .update(settings)
-    .set({ value })
-    .where(and(eq(settings.key, key), isNull(settings.profileId)));
-  resetTtsConfigCache(testDb.db);
 }
 
 beforeAll(async () => {
@@ -237,34 +227,34 @@ describe("'AI 음성 쉬는 중' 들어감", () => {
     ]);
   });
 
-  it("AC-28l 안전 상한: 그 학습일의 합성 글자 수가 tts.safety_daily_chars 에 닿으면 safety_chars 로 쉬고 다음 학습일 시작에 풀린다", async () => {
-    await setSetting("tts.safety_daily_chars", TEXT.length * 2);
-    try {
-      await speakAt(NOW);
-      expect((await readTtsStatus(testDb.db)).resting).toBe(false);
-      await speakAt(later(MS_PER_SECOND));
-      const status = await readTtsStatus(testDb.db);
-      expect(status).toMatchObject({ resting: true, reason: "safety_chars" });
-      // 학습일은 app.day_start_hour(4시)에 바뀐다
-      expect(status.resumesAt?.toISOString()).toBe(
-        new Date("2026-12-05T04:00:00+09:00").toISOString(),
-      );
-      expect(await ttsDayChars(testDb.db, "2026-12-04")).toBe(TEXT.length * 2);
-      const blocked = await speakAt(later(2 * MS_PER_SECOND));
-      expect(blocked.status).toBe(503);
-      expect(fake.synthCalls).toHaveLength(2);
-      // 다음 학습일에는 시각만 보고 풀린다(새 학습일의 글자 수는 0)
-      const nextDay = await speakAt(new Date("2026-12-05T05:00:00+09:00"));
-      expect(nextDay.status).toBe(200);
-      expect(await alerts()).toHaveLength(1);
-      const [ai] = await testDb.db.select({ n: count() }).from(aiStatus);
-      expect(ai?.n).toBe(0);
-    } finally {
-      await setSetting(
-        "tts.safety_daily_chars",
-        TEST_SETTINGS["tts.safety_daily_chars"].value,
-      );
+  it("AC-O11 하루 글자 수 상한이 없음: 그 학습일에 30만 자를 넘긴 기록과 그 상한으로 적힌 지난 행이 있어도 합성하고, 첫 성공 뒤 처음 상태가 되며 알림은 생기지 않는다", async () => {
+    await insertTtsCall(testDb.db, {
+      calledAt: NOW,
+      learningDay: "2026-12-04",
+      use: "teacher_en",
+      textKind: "fixed",
+      family: "chirp3_hd",
+      voice: "en-US-Test-HD-One",
+      lang: "en-US",
+      rate: "0.80",
+      encoding: "mp3",
+      chars: OLD_CAP_CHARS + 1,
+      result: "ok",
+    });
+    await testDb.db.insert(ttsStatus).values({
+      ...TTS_STATUS_CLEAR,
+      id: 1,
+      resting: true,
+      reason: "safety_chars",
+      startedAt: NOW,
+      resumesAt: new Date("2026-12-05T04:00:00+09:00"),
+    });
+    for (const ms of [0, MS_PER_SECOND]) {
+      expect((await speakAt(later(ms))).status).toBe(200);
+      expect(await readTtsStatus(testDb.db)).toEqual(TTS_STATUS_CLEAR);
     }
+    expect(fake.synthCalls).toHaveLength(2);
+    expect(await alerts()).toHaveLength(0);
   });
 });
 
@@ -324,8 +314,5 @@ describe("하루 · 달 합성 비용", () => {
       micros: 2000 * PRICE,
       noPriceFamilies: ["other_hd"],
     });
-    expect(await ttsDayChars(testDb.db, "2026-12-04")).toBe(
-      before + 2000 + 700,
-    );
   });
 });

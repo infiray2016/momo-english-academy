@@ -4,7 +4,6 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { UsageAiView } from "@/app/(parent)/parent/panels/usage-ai";
 import { AI_PURPOSES } from "@/core/ai/combo";
-import type { AiRestReason } from "@/core/ai/down";
 import { plainWordsHits } from "@/core/parent/plain-words";
 import {
   AI_REST_TEXT,
@@ -22,12 +21,8 @@ vi.mock("next/server", () => ({ after: () => {} }));
 
 const TZ = TEST_SETTINGS["app.timezone"].value;
 const INTERVAL = TEST_SETTINGS["ai.probe_interval_minutes"].value;
-const REASONS: AiRestReason[] = [
-  "daily_cap",
-  "console_limit",
-  "connection",
-  "account",
-];
+type RestReason = NonNullable<AiUsagePanelData["rest"]>["reason"];
+const REASONS: RestReason[] = ["console_limit", "connection", "account"];
 
 const usage = (over: Partial<AiUsage> = {}): AiUsage => ({
   ...aiUsageOf([]),
@@ -42,7 +37,7 @@ const data = (over: Partial<AiUsagePanelData> = {}): AiUsagePanelData => ({
   month: usage(),
   day: usage(),
   forecastMicros: null,
-  child: { callsToday: 12, alertCalls: 150, safetyCalls: 1000 },
+  child: { callsToday: 12, alertCalls: 150 },
   alerts: { dayMicros: 1_000_000, monthMicros: 12_000_000 },
   timeZone: TZ,
   dayStartHour: TEST_SETTINGS["app.day_start_hour"].value,
@@ -58,7 +53,7 @@ const html = (over: Partial<AiUsagePanelData> = {}) =>
 
 const RESUMES = new Date("2026-11-01T00:00:00Z");
 const NEXT = new Date("2026-10-20T04:00:00Z");
-const rest = (reason: AiRestReason, resumesAt: Date | null) => ({
+const rest = (reason: RestReason, resumesAt: Date | null) => ({
   reason,
   resumesAt,
   nextCheckAt: NEXT,
@@ -92,15 +87,12 @@ describe("AI 쉬는 중 안내", () => {
     }
   });
 
-  it("AC-8h · AC-8l 까닭마다 안내 문장이 정본과 같다", () => {
-    const text = (reason: AiRestReason) =>
+  it("AC-8l 까닭마다 안내 문장이 정본과 같다", () => {
+    const text = (reason: RestReason) =>
       restNotice(reason, {
         until: "10월 21일 04:00",
         probeIntervalMinutes: INTERVAL,
       });
-    expect(text("daily_cap")).toBe(
-      "오늘 AI 호출이 안전 상한에 닿았어요. 10월 21일 04:00에 저절로 풀려요. 평소보다 많으면 아래 내역에서 무엇이 많았는지 보세요",
-    );
     expect(text("connection")).toBe(
       "AI 서버에 닿지 않아요. 아이가 앱을 쓰는 동안 몇 분마다 다시 확인해요",
     );
@@ -265,6 +257,8 @@ describe("사용량", () => {
   it("AI 사용량(AC-P11): 단가 없는 호출과 목소리 종류는 있을 때만 수로 보인다", () => {
     const names = [USAGE_AI_TEXT.unpriced, USAGE_AI_TEXT.voiceUnpriced];
     for (const name of names) expect(html()).not.toContain(name);
+    // 없앤 하루 상한의 줄도 없다(C343)
+    expect(html()).not.toContain("안전 상한");
     const out = html({
       month: usage({
         calls: 2,
@@ -291,7 +285,7 @@ describe("사용량", () => {
 
   it("조립한 글도 쓰지 않는 말 검사를 지난다(AC-P8)", () => {
     const texts = [
-      html({ rest: rest("daily_cap", RESUMES) }).replace(/<[^>]*>/g, " "),
+      html({ rest: rest("console_limit", RESUMES) }).replace(/<[^>]*>/g, " "),
       ...AI_PURPOSES.map(purposeName),
       ...REASONS.map((reason) =>
         restNotice(reason, {

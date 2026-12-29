@@ -13,7 +13,6 @@ import {
   type TtsStatus,
   ttsRestStarted,
   ttsStatusAfterCall,
-  ttsStatusAfterChars,
 } from "@/core/tts/down";
 import { ttsStatus } from "@/db/schema/tts";
 import { createAlertOnce } from "@/server/ai/store";
@@ -172,24 +171,6 @@ export async function noteTtsCallResult(
   }
   const change = await updateTtsStatus(db, (before) =>
     ttsStatusAfterCall(before, { result, at }, rules),
-  );
-  rememberTtsStatus(db, change.after, nowMs);
-  await noteTtsRestAlert(db, { ...change, at, rules });
-  return change.after;
-}
-
-/** 그 학습일의 합성 글자 수를 상태에 적용한다(안전 상한에 닿으면 다음 학습일 시작까지 쉰다). */
-export async function noteTtsDayChars(
-  db: Db,
-  {
-    dayChars,
-    at,
-    rules,
-    nowMs,
-  }: { dayChars: number; at: Date; rules: TtsDownRules; nowMs: number },
-): Promise<TtsStatus> {
-  const change = await updateTtsStatus(db, (before) =>
-    ttsStatusAfterChars(before, { dayChars, at }, rules),
   );
   rememberTtsStatus(db, change.after, nowMs);
   await noteTtsRestAlert(db, { ...change, at, rules });

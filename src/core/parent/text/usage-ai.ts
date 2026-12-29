@@ -1,5 +1,5 @@
-// 부모 화면 'AI 사용량' 칸의 글(부모 화면 1차 묶음 가, 13절 C280). 이름표 · 숫자 · 짧은 안내만 둔다. 'AI 쉬는 중' 까닭 안내 넷은 정본 4절 부모
-// 화면 'AI 쉬는 중' 행의 문장 그대로다. 숫자와 시각은 부르는 쪽이 설정값과 기록에서 읽어 넘긴다.
+// 부모 화면 'AI 사용량' 칸의 글(부모 화면 1차 묶음 가, 13절 C280). 이름표 · 숫자 · 짧은 안내만 둔다. 'AI 쉬는 중' 까닭 안내 셋은 정본 4절 부모
+// 화면 'AI 쉬는 중' 행의 문장 그대로다. 없앤 하루 상한(C343)의 이름은 지난 기록 · 알림에만 쓴다. 숫자와 시각은 부르는 쪽이 설정값과 기록에서 읽어 넘긴다.
 import type { AiPurpose } from "@/core/ai/combo";
 import type { AiRestReason } from "@/core/ai/down";
 import type { Area } from "@/core/seed/structure";
@@ -16,7 +16,6 @@ export const USAGE_AI_TEXT = {
   dailyCost: "일별 비용",
   alertAt: "알림 기준",
   dayAlertAt: "하루 알림 기준",
-  safetyAt: "안전 상한",
   forecast: "월말 예상",
   /** 그 아이만 센 칸의 이름. 나머지 표는 모두 집 전체다(householdPart). */
   childToday: "이 아이 · 오늘",
@@ -129,9 +128,9 @@ function intervalText(minutes: number): string {
     : `${minutes}분`;
 }
 
-/** 까닭마다의 안내(정본 4절 · AC-8b · AC-8h · AC-8l · AC-8p). until 은 풀리는 시각의 글이다. */
+/** 까닭마다의 안내(정본 4절 · AC-8b · AC-8l · AC-8p). until 은 풀리는 시각의 글이다. */
 export function restNotice(
-  reason: AiRestReason,
+  reason: Exclude<AiRestReason, "daily_cap">,
   {
     until,
     probeIntervalMinutes,
@@ -142,8 +141,6 @@ export function restNotice(
       return `한도를 올리지 않으면 ${until}에 풀려요. Anthropic 콘솔 Billing 에서 한도를 올리면 앱을 쓰는 동안 ${intervalText(probeIntervalMinutes)} 안에 저절로 풀려요`;
     case "account":
       return "Anthropic 콘솔에서 API 키(만료 · 사용 중지)와 결제 정보를 확인해 주세요";
-    case "daily_cap":
-      return `오늘 AI 호출이 안전 상한에 닿았어요. ${until}에 저절로 풀려요. 평소보다 많으면 아래 내역에서 무엇이 많았는지 보세요`;
     case "connection":
       return "AI 서버에 닿지 않아요. 아이가 앱을 쓰는 동안 몇 분마다 다시 확인해요";
   }

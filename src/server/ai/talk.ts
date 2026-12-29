@@ -60,7 +60,6 @@ import {
   type MessageLike,
   type PriceBook,
 } from "@/core/ai/cost";
-import { preCallGate } from "@/core/ai/cost-alert";
 import {
   type AiAttemptResult,
   type AiStatus,
@@ -113,13 +112,8 @@ import {
   maskerFor,
   warnAnswer,
 } from "@/server/ai/run";
-import { enterDailyCap, noteAiCall, readAiStatus } from "@/server/ai/status";
-import {
-  type AiCallRow,
-  dailyUsage,
-  insertAiCall,
-  loadPriceBook,
-} from "@/server/ai/store";
+import { noteAiCall, readAiStatus } from "@/server/ai/status";
+import { type AiCallRow, insertAiCall, loadPriceBook } from "@/server/ai/store";
 import { now } from "@/server/clock";
 import { getDb } from "@/server/db";
 import { dbErrorTag } from "@/server/db/safe-error";
@@ -202,11 +196,11 @@ export type TalkCallContext = AiCallContext & {
    * 막힘을 무름), overridden 은 AI 가 막힘이라 했는데 앱이 무른 때 참.
    */
   onStuck?: (stuck: boolean, overridden: boolean) => void;
-  /** 준비(설정 · 단가 · 하루 사용 · 가림)를 마치고 AI 를 부르기 직전(준비 시간 재기 — C125 (4)). */
+  /** 준비(설정 · 단가 · 쉬는 중 확인 · 가림)를 마치고 AI 를 부르기 직전(준비 시간 재기 — C125 (4)). */
   onPrepared?: () => void;
   /**
    * 이 호출의 ai_calls 행을 가려 적는 표지(13절 C203 (3) 질문 다시 쓰기 — TALK_QUESTION_RETRY_TAG). 오류 갈래가 없는 행은 error_code 에 이 표지를,
-   * 있는 행은 '<표지>:<갈래>' 를 적는다. 목적(purpose)은 talk_turn 그대로라 하루 안전 상한 · 조합 · 비용 셈에 그대로 든다.
+   * 있는 행은 '<표지>:<갈래>' 를 적는다. 목적(purpose)은 talk_turn 그대로라 조합 · 비용 셈에 그대로 든다.
    */
   recordTag?: string;
 };
@@ -1215,7 +1209,7 @@ export function keepTurnOnRecordFailure(
 
 /**
  * 새 꼴 회화 수업 턴 · 끝맺음 턴 하나(회화 plan 묶음 8 — runAiCall 과 같은 앞머리). 설정 문제 · 목록 없음 · 키 없음은 config(행 없음),
- * 하루 안전 상한이면 safety_cap 행 하나(스트림 없음). 맥락과 입력의 단계가 다르면 호출부 결함으로 던진다. 안전한 대사는
+ * 'AI 쉬는 중'이면 safety_cap(행 없음 · 스트림 없음). 맥락과 입력의 단계가 다르면 호출부 결함으로 던진다. 안전한 대사는
  * 부르는 쪽이 카드에서 고른다(TalkLessonCardView 에는 그 칸이 없다).
  */
 export async function runTalkLessonCall(
@@ -1253,7 +1247,7 @@ export function talkLessonClosing(
 }
 
 /**
- * N 의 회화 턴 하나(spec 설계 8 — 지금 회화 턴과 같은 앞머리: 목적 talk_turn 의 모델 · effort · 생각 · 최대 출력 · 기다림 키, 하루 안전 상한,
+ * N 의 회화 턴 하나(spec 설계 8 — 지금 회화 턴과 같은 앞머리: 목적 talk_turn 의 모델 · effort · 생각 · 최대 출력 · 기다림 키,
  * Haiku 거절 뒤 다른 모델 한 번, 시도 기록). 문장마다 흘려 보낸다(onSentence 는 던지지 않는다). holdSay 는 부르는 쪽(서버 턴 묶음 S1)이 정한다.
  */
 export function talkLeadTurn(
@@ -1276,7 +1270,7 @@ export function talkLeadTurn(
 
 /**
  * 이야기 방식 대화 호출 하나(spec 설계 2 '모델 · 호출 값' — 지금 회화 턴과 같은 앞머리: 목적 talk_turn 의 모델 · effort · 생각 · 최대 출력 · 기다림 키,
- * 하루 안전 상한, Haiku 거절 뒤 다른 모델 한 번, 시도 기록). ai_calls 표지는 늘 chat 이다(방식별로 셈 — 같은 오류 셈은 store.ts 가 이 표지도 센다).
+ * Haiku 거절 뒤 다른 모델 한 번, 시도 기록). ai_calls 표지는 늘 chat 이다(방식별로 셈 — 같은 오류 셈은 store.ts 가 이 표지도 센다).
  * 실패는 지금 엔진의 실패와 같은 갈래로 기록되어 'AI 쉬는 중' · 오류 알림이 그대로 걸린다. onSentence 는 던지지 않는다.
  */
 export async function talkChatTurn(
@@ -1337,7 +1331,6 @@ async function runCallCore<I extends { level: number }, O, R>(
   let learningDay: string;
   let book: PriceBook;
   let config: AiRequestConfig;
-  let usage: Awaited<ReturnType<typeof dailyUsage>>;
   let status: AiStatus;
   try {
     const read = await getSettings(
@@ -1354,14 +1347,12 @@ async function runCallCore<I extends { level: number }, O, R>(
       read["app.timezone"],
       read["app.day_start_hour"],
     );
-    // 단가표 · 하루 사용량 · 쉬는 중 상태는 서로 기대지 않아 함께 읽는다(C125 (4))
-    const [loaded, used, current] = await Promise.all([
+    // 단가표 · 쉬는 중 상태는 서로 기대지 않아 함께 읽는다(C125 (4))
+    const [loaded, current] = await Promise.all([
       loadPriceBook(db, learningDay),
-      dailyUsage(db, { profileId: ctx.profileId, learningDay }),
       readAiStatus(db, t0),
     ]);
     book = loaded;
-    usage = used;
     status = current;
     config = requestConfigOf({ purpose, level: ctx.level, values, book });
   } catch (error) {
@@ -1377,24 +1368,8 @@ async function runCallCore<I extends { level: number }, O, R>(
     purpose,
   };
 
-  const gate = preCallGate(usage, {
-    safetyDailyCalls: values["ai.safety_daily_calls"] as number,
-    safetyDailyCostUsd: values["ai.safety_daily_cost_usd"] as number,
-  });
-  const resting = aiRestingAt(status, t0);
-  // safety_cap 행은 안전 상한으로 막은 호출에만 남긴다(run.ts 와 같다)
-  if (resting && status.reason !== "daily_cap") return fail<O>("safety_cap");
-  if (resting || !gate.allowed) {
-    if (!resting) await enterDailyCap(db, t0);
-    // 닫힘 기록 한 행의 실패가 safety_cap 길을 서버 실패로 바꾸지 않는다(rev-p13b N-4 — M-1 과 같은 꼴)
-    await keepTurnOnRecordFailure(async (row) => {
-      await insertAiCall(db, { ...baseRow, ...row });
-    }, "회화 안전 상한 기록")({
-      ...emptyRecord(config.model, t0),
-      status: "safety_cap",
-    });
-    return fail<O>("safety_cap");
-  }
+  // 'AI 쉬는 중'이면 부르지 않고 행도 남기지 않는다. 호출 수와 비용으로는 막지 않는다(run.ts 와 같다, C343)
+  if (aiRestingAt(status, t0)) return fail<O>("safety_cap");
 
   let forbidden: ForbiddenList;
   let metaPhrases: readonly string[];

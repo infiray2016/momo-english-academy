@@ -1,10 +1,11 @@
-// AC-8b(서버 몫) 하루 안전 상한 · 알림 기준은 막지 않음(plan-p09c 증명 표). P11b 가 1-가 시작 막음 · 쓰기 확인 도중 몫을 아래에 더했다.
-// 숫자는 TEST_SETTINGS 에서 읽고, 안전 상한 호출 수는 프로필 설정 행을 작은 값으로 넣어 '설정값을 읽는 것'을 본다.
+// 하루 상한이 없음(AC-O11, 13절 C343): 하루 호출 수 · 비용이 없앤 상한을 넘긴 기록이 있어도, 그 상한으로 쉬는 중이라고 적힌 지난 행이 있어도
+// 호출과 수업 시작이 그대로 된다. 아래 묶음은 'AI 쉬는 중'(연결 장애)일 때 시작을 막는 수업과 쓰기 확인 도중을 본다(C80).
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { and, eq, isNull, max } from "drizzle-orm";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { AI_STATUS_CLEAR, type AiRestReason } from "@/core/ai/down";
 import { learningDayOf } from "@/core/learning-day";
 import { AVATARS, TOPIC_BUNDLES } from "@/core/profile/start";
 import { LEVEL_MAX } from "@/core/seed/structure";
@@ -21,7 +22,8 @@ import {
 import { SEED_REVISION_TABLES } from "@/db/schema/seed-revision";
 import { type AiDeps, checkWriting } from "@/server/ai";
 import { createAnthropicClient } from "@/server/ai/client";
-import { type AiCallRow, insertAiCall } from "@/server/ai/store";
+import { AI_STATUS_ROW_ID } from "@/server/ai/status";
+import type { AiCallRow } from "@/server/ai/store";
 import type { Db } from "@/server/db";
 import { saveFirstRun } from "@/server/profile";
 import { loadSeed } from "@/server/seed/load";
@@ -54,8 +56,9 @@ import { createTestDatabase, seedSettings, type TestDatabase } from "./test-db";
 const SAMPLES_DIR = join(process.cwd(), "tests/fixtures/ai/samples");
 /** 하루의 밀리초(단위 값). */
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
-/** 프로필 설정 행에 넣는 작은 안전 상한(시험 값 — 기본값보다 작기만 하면 된다). */
-const SMALL_SAFETY_CALLS = 3;
+/** 없앤 하루 상한의 값(호출 수 · 달러). 이만큼을 넘겨도 막히지 않는 것을 본다. */
+const OLD_CAP_CALLS = 1000;
+const OLD_CAP_USD = 15;
 const TZ = TEST_SETTINGS["app.timezone"].value;
 const DAY_START = TEST_SETTINGS["app.day_start_hour"].value;
 const MODEL = TEST_SETTINGS["ai.model.writing_check"].value;
@@ -92,7 +95,7 @@ afterEach(async () => {
   await testDb.db.delete(parentAlerts);
 });
 
-async function insertProfile(safetyCalls?: number): Promise<string> {
+async function insertProfile(): Promise<string> {
   const [row] = await testDb.db
     .insert(profiles)
     .values({
@@ -104,17 +107,33 @@ async function insertProfile(safetyCalls?: number): Promise<string> {
     })
     .returning({ id: profiles.id });
   if (!row) throw new Error("프로필을 넣지 못했다");
-  if (safetyCalls !== undefined) {
-    await seedSettings(testDb.db, [
-      {
-        key: "ai.safety_daily_calls",
-        scope: "profile",
-        value: safetyCalls,
-        profileId: row.id,
-      },
-    ]);
-  }
   return row.id;
+}
+
+/** 까닭이 그것인 '쉬는 중' 행. 풀리는 시각 · 다음 확인 시각은 하루 뒤라 아직 오지 않았다. */
+function restRow(reason: AiRestReason, at: Date) {
+  const later = new Date(at.getTime() + MS_PER_DAY);
+  return {
+    ...AI_STATUS_CLEAR,
+    id: AI_STATUS_ROW_ID,
+    resting: true,
+    reason,
+    startedAt: at,
+    resumesAt: reason === "daily_cap" ? later : null,
+    nextCheckAt: later,
+  };
+}
+
+/** 그 학습일 기록이 없앤 상한 둘(한 아이의 호출 수 · 집의 비용)을 넘게 한다. */
+async function overOldCaps(db: Db, profileId: string, at: Date) {
+  const learningDay = learningDayOf(at, TZ, DAY_START);
+  const row = pastRow({ profileId, calledAt: at, learningDay });
+  await db
+    .insert(aiCalls)
+    .values([
+      ...Array.from({ length: OLD_CAP_CALLS }, () => row),
+      { ...row, costUsd: (OLD_CAP_USD + 1).toFixed(6) },
+    ]);
 }
 
 function harness(clock: () => Date = () => new Date()) {
@@ -156,12 +175,6 @@ function pastRow(overrides: Partial<AiCallRow>): AiCallRow {
   };
 }
 
-async function insertRows(count: number, overrides: Partial<AiCallRow>) {
-  await testDb.db
-    .insert(aiCalls)
-    .values(Array.from({ length: count }, () => pastRow(overrides)));
-}
-
 const ctxOf = (profileId: string) => ({ profileId, sessionId: null, level: 4 });
 
 async function rowsOf(profileId: string) {
@@ -169,136 +182,66 @@ async function rowsOf(profileId: string) {
   return all.filter((r) => r.profileId === profileId);
 }
 
-describe("AC-8b 하루 안전 상한", () => {
-  it("AC-8b 알림 기준(하루 호출 · 하루 비용 · 월 비용)을 넘긴 날에도 실시간 호출이 나간다", async () => {
+describe("AC-O11 하루 상한이 없음", () => {
+  const check = (profileId: string, deps: AiDeps) =>
+    checkWriting(WRITING_CHECK_SAMPLE, ctxOf(profileId), deps);
+
+  it("AC-O11 그 학습일의 호출 1,000번 · 비용 15달러를 넘긴 기록이 있어도 실시간 호출이 나가고 쉬는 중이 되지 않는다", async () => {
     const profileId = await insertProfile();
-    // 하루 호출 알림 기준만큼 · 하루 · 월 비용 알림 기준을 넘는 비용(안전 상한보다 작게)
-    await insertRows(TEST_SETTINGS["ai.daily_call_alert"].value, { profileId });
-    const overMonthly = TEST_SETTINGS["ai.monthly_cost_alert_usd"].value + 0.5;
-    expect(overMonthly).toBeLessThan(
-      TEST_SETTINGS["ai.safety_daily_cost_usd"].value,
-    );
-    await insertAiCall(testDb.db, pastRow({ costUsd: overMonthly.toFixed(6) }));
+    await overOldCaps(testDb.db, profileId, new Date());
+    const before = (await rowsOf(profileId)).length;
     const { fake, deps } = harness();
-    const result = await checkWriting(
-      WRITING_CHECK_SAMPLE,
-      ctxOf(profileId),
-      deps,
-    );
-    expect(result.ok).toBe(true);
+    expect((await check(profileId, deps)).ok).toBe(true);
     expect(fake.requests).toHaveLength(1);
+    const rows = await rowsOf(profileId);
+    expect(rows).toHaveLength(before + 1);
+    expect(rows.some((r) => r.status === "safety_cap")).toBe(false);
+    expect(await testDb.db.select().from(aiStatus)).toHaveLength(0);
   });
 
-  it("AC-8b 프로필 하루 호출이 ai.safety_daily_calls 에 닿으면 그 학습일 호출이 0회이고 ai_calls 에 safety_cap 행이 남는다", async () => {
-    const profileId = await insertProfile(SMALL_SAFETY_CALLS);
-    await insertRows(SMALL_SAFETY_CALLS, { profileId });
-    const { fake, deps } = harness();
-    for (let i = 0; i < 2; i++) {
-      const result = await checkWriting(
-        WRITING_CHECK_SAMPLE,
-        ctxOf(profileId),
-        deps,
-      );
-      expect(result).toEqual({ ok: false, reason: "safety_cap", refusals: 0 });
-    }
-    expect(fake.requests).toHaveLength(0);
-    const capped = (await rowsOf(profileId)).filter(
-      (r) => r.status === "safety_cap",
-    );
-    expect(capped).toHaveLength(2);
-    expect(capped[0]).toMatchObject({
-      requestedModel: MODEL,
-      answeredModel: null,
-      inputTokens: 0,
-      outputTokens: 0,
-      cacheWriteTokens: 0,
-      cacheReadTokens: 0,
-      costUsd: "0.000000",
-      latencyMs: null,
-      errorCode: null,
-      learningDay: today(),
-    });
-  });
-
-  it("AC-8b 집 하루 비용이 ai.safety_daily_cost_usd 에 닿아도 같다", async () => {
+  it("AC-O11 하루 상한(daily_cap)으로 쉬는 중이라고 적힌 지난 행이 있어도 호출이 나가고, 그 행과 알림이 풀린다", async () => {
     const profileId = await insertProfile();
-    // 다른 프로필 · 집 전체 비용으로 닿는다
-    await insertAiCall(
-      testDb.db,
-      pastRow({
-        costUsd: TEST_SETTINGS["ai.safety_daily_cost_usd"].value.toFixed(6),
-      }),
-    );
-    const { fake, deps } = harness();
-    const result = await checkWriting(
-      WRITING_CHECK_SAMPLE,
-      ctxOf(profileId),
-      deps,
-    );
-    expect(result).toEqual({ ok: false, reason: "safety_cap", refusals: 0 });
-    expect(fake.requests).toHaveLength(0);
-    expect((await rowsOf(profileId)).map((r) => r.status)).toEqual([
-      "safety_cap",
-    ]);
-  });
-
-  it("AC-8b 다음 학습일(시계를 넘김)에는 다시 나간다", async () => {
-    const profileId = await insertProfile(SMALL_SAFETY_CALLS);
-    await insertRows(SMALL_SAFETY_CALLS, { profileId });
-    const blocked = harness();
-    expect(
-      (await checkWriting(WRITING_CHECK_SAMPLE, ctxOf(profileId), blocked.deps))
-        .ok,
-    ).toBe(false);
-    const tomorrow = harness(() => new Date(Date.now() + MS_PER_DAY));
-    const result = await checkWriting(
-      WRITING_CHECK_SAMPLE,
-      ctxOf(profileId),
-      tomorrow.deps,
-    );
-    expect(result.ok).toBe(true);
-    expect(tomorrow.fake.requests).toHaveLength(1);
-    const next = (await rowsOf(profileId)).find(
-      (r) => r.status === "success" && r.learningDay !== today(),
-    );
-    expect(next?.learningDay).toBe(
-      learningDayOf(new Date(Date.now() + MS_PER_DAY), TZ, DAY_START),
-    );
-  });
-
-  it("AC-8b 확인 호출 행과 막힌 행은 호출 수에 들지 않는다", async () => {
-    const profileId = await insertProfile(SMALL_SAFETY_CALLS);
-    // 상한보다 많은 확인 호출 행(프로필 비움, 집 하루 비용 안전 상한만큼의 비용) · 막힌 행
-    await insertRows(SMALL_SAFETY_CALLS * 2, { purpose: "probe" });
-    await insertAiCall(
-      testDb.db,
-      pastRow({
-        purpose: "probe",
-        costUsd: TEST_SETTINGS["ai.safety_daily_cost_usd"].value.toFixed(6),
-      }),
-    );
-    await insertRows(SMALL_SAFETY_CALLS * 2, {
-      profileId,
-      status: "safety_cap",
+    const now = new Date();
+    await testDb.db.insert(aiStatus).values(restRow("daily_cap", now));
+    await testDb.db.insert(parentAlerts).values({
+      kind: "ai_rest",
+      profileId: null,
+      thresholdKey: "daily_cap",
+      learningDay: today(),
+      createdAt: now,
+      value: { reason: "daily_cap", until: null, clearedAt: null },
     });
     const { fake, deps } = harness();
-    for (let i = 0; i < SMALL_SAFETY_CALLS; i++) {
-      expect(
-        (await checkWriting(WRITING_CHECK_SAMPLE, ctxOf(profileId), deps)).ok,
-      ).toBe(true);
-    }
-    expect(fake.requests).toHaveLength(SMALL_SAFETY_CALLS);
-    // 실제로 부른 수가 상한에 닿은 뒤에야 막힌다
-    expect(
-      await checkWriting(WRITING_CHECK_SAMPLE, ctxOf(profileId), deps),
-    ).toEqual({ ok: false, reason: "safety_cap", refusals: 0 });
-    expect(fake.requests).toHaveLength(SMALL_SAFETY_CALLS);
+    expect((await check(profileId, deps)).ok).toBe(true);
+    expect(fake.requests).toHaveLength(1);
+    expect(await testDb.db.select().from(aiStatus)).toEqual([
+      { id: AI_STATUS_ROW_ID, ...AI_STATUS_CLEAR },
+    ]);
+    const [alert] = await testDb.db.select().from(parentAlerts);
+    expect(alert?.acknowledgedAt).not.toBeNull();
+    expect(alert?.value).toMatchObject({
+      reason: "daily_cap",
+      clearedAt: expect.any(String),
+    });
+  });
+
+  it("AC-O11 연결 장애로 쉬는 중이면 전과 같이 부르지 않고 safety_cap 을 돌려주며 행을 남기지 않는다", async () => {
+    const profileId = await insertProfile();
+    await testDb.db.insert(aiStatus).values(restRow("connection", new Date()));
+    const { fake, deps } = harness();
+    expect(await check(profileId, deps)).toEqual({
+      ok: false,
+      reason: "safety_cap",
+      refusals: 0,
+    });
+    expect(fake.requests).toHaveLength(0);
+    expect(await rowsOf(profileId)).toHaveLength(0);
   });
 });
 
-// ── 1-가 시작 막음(11절 (7) · 13절 C50 (2) · C80, plan-p11b 값 2 · 9 · 증명 표 '1-가 안전 상한' 행) ──
-// 수업 시작 · 쓰기 확인 도중은 시험용 시드(작은 틀, 규격 12단계 전부)를 넣은 따로 된 시험 DB 에서 본다(위 AC-8b 는 설정만 든 DB).
-describe("1-가 안전 상한", () => {
+// ── 수업 시작 · 쓰기 확인 도중(13절 C80 · C343) ──
+// 시험용 시드(작은 틀, 규격 12단계 전부)를 넣은 따로 된 시험 DB 에서 본다(위 묶음은 설정만 든 DB).
+describe("'AI 쉬는 중'의 수업 시작", () => {
   const LOADED_AT = new Date("2026-10-17T10:00:00+09:00");
   const SAVED_AT = new Date("2026-10-17T11:00:00+09:00");
   const NOW = new Date("2026-10-17T20:00:00+09:00");
@@ -404,30 +347,11 @@ describe("1-가 안전 상한", () => {
     if (!saved.ok) throw new Error("첫 실행 저장 실패");
     const [profile] = await db.select({ id: profiles.id }).from(profiles);
     if (!profile) throw new Error("프로필 없음");
-    // 이 프로필의 안전 상한을 작은 값으로(설정값을 읽는 것을 본다)
-    await seedSettings(db, [
-      {
-        key: "ai.safety_daily_calls",
-        scope: "profile",
-        value: SMALL_SAFETY_CALLS,
-        profileId: profile.id,
-      },
-    ]);
     return profile.id;
   }
 
-  /** 그 학습일 호출 수를 상한까지 채운다. */
-  async function reachCap(profileId: string) {
-    await db.insert(aiCalls).values(
-      Array.from({ length: SMALL_SAFETY_CALLS }, () =>
-        pastRow({
-          profileId,
-          calledAt: NOW,
-          learningDay: learningDayOf(NOW, TZ, DAY_START),
-        }),
-      ),
-    );
-  }
+  /** 'AI 쉬는 중'(연결 장애)으로 둔다. */
+  const restNow = () => db.insert(aiStatus).values(restRow("connection", NOW));
 
   async function lessonId(
     area: "reading" | "writing" | "speaking",
@@ -453,38 +377,40 @@ describe("1-가 안전 상한", () => {
   const start = async (id: string) =>
     startLessonSession({ lessonId: id, confirmAbort: false }, sessionDeps());
 
-  it("1-가 안전 상한: 그 학습일 호출이 ai.safety_daily_calls 에 닿으면 쓰기 5단계 이상 첫 세션 · 말하기 9단계 이상은 시작되지 않고 둘째 세션 · 읽기 · 쓰기 1~4 는 시작된다", async () => {
-    // AI 가 필요한 수업(쓰기 5 · 6 첫 세션 · 말하기 10)은 막히고, 상한 행을 지우면 같은 수업이 열린다(막힌 까닭이 상한임)
+  it("AI 쉬는 중: 쓰기 5단계 이상 첫 세션 · 말하기 9단계 이상은 시작되지 않고 둘째 세션 · 읽기 · 쓰기 1~4 는 시작된다", async () => {
+    // AI 가 필요한 수업(쓰기 5 · 6 첫 세션 · 말하기 10)은 막히고, 풀리면 같은 수업이 열린다(막힌 까닭이 쉬는 중임)
     for (const [area, level] of [
       ["writing", samples.writing5.level],
       ["writing", samples.writing6.level],
       ["speaking", samples.speaking10.level],
     ] as const) {
       const profileId = await household({ [area]: level });
-      await reachCap(profileId);
+      await restNow();
       const id = await lessonId(area, level);
       expect(await start(id), `${area} ${level}`).toEqual({
         ok: false,
         reason: "ai_resting",
       });
       expect(await db.select().from(sessions)).toHaveLength(0);
-      await db.delete(aiCalls);
+      // 없앤 하루 상한을 넘긴 기록과 그 상한으로 적힌 지난 행이 있어도 열린다(AC-O11)
       await db.delete(aiStatus);
-      expect((await start(id)).ok, `${area} ${level} 상한 전`).toBe(true);
+      await overOldCaps(db, profileId, NOW);
+      await db.insert(aiStatus).values(restRow("daily_cap", NOW));
+      expect((await start(id)).ok, `${area} ${level} 풀린 뒤`).toBe(true);
     }
-    // AI 없이 되는 수업(읽기 · 쓰기 1~3)은 상한 날에도 열린다
-    const profileId = await household({ reading: 1, writing: 1 });
-    await reachCap(profileId);
+    // AI 없이 되는 수업(읽기 · 쓰기 1~3)은 쉬는 중에도 열린다
+    await household({ reading: 1, writing: 1 });
+    await restNow();
     expect((await start(await lessonId("reading", 1))).ok).toBe(true);
     expect((await start(await lessonId("writing", 1))).ok).toBe(true);
-    // 단어 상자로 쓰는 4단계는 앱이 판정해 상한 날에도 열린다(13절 C273)
-    const boxer = await household({ writing: samples.writing4.level });
-    await reachCap(boxer);
+    // 단어 상자로 쓰는 4단계는 앱이 판정해 쉬는 중에도 열린다(13절 C273)
+    await household({ writing: samples.writing4.level });
+    await restNow();
     expect(
       (await start(await lessonId("writing", samples.writing4.level))).ok,
     ).toBe(true);
-    // 둘째 세션(고쳐 쓰기)은 AI 를 부르지 않아 상한 날에도 열린다(C80 — 코드 검토 review-p11-7-code M-1): 첨삭이 온 첫 세션을 두고 상한에
-    // 닿게 한 뒤 같은 수업을 고르면 둘째 세션
+    // 둘째 세션(고쳐 쓰기)은 AI 를 부르지 않아 쉬는 중에도 열린다(C80 — 코드 검토 review-p11-7-code M-1): 첨삭이 온 첫 세션을 두고 쉬는
+    // 중으로 만든 뒤 같은 수업을 고르면 둘째 세션
     expect(
       aiNeededLesson({
         area: "writing",
@@ -528,7 +454,7 @@ describe("1-가 안전 상한", () => {
       },
       status: "done",
     });
-    await reachCap(writer);
+    await restNow();
     const second = await start(writing6);
     if (!second.ok)
       throw new Error(`둘째 세션이 열려야 한다: ${second.reason}`);
@@ -539,8 +465,8 @@ describe("1-가 안전 상한", () => {
     expect(row?.writingPart).toBe("rewrite");
   });
 
-  it("1-가 안전 상한: 쓰기 확인 도중 닿으면 시도를 남기지 않고 '쉬는 중'이며 세션은 진행으로 남고 다시 열면 화면 자료가 안내를 고른다", async () => {
-    const profileId = await household({ writing: samples.writing5.level });
+  it("AI 쉬는 중: 쓰기 확인 도중 쉬게 되면 시도를 남기지 않고 '쉬는 중'이며 세션은 진행으로 남고 다시 열면 화면 자료가 안내를 고른다", async () => {
+    await household({ writing: samples.writing5.level });
     const started = await start(
       await lessonId("writing", samples.writing5.level),
     );
@@ -551,7 +477,7 @@ describe("1-가 안전 상한", () => {
     );
     if (view?.area !== "writing") throw new Error("화면 자료 없음");
     expect(view.aiResting).toBe(false);
-    await reachCap(profileId);
+    await restNow();
     const { fake, deps } = harness(() => NOW);
     const content = samples.writing5.lesson.content;
     if (content.shape !== "guided") throw new Error("견본 꼴");

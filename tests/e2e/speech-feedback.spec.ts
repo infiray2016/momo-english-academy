@@ -632,7 +632,7 @@ async function openListeningOnly(
         },
       },
     } as typeof sample,
-    // 93 은 speaking 상한 날 질문 답 몫(같은 칸 다른 내용 — e2e 첫 실행 분류 G)
+    // 93 은 speaking 쉬는 중 질문 답 몫(같은 칸 다른 내용 — e2e 첫 실행 분류 G)
     lessonNo: E2E_LESSON_NO.speechFeedbackListening,
   });
   const [sessionId] = await insertSessions([

@@ -4,10 +4,9 @@
 // 만듦). 진행 세션을 주소로 열어 끝까지 한다. 정답 · 오답은 시드 문항에서 시험 안에서 세운다. 화면 검토 사진은 E2E_PHOTOS 때만.
 
 import type { Page } from "@playwright/test";
-import { and, eq, max } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { THINKOUT_LAST_TURN_NOTE } from "../../src/core/ai/calls/thinkout";
 import { cardTokensOf, displayCardsOf } from "../../src/core/answer/expected";
-import { learningDayOf } from "../../src/core/learning-day";
 import type {
   WritingContent,
   WritingItem,
@@ -22,7 +21,7 @@ import {
   sessions,
   unitProgress,
 } from "../../src/db/schema/learning";
-import { aiCalls, aiStatus, settings } from "../../src/db/schema/operations";
+import { aiCalls } from "../../src/db/schema/operations";
 import {
   defaultSettings,
   referenceSet,
@@ -58,6 +57,7 @@ import {
   READY_FEEDBACK,
 } from "./lessons";
 import { photo } from "./photos";
+import { restAi, wakeAi } from "./talk";
 
 const T = {
   next: "다음",
@@ -574,57 +574,13 @@ test("쓰기 4~5: 문장을 다 쓰고 내면 칭찬 한 줄과 고칠 곳 하�
   }
 });
 
-/** 그 프로필이 오늘 학습일의 하루 안전 상한에 닿게 한다(프로필 설정 ai.safety_daily_calls 를 1 로, 오늘 호출 한 행). */
-async function reachSafetyCap(profileId: string) {
-  const db = e2eDb();
-  const [version] = await db
-    .select({ v: max(settings.version) })
-    .from(settings);
-  await db.insert(settings).values({
-    key: "ai.safety_daily_calls",
-    scope: "profile",
-    profileId,
-    value: 1,
-    version: Number(version?.v ?? 0) + 1,
-  });
-  const at = new Date();
-  await db.insert(aiCalls).values({
-    profileId,
-    sessionId: null,
-    calledAt: at,
-    learningDay: learningDayOf(
-      at,
-      TEST_SETTINGS["app.timezone"].value,
-      TEST_SETTINGS["app.day_start_hour"].value,
-    ),
-    purpose: "writing_check",
-    requestedModel: TEST_SETTINGS["ai.model.writing_check"].value,
-    answeredModel: TEST_SETTINGS["ai.model.writing_check"].value,
-    inputTokens: 0,
-    outputTokens: 0,
-    cacheWriteTokens: 0,
-    cacheReadTokens: 0,
-    costUsd: "0.000000",
-    priceMissing: false,
-    latencyMs: null,
-    status: "success",
-    errorCode: null,
-  });
-}
-
-/** 하루 안전 상한을 푼다(그 프로필의 오늘 호출 기록과 쉬는 상태를 지움 — 같은 판정 함수가 다시 읽으면 쉬지 않음). */
-async function liftSafetyCap(profileId: string) {
-  await e2eDb().delete(aiCalls).where(eq(aiCalls.profileId, profileId));
-  await e2eDb().delete(aiStatus);
-}
-
-test("1-가 안전 상한 · 돌아갈 길(UI · UX 0-가 R-15 · N-5 · N-8 · UX3 · UX4): 쓰기 5단계 수업을 고르면 목록은 그대로 카드 아래 한 줄에 '선생님이 잠깐 쉬어요 …', 세션 도중에는 큰 '홈' · 작은 '다시 해 볼래요'로 풀리면 같은 활동이다", async ({
+test("'AI 쉬는 중' · 돌아갈 길(UI · UX 0-가 R-15 · N-5 · N-8 · UX3 · UX4): 쓰기 5단계 수업을 고르면 목록은 그대로 카드 아래 한 줄에 '선생님이 잠깐 쉬어요 …', 세션 도중에는 큰 '홈' · 작은 '다시 해 볼래요'로 풀리면 같은 활동이다", async ({
   page,
 }) => {
   const sample = guidedSample(5);
   await atLevel({ area: "writing", level: sample.level }, async (profileId) => {
     const lesson = await insertSampleLesson({ sample });
-    await reachSafetyCap(profileId);
+    await restAi();
     await page.goto("/writing/lessons");
     await expect(
       page.locator("[data-lesson-board][data-hydrated]"),
@@ -664,7 +620,7 @@ test("1-가 안전 상한 · 돌아갈 길(UI · UX 0-가 R-15 · N-5 · N-8 · 
       0,
     );
 
-    // 세션 도중(하던 세션을 상한 날 다시 엶) — 안내 · 큰 '홈' · 작은 '다시 해 볼래요', 세션은 진행으로 남는다
+    // 세션 도중(하던 세션을 쉬는 중에 다시 엶) — 안내 · 큰 '홈' · 작은 '다시 해 볼래요', 세션은 진행으로 남는다
     const sessionId = await openLessonSession(profileId, lesson);
     await page.goto(`/session/${sessionId}`);
     await expect(page.locator("[data-activity][data-hydrated]")).toHaveCount(1);
@@ -687,13 +643,13 @@ test("1-가 안전 상한 · 돌아갈 길(UI · UX 0-가 R-15 · N-5 · N-8 · 
       .where(eq(sessions.id, sessionId));
     expect(row?.status).toBe("in_progress");
 
-    // 다시 열어 쉬는 동안 상한이 풀리면 '다시 해 볼래요'로 같은 세션의 같은 활동(홈을 거치지 않음)
+    // 다시 열어 쉬는 것이 풀리면 '다시 해 볼래요'로 같은 세션의 같은 활동(홈을 거치지 않음)
     await page.goto(`/session/${sessionId}`);
     await expect(page.locator("[data-ai-rest]")).toBeVisible();
     const activityNo = await page
       .locator("[data-activity]")
       .getAttribute("data-activity-no");
-    await liftSafetyCap(profileId);
+    await wakeAi();
     await page
       .locator("[data-ai-rest]")
       .getByRole("button", { name: G.retry })

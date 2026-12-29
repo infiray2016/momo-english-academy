@@ -434,6 +434,132 @@ describe("세션 시작", () => {
     });
   });
 
+  it("세션 틀: 다시 하기는 나중 회차의 시작 개정이 더 높아도 처음 쓴 개정의 가장 높은 정정으로 연다", async () => {
+    const pid = await profileId();
+    const [round] = await db
+      .select()
+      .from(unitProgress)
+      .where(
+        and(eq(unitProgress.profileId, pid), eq(unitProgress.area, "reading")),
+      );
+    if (!round) throw new Error();
+    const base = await lessonRow(1, "assigned", 1);
+    const opened = await start(base.id);
+    if (!opened.ok) throw new Error();
+    await db
+      .update(sessions)
+      .set({ status: "completed", completedAt: NOW, learningDay: "2026-10-17" })
+      .where(eq(sessions.id, opened.sessionId));
+    // 그 뒤 수업이 새 개정으로 바뀌고, 그 개정으로 시작한 다음 회차를 통과했다
+    const corrected = await copyLesson(base, { correction: 1 });
+    const later = round.startRevision + 2;
+    await copyLesson(base, { revision: later });
+    await db.insert(unitProgress).values({
+      ...round,
+      id: undefined,
+      round: round.round + 1,
+      startRevision: later,
+      passedAt: NOW,
+    });
+    const retry = await start(base.id, false, LATER);
+    if (!retry.ok) throw new Error(`열려야 한다: ${retry.reason}`);
+    const [session] = await db
+      .select()
+      .from(sessions)
+      .where(eq(sessions.id, retry.sessionId));
+    expect(session).toMatchObject({
+      kind: "retry",
+      lessonId: corrected.id,
+      seedRevision: base.revision,
+      seedCorrection: 1,
+    });
+  });
+
+  it("AC-O10 단원을 시작한 뒤에 더한 수업은 처음 들어온 개정의 가장 높은 정정으로 열리고, 뒤 개정이 바꿔도 그 판에 머물며, 다시 하기도 그 개정으로 연다", async () => {
+    const pid = await profileId();
+    const [round] = await db
+      .select()
+      .from(unitProgress)
+      .where(
+        and(eq(unitProgress.profileId, pid), eq(unitProgress.area, "reading")),
+      );
+    if (!round) throw new Error();
+    const base = await lessonRow(1, "assigned", 1);
+    const lessonNo =
+      Math.max(
+        ...(
+          await db
+            .select()
+            .from(lessons)
+            .where(
+              and(
+                eq(lessons.area, "reading"),
+                eq(lessons.level, 1),
+                eq(lessons.unit, 1),
+              ),
+            )
+        ).map((l) => l.lessonNo),
+      ) + 1;
+    const addedAt = round.startRevision + 2;
+    const added = await copyLesson(base, { lessonNo, revision: addedAt });
+    // 뒤 개정이 그 수업을 바꾸고, 프로필 묶음(2)의 변형을 뒤에 더한다 — 둘 다 이 회차에는 닿지 않는다
+    const changed = await copyLesson(base, {
+      lessonNo,
+      revision: addedAt + 1,
+    });
+    await copyLesson(base, {
+      lessonNo,
+      revision: addedAt + 1,
+      topicVariant: 2,
+    });
+    const sessionOf = async (id: string) =>
+      (await db.select().from(sessions).where(eq(sessions.id, id)))[0];
+
+    // 목록이 보이는 행도 처음 들어온 판이다. 뒤 개정 행의 번호로 불러도 그 판이 열린다
+    const list = await readLessonList({ db, area: "reading", now: NOW });
+    if (list.kind !== "list") throw new Error("목록이어야 한다");
+    expect(
+      list.input.lessonsByUnit[1]?.find((c) => c.lessonNo === lessonNo)
+        ?.lessonId,
+    ).toBe(added.id);
+    const opened = await start(changed.id);
+    if (!opened.ok) throw new Error(`열려야 한다: ${opened.reason}`);
+    expect(await sessionOf(opened.sessionId)).toMatchObject({
+      lessonId: added.id,
+      kind: "regular",
+      seedRevision: addedAt,
+      seedCorrection: 0,
+    });
+
+    // 정정은 새로 여는 세션에 닿고, 끝낸 뒤의 다시 하기도 처음 쓴 개정으로 연다
+    await db
+      .update(sessions)
+      .set({ status: "completed", completedAt: NOW, learningDay: "2026-10-17" })
+      .where(eq(sessions.id, opened.sessionId));
+    const corrected = await copyLesson(base, {
+      lessonNo,
+      revision: addedAt,
+      correction: 1,
+    });
+    const retry = await start(added.id, false, LATER);
+    if (!retry.ok) throw new Error(`열려야 한다: ${retry.reason}`);
+    expect(await sessionOf(retry.sessionId)).toMatchObject({
+      lessonId: corrected.id,
+      kind: "retry",
+      seedRevision: addedAt,
+      seedCorrection: 1,
+    });
+    await db.delete(sessions).where(eq(sessions.id, opened.sessionId));
+    await db.delete(sessions).where(eq(sessions.id, retry.sessionId));
+    const fresh = await start(added.id, false, LATER);
+    if (!fresh.ok) throw new Error(`열려야 한다: ${fresh.reason}`);
+    expect(await sessionOf(fresh.sessionId)).toMatchObject({
+      lessonId: corrected.id,
+      kind: "regular",
+      seedCorrection: 1,
+    });
+  });
+
   it("세션 틀: seed.complete_through_level 보다 높은 단계와 다른 단계의 수업은 열지 않는다", async () => {
     const base = await lessonRow(1, "assigned", 1);
     const level2 = await copyLesson(base, { level: 2 });

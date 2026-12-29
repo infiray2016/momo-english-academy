@@ -1,7 +1,7 @@
 // 새 꼴 회화 턴 · 끝맺음 턴 호출 앞머리 통합 시험(회화 plan 묶음 12 fix 1 — 지운 conversation-call 통합 시험의 뜻을 새 꼴 입구로 옮김, 정적 ·
 // 실행은 CI). runTalkLessonCall(talkLessonTurn · talkLessonClosing)의 DB 몫(설정 · 단가 · 하루 사용 · 가림 · 기록)을 가짜 Anthropic(fetch 주입,
 // SSE 'stream' 응답)으로 본다. 증명: AC-8f(Haiku 설정 · 1~3 기본 · 4단계부터 · 대체 모델 비용) · AC-8i · AC-8c(끝맺음 max_tokens · feedback
-// 기다림 · 기록 칸) · AC-16b(요약 n 개 · 가림) · AC-N4 · 연결 오류 한 번 다시 · 하루 안전 상한 safety_cap · 설정 문제 config · 첫 문장 시간.
+// 기다림 · 기록 칸) · AC-16b(요약 n 개 · 가림) · AC-N4 · 연결 오류 한 번 다시 · 'AI 쉬는 중' safety_cap · 설정 문제 config · 첫 문장 시간.
 // 실제 API 를 부르지 않는다. 숫자는 TEST_SETTINGS · 견본에서 읽는다. 아이 이름 · 전화번호 · 주소는 지어낸 견본(sample-inputs)이다.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -24,7 +24,7 @@ import {
   settings,
 } from "@/db/schema/operations";
 import { createAnthropicClient } from "@/server/ai/client";
-import { insertAiCall } from "@/server/ai/store";
+import type { AiCallRow } from "@/server/ai/store";
 import {
   type TalkDeps,
   talkLessonClosing,
@@ -51,7 +51,7 @@ import {
   talkLessonSampleFor,
 } from "../fixtures/ai/talk-lesson-inputs";
 import { TEST_SETTINGS } from "../fixtures/settings";
-import { HAIKU, lessonAnswer } from "./talk-fixture";
+import { HAIKU, lessonAnswer, restAi } from "./talk-fixture";
 import { createTestDatabase, seedSettings, type TestDatabase } from "./test-db";
 
 const SAMPLES_DIR = join(process.cwd(), "tests/fixtures/ai/samples");
@@ -141,7 +141,7 @@ async function deleteHouseholdSetting(key: keyof typeof TEST_SETTINGS) {
     .where(and(eq(settings.key, key), isNull(settings.profileId)));
 }
 
-async function insertProfile(safetyCalls?: number): Promise<string> {
+async function insertProfile(): Promise<string> {
   const [row] = await testDb.db
     .insert(profiles)
     .values({
@@ -153,23 +153,17 @@ async function insertProfile(safetyCalls?: number): Promise<string> {
     })
     .returning({ id: profiles.id });
   if (!row) throw new Error("프로필을 넣지 못했다");
-  if (safetyCalls !== undefined) {
-    await seedSettings(testDb.db, [
-      {
-        key: "ai.safety_daily_calls",
-        scope: "profile",
-        value: safetyCalls,
-        profileId: row.id,
-      },
-    ]);
-  }
   return row.id;
 }
 
-/** 그 프로필의 오늘 호출 한 행(하루 안전 상한 시험 — 상한 1 이면 다음 호출이 닫힌다). */
-async function insertUsedCall(profileId: string) {
+/** 없앤 하루 상한의 값(호출 수 · 달러). */
+const OLD_CAP_CALLS = 1000;
+const OLD_CAP_USD = 15;
+
+/** 그 프로필의 오늘 호출 수와 비용이 없앤 하루 상한을 넘게 한다. */
+async function overOldCaps(profileId: string) {
   const now = new Date();
-  await insertAiCall(testDb.db, {
+  const row: AiCallRow = {
     profileId,
     sessionId: null,
     calledAt: now,
@@ -190,7 +184,13 @@ async function insertUsedCall(profileId: string) {
     latencyMs: null,
     status: "success",
     errorCode: null,
-  });
+  };
+  await testDb.db
+    .insert(aiCalls)
+    .values([
+      ...Array.from({ length: OLD_CAP_CALLS }, () => row),
+      { ...row, costUsd: (OLD_CAP_USD + 1).toFixed(6) },
+    ]);
 }
 
 /** 가짜 클라이언트 · 문장 받기. 시드 목록(금지어 · 메타 문장)은 저장소의 seed/lists 를 그대로 읽는다. */
@@ -459,41 +459,52 @@ describe("새 꼴 회화 턴 앞머리 · 기록", () => {
     ]);
   });
 
-  it("새 꼴 회화 턴: 하루 안전 상한에 닿으면 부르지 않고 safety_cap 행을 남긴다", async () => {
-    const profileId = await insertProfile(1);
-    await insertUsedCall(profileId);
-    const { fake, deps, sentences, ctxOf } = harness([
+  it("AC-O11 새 꼴 회화 턴 · 끝맺음 턴: 그 학습일의 호출 1,000번 · 비용 15달러를 넘긴 기록이 있어도 부른다", async () => {
+    const profileId = await insertProfile();
+    await overOldCaps(profileId);
+    const before = (await rows()).length;
+    const { fake, deps, ctxOf } = harness([
       once(stream(sampleBody(L3_OK))),
+      once(stream(sampleBody(L5_CLOSING))),
     ]);
-    const result = await talkLessonTurn(
+    const turn = await talkLessonTurn(
       talkLessonSampleFor(L3_OK),
       ctxOf(profileId, 3),
       deps,
     );
-    expect(result).toEqual({ ok: false, reason: "safety_cap", refusals: 0 });
-    expect(fake.requests).toHaveLength(0);
-    expect(sentences).toEqual([]);
-    expect((await rows()).map((r) => r.status)).toEqual([
-      "success",
-      "safety_cap",
-    ]);
-  });
-
-  it("새 꼴 끝맺음 턴: 하루 안전 상한에 닿으면 부르지 않고 safety_cap 행을 남긴다", async () => {
-    const profileId = await insertProfile(1);
-    await insertUsedCall(profileId);
-    const { fake, deps } = harness([once(stream(sampleBody(L5_CLOSING)))]);
-    const result = await talkLessonClosing(
+    expect(turn.ok).toBe(true);
+    const closing = await talkLessonClosing(
       closingInput(),
       closingCtx(profileId, 5),
       deps,
     );
-    expect(result).toEqual({ ok: false, reason: "safety_cap", refusals: 0 });
-    expect(fake.requests).toHaveLength(0);
-    expect((await rows()).map((r) => [r.purpose, r.status])).toEqual([
-      ["talk_turn", "success"],
-      ["talk_closing", "safety_cap"],
+    expect(closing.ok).toBe(true);
+    expect(fake.requests).toHaveLength(2);
+    const after = await rows();
+    expect(after).toHaveLength(before + 2);
+    expect(after.some((r) => r.status === "safety_cap")).toBe(false);
+  });
+
+  it("새 꼴 회화 턴 · 끝맺음 턴: 'AI 쉬는 중'이면 부르지 않고 safety_cap 을 돌려주며 행을 남기지 않는다", async () => {
+    const profileId = await insertProfile();
+    await restAi(testDb.db);
+    const { fake, deps, sentences, ctxOf } = harness([
+      once(stream(sampleBody(L3_OK))),
     ]);
+    const resting = { ok: false, reason: "safety_cap", refusals: 0 };
+    expect(
+      await talkLessonTurn(
+        talkLessonSampleFor(L3_OK),
+        ctxOf(profileId, 3),
+        deps,
+      ),
+    ).toEqual(resting);
+    expect(
+      await talkLessonClosing(closingInput(), closingCtx(profileId, 5), deps),
+    ).toEqual(resting);
+    expect(fake.requests).toHaveLength(0);
+    expect(sentences).toEqual([]);
+    expect(await rows()).toHaveLength(0);
   });
 
   it("새 꼴 회화 턴: ai_calls 에 첫 문장 시간이 서버가 요청을 받은 때부터 남는다", async () => {

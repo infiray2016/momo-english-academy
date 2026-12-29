@@ -11,11 +11,7 @@ import type {
 } from "../../src/core/speech/script";
 import { lessons } from "../../src/db/schema/content";
 import { attempts, sessions } from "../../src/db/schema/learning";
-import {
-  aiCalls,
-  aiStatus,
-  parentAlerts,
-} from "../../src/db/schema/operations";
+import { aiCalls, parentAlerts } from "../../src/db/schema/operations";
 import type { FakeSpeechRecord } from "../../src/lib/speech/fake-web-speech";
 import {
   defaultSettings,
@@ -41,6 +37,7 @@ import {
   levelSpecOf,
 } from "./lessons";
 import { photo } from "./photos";
+import { restAi, wakeAi } from "./talk";
 
 const T = {
   next: "다음",
@@ -632,7 +629,7 @@ test("AC-5f 따라 말하기 일치율 0.95 는 '잘 말했어요'와 ui.auto_ne
   await page.close();
 });
 
-test("AC-5f 하루 안전 상한에 닿은 날에도 말하기 1~2단계 질문 답은 그대로 된다", async ({
+test("AC-5f 'AI 쉬는 중'에도 말하기 1~2단계 질문 답은 그대로 된다", async ({
   context,
 }) => {
   const { profileId } = await insertHousehold({ startLevels: { speaking: 1 } });
@@ -643,20 +640,7 @@ test("AC-5f 하루 안전 상한에 닿은 날에도 말하기 1~2단계 질문 
     { repeat: { words: [], sentences: [] }, listening: [], questions: [q] },
     E2E_LESSON_NO.speakingCapQuestion,
   );
-  const now = new Date();
-  await e2eDb()
-    .insert(aiStatus)
-    .values({
-      id: 1,
-      resting: true,
-      reason: "daily_cap",
-      startedAt: now,
-      resumesAt: new Date(now.getTime() + 24 * 3600 * MS),
-    })
-    .onConflictDoUpdate({
-      target: aiStatus.id,
-      set: { resting: true, reason: "daily_cap", startedAt: now },
-    });
+  await restAi();
   try {
     const aiBefore = await countRows(aiCalls);
     const { page } = await openSession(
@@ -671,10 +655,7 @@ test("AC-5f 하루 안전 상한에 닿은 날에도 말하기 1~2단계 질문 
     expect(await countRows(aiCalls)).toBe(aiBefore);
     await page.close();
   } finally {
-    await e2eDb()
-      .update(aiStatus)
-      .set({ resting: false, reason: null, startedAt: null, resumesAt: null })
-      .where(eq(aiStatus.id, 1));
+    await wakeAi();
   }
 });
 

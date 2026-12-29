@@ -7,7 +7,6 @@ import {
   TTS_STATUS_CLEAR,
   type TtsStatus,
   ttsStatusAfterCall,
-  ttsStatusAfterChars,
 } from "@/core/tts/down";
 import { TTS_TEXT_MAX_CHARS } from "@/core/tts/path";
 import { allowedTtsRates } from "@/core/tts/rate";
@@ -46,12 +45,6 @@ vi.mock("@/server/tts/store", async (importOriginal) => ({
     if (mem.insertError) throw mem.insertError;
     mem.rows.push(row);
   },
-  ttsDayChars: async (_db: unknown, day: string) =>
-    (mem.rows as TtsCallInsert[])
-      .filter(
-        (r) => r.learningDay === day && r.result === "ok" && r.use !== "probe",
-      )
-      .reduce((n, r) => n + r.chars, 0),
 }));
 vi.mock("@/server/tts/status", () => ({
   cachedTtsStatus: async () => mem.status,
@@ -63,17 +56,6 @@ vi.mock("@/server/tts/status", () => ({
     mem.status = ttsStatusAfterCall(
       mem.status as TtsStatus,
       { result, at },
-      rules,
-    );
-    return mem.status;
-  },
-  noteTtsDayChars: async (
-    _db: unknown,
-    { dayChars, at, rules }: { dayChars: number; at: Date; rules: never },
-  ) => {
-    mem.status = ttsStatusAfterChars(
-      mem.status as TtsStatus,
-      { dayChars, at },
       rules,
     );
     return mem.status;
@@ -444,20 +426,18 @@ describe("합성 끝점 길", () => {
     expect(fake.calls()).toBe(before);
   });
 
-  it("AC-28l 안전 상한: 그 학습일 글자 수가 tts.safety_daily_chars 에 닿으면 응답 뒤에 'AI 음성 쉬는 중'(safety_chars)이 된다", async () => {
-    mem.config = ttsServerConfigOf(
-      (key) => (key === "tts.safety_daily_chars" ? TEXT.length * 2 : read(key)),
-      ROSTER,
-    );
-    await handleTtsSpeak(req(good()), deps());
+  it("AC-O11 하루 글자 수 상한이 없음: 그 상한으로 쉬는 중이라고 적힌 지난 행이 있어도 합성하고, 응답 뒤에 처음 상태가 된다", async () => {
+    mem.status = {
+      ...TTS_STATUS_CLEAR,
+      resting: true,
+      reason: "safety_chars",
+      startedAt: NOW,
+      resumesAt: new Date(NOW.getTime() + 60_000),
+    };
+    expect((await handleTtsSpeak(req(good()), deps())).status).toBe(200);
     await settle();
-    expect(mem.status).toMatchObject({ resting: false });
-    await handleTtsSpeak(req(good()), deps());
-    await settle();
-    expect(mem.status).toMatchObject({ resting: true, reason: "safety_chars" });
-    const third = await handleTtsSpeak(req(good()), deps());
-    expect(third.status).toBe(503);
-    expect(fake.synthCalls).toHaveLength(2);
+    expect(fake.synthCalls).toHaveLength(1);
+    expect(mem.status).toEqual(TTS_STATUS_CLEAR);
   });
 
   it("AC-28j 응답 뒤 작업: 기록 넣기가 실패해도 상태 판정(실패 셈 · 성공 되돌림)은 하고, 로그는 단계와 오류 이름뿐이다", async () => {

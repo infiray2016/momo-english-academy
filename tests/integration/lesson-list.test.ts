@@ -1,8 +1,9 @@
 // 수업 목록 자료(plan-p10b 파일별 값 5 · 정할 것 ㄷ · ㅂ · ㅅ · ㅇ) — 시험 DB 에 시험용 시드를 넣고 첫 실행 저장 뒤 본다.
 // 설계 숫자(session.resume_hours · unit.min_lessons · unit.min_days)는 설정 · 단원 복사본에서 읽어 단언한다.
-import { and, eq } from "drizzle-orm";
+import { and, eq, gt } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { learningDayOf } from "@/core/learning-day";
+import { judgeLessonStart } from "@/core/lesson-list/state";
 import { AVATARS, TOPIC_BUNDLES } from "@/core/profile/start";
 import { lessons, levelSpecs } from "@/db/schema/content";
 import {
@@ -60,6 +61,10 @@ beforeEach(async () => {
   await db.delete(profiles);
   await db.delete(parentAuth);
   await db.delete(parentAlerts);
+  // 시험이 더한 읽기 수업 행(뒤 개정)을 지운다 — 시험용 시드의 읽기 수업은 개정 1 뿐이다
+  await db
+    .delete(lessons)
+    .where(and(eq(lessons.area, "reading"), gt(lessons.revision, 1)));
   const saved = await saveFirstRun(
     {
       pin: "246813",
@@ -399,6 +404,139 @@ describe("수업 목록 자료", () => {
     expect(passed.input.currentPassed).toBe(true);
     expect(passed.view.lockedNext?.line ?? null).toBeNull();
   });
+
+  it("AC-O10 단원을 시작한 뒤에 더한 수업이 목록에 보이고 '여기부터 해요'가 되며, 끝낸 표시와 최소 수업 수(부모 화면과 같은 값)는 그대로다", async () => {
+    const { profileId, round } = await ids();
+    const snapshot = round.settingsSnapshot as Record<string, number>;
+    // 최소 수업 수가 배정 수업 수에서 나오게 한다(더한 수업까지 세면 값이 오른다)
+    await db
+      .update(unitProgress)
+      .set({ settingsSnapshot: { ...snapshot, "unit.min_lessons": 1 } })
+      .where(eq(unitProgress.id, round.id));
+    const read = async () => {
+      const list = await readLessonList({
+        db,
+        area: "reading",
+        now: NOW,
+        band: true,
+      });
+      if (list.kind !== "list") throw new Error("목록이어야 한다");
+      return list;
+    };
+    const parentMin = async () => {
+      const parent = await readParentContext({ db, now: NOW });
+      if (!parent) throw new Error("부모 화면 맥락 없음");
+      const reading = (await readProgressCells(parent)).find(
+        (c) => c.area === "reading",
+      );
+      return reading?.at?.lessons.min;
+    };
+    // 있던 배정 수업을 모두 끝낸 뒤에 새 배정 수업을 더한다
+    const first = await read();
+    const assigned = (first.input.lessonsByUnit[1] ?? []).filter(
+      (c) => c.kind === "assigned",
+    );
+    const doneAt = new Date(NOW.getTime() - HOUR_MS);
+    await db.insert(sessions).values(
+      assigned.map((c) => ({
+        profileId,
+        area: "reading" as const,
+        level: 1,
+        unit: 1,
+        lessonId: c.lessonId,
+        kind: "regular" as const,
+        status: "completed" as const,
+        startedAt: doneAt,
+        completedAt: doneAt,
+        learningDay: learningDay(doneAt),
+        seedRevision: c.revision,
+        seedCorrection: c.correction,
+      })),
+    );
+    const before = await read();
+    const minBefore = await parentMin();
+    expect(minBefore).toBe(assigned.length);
+    expect(before.input.gate.remainingLessons).toBe(0);
+
+    const cells = before.input.lessonsByUnit[1] ?? [];
+    const lessonNo = Math.max(...cells.map((c) => c.lessonNo)) + 1;
+    const [base] = await db
+      .select()
+      .from(lessons)
+      .where(eq(lessons.id, assigned[0]?.lessonId ?? ""));
+    if (!base) throw new Error("수업 행 없음");
+    const { id: _id, ...rest } = base;
+    const revision = round.startRevision + 2;
+    const [added] = await db
+      .insert(lessons)
+      .values([
+        { ...rest, lessonNo, revision, listTitle: "더한 수업" },
+        // 뒤 개정이 더한 수업을 바꾸고, 있던 수업도 바꾸고, 있던 수업에 변형(프로필 묶음 2)을 더한다
+        { ...rest, lessonNo, revision: revision + 1, listTitle: "뒤 판" },
+        { ...rest, revision, listTitle: "있던 수업의 뒤 판" },
+        { ...rest, revision, topicVariant: 2, listTitle: "뒤에 더한 변형" },
+      ])
+      .returning();
+    if (!added) throw new Error("수업을 더하지 못했다");
+
+    const after = await read();
+    const afterCells = after.input.lessonsByUnit[1] ?? [];
+    // 있던 칸은 행까지 그대로이고 새 칸 하나만 는다
+    expect(afterCells.filter((c) => c.lessonNo !== lessonNo)).toEqual(cells);
+    expect(afterCells.filter((c) => c.lessonNo === lessonNo)).toMatchObject([
+      { lessonId: added.id, title: "더한 수업", kind: "assigned", revision },
+    ]);
+    const ref = { unit: 1, kind: "assigned", lessonNo };
+    expect(after.view.hereStart).toEqual({ kind: "lesson", ref });
+    expect(
+      after.view.current?.front.map((l) => [l.ref.lessonNo, l.done]),
+    ).toEqual([...assigned.map((c) => [c.lessonNo, true]), [lessonNo, false]]);
+    // 최소 수업 수는 시작 개정 이하의 칸만 센다
+    expect(after.input.gate).toEqual(before.input.gate);
+    expect(await parentMin()).toBe(minBefore);
+  });
+
+  it("AC-O10 통과한 단원에 더한 수업도 그 단원의 목록에 안 해 본 수업으로 든다", async () => {
+    const { profileId, round } = await ids();
+    await db
+      .update(unitProgress)
+      .set({ passedAt: NOW })
+      .where(eq(unitProgress.id, round.id));
+    await db
+      .insert(unitProgress)
+      .values({ ...round, id: undefined, unit: 2, passedAt: null });
+    await db
+      .update(profileTracks)
+      .set({ unit: 2 })
+      .where(
+        and(
+          eq(profileTracks.profileId, profileId),
+          eq(profileTracks.area, "reading"),
+        ),
+      );
+    const [base] = await db
+      .select()
+      .from(lessons)
+      .where(eq(lessons.id, await readingLessonId(1, "assigned", 1)));
+    if (!base) throw new Error("수업 행 없음");
+    const { id: _id, ...rest } = base;
+    const lessonNo = 90;
+    const revision = round.startRevision + 1;
+    await db.insert(lessons).values({ ...rest, lessonNo, revision });
+    const list = await readLessonList({ db, area: "reading", now: NOW });
+    if (list.kind !== "list") throw new Error("목록이어야 한다");
+    expect(
+      list.input.lessonsByUnit[1]?.filter((c) => c.lessonNo === lessonNo),
+    ).toMatchObject([{ revision }]);
+    expect(
+      judgeLessonStart(
+        list.input,
+        { level: 1, ref: { unit: 1, kind: "assigned", lessonNo } },
+        { seedThrough: DEV_SEED_THROUGH, placed: true },
+      ),
+    ).toMatchObject({ ok: true, kind: "untried" });
+  });
+
   it("수업 목록 자료: 쓰기 6단계부터는 남은 수업 수를 level_specs frame.minLessons 에서 세고 복사본 unit.min_lessons 는 안 쓴다", async () => {
     // 시험용 수업 칸은 1단계까지 — 읽기 1단계 단원 1 수업 칸을 쓰기 6단계로 복사해 넣는다
     const { profileId, round } = await ids();

@@ -40,7 +40,6 @@ const PREFETCH_CONCURRENCY_KEY = "tts.prefetch_concurrency";
 const IOS_FALLBACK_SCOPE_KEY = "tts.ios_fallback_scope";
 const FALLBACK_STREAK_MAX_KEY = "tts.fallback_streak_max";
 const DOWN_FAILURE_GAP_KEY = "tts.down_failure_gap_seconds";
-const SAFETY_DAILY_CHARS_KEY = "tts.safety_daily_chars";
 /** iPad Google 음성(13절 C260 · C263, plan '설정 키 셋'): 아무것도 듣지 못한 진짜가 이어진 수 — 이만큼이면 deaf 로 돌려준다. */
 const IOS_DEAF_AFTER_KEY = "tts.ios_deaf_after";
 /** 같은 셈이 이만큼이면 그 수업을 기기 음성으로 바꾼다(deafAfter 보다 커야 한다). */
@@ -85,7 +84,6 @@ export const TTS_SETTING_KEYS: readonly string[] = [
   IOS_FALLBACK_SCOPE_KEY,
   FALLBACK_STREAK_MAX_KEY,
   DOWN_FAILURE_GAP_KEY,
-  SAFETY_DAILY_CHARS_KEY,
   ...ttsFamilySettingKeys(FIRST_FAMILY_KEY),
   IOS_DEAF_AFTER_KEY,
   IOS_SWITCH_AFTER_KEY,
@@ -126,8 +124,6 @@ export type TtsSettings = {
   fallbackStreakMax: number;
   /** tts.down_failure_gap_seconds(ms 로) — 'AI 음성 쉬는 중'의 이어진 실패를 서로 다른 때로 세는 간격. */
   downFailureGapMs: number;
-  /** tts.safety_daily_chars — 하루 합성 글자 수의 안전 상한. */
-  safetyDailyChars: number;
   /** tts.ios_deaf_after — iPad 범위 안에서 아무것도 듣지 못한 진짜가 이만큼 이어지면 deaf. */
   iosDeafAfter: number;
   /** tts.ios_switch_after — 같은 셈이 이만큼이면 기기 음성으로 바꿈(iosDeafAfter 보다 크다). */
@@ -136,7 +132,7 @@ export type TtsSettings = {
   iosOpenWaitMs: number;
 };
 
-/** 화면(회화 틀)에 내려 주는 값(접점 가). 서버 전용 값(리전 · 서버 상한 · 안전 상한 · 계열)은 싣지 않는다. */
+/** 화면(회화 틀)에 내려 주는 값(접점 가). 서버 전용 값(리전 · 서버 상한 · 계열)은 싣지 않는다. */
 export type TtsClientSettings = {
   mode: TtsMode;
   fetchTimeoutMs: number;
@@ -265,11 +261,6 @@ export function ttsSettingsFrom(read: (key: string) => unknown): TtsSettings {
     downFailureGapMs:
       readSetting(read, DOWN_FAILURE_GAP_KEY, z.number().nonnegative()) *
       MS_PER_SECOND,
-    safetyDailyChars: readSetting(
-      read,
-      SAFETY_DAILY_CHARS_KEY,
-      z.int().positive(),
-    ),
     ...iosCountsFrom(read),
     iosOpenWaitMs: readSetting(read, IOS_OPEN_WAIT_MS_KEY, positiveMs),
   };

@@ -14,7 +14,6 @@ import type {
   SpeechScript,
 } from "../../src/core/speech/script";
 import { attempts, talkTurns } from "../../src/db/schema/learning";
-import { settings } from "../../src/db/schema/operations";
 import { TALK_TURN_PATH } from "../../src/lib/talk-stream";
 import { TEST_SETTINGS } from "../fixtures/settings";
 import { e2eDb } from "./db";
@@ -513,21 +512,6 @@ export async function childTurnCalls(): Promise<number> {
       !r.bodyText.includes(CLOSING_MARK) &&
       !r.bodyText.includes(REWRITE_MARK),
   ).length;
-}
-
-/**
- * 하루 안전 상한에 닿게 둔 그 프로필의 상한 행(talk.ts reachSafetyCap 의 ai.safety_daily_calls = 1)을 지운다 — 집 기본 행(시험용 설정)으로
- * 돌아간다. liftSafetyCap 은 호출 기록만 지워 그 뒤 호출 하나가 쌓이면 다시 쉬므로, 풀린 뒤 두 턴 이상을 보는 시험이 함께 부른다.
- */
-export async function dropSafetyCap(profileId: string): Promise<void> {
-  await e2eDb()
-    .delete(settings)
-    .where(
-      and(
-        eq(settings.key, "ai.safety_daily_calls"),
-        eq(settings.profileId, profileId),
-      ),
-    );
 }
 
 export async function attemptsOf(sessionId: string) {

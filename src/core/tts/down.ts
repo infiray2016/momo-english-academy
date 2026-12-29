@@ -2,13 +2,12 @@
 // 한 행과 같은 꼴이다. 들어감 · 실패 세기 · 풀림 · 다음 확인 시각을 정하는 순수 함수만 둔다(DB 읽기 · 쓰기 · 알림 행은 서버 몫).
 // 시각은 부르는 쪽이 넘긴다.
 //
-// 들어가는 조건 셋: (1) 그 학습일의 합성 글자 수가 tts.safety_daily_chars 에 닿음 → 다음 학습일 시작에 시각만 보고 풂.
-// (2) 연결 · 서버 오류 · 타임아웃 · 한도가 성공 없이 ai.down_after_failures 번(서로 다른 때로 셈 — 앞서 센 실패에서
+// 들어가는 조건 둘: (1) 연결 · 서버 오류 · 타임아웃 · 한도가 성공 없이 ai.down_after_failures 번(서로 다른 때로 셈 — 앞서 센 실패에서
 //     tts.down_failure_gap_seconds 넘게 지난 실패만 새로 셈) → 확인 호출이 성공하면 풂, 간격은 ai.down_retry_minutes 차례(끝 값을 되풀이).
-// (3) 계정 · 권한 오류(401 · 403) 한 번 → 확인 호출이 성공하면 풂, 간격은 ai.probe_interval_minutes.
-import { learningDayOf } from "@/core/learning-day";
+// (2) 계정 · 권한 오류(401 · 403) 한 번 → 확인 호출이 성공하면 풂, 간격은 ai.probe_interval_minutes.
+// 하루 글자 수 상한은 없앴다(C343): 까닭이 safety_chars 인 지난 행은 쉬지 않는 것으로 읽는다.
 
-/** 쉬는 까닭(tts_status.reason). */
+/** 쉬는 까닭(tts_status.reason). safety_chars 는 새로 적지 않고 지난 행 · 지난 알림에만 있다. */
 export type TtsRestReason = "safety_chars" | "outage" | "account";
 
 /**
@@ -28,7 +27,7 @@ export type TtsStatus = Readonly<{
   resting: boolean;
   reason: TtsRestReason | null;
   startedAt: Date | null;
-  /** 안전 상한일 때 풀리는 때(다음 학습일 시작). */
+  /** 하루 글자 수 상한이 있던 때의 풀리는 때. 새로 적지 않는다. */
   resumesAt: Date | null;
   /** 장애 · 계정일 때 다음 확인 호출 시각. */
   nextCheckAt: Date | null;
@@ -62,8 +61,6 @@ export type TtsDownRules = {
   retryMinutes: readonly number[];
   /** ai.probe_interval_minutes. */
   probeIntervalMinutes: number;
-  /** tts.safety_daily_chars. */
-  safetyDailyChars: number;
   /** app.timezone. */
   timeZone: string;
   /** app.day_start_hour. */
@@ -71,32 +68,8 @@ export type TtsDownRules = {
 };
 
 const MS_PER_MINUTE = 60_000;
-/** 다음 학습일 시작을 찾는 범위(학습일 하나는 하루라 이틀 안에 반드시 바뀐다 — 일광 절약 시간 여유 포함, 기술 값). */
-const SEARCH_SPAN_MS = 2 * 24 * 60 * MS_PER_MINUTE;
-
 const addMinutes = (at: Date, minutes: number) =>
   new Date(at.getTime() + minutes * MS_PER_MINUTE);
-
-/**
- * 그 순간 다음에 학습일이 바뀌는 첫 순간(다음 학습일의 시작). 학습일은 시각에 대해 단조로 바뀌므로 이틀 범위에서 반으로 나눠 찾는다
- * (시간대의 시차를 따로 셈하지 않는다).
- */
-export function nextLearningDayStart(
-  instant: Date,
-  timeZone: string,
-  dayStartHour: number,
-): Date {
-  const today = learningDayOf(instant, timeZone, dayStartHour);
-  let low = instant.getTime();
-  let high = low + SEARCH_SPAN_MS;
-  while (high - low > 1) {
-    const mid = Math.floor((low + high) / 2);
-    if (learningDayOf(new Date(mid), timeZone, dayStartHour) === today)
-      low = mid;
-    else high = mid;
-  }
-  return new Date(high);
-}
 
 function retryMinutesAt(rules: TtsDownRules, step: number): number {
   const { retryMinutes } = rules;
@@ -126,21 +99,18 @@ function rest(
   };
 }
 
-/** 이 순간 쉬는 중인가. 안전 상한은 풀리는 때(다음 학습일 시작)가 지나면 행을 고치지 않아도 쉬지 않는다. */
-export function ttsRestingAt(status: TtsStatus, now: Date): boolean {
-  if (!status.resting) return false;
-  if (status.reason === "safety_chars")
-    return status.resumesAt === null || now < status.resumesAt;
-  return true;
+/** 이 순간 쉬는 중인가. 하루 글자 수 상한(safety_chars)으로 쉬는 중이라고 적힌 지난 행은 풀리는 때 전이어도 쉬지 않는다(C343). */
+export function ttsRestingAt(status: TtsStatus, _now: Date): boolean {
+  return status.resting && status.reason !== "safety_chars";
 }
 
-/** 이 순간의 상태: 안전 상한의 풀리는 때가 지났으면 처음 상태다(서버가 행을 고칠 때 쓴다). */
+/** 이 순간의 상태: 하루 글자 수 상한으로 적힌 지난 행은 처음 상태로 읽는다(서버가 행을 고칠 때 쓴다). */
 export function ttsStatusAt(status: TtsStatus, now: Date): TtsStatus {
   if (status.resting && !ttsRestingAt(status, now)) return TTS_STATUS_CLEAR;
   return status;
 }
 
-/** 확인 호출을 보낼 때인가(장애 · 계정으로 쉬는 중이고 다음 확인 시각이 지남). 안전 상한은 확인 호출로 풀지 않는다. */
+/** 확인 호출을 보낼 때인가(장애 · 계정으로 쉬는 중이고 다음 확인 시각이 지남). 하루 글자 수 상한으로 적힌 지난 행은 확인할 것이 없다. */
 export function ttsProbeDue(status: TtsStatus, now: Date): boolean {
   return (
     status.resting &&
@@ -176,28 +146,8 @@ export function ttsStatusAfterCall(
 }
 
 /**
- * 그 학습일의 합성 글자 수(확인 호출 제외)를 본 뒤의 상태: tts.safety_daily_chars 에 닿으면 다음 학습일 시작까지 쉰다(장애 · 계정으로
- * 이미 쉬는 중이면 그대로 — 확인 호출이 풀어도 그 학습일 글자 수는 다음 합성 뒤에 다시 본다).
- */
-export function ttsStatusAfterChars(
-  status: TtsStatus,
-  { dayChars, at }: { dayChars: number; at: Date },
-  rules: TtsDownRules,
-): TtsStatus {
-  if (ttsRestingAt(status, at)) return status;
-  if (dayChars < rules.safetyDailyChars) return ttsStatusAt(status, at);
-  return {
-    ...TTS_STATUS_CLEAR,
-    resting: true,
-    reason: "safety_chars",
-    startedAt: at,
-    resumesAt: nextLearningDayStart(at, rules.timeZone, rules.dayStartHour),
-  };
-}
-
-/**
  * 확인 호출 하나가 끝난 뒤의 상태. 성공이면 풀린다. 실패면 다시 쉬고 다음 확인 시각을 정한다: 계정 · 권한 오류는
- * ai.probe_interval_minutes 뒤, 그 밖은 장애로 ai.down_retry_minutes 의 다음 차례 뒤(끝 값을 되풀이). 안전 상한으로 쉬는 중이면 그대로다.
+ * ai.probe_interval_minutes 뒤, 그 밖은 장애로 ai.down_retry_minutes 의 다음 차례 뒤(끝 값을 되풀이). 하루 글자 수 상한으로 적힌 지난 행은 처음 상태로 둔다.
  */
 export function ttsStatusAfterProbe(
   status: TtsStatus,
@@ -216,7 +166,7 @@ export function ttsStatusAfterProbe(
 
 /**
  * 이 상태 바뀜이 쉬는 중에 새로 들어간 것인가(부모 알림을 그 학습일에 한 번 만들 때 서버가 본다). 그 때(at) 쉬는 중이 아니었다가 쉬게
- * 되었는지를 본다: 지난 학습일의 안전 상한 행이 풀린 때가 지난 채 남아 있어도(before.resting 이 참) 오늘 새로 쉬게 되면 참이다.
+ * 되었는지를 본다: 하루 글자 수 상한으로 적힌 지난 행이 남아 있어도(before.resting 이 참) 새로 쉬게 되면 참이다.
  */
 export function ttsRestStarted(
   before: TtsStatus,

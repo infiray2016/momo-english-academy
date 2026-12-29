@@ -2,7 +2,7 @@ import "server-only";
 // 세션 틀 서버(5절 sessions · attempts · 전이 표 '세션을 여는 서버 액션은 … 다시 판정' · 8절 네트워크 끊김 · 같은 프로필 동시 사용,
 // plan-p10b 파일별 값 6 · 위험 4 · 5 · 10 · 정할 것 ㄹ · ㅁ · ㅈ, plan-p11a 파일별 값 5 · 위험 2 · 4). 세션 시작 재판정 · 판 고르기 ·
 // 이전 세션 중단 · 시도 저장(시도마다 꼴 검사 · 서버 다시 채점) · 끝내기 · 첫 활동 '홈' 지움 · 세션 화면 자료.
-// AI 를 부르지 않는다(AC-1b) — 1-가 하루 안전 상한은 ai_calls 를 읽기만 한다(ai-gate, plan-p11b 값 2 · 9). AI 활동의 끝 시도는 서버 액션이
+// AI 를 부르지 않는다(AC-1b) — 시작 관문은 'AI 쉬는 중'만 읽는다(ai-gate, 하루 상한은 C343 으로 없앰). AI 활동의 끝 시도는 서버 액션이
 // 저장하고 이 길(대기열)은 받지 않는다(serverActionOnly). 시각은 인자(now)로 받고 질의 SQL 안에 now() 를 쓰지 않는다.
 // DB 오류는 이름 · 코드만 로그에 남긴다(시도 입력 · 인식 글을 내지 않음, safe-error).
 // 가르치는 수업(teach 칸이 있는 수업, 가르치고 배우는 수업 plan 나 · 정한 것 1 · 3 · 4): 활동 차례에 teach 를 넘기고, 짝 시도는 서버가
@@ -88,7 +88,11 @@ import { type Db, getDb, type Tx } from "@/server/db";
 import { dbErrorTag, isUniqueViolation } from "@/server/db/safe-error";
 import { readLessonList } from "@/server/lesson-list";
 import { readHouseholdProfile } from "@/server/profile";
-import { readLessonsOfUnit, readLevelSpec } from "@/server/seed/read";
+import {
+  readLessonsOfRound,
+  readLessonsOfUnit,
+  readLevelSpec,
+} from "@/server/seed/read";
 import { seedHomophones } from "@/server/seed-lists";
 import { aiRestingToday } from "@/server/session/ai-gate";
 import {
@@ -677,7 +681,7 @@ async function startUnsafe(
       return { ok: true, sessionId: second.id } as const;
     }
 
-    // 판: 지금 · 통과한 단원은 그 단원 회차의 시작 개정, 다시 하기는 처음 쓴 개정(그 개정의 가장 높은 정정)
+    // 판: 지금 · 통과한 단원은 그 단원 회차의 시작 개정(시작한 뒤에 더한 수업은 처음 들어온 개정 — 목록과 같은 함수), 다시 하기는 처음 쓴 개정(그 개정의 가장 높은 정정)
     const rounds = await tx
       .select()
       .from(unitProgress)
@@ -691,15 +695,17 @@ async function startUnsafe(
       );
     const round = rounds.sort((a, b) => b.round - a.round)[0];
     if (!round) return { ok: false, reason: "locked_unit" } as const;
-    const revision =
-      judged.kind === "retry" && judged.firstRevision !== undefined
-        ? judged.firstRevision
-        : round.startRevision;
+    const unitAt = { area, level: lesson.level, unit: ref.unit };
     const rows = (
-      await readLessonsOfUnit(
-        { area, level: lesson.level, unit: ref.unit, startRevision: revision },
-        { db: tx },
-      )
+      judged.kind === "retry" && judged.firstRevision !== undefined
+        ? await readLessonsOfUnit(
+            { ...unitAt, startRevision: judged.firstRevision },
+            { db: tx },
+          )
+        : await readLessonsOfRound(
+            { ...unitAt, startRevision: round.startRevision },
+            { db: tx },
+          )
     )
       .filter((r) => r.kind === ref.kind && r.lessonNo === ref.lessonNo)
       .sort((a, b) => (a.topicVariant ?? 0) - (b.topicVariant ?? 0));

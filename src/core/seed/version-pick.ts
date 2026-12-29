@@ -1,5 +1,6 @@
 // 시드 판 고르기 · 판 적재 규칙(plan-p07a 파일별 값 1, 5절 시드 판 · 요청자 결정 R5 · 13절 C68 (2)).
 // 판은 칸마다 '개정.정정' 두 자리다. 앱은 칸마다 개정 자리가 시작 개정 이하인 행 가운데 가장 높은 판을 읽는다.
+// 하던 단원에 나중에 더한 수업만은 처음 들어온 개정으로 읽는다(pickByCellForRound — 운영 열기 FR-O10).
 // 적재는 지켜야 하는 성질 하나(새 개정 · 열린 묶음의 새 칸은 적재 앞 DB 의 가장 큰 개정을 넘는다)만 막는다(plan 위험 1).
 // DB · 파일 · 시계를 가져오지 않는 순수 모듈이다(의존 규칙 core-no-framework · core-no-io).
 import {
@@ -60,6 +61,34 @@ export function pickByCell<T extends SeedVersion>(
     if (row) picked.set(cell, row);
   }
   return picked;
+}
+
+/**
+ * 단원 회차가 읽는 판(운영 열기 FR-O10): 자리(종류 · 번호)마다, 시작 개정 이하 행이 하나라도 있으면 시작 개정으로 고른다.
+ * 하나도 없으면(시작한 뒤에 더한 자리) 그 자리가 처음 들어온 개정으로 고른다 — 뒤 개정이 바꿔도 그 판에 머물고 정정은 닿는다.
+ * 어느 쪽이든 그 개정보다 뒤에 더한 칸(주제 변형)은 고르지 않는다.
+ */
+export function pickByCellForRound<T extends SeedVersion>(
+  rows: readonly T[],
+  {
+    slotOf,
+    cellOf,
+  }: { slotOf: (row: T) => string; cellOf: (row: T) => string },
+  startRevision: number,
+): Map<string, T> {
+  const firstOf = new Map<string, number>();
+  for (const row of rows) {
+    const slot = slotOf(row);
+    firstOf.set(
+      slot,
+      Math.min(firstOf.get(slot) ?? row.revision, row.revision),
+    );
+  }
+  const readable = rows.filter(
+    (row) =>
+      row.revision <= Math.max(startRevision, firstOf.get(slotOf(row)) ?? 0),
+  );
+  return pickByCell(readable, cellOf, Number.POSITIVE_INFINITY);
 }
 
 /** 행들의 가장 큰 개정(5절 '시드 전체 최신 개정 번호'). 행이 없으면 0. */
