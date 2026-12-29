@@ -24,6 +24,7 @@ import {
   e2eDb,
   resetHousehold,
   withHouseholdSetting,
+  withLessonLevels,
 } from "./db";
 import { fakeAiRequests, pushFakeAi, resetFakeAi } from "./fake-ai";
 import { expect, test } from "./fixtures";
@@ -49,14 +50,16 @@ test.afterEach(async () => {
 });
 test.afterAll(closeE2eDb);
 
-/** 쓰기 5단계에서 시작한 집(시드 범위 끝을 그 동안만 마지막 단계로). */
+/** 쓰기 5단계에서 시작한 집(그 동안만 시드 범위 끝을 마지막 단계로 하고 5단계 수업을 둔다. 수업이 없는 카드에는 표지가 붙지 않는다). */
 const atWritingFive = (fn: (pin: string) => Promise<void>) =>
-  withHouseholdSetting("seed.complete_through_level", LEVEL_MAX, async () => {
-    const { pin } = await insertHousehold({
-      startLevels: { reading: 1, writing: 5 },
-    });
-    await fn(pin);
-  });
+  withHouseholdSetting("seed.complete_through_level", LEVEL_MAX, () =>
+    withLessonLevels("writing", [5], async () => {
+      const { pin } = await insertHousehold({
+        startLevels: { reading: 1, writing: 5 },
+      });
+      await fn(pin);
+    }),
+  );
 
 async function rest(over: Partial<AiStatus>) {
   const now = Date.now();
