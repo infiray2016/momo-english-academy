@@ -50,6 +50,9 @@ export default async function ParentReadingRecordPage({
 
 export function ReadingRecordView({ item }: { item: ReadingItem }) {
   const { activity, counts, erased, stories, problems, questions } = item;
+  // 넘긴 글이 없는데 푼 문제가 있으면(선생님이 만든 문제 등) 글을 보다가 멈춘 것이 아니라서 이 토막을 두지 않는다
+  const hasStories =
+    stories !== null && (stories.length > 0 || problems.length === 0);
   return (
     <ParentCard
       title={titleText(activity)}
@@ -63,7 +66,7 @@ export function ReadingRecordView({ item }: { item: ReadingItem }) {
         <p>{USAGE_LEARNING_TEXT.erased}</p>
       ) : (
         <>
-          {stories === null ? null : (
+          {hasStories ? (
             <Part name={TEXT.stories}>
               {stories.length === 0 ? (
                 <p>{TEXT.noStory}</p>
@@ -77,7 +80,7 @@ export function ReadingRecordView({ item }: { item: ReadingItem }) {
                 </ul>
               )}
             </Part>
-          )}
+          ) : null}
           <Part name={TEXT.problems}>
             {problems.length === 0 ? (
               <p>{TEXT.noProblem}</p>

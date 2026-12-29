@@ -1,13 +1,20 @@
 // 부모 화면의 학습 기록에 보이는 AI 읽기 수업(정본 4절 '최근 기록' · AC-R21). 가짜 선생님과 수업을 실제로 걷다가 나와 기록을 보고, 돌아가 끝낸 뒤 다시 본다.
 // 갈래의 규칙은 tests/unit/parent-reading-record.test.ts, 다른 아이의 수업을 거부하는 것은 tests/integration/parent-reading-record.test.ts 가 본다.
 import type { Page } from "@playwright/test";
+import { eq } from "drizzle-orm";
 import { DOOR_TEXT } from "../../src/core/parent/text/door";
 import {
   outcomeText,
   READING_RECORD_TEXT as TEXT,
 } from "../../src/core/parent/text/reading-record";
 import { USAGE_LEARNING_TEXT } from "../../src/core/parent/text/usage-learning";
-import { closeE2eDb, resetHousehold } from "./db";
+import { lessons } from "../../src/db/schema/content";
+import {
+  sessions,
+  tutorLessons,
+  tutorTurns,
+} from "../../src/db/schema/learning";
+import { closeE2eDb, e2eDb, resetHousehold } from "./db";
 import { pushFakeAi, resetFakeAi } from "./fake-ai";
 import { expect, test } from "./fixtures";
 import { PHOTOS_DIR, PHOTOS_ENV } from "./photos";
@@ -138,7 +145,7 @@ test("AC-R21 하던 수업과 끝낸 수업이 학습 기록에 한 줄로 있�
     await kit.checkSlip("마치는 쪽지");
     await kit.endBySlip();
     await openRecords(page, pin);
-    await expect(row).toContainText("문제 2개");
+    await expect(row).toContainText("문제 2개 · 스스로 답한 것 2개");
     await expect(row).not.toContainText("진행 중");
     await look(page, "list-done");
     await row.getByRole("link").click();
@@ -170,5 +177,95 @@ test("AC-R21 하던 수업과 끝낸 수업이 학습 기록에 한 줄로 있�
       "/parent/records/reading/00000000-0000-4000-8000-000000000000",
     );
     await expect(page.getByText(pack.titleKo)).toHaveCount(0);
+  });
+});
+
+/** 끝 종이의 활동 하나. 도움이 놓인 곳으로 배운 뒤에 맞힌 것과 도움을 받고 맞힌 것이 갈린다. */
+const itemOf = (turn: number, outcome: string, helpedAt?: string) => ({
+  turn,
+  deskId: `x${turn}`,
+  askKo: "물음",
+  outcome,
+  answerShown: false,
+  helps: helpedAt ? [{ turn: 1, deskId: helpedAt, kind: "told" }] : [],
+});
+/** 갈래마다 세 문제씩 푼 수업을 저장된 꼴로 넣는다. 끝 종이가 없으면 하다가 나간 수업이다. */
+async function insertLongLesson(profileId: string, isClosed: boolean) {
+  const [lesson] = await e2eDb()
+    .select({ id: lessons.id })
+    .from(lessons)
+    .where(eq(lessons.kind, "tutor"));
+  if (!lesson) throw new Error("수업이 없다");
+  const now = Date.now();
+  const [session] = await e2eDb()
+    .insert(sessions)
+    .values({
+      profileId,
+      area: "reading",
+      level: pack.level,
+      unit: pack.unit,
+      kind: "tutor",
+      lessonId: lesson.id,
+      status: isClosed ? "completed" : "aborted",
+      startedAt: new Date(now - 25 * 60_000),
+      ...(isClosed ? { completedAt: new Date(now) } : {}),
+    })
+    .returning({ id: sessions.id });
+  if (!session) throw new Error("세션을 넣지 못했다");
+  const items = [0, 4, 8].flatMap((at) => [
+    itemOf(at + 1, "unaided"),
+    itemOf(at + 2, "aided", "m1"),
+    itemOf(at + 3, "aided", `x${at + 3}`),
+    itemOf(at + 4, "wrong"),
+  ]);
+  await e2eDb()
+    .insert(tutorLessons)
+    .values({
+      sessionId: session.id,
+      profileId,
+      lessonId: lesson.id,
+      phase: "closed",
+      turnNo: items.length,
+      roundNo: 1,
+      checkBase: 3,
+      allowMore: true,
+      speed: "fast",
+      promptKey: "e2e",
+      engineVersion: "e2e",
+      recap: isClosed ? { recap: { items } } : null,
+      updatedAt: new Date(now),
+    });
+  await e2eDb()
+    .insert(tutorTurns)
+    .values(
+      items.map(({ deskId, outcome }, i) => ({
+        sessionId: session.id,
+        profileId,
+        turnNo: i + 1,
+        clientAttemptId: `long-${session.id}-${i}`,
+        segment: "check",
+        inputKind: "answer",
+        deskKind: "choose",
+        materialId: deskId,
+        input: { kind: "answer", answer: "a", text: "a" },
+        result: outcome,
+        createdAt: new Date(now - (items.length - i) * 60_000),
+      })),
+    );
+}
+
+test("AC-R21 갈래가 가장 많은 결과 줄도 휴대폰 너비를 넘치지 않는다", async ({
+  page,
+}) => {
+  await withTutorHome({ files: [STORY_FILE] }, async ({ profileId, pin }) => {
+    await insertLongLesson(profileId, true);
+    await insertLongLesson(profileId, false);
+    const table = await openRecords(page, pin);
+    for (const text of [
+      "문제 12개 · 스스로 답한 것 3개 · 배운 뒤에 맞힌 것 3개 · 도움을 받고 맞힌 것 3개 · 더 볼 문제 3개",
+      "문제 12개 · 스스로 답한 것 3개 · 설명이나 도움을 받고 맞힌 것 6개 · 더 볼 문제 3개 · 중단",
+    ])
+      await expect(table).toContainText(text);
+    await look(page, "list-long");
   });
 });

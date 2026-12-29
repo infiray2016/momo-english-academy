@@ -462,8 +462,8 @@ export type RecordRow = {
 };
 
 /**
- * AI 읽기 수업들의 기록을 한 번에 읽는다. 끝 종이에서는 활동의 목록만 꺼낸다. 수업 파일(content)은 커서, 전체 보기(isFull)이거나 끝 종이가 없어
- * 차례에서 세어야 할 때만 읽는다.
+ * AI 읽기 수업들의 기록을 한 번에 읽는다. 끝 종이에서는 활동의 목록만 꺼낸다. 선생님의 말은 전체 보기(isFull)에서만 읽고, 수업 파일(content)은
+ * 커서 전체 보기이거나 끝 종이가 없어 차례에서 세어야 할 때만 읽는다.
  */
 async function readReadingRecords(
   { db }: ParentContext,
@@ -492,7 +492,9 @@ async function readReadingRecords(
       materialId: tutorTurns.materialId,
       input: tutorTurns.input,
       desk: sql<unknown>`${tutorTurns.output}->'desk'`,
-      say: sql<unknown>`${tutorTurns.output}->'say'`,
+      say: isFull
+        ? sql<unknown>`${tutorTurns.output}->'say'`
+        : sql<unknown>`null`,
       result: tutorTurns.result,
     })
     .from(tutorTurns)

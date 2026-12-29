@@ -8,7 +8,7 @@ import { durationText, statusName } from "@/core/parent/text/home";
 
 export const READING_RECORD_TEXT = {
   stories: "읽은 글",
-  /** 글의 종이를 넘기기 전에 나간 수업. */
+  /** 글의 종이를 넘기지도, 문제를 풀지도 않고 나간 수업. */
   noStory: "글을 보다가 멈췄습니다.",
   problems: "푼 문제",
   noProblem: "푼 문제가 없습니다.",
@@ -37,7 +37,17 @@ const OUTCOME: Record<NonNullable<ReadingOutcome>, string> = {
 export const outcomeText = (outcome: ReadingOutcome) =>
   outcome === null ? "채점하지 않음" : OUTCOME[outcome];
 
-/** 결과 한 줄: 걸린 시간 · 문제 수 · 스스로 답한 수, 끝내지 않은 수업이면 상태. 셀 수 없거나(지운 기록) 푼 문제가 없으면 시간만 적는다. */
+/** 줄에 적는 갈래의 이름. 차례는 아이의 끝 종이와 같다. */
+const COUNTED: readonly [NonNullable<ReadingOutcome>, string][] = [
+  ["alone", "스스로 답한 것"],
+  ["taught", "배운 뒤에 맞힌 것"],
+  ["helped", "도움을 받고 맞힌 것"],
+  ["aided", "설명이나 도움을 받고 맞힌 것"],
+  ["again", "더 볼 문제"],
+];
+/**
+ * 결과 한 줄: 걸린 시간 · 채점한 문제 수 · 0 이 아닌 갈래마다의 수, 끝내지 않은 수업이면 상태. 셀 수 없거나(지운 기록) 채점한 문제가 없으면 시간만 적는다.
+ */
 export const readingResultText = (
   { minutes, status }: Pick<Activity, "minutes" | "status">,
   counts: ReadingCounts | null,
@@ -45,7 +55,12 @@ export const readingResultText = (
   [
     durationText(minutes),
     ...(counts && counts.problems > 0
-      ? [`문제 ${counts.problems}개`, `스스로 답한 것 ${counts.alone}개`]
+      ? [
+          `문제 ${counts.problems}개`,
+          ...COUNTED.flatMap(([outcome, name]) =>
+            counts[outcome] > 0 ? [`${name} ${counts[outcome]}개`] : [],
+          ),
+        ]
       : []),
     ...(status === "completed" ? [] : [statusName(status)]),
   ].join(" · ");

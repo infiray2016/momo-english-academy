@@ -36,6 +36,14 @@ const RECENT = {
   key: "parent.recent_items",
   value: TEST_SETTINGS["parent.recent_items"].value,
 };
+const NONE = {
+  problems: 0,
+  alone: 0,
+  taught: 0,
+  helped: 0,
+  aided: 0,
+  again: 0,
+};
 const TODAY = "2026-10-22";
 const TITLE = "부엌의 하얀 고양이";
 const content = contentOf("six-story");
@@ -190,7 +198,7 @@ describe("AC-R21 학습 기록의 줄", () => {
       firstLine: `저는 ${ENGLISH_NAME}인데 왜 하얘요?`,
       erased: false,
       itemId: null,
-      reading: { problems: 2, alone: 1 },
+      reading: { ...NONE, problems: 2, alone: 1, taught: 1 },
     });
   });
 
@@ -206,7 +214,7 @@ describe("AC-R21 학습 기록의 줄", () => {
     expect(rows[0]).toMatchObject({
       activity: { status: "in_progress" },
       firstLine: null,
-      reading: { problems: 1, alone: 0 },
+      reading: { ...NONE, problems: 1, again: 1 },
     });
   });
 
@@ -284,7 +292,7 @@ describe("AC-R21 전체 보기", () => {
     const item = await readReadingItem(ctx, id);
     expect(item).toMatchObject({
       activity: { sessionId: id, title: TITLE },
-      counts: { problems: 2, alone: 1 },
+      counts: { ...NONE, problems: 2, alone: 1, taught: 1 },
       erased: false,
       stories: [content.story.title],
       problems: [
@@ -313,13 +321,14 @@ describe("AC-R21 전체 보기", () => {
       },
     });
     expect(await readReadingItem(ctx, id)).toMatchObject({
-      counts: { problems: 2, alone: 0 },
+      counts: { ...NONE, problems: 2, aided: 2 },
       problems: [{ outcome: "aided" }, { outcome: "aided" }],
     });
     // 줄의 수도 같다
     expect((await readRecent(ctx))[0]?.reading).toEqual({
+      ...NONE,
       problems: 2,
-      alone: 0,
+      aided: 2,
     });
   });
 

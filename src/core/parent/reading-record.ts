@@ -18,6 +18,7 @@ export type ReadingTurn = {
   input: unknown;
   /** 이 차례의 응답으로 책상에 놓인 활동. */
   desk: unknown;
+  /** 기록 줄만 만들 때는 읽지 않아 null 이다. */
   say: unknown;
   result: string | null;
 };
@@ -65,8 +66,11 @@ export type ReadingView = {
   problems: ReadingProblem[];
   questions: ReadingQuestion[];
 };
-/** 기록 줄에 적는 수. */
-export type ReadingCounts = { problems: number; alone: number };
+/** 기록 줄에 적는 수. problems 는 결과가 있는 문제만 센 것이고, 갈래마다의 수를 더한 것과 같다. */
+export type ReadingCounts = Record<
+  "problems" | NonNullable<ReadingOutcome>,
+  number
+>;
 
 // ── 저장된 꼴에서 쓰는 칸 ──
 
@@ -292,16 +296,23 @@ function problemsIn(
 
 const MAIN_STORY = "m1";
 
-/** 종이를 펴고 다음으로 넘긴 글의 제목(끝 종이의 storyTitle 과 같은 규칙). */
+/**
+ * 종이를 펴고 다음으로 넘긴 글의 제목(끝 종이의 storyTitle 과 같은 규칙). 글을 보다가 물어서 바로 문제를 받은 수업에는 넘긴 차례가 없으므로,
+ * 오늘 글의 문제를 풀었으면 오늘의 글도 든다.
+ */
 function storiesIn(
   turns: readonly ReadingTurn[],
-  { story, newStories }: PackJson,
+  problems: readonly ReadingProblem[],
+  { story, checks, more, newStories }: PackJson,
 ): string[] {
   const read = new Set(
     turns.flatMap((t) =>
       t.inputKind === "seen" && t.deskKind === "story" ? [t.materialId] : [],
     ),
   );
+  const solved = new Set(problems.map((p) => p.key));
+  if ([...checks, ...more].some(({ id }) => solved.has(id)))
+    read.add(MAIN_STORY);
   return [{ id: MAIN_STORY, story }, ...newStories]
     .filter(({ id }) => read.has(id))
     .map((s) => s.story.title);
@@ -327,24 +338,37 @@ const questionsIn = (turns: readonly ReadingTurn[]): ReadingQuestion[] =>
 /** 전체 보기에 담을 것. */
 export function readingViewOf(record: ReadingRecord): ReadingView {
   const pack = readAs(PackSchema, record.content);
+  const problems = problemsIn(record, pack);
   return {
-    stories: pack && storiesIn(record.turns, pack),
-    problems: problemsIn(record, pack),
+    stories: pack && storiesIn(record.turns, problems, pack),
+    problems,
     questions: questionsIn(record.turns),
   };
 }
 
-/** 기록 줄에 적을 것. 수는 전체 보기의 줄을 센 것과 같다. */
+/** 기록 줄에 적을 것. 수는 전체 보기의 문제 가운데 '채점하지 않음'을 뺀 것을 센 것과 같다. */
 export function readingLineOf(record: ReadingRecord): {
   counts: ReadingCounts;
   firstQuestion: string | null;
 } {
-  const problems = problemsIn(record, readAs(PackSchema, record.content));
+  const counts: ReadingCounts = {
+    problems: 0,
+    alone: 0,
+    taught: 0,
+    helped: 0,
+    aided: 0,
+    again: 0,
+  };
+  for (const { outcome } of problemsIn(
+    record,
+    readAs(PackSchema, record.content),
+  ))
+    if (outcome !== null) {
+      counts.problems += 1;
+      counts[outcome] += 1;
+    }
   return {
-    counts: {
-      problems: problems.length,
-      alone: problems.filter((p) => p.outcome === "alone").length,
-    },
+    counts,
     firstQuestion: questionsIn(record.turns)[0]?.text ?? null,
   };
 }

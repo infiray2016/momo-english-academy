@@ -9,6 +9,7 @@ import { isTaught, recapPartsOf } from "@/components/tutor/recap-parts";
 import type { Activity } from "@/core/parent/activity";
 import {
   isReadingErased,
+  type ReadingCounts,
   type ReadingRecord,
   type ReadingTurn,
   readingLineOf,
@@ -23,6 +24,7 @@ import { USAGE_LEARNING_TEXT } from "@/core/parent/text/usage-learning";
 import type { LiveHelp, LiveRecapItem } from "@/core/tutor/reading/contract";
 import { engine } from "@/core/tutor/reading/engine";
 import type { TutorTurn } from "@/core/tutor/reading/shape";
+import { liveWireOf } from "../fixtures/tutor/engine/fake-teacher";
 import PAST from "../fixtures/tutor/engine/past-lessons.json";
 import { type PastLesson, replayOps } from "../fixtures/tutor/engine/replay";
 import {
@@ -214,99 +216,196 @@ describe("읽은 글과 물은 것", () => {
     ]);
   });
 
+  it("오늘 글의 문제를 풀었으면, 글을 넘긴 차례가 없어도 오늘의 글을 읽은 글에 적는다", () => {
+    const storiesOf = (...turns: ReadingTurn[]) =>
+      readingViewOf(record(turns)).stories;
+    const today = content.story.title;
+    const [more] = content.more;
+    const [added] = content.newStories;
+    const solved = (materialId: string) =>
+      turn(2, answer("a"), { materialId, result: "wrong" });
+    expect(storiesOf(solved("c3"))).toEqual([today]);
+    expect(storiesOf(solved(more.id))).toEqual([today]);
+    expect(storiesOf(solved(added.items[0].id))).toEqual([]);
+    expect(storiesOf(turn(1, { kind: "talk", text: "뭐예요?" }))).toEqual([]);
+  });
+
   it("입력이 모두 비어 있으면 지운 원문이다", () => {
     expect(isReadingErased([turn(1, null), turn(2, null)])).toBe(true);
     expect(isReadingErased([turn(1, null), turn(2, answer("a"))])).toBe(false);
   });
 });
 
-describe("아이의 끝 종이와 같은 갈래(지난 수업 넷)", () => {
+/** 진짜 엔진으로 되풀이한 수업을 저장된 꼴로 만들고, 문제마다의 갈래 · 물은 것 · 읽은 글이 아이의 끝 종이와 같은지 견준다. */
+function sameAsRecap(past: PastLesson): ReadingCounts {
+  const turns: TutorTurn[] = [];
+  let closed: ReturnType<typeof engine.close> | undefined;
+  let peeks: unknown = [];
+  const { answered, skip, close } = engine;
+  const spies = [
+    vi.spyOn(engine, "answered").mockImplementation((...args) => {
+      const next = answered(...args);
+      if (next.type === "answered") turns.push(next.turn);
+      return next;
+    }),
+    vi.spyOn(engine, "skip").mockImplementation((...args) => {
+      const next = skip(...args);
+      turns.push(next.turn);
+      return next;
+    }),
+    vi.spyOn(engine, "close").mockImplementation((...args) => {
+      peeks = args[1].peeks;
+      closed = close(...args);
+      if (closed.turn) turns.push(closed.turn);
+      return closed;
+    }),
+  ];
+  const id = past.lesson as SeedLessonId;
+  try {
+    replayOps(seedSource(id), past);
+  } finally {
+    for (const spy of spies) spy.mockRestore();
+  }
+  const view = closed?.recap;
+  if (!view?.recap) throw new Error("끝 종이가 없다");
+  const { recap } = view;
+  const { did } = recapPartsOf(recap, view.trail as never);
+  // DB 를 지난 것과 같게 JSON 으로 한 번 옮긴다
+  const saved: ReadingRecord = JSON.parse(
+    JSON.stringify({
+      turns: turns.map(({ output, ...own }) => ({
+        ...own,
+        desk: output?.desk ?? null,
+        say: output?.say ?? null,
+      })),
+      closedItems: recap.items,
+      peeks,
+      content: contentOf(id),
+    }),
+  );
+  const own = readingViewOf(saved);
+  const asksOf = (outcome: string) => {
+    const keys = own.problems.flatMap((p) =>
+      p.outcome === outcome ? [p.key] : [],
+    );
+    return new Set(
+      recap.items.flatMap((i) => (keys.includes(i.deskId) ? [i.askKo] : [])),
+    );
+  };
+  expect(own.problems.length).toBeGreaterThan(0);
+  expect(asksOf("alone")).toEqual(new Set(did.alone));
+  expect(asksOf("taught")).toEqual(new Set(did.taught));
+  expect(asksOf("helped")).toEqual(
+    new Set(did.helped.filter((ask) => !did.taught.includes(ask))),
+  );
+  expect(asksOf("again")).toEqual(new Set(recap.left.filter(Boolean)));
+  expect(asksOf("aided").size).toBe(0);
+  expect(own.questions.map((q) => q.text)).toEqual(did.talks);
+  // 네 수업 모두 오늘 글의 문제를 풀었다
+  expect(own.stories?.[0]).toBe(contentOf(id).story.title);
+  expect(own.stories).toContain(recap.storyTitle);
+  const { counts } = readingLineOf(saved);
+  const { problems: all, ...byOutcome } = counts;
+  for (const [outcome, count] of Object.entries(byOutcome))
+    expect(count, outcome).toBe(
+      own.problems.filter((p) => p.outcome === outcome).length,
+    );
+  expect(all).toBe(sumOf(counts));
+  expect(all).toBe(own.problems.filter((p) => p.outcome !== null).length);
+
+  // 닫히지 않은 때에는 차례만으로 센다. 문제의 수와 남은 것이 같고, 스스로 답한 것을 끝 종이보다 많이 세지 않는다
+  const open = readingViewOf({ ...saved, closedItems: null });
+  const keysOf = (view: typeof own, outcome: string) =>
+    view.problems.flatMap((p) => (p.outcome === outcome ? [p.key] : []));
+  expect(open.problems.map((p) => p.answers)).toEqual(
+    own.problems.map((p) => p.answers),
+  );
+  expect(keysOf(open, "again")).toEqual(keysOf(own, "again"));
+  expect(keysOf(open, "alone")).toEqual(keysOf(own, "alone"));
+  return counts;
+}
+/** 갈래마다의 수를 더한 것. */
+const sumOf = ({ problems: _, ...byOutcome }: ReadingCounts) =>
+  Object.values(byOutcome).reduce((sum, count) => sum + count, 0);
+
+/** 이야기를 넘기고 문제 다섯을 푼 수업: 셋은 스스로, 하나는 틀린 뒤에 맞히고, 하나는 모르겠다고 한 채 마친다. */
+function fiveChecks(): PastLesson {
+  const lessonId = "live-19700101-090009";
+  const find = (id: string) => {
+    const found = content.checks.find((c) => c.id === id);
+    if (!found) throw new Error(`문항이 없다: ${id}`);
+    return found;
+  };
+  const right = (id: string) => {
+    const check = find(id);
+    return check.kind === "choose" ? check.answer : check.answerLines[0];
+  };
+  const wrong = (id: string) => {
+    const check = find(id);
+    if (check.kind !== "choose") throw new Error(`고르는 문항이 아니다: ${id}`);
+    return check.options.find((o) => o !== check.answer) ?? "";
+  };
+  const steps: { deskId: string; input: object; next: string | null }[] = [
+    { deskId: "m1", input: { kind: "seen", words: [] }, next: "c1" },
+    { deskId: "c1", input: answer(right("c1")), next: "c3" },
+    { deskId: "c3", input: answer(right("c3")), next: "c5" },
+    // c4 와 같은 문장을 보므로 먼저 푼다. c4 를 틀린 뒤이면 도움을 받은 것이 된다
+    { deskId: "c5", input: answer(right("c5")), next: "c4" },
+    { deskId: "c4", input: answer(wrong("c4")), next: null },
+    { deskId: "c4", input: answer(right("c4")), next: "c6" },
+    { deskId: "c6", input: { kind: "stuck" }, next: null },
+  ];
+  const ops = steps.flatMap(({ deskId, input, next }, i): PastLesson["ops"] => [
+    {
+      kind: "act",
+      at: 2 * i,
+      body: {
+        ...input,
+        seconds: 1,
+        lessonId,
+        deskId,
+        turn: i + 1,
+        clickedAt: 0,
+      },
+    },
+    {
+      kind: "answered",
+      at: 2 * i + 1,
+      text: JSON.stringify(
+        liveWireOf(next ? { useMaterial: next, isCheck: true } : {}),
+      ),
+    },
+  ]);
+  return {
+    lesson: "six-story",
+    lessonId,
+    parent: PAST[0].parent as PastLesson["parent"],
+    turns: steps.length,
+    ops: [...ops, { kind: "end", at: 100 }],
+    state: "",
+    recap: "",
+  };
+}
+
+describe("아이의 끝 종이와 같은 갈래", () => {
   it.each(PAST as PastLesson[])(
-    "$lesson $turns 차례: 스스로 답한 것 · 배운 뒤에 맞힌 것 · 도움을 받은 것 · 남은 것 · 물은 것이 같다",
+    "지난 수업 $lesson $turns 차례: 스스로 답한 것 · 배운 뒤에 맞힌 것 · 도움을 받은 것 · 남은 것 · 물은 것이 같다",
     { timeout: 60_000 },
     (past) => {
-      const turns: TutorTurn[] = [];
-      let closed: ReturnType<typeof engine.close> | undefined;
-      let peeks: unknown = [];
-      const { answered, skip, close } = engine;
-      const spies = [
-        vi.spyOn(engine, "answered").mockImplementation((...args) => {
-          const next = answered(...args);
-          if (next.type === "answered") turns.push(next.turn);
-          return next;
-        }),
-        vi.spyOn(engine, "skip").mockImplementation((...args) => {
-          const next = skip(...args);
-          turns.push(next.turn);
-          return next;
-        }),
-        vi.spyOn(engine, "close").mockImplementation((...args) => {
-          peeks = args[1].peeks;
-          closed = close(...args);
-          if (closed.turn) turns.push(closed.turn);
-          return closed;
-        }),
-      ];
-      const id = past.lesson as SeedLessonId;
-      try {
-        replayOps(seedSource(id), past);
-      } finally {
-        for (const spy of spies) spy.mockRestore();
-      }
-      const view = closed?.recap;
-      if (!view?.recap) throw new Error("끝 종이가 없다");
-      const { recap } = view;
-      const { did } = recapPartsOf(recap, view.trail as never);
-      // DB 를 지난 것과 같게 JSON 으로 한 번 옮긴다
-      const saved: ReadingRecord = JSON.parse(
-        JSON.stringify({
-          turns: turns.map(({ output, ...own }) => ({
-            ...own,
-            desk: output?.desk ?? null,
-            say: output?.say ?? null,
-          })),
-          closedItems: recap.items,
-          peeks,
-          content: contentOf(id),
-        }),
-      );
-      const own = readingViewOf(saved);
-      const asksOf = (outcome: string) => {
-        const keys = own.problems.flatMap((p) =>
-          p.outcome === outcome ? [p.key] : [],
-        );
-        return new Set(
-          recap.items.flatMap((i) =>
-            keys.includes(i.deskId) ? [i.askKo] : [],
-          ),
-        );
-      };
-      expect(own.problems.length).toBeGreaterThan(0);
-      expect(asksOf("alone")).toEqual(new Set(did.alone));
-      expect(asksOf("taught")).toEqual(new Set(did.taught));
-      expect(asksOf("helped")).toEqual(
-        new Set(did.helped.filter((ask) => !did.taught.includes(ask))),
-      );
-      expect(asksOf("again")).toEqual(new Set(recap.left.filter(Boolean)));
-      expect(asksOf("aided").size).toBe(0);
-      expect(own.questions.map((q) => q.text)).toEqual(did.talks);
-      expect(own.stories?.[0] ?? null).toBe(recap.storyTitle);
-      expect(readingLineOf(saved).counts).toEqual({
-        problems: own.problems.length,
-        alone: own.problems.filter((p) => p.outcome === "alone").length,
-      });
-
-      // 닫히지 않은 때에는 차례만으로 센다. 문제의 수와 남은 것이 같고, 스스로 답한 것을 끝 종이보다 많이 세지 않는다
-      const open = readingViewOf({ ...saved, closedItems: null });
-      const keysOf = (view: typeof own, outcome: string) =>
-        view.problems.flatMap((p) => (p.outcome === outcome ? [p.key] : []));
-      expect(open.problems.map((p) => p.answers)).toEqual(
-        own.problems.map((p) => p.answers),
-      );
-      expect(keysOf(open, "again")).toEqual(keysOf(own, "again"));
-      expect(keysOf(open, "alone")).toEqual(keysOf(own, "alone"));
+      sameAsRecap(past);
     },
   );
+
+  it("스스로 답한 문제가 여럿인 수업도 닫힌 때와 닫히기 전에 끝 종이와 같다", () => {
+    expect(sameAsRecap(fiveChecks())).toEqual({
+      problems: 5,
+      alone: 3,
+      taught: 0,
+      helped: 1,
+      aided: 0,
+      again: 1,
+    });
+  });
 
   it("배운 것만으로 맞혔는지를 끝 종이와 같은 규칙으로 가른다", () => {
     const kinds = [
@@ -352,16 +451,65 @@ const activity: Activity = {
 };
 const plain = (html: string) => html.replace(/<[^>]*>/g, "");
 
+const NONE = {
+  problems: 0,
+  alone: 0,
+  taught: 0,
+  helped: 0,
+  aided: 0,
+  again: 0,
+};
+
 describe("기록 줄과 전체 보기의 글", () => {
-  it("AC-R21 결과는 시간 · 문제 수 · 스스로 답한 수이고 정답률이 없다. 끝내지 않았으면 상태를 붙인다", () => {
-    const counts = { problems: 5, alone: 3 };
+  it("AC-R21 줄의 문제 수는 결과가 있는 것만 세고, 갈래의 수를 더하면 문제 수다", () => {
+    const made = { materialId: null, desk: { id: "t1" } };
+    const { counts } = readingLineOf(
+      record([
+        turn(1, { kind: "seen", words: [] }, { deskKind: "story", ...made }),
+        turn(2, answer("a"), { materialId: null }),
+        turn(3, answer("b"), { result: "aided" }),
+        turn(4, answer("c"), { materialId: "c1", result: "unaided" }),
+        turn(5, { kind: "stuck" }, { materialId: "c4", result: "dontKnow" }),
+      ]),
+    );
+    expect(counts).toEqual({
+      ...NONE,
+      problems: 3,
+      alone: 1,
+      aided: 1,
+      again: 1,
+    });
+  });
+
+  it("AC-R21 결과는 시간 · 문제 수 · 0 이 아닌 갈래이고 정답률이 없다. 끝내지 않았으면 상태를 붙인다", () => {
+    const counts = { ...NONE, problems: 5, alone: 3, taught: 2 };
     expect(readingResultText(activity, counts)).toBe(
-      "12분 · 문제 5개 · 스스로 답한 것 3개",
+      "12분 · 문제 5개 · 스스로 답한 것 3개 · 배운 뒤에 맞힌 것 2개",
     );
-    expect(readingResultText({ minutes: 12, status: "aborted" }, counts)).toBe(
-      "12분 · 문제 5개 · 스스로 답한 것 3개 · 중단",
+    expect(
+      readingResultText(activity, { ...NONE, problems: 3, taught: 3 }),
+    ).toBe("12분 · 문제 3개 · 배운 뒤에 맞힌 것 3개");
+    expect(
+      readingResultText(activity, {
+        problems: 10,
+        alone: 1,
+        taught: 2,
+        helped: 3,
+        aided: 0,
+        again: 4,
+      }),
+    ).toBe(
+      "12분 · 문제 10개 · 스스로 답한 것 1개 · 배운 뒤에 맞힌 것 2개 · 도움을 받고 맞힌 것 3개 · 더 볼 문제 4개",
     );
-    expect(readingResultText(activity, { problems: 0, alone: 0 })).toBe("12분");
+    expect(
+      readingResultText(
+        { minutes: 12, status: "aborted" },
+        { ...NONE, problems: 3, aided: 2, again: 1 },
+      ),
+    ).toBe(
+      "12분 · 문제 3개 · 설명이나 도움을 받고 맞힌 것 2개 · 더 볼 문제 1개 · 중단",
+    );
+    expect(readingResultText(activity, NONE)).toBe("12분");
     expect(readingResultText(activity, null)).toBe("12분");
   });
 
@@ -371,7 +519,7 @@ describe("기록 줄과 전체 보기의 글", () => {
       firstLine: "왜 하얘요?",
       erased: false,
       itemId: null,
-      reading: { problems: 5, alone: 3 },
+      reading: { ...NONE, problems: 5, alone: 3, taught: 2 },
     };
     const view = (records: Parameters<typeof RecentView>[0]["records"]) =>
       renderToStaticMarkup(createElement(RecentView, { records }));
@@ -388,7 +536,7 @@ describe("기록 줄과 전체 보기의 글", () => {
 
   const item = {
     activity,
-    counts: { problems: 1, alone: 0 },
+    counts: { ...NONE, problems: 1, again: 1 },
     erased: false,
     stories: ["The White Cat"],
     problems: [
@@ -407,7 +555,9 @@ describe("기록 줄과 전체 보기의 글", () => {
     );
 
   it("AC-R21 읽은 글 · 푼 문제 · 물은 것이 차례대로 있고, 맨 아래에 연습 기록임을 적는다", () => {
-    const text = plain(pageOf());
+    // 결과 줄에도 '더 볼 문제'가 있어, 그 아래의 토막부터 본다
+    const page = plain(pageOf());
+    const text = page.slice(page.indexOf(TEXT.stories));
     const places = [
       TEXT.stories,
       "The White Cat",
@@ -423,6 +573,12 @@ describe("기록 줄과 전체 보기의 글", () => {
     expect(places).not.toContain(-1);
     expect(places).toEqual([...places].sort((a, b) => a - b));
     expect(text).not.toMatch(/정답|%/);
+  });
+
+  it("푼 문제가 있으면 글을 보다가 멈췄다고 적지 않는다", () => {
+    const text = plain(pageOf({ stories: [] }));
+    expect(text).not.toContain(TEXT.noStory);
+    expect(text).not.toContain(TEXT.stories);
   });
 
   it("한 것이 없는 자리는 없다고 적고, 지운 원문은 삭제된 기록만 보인다", () => {
