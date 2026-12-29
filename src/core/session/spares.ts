@@ -97,6 +97,7 @@ export function sparesFromFinals(input: {
 
 /** 짝 고르기 맥락의 재료(화면 자료 SessionView 의 칸 이름 그대로 — 서버 세션 설정도 같은 config 꼴이다). */
 export type SpareContextSource = {
+  level: number;
   config: {
     speaking: { answerMatchPass: number };
     ui: { matchPhraseLevels: readonly [number, number] | readonly number[] };
@@ -118,6 +119,7 @@ export function outcomeContextOf(source: SpareContextSource): OutcomeContext {
   if (good === undefined)
     throw new Error("결과 말 경계(ui.match_phrase_levels)가 없다");
   return {
+    level: source.level,
     answerMatchPass: source.config.speaking.answerMatchPass,
     homophones: source.homophones,
     unitWords: source.lesson.unitWords,

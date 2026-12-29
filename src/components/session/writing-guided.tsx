@@ -642,6 +642,22 @@ export function OwnRepeatActivity({
     return step.verdict;
   }
 
+  // 못 들은 듣기가 이어져도 쓰기 세션은 막지 않는다 — 마이크가 막힌 때와 같이 이 활동만 건너뛴다(3.3 · 13절 C292)
+  const { mic } = env;
+  const ownMic: typeof mic = mic && {
+    ...mic,
+    // 층은 듣는 도중에도 켜진다 — 펼친 값이 아니라 쓸 때의 값을 읽는다
+    get listenAuto() {
+      return mic.listenAuto;
+    },
+    count(facts) {
+      const out = mic.count(facts);
+      if (!out.over) return out;
+      finish({ ...withHeard(), skipped: "no_mic" });
+      return { ...out, over: "stop" };
+    },
+  };
+
   const text = sentences[index];
   if (text === undefined) return null;
   return (
@@ -649,7 +665,7 @@ export function OwnRepeatActivity({
       <RepeatActivity
         key={index}
         text={text}
-        env={{ ...env, onSpeech }}
+        env={{ ...env, mic: ownMic, onSpeech }}
         phraseLevels={phraseLevels}
         autoNextSeconds={autoNextSeconds}
         guide={guide}

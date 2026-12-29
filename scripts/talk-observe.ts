@@ -43,7 +43,7 @@ import {
 import {
   applyTalkChatChecks,
   CHAT_QUESTION_MAX,
-  CHAT_SENTENCE_MAX,
+  chatSentenceMaxOf,
   type TalkChatInput,
   type TalkChatOutput,
   talkChatAssistantOf,
@@ -453,6 +453,7 @@ import {
   tokenize,
 } from "../src/core/seed/text";
 import { lemmaLookup } from "../src/core/session/attempt";
+import { homophoneGroupsFor } from "../src/core/speech/homophones";
 import {
   SAMPLE_CONTACT_PATTERNS,
   SAMPLE_NAMES,
@@ -1303,7 +1304,10 @@ export function materialsOf(
       metaPhrases: MetaSentencesFileSchema.parse(files.meta).phrases,
       talkLists,
       homophones: hasList(files.homophones)
-        ? HomophonesFileSchema.parse(files.homophones).groups
+        ? homophoneGroupsFor(
+            HomophonesFileSchema.parse(files.homophones),
+            level,
+          )
         : [],
       soundAlikes: hasList(files.soundAlikes)
         ? SoundAlikesFileSchema.parse(files.soundAlikes).words
@@ -5924,7 +5928,7 @@ export function createTalkSim(
               allowed: leadAllowed,
               allowedLemmaOf: materials.allowedLemmaOf,
             },
-            sentenceMax: CHAT_SENTENCE_MAX,
+            sentenceMax: chatSentenceMaxOf(level),
             questionMax: CHAT_QUESTION_MAX,
             madeUpPhrases: materials.talkLists.madeUp,
           },

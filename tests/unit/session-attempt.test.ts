@@ -59,6 +59,7 @@ const ctxOf = (
   lesson: { unitWords: readonly string[] },
   appJudgedQuestions = true,
 ): AppScoringContext => ({
+  level: 3,
   answerMatchPass: PASS,
   homophones: [],
   unitWords: lesson.unitWords,
@@ -1162,7 +1163,12 @@ describe("시도 꼴 판 2(가르치고 배우는 수업 plan 나 · 정한 것 
   it("AC-22k 서버 판정 덧씌우기: 질문 짝 · 말하기 같이 해 보기의 judge 칸은 기기가 보낸 값 대신 앱 판정으로 다시 쓰고, 판정할 말이 없거나 질문 꼴이 아니거나 대기열로 온 혼자 질문이면 뺀다", () => {
     const s = teach.speaking;
     const ctx = ctxOf(s, false);
-    const judgeCtx = { pass: PASS, homophones: [], words: TEACH_WORDS };
+    const judgeCtx = {
+      level: 3,
+      pass: PASS,
+      homophones: [],
+      words: TEACH_WORDS,
+    };
     const sp = s.content.questions[3]?.spare;
     if (!sp) throw new Error("질문 짝 없음");
     const bogus = {

@@ -235,7 +235,7 @@ describe("이야기 방식 서버 배선의 core 옮김(13절 C243 보완 10 (1)
           new Set(M3.ctx.unitWords).has(v.word),
         ),
       }),
-      seedHomophones(),
+      seedHomophones(3),
     );
     expect(Object.keys(B.sets)).toEqual(["A", "B", "C", "E", "F"]);
     for (const [name, set] of Object.entries(B.sets)) {

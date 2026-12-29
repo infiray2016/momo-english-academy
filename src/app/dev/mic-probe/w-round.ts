@@ -48,6 +48,8 @@ export type RoundRecognition = {
   start(): void;
   stop(): void;
   abort(): void;
+  /** 인식이 시작됨(소리 받기 audiostart 앞). S 라운드만 듣는다. */
+  onstart?: (() => void) | null;
   onaudiostart: (() => void) | null;
   onsoundstart: (() => void) | null;
   onspeechstart: (() => void) | null;
@@ -73,6 +75,8 @@ export type RoundSpeakOptions = {
   rate?: number;
   pitch?: number;
   prefer?: readonly string[];
+  /** V 라운드의 Web Audio 길만: 소리에 거는 이득(눌림 방지와 함께). 없으면 그대로 낸다. */
+  boost?: number;
 };
 export type RoundSpeakHandlers = {
   /** 시작 알림(고른 목소리 이름, 없으면 '기본'). */

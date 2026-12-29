@@ -5,6 +5,10 @@ import { createRoot } from "react-dom/client";
 import { SessionFrame } from "@/app/(child)/session/[id]/session-frame";
 import type { WritingLesson } from "@/core/seed/schema/lesson";
 import { activitiesOf } from "@/core/session/preview";
+import {
+  discardSessionFrom,
+  discardSettingsFrom,
+} from "@/core/speech/discard-settings";
 import { speechSettingsFrom } from "@/core/speech/listen";
 import { boxedCheckOf, boxedVerdictOf } from "@/core/writing/boxed";
 import { guidedSpareItemsOf, isBoxed } from "@/core/writing/guided";
@@ -158,8 +162,11 @@ const view = {
   activities,
   current: 1,
   finals: [],
+  micGuided: [],
   config: {
     speech: speechSettingsFrom((key) => setting(key)),
+    discard: discardSettingsFrom((key) => setting(key)),
+    discardSession: discardSessionFrom((key) => setting(key)),
     maxRetries: setting("speech.max_retries"),
     silentItemsMax: setting("speech.silent_items_max"),
     ui: {

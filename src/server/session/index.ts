@@ -59,7 +59,16 @@ import {
   englishSentencesOf,
   type SpeechActivityKind,
 } from "@/core/speaking/judge";
+import { micGuidedNos } from "@/core/speaking/listen-summary";
 import type { MeaningWord } from "@/core/speaking/meaning";
+import {
+  DISCARD_SESSION_KEY,
+  DISCARD_SETTING_KEYS,
+  type DiscardSession,
+  type DiscardSettings,
+  discardSessionFrom,
+  discardSettingsFrom,
+} from "@/core/speech/discard-settings";
 import {
   type AnswerShape,
   SPEECH_SETTING_KEYS,
@@ -174,8 +183,8 @@ const LeaveInputSchema = z.strictObject({
 export type SessionDeps = {
   db?: Db;
   now: () => Date;
-  /** 동음이의어 묶음(시드 lists/homophones.json). 시험이 바꾼다. */
-  homophones?: () => string[][];
+  /** 그 단계의 동음이의어 묶음(시드 lists/homophones.json). 시험이 바꾼다. */
+  homophones?: (level: number) => string[][];
 };
 
 export type StartOutcome =
@@ -208,6 +217,10 @@ type LessonRow = typeof lessons.$inferSelect;
 /** 세션 화면 · 채점 · 끝내기가 쓰는 설정(12절 speech.* · ui.* · speaking.* · writing.thinkout_from_level). */
 export type SessionConfig = {
   speech: SpeechSettings;
+  /** speech.discard_*(12절) — 말하기 · 쓰기 듣기의 버리는 듣기(13절 C292 (4), 회화 화면 자료와 같은 설정). */
+  discard: DiscardSettings;
+  /** speech.discard_session — 말하기 · 쓰기의 말하는 활동에서 버리는 듣기를 켜는 때(C292 보완 2 (2)). */
+  discardSession: DiscardSession;
   /** speech.max_retries */
   maxRetries: number;
   /** speech.silent_items_max */
@@ -245,7 +258,11 @@ async function readSessionSettings(
   const values = await getSettings(
     {
       ...Object.fromEntries(
-        SPEECH_SETTING_KEYS.map((key) => [key, z.unknown()]),
+        [
+          ...SPEECH_SETTING_KEYS,
+          ...DISCARD_SETTING_KEYS,
+          DISCARD_SESSION_KEY,
+        ].map((key) => [key, z.unknown()]),
       ),
       "speech.max_retries": z.int().min(1),
       "speech.silent_items_max": z.int().min(1),
@@ -269,6 +286,8 @@ async function readSessionSettings(
   const pair = (key: string) => values[key] as [number, number];
   return {
     speech: speechSettingsFrom((key) => values[key]),
+    discard: discardSettingsFrom((key) => values[key]),
+    discardSession: discardSessionFrom((key) => values[key]),
     maxRetries: num("speech.max_retries"),
     silentItemsMax: num("speech.silent_items_max"),
     ui: {
@@ -418,6 +437,7 @@ export function scoringOf(
   meaningWords: readonly MeaningWord[],
 ): OutcomeContext {
   return outcomeContextOf({
+    level: ctx.level,
     config: ctx.settings,
     homophones,
     lemmaEntries,
@@ -878,10 +898,10 @@ export async function saveSessionAttempts(
         saved?: Map<number, AttemptInput>;
       }
     >();
-    const groups = homophones();
     for (const { session, lesson } of open) {
       if (session.area === "talk") continue;
       const ctx = await sessionContextOf(db, session, lesson, profile.id);
+      const groups = homophones(ctx.level);
       const lemmas = await lemmaEntriesOf(db, ctx.lesson.unitWords);
       const words = await meaningWordsOf(db, ctx.lesson, groups);
       contexts.set(session.id, {
@@ -1060,9 +1080,9 @@ export async function finishLessonSession(
               ctx,
               scoringOf(
                 ctx,
-                homophones(),
+                homophones(ctx.level),
                 await lemmaEntriesOf(tx, ctx.lesson.unitWords),
-                await meaningWordsOf(tx, ctx.lesson, homophones()),
+                await meaningWordsOf(tx, ctx.lesson, homophones(ctx.level)),
               ),
               new Map([...finals].map(([no, f]) => [no, f.input])),
             )?.skip ?? []),
@@ -1189,6 +1209,8 @@ export type SessionView = {
     current: number;
     /** 서버에 끝 시도가 있는 활동 번호. */
     finals: number[];
+    /** 앞서 '이 탭을 닫고 새로 열기' 안내에 닿은 활동 번호(그 활동에 남긴 진행 시도로 안다 — 13절 C292 보완 2 (3)). */
+    micGuided: number[];
     config: SessionConfig;
     /** 동음이의어 묶음(화면 판정이 서버와 같게 — 위험 2). */
     homophones: string[][];
@@ -1502,9 +1524,9 @@ export async function loadSessionView(
     .where(eq(attempts.sessionId, sessionId));
   const finals = finalActivityNos(tried);
   const lemmaEntries = await lemmaEntriesOf(db, lesson.unitWords);
-  const meaningWords = await meaningWordsOf(db, lesson, homophones());
+  const meaningWords = await meaningWordsOf(db, lesson, homophones(level));
   // 낼 짝 · 끝난 것으로 볼 짝(서버가 저장된 혼자 첫 시도로 고른 값 — 화면이 이 기기 첫 시도 결과를 더해 같은 함수로 다시 고른다)
-  const scoring = scoringOf(ctx, homophones(), lemmaEntries, meaningWords);
+  const scoring = scoringOf(ctx, homophones(level), lemmaEntries, meaningWords);
   const firstFinals = firstFinalInputs(tried);
   const spareChoice = spareChoiceOf(ctx, scoring, firstFinals);
   const point = resumePointOf(activities, finals, spareChoice?.skip ?? []);
@@ -1675,8 +1697,9 @@ export async function loadSessionView(
     activities,
     current,
     finals,
+    micGuided: micGuidedNos(tried),
     config,
-    homophones: homophones(),
+    homophones: homophones(level),
     lemmaEntries,
     meaningWords,
     appJudged: ctx.appJudged,

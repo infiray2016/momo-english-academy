@@ -38,6 +38,7 @@ import {
 } from "@/core/conversation/lesson-flow";
 import {
   TALK_CHAT_KEYS,
+  TALK_CHAT_OPTIONAL_KEYS,
   type TalkInputMode,
   type TalkLessonSettings,
   type TalkLessonSpec,
@@ -85,8 +86,8 @@ import { rosterOf } from "@/server/teacher";
 export type TalkServerDeps = {
   db?: Db;
   now: () => Date;
-  /** 동음이의어 묶음(시드 lists/homophones.json). 시험이 바꾼다. */
-  homophones?: () => string[][];
+  /** 그 단계의 동음이의어 묶음(시드 lists/homophones.json). 시험이 바꾼다. */
+  homophones?: (level: number) => string[][];
   /** 회화 턴 · 끝맺음 턴의 AI 의존(시험의 가짜 클라이언트). */
   ai?: TalkDeps;
   /** 응답 뒤 할 일(서버 액션은 after). 시험은 모으거나 바로 돌린다. */
@@ -627,7 +628,12 @@ export function lessonStateKeysOf(band: string): string[] {
 function lessonSettingSchemas(band: string): Record<string, z.ZodType> {
   return {
     ...Object.fromEntries(
-      lessonStateKeysOf(band).map((key) => [key, z.unknown()]),
+      lessonStateKeysOf(band).map((key) => [
+        key,
+        TALK_CHAT_OPTIONAL_KEYS.includes(key)
+          ? z.unknown().optional()
+          : z.unknown(),
+      ]),
     ),
     "app.timezone": appTimezoneSchema,
     "app.day_start_hour": appDayStartHourSchema,

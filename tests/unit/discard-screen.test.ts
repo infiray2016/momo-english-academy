@@ -344,6 +344,7 @@ describe("버림 화면 안내 한 줄(spec 설계 3)", () => {
 
   it.each([
     ["retry", "again"],
+    ["unheard", "again"],
     ["offline", "again"],
     ["recover", "recover"],
     ["heard", "none"],

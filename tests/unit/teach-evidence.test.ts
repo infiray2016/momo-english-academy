@@ -37,6 +37,7 @@ const ctxOf = (
   lesson: { unitWords: readonly string[] },
   extraWords: readonly string[] = [],
 ): TeachEvidenceContext => ({
+  level: 3,
   answerMatchPass: TEST_SETTINGS["speaking.answer_match_pass"].value,
   homophones: [],
   unitWords: [...lesson.unitWords, ...extraWords],
@@ -108,6 +109,7 @@ const writeI0 = must(
 const speakQ = (i: number) => must(speaking.content.questions[i]);
 const ctxSpeak = ctxOf(speaking);
 const judgeCtx = {
+  level: 3,
   pass: ctxSpeak.answerMatchPass,
   homophones: ctxSpeak.homophones,
   words: ctxSpeak.meaningWords,

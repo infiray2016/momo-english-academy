@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  CHAT_LEVEL_PARAGRAPHS,
   type TalkChatInput,
   talkChatRulesOf,
   talkChatSystem,
@@ -145,7 +146,7 @@ describe("회화 4단계 단원 1 의 이야기 방식 호출 조립(시드 값 
     };
   };
 
-  it("AC-27b 4단계 안내문은 주제 'friends and what people do' · 단원 단어(단원 규격) · talk.chat_turn_words.4-6 으로 조립되고, 자리 값 밖의 글은 3단계와 글자까지 같다(프롬프트 글을 더하지 않음)", () => {
+  it("AC-27b 4단계 안내문은 주제 'friends and what people do' · 단원 단어(단원 규격) · talk.chat_turn_words.4-6 으로 조립되고, 단계 문단 하나(13절 C285)를 뺀 글은 3단계와 글자까지 같다", () => {
     const topic = talkChatTopicOf(4, 1);
     expect(topic).toBe("friends and what people do");
     const rules4 = talkChatRulesOf(values, { level: 4 });
@@ -154,16 +155,21 @@ describe("회화 4단계 단원 1 의 이야기 방식 호출 조립(시드 값 
     expect(system4).toContain("friends and what people do");
     expect(system4).toContain("singer");
     expect(system4).toContain(`about ${rules4.turnWords} words in all`);
-    // 같은 자리 값으로 3단계 규칙(1-3 키)을 쓰면 낱말 수 자리(1-3 은 8 · 4-6 은 12, 13절 C261 보완 1 (2))만 빼고 글자까지 같다 — 단계마다 다른
-    // 글이 들지 않는다
+    // 같은 자리 값으로 3단계 규칙(1-3 키)을 쓰면 낱말 수 자리(1-3 은 8 · 4-6 은 12, 13절 C261 보완 1 (2))와 4단계 문단만 빼고 글자까지 같다 — 단계마다
+    // 다른 글은 그 문단 하나뿐이다(13절 C285)
     const rules3 = talkChatRulesOf(values, { level: 3 });
     const system3 = talkChatSystem(input(3, topic ?? ""), rules3);
     expect(rules3.turnWords).not.toBe(rules4.turnWords);
+    const paragraph = CHAT_LEVEL_PARAGRAPHS[4] ?? "";
+    expect(paragraph).not.toBe("");
+    expect(system4.split(`${paragraph}\n\nHow you speak: `)).toHaveLength(2);
     expect(
-      system4.replace(
-        `about ${rules4.turnWords} words in all`,
-        `about ${rules3.turnWords} words in all`,
-      ),
+      system4
+        .replace(`${paragraph}\n\n`, "")
+        .replace(
+          `about ${rules4.turnWords} words in all`,
+          `about ${rules3.turnWords} words in all`,
+        ),
     ).toBe(system3);
   });
 

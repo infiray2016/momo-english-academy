@@ -3225,7 +3225,7 @@ async function lessonTurnAfterChild(
     rows: lateCardRowsOf(state.liveRows),
     card: state.card,
     lemmaOf: state.lemmaOf,
-    homophones: low ? (deps.homophones ?? seedHomophones)() : [],
+    homophones: low ? (deps.homophones ?? seedHomophones)(state.level) : [],
     soundAlikes: lists?.soundAlikes ?? [],
   });
   const { args } = wiring;
@@ -3576,7 +3576,7 @@ async function lessonTurnAfterChild(
     hintKind: (child.hintKind ?? "none") as TalkHintKind,
     unitWords: unitLists.said,
     lemmaOf: state.lemmaOf,
-    homophones: () => (deps.homophones ?? seedHomophones)(),
+    homophones: () => (deps.homophones ?? seedHomophones)(state.level),
   });
   // AI 가 쓴 선생님 문장 수(문장 문에 든 것 — 앱이 고른 한 줄 · 붙인 줄은 세지 않음)
   const overLength =

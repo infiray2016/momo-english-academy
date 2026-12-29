@@ -97,6 +97,15 @@ function listenTrace(
   return out;
 }
 
+/** 2026-12-24 에 더하는 선택 칸(13절 C301 보완 1). 그 값은 listen-log-cells 시험이 본다. */
+const CELLS_1224 = ["fn", "sn", "sc", "hm", "os", "ov", "be", "tm"];
+/** 그 칸을 뺀 요약 — 옛 칸의 값이 그대로인지를 온전히 견준다. */
+const oldCellsOf = (entry: ClientListenEntry | undefined) =>
+  entry &&
+  Object.fromEntries(
+    Object.entries(entry).filter(([key]) => !CELLS_1224.includes(key)),
+  );
+
 function logOf(entries: SpeechTraceEntry[]) {
   const log = createListenLog();
   for (const entry of [...entries].sort((a, b) => a.at - b.at))
@@ -160,7 +169,7 @@ describe("듣기 사건 요약(C149)", () => {
       ),
     ]);
     const listens = log.take();
-    expect(listens).toEqual([
+    expect(listens.map(oldCellsOf)).toEqual([
       {
         o: "error:no-speech",
         by: "button",
@@ -220,7 +229,7 @@ describe("듣기 사건 요약(C149)", () => {
       }),
     ]);
     const [cap, cut] = log.take();
-    expect(cap).toEqual({
+    expect(oldCellsOf(cap)).toEqual({
       o: "no-result",
       by: "cap",
       d: (RULE.capMs ?? 0) + 10,
@@ -228,7 +237,7 @@ describe("듣기 사건 요약(C149)", () => {
       rs: 0,
       hid: false,
     });
-    expect(cut).toEqual({
+    expect(oldCellsOf(cut)).toEqual({
       o: "interrupted:speak",
       d: 400,
       snd: false,
@@ -328,12 +337,13 @@ describe("듣기 사건 칸 꼴(C149 · 5절 talk_turns client_listen · attempt
       ...base,
       clientListen: valid,
     });
+    // 글 칸이 든 요약은 버리고 시도만 읽는다(C301 보완 1)
     expect(
       parseTalkAttemptInput({
         ...base,
         clientListen: { ...valid, listens: [{ ...listen, text: "fan" }] },
       }),
-    ).toBeUndefined();
+    ).toEqual(base);
   });
 });
 
@@ -591,12 +601,13 @@ describe("읽어 주기 시작 · 끝 기록(AC-26p, C238 (6) · 회화 Claude �
       clientListen: wrap([withTiming]),
     };
     expect(parseTalkAttemptInput(attempt)).toEqual(attempt);
+    // 범위 밖 값이 든 요약은 버리고 시도만 읽는다(C301 보완 1)
     expect(
       parseTalkAttemptInput({
         ...attempt,
         clientListen: wrap([{ ...withTiming, kn: -1 }]),
       }),
-    ).toBeUndefined();
+    ).toEqual({ ...attempt, clientListen: undefined });
   });
 });
 
@@ -673,6 +684,33 @@ describe("iPad Google 음성 기록 칸 tv(iPad AI 음성 켜기 spec 설계 9 �
       { p: "device", sw: "mic" },
       { p: "device" },
     ]);
+  });
+
+  it("못 들은 듣기의 셈 · 되살림 단계(dn · dr)는 방금 끝난 진짜의 tv 에 더해지고 다음 진짜로 넘어가지 않으며, 턴 요청 꼴을 통과한다(13절 C292)", () => {
+    const start: IosVoiceNote = { p: "ai", ac: "running", ck: true };
+    const out = logOf([
+      { at: 990, kind: "voice-note", tv: start },
+      ...real(1, 1000, noSpeech),
+      { at: 6000, kind: "voice-note", tv: { p: "ai", dn: 1 } },
+      { at: 6990, kind: "voice-note", tv: start },
+      ...real(2, 7000, noSpeech),
+      { at: 12_000, kind: "voice-note", tv: { p: "ai", dn: 2, dr: "recover" } },
+      // 앞 칸 없이 열린 진짜(바꿈 상태)에 앞 듣기의 셈이 붙지 않는다
+      ...real(3, 13_000),
+    ]).take();
+    expect(out.map((e) => e.tv)).toEqual([
+      { ...start, dn: 1 },
+      { ...start, dn: 2, dr: "recover" },
+      undefined,
+    ]);
+    expect(
+      ClientListenSchema.safeParse({
+        br: "iPad Safari 27.0",
+        r3d: false,
+        listens: out,
+        mf: 0,
+      }).success,
+    ).toBe(true);
   });
 
   it("AC-31i 붙인 tv 는 접점 표 칸(p · ac · ck · sw)만 옮기고 목록 밖 값은 버린다(글 칸이 섞여 와도 버림 — 요청이 통째로 거절되지 않게)", () => {

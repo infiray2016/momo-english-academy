@@ -1710,7 +1710,6 @@ async function readDbLessons(
           .sort((a, b) => a.startedAt.getTime() - b.startedAt.getTime());
         const lessons: DbLesson[] = [];
         const skipped: string[] = [];
-        const homophones = seedHomophones();
         for (const s of wanted) {
           try {
             // 수업마다 저장점(중첩 거래)을 둔다: 한 수업의 SQL 오류가 바깥 거래를 깨뜨려 뒤 수업까지 '읽지 못함'이 되지 않게(읽기 전용은 바깥 거래 그대로)
@@ -1725,7 +1724,7 @@ async function readDbLessons(
               const ctx: ChatJudgeContext = {
                 unitWords,
                 lemmaOf: state.lemmaOf,
-                homophones,
+                homophones: seedHomophones(state.level),
                 sceneWords: talkSceneWordsOf({ card: state.card, unitWords }),
                 spec: { band: state.spec.band },
                 teacherName: state.teacher?.nameEn ?? null,

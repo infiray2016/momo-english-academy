@@ -35,6 +35,7 @@ import {
   type ListenCallbacks,
   type ListenHandle,
   type MicrophoneCheck,
+  type OpenedSession,
   PLAIN_RECOGNITION_EVENTS,
   type RecognitionCtor,
   type RecognitionLike,
@@ -43,6 +44,7 @@ import {
   type SpeakOutcome,
   type SpeechPort,
   type SpeechTraceEntry,
+  type SpeechTraceSink,
   type SynthState,
 } from "./types";
 
@@ -79,7 +81,7 @@ const INPUT_ORDER: Record<ListenInput["type"], number> = {
 type BrowserSpeechOptions = {
   settings: SpeechSettings;
   /** 관찰 페이지(기록 전부)와 회화 틀(듣기 사건 요약 — listen-log, C149)이 넘긴다. */
-  onTrace?: (entry: SpeechTraceEntry) => void;
+  onTrace?: SpeechTraceSink;
   /** 관찰 페이지만 넘긴다('이벤트 무시' · '같은 객체 되풀이' 흉내). */
   recognitionCtor?: RecognitionCtor;
   /**
@@ -100,6 +102,28 @@ type BrowserSpeechOptions = {
 
 /** 기기 음성 읽기의 기록 칸(AI 음성 길 — 감싸개가 대신 음성으로 보낸 읽기와 받아 온 소리가 시작하지 못한 읽기). */
 type DeviceTtsTrace = { why: TtsFallbackWhy; calledAt?: number | undefined };
+
+/**
+ * 이 문서에서 연 인식 세션의 셈과 바로 앞 세션(듣기 사건 기록 sn · ov 에만 쓰고 듣기의 동작에는 쓰지 않는다). 화면을 옮겨 음성 접점을 새로 만들어도
+ * 이어지게 모듈에 둔다.
+ */
+let documentSessions = 0;
+let lastSession: { ended: boolean } | undefined;
+
+/** 방금 시작한 인식 세션 하나를 센다. end 알림이 오면 ended 를 부른다. */
+function countSession(): OpenedSession & { ended(): void } {
+  const mine = { ended: false };
+  const overlap = lastSession !== undefined && !lastSession.ended;
+  documentSessions += 1;
+  lastSession = mine;
+  return {
+    no: documentSessions,
+    overlap,
+    ended() {
+      mine.ended = true;
+    },
+  };
+}
 
 /** 음성 접점이 들고 있는 버림 하나(열린 것 · stop 뒤 end 전인 것). */
 type DiscardSession = {
@@ -233,7 +257,7 @@ function collectedText(state: ListenState): string {
 export function createBrowserSpeech(options: BrowserSpeechOptions): SpeechPort {
   const { settings, onTrace, recognitionCtor, tts, iosAi } = options;
   const now = () => performance.now();
-  const trace = (entry: SpeechTraceEntry) => onTrace?.(entry);
+  const trace: SpeechTraceSink = (entry, opened) => onTrace?.(entry, opened);
   const ctorOf = () => recognitionCtor ?? nativeRecognitionCtor();
 
   let listenCount = 0;
@@ -255,6 +279,9 @@ export function createBrowserSpeech(options: BrowserSpeechOptions): SpeechPort {
   let unlocked = false;
   let disposed = false;
   let discardCount = 0;
+  /** 쪽이 가려진 때와 앞 듣기를 연 뒤 가려져 있던 길이의 합(듣기 사건 기록 hm). */
+  let hiddenAt: number | undefined;
+  let hiddenMs = 0;
   /**
    * 지금 열린 버리는 듣기(iPad 버리는 듣기 plan 묶음 2-가). 진짜 듣기(activeListen)와 따로 두고 읽어 주기가 끊지 않는다(F8).
    * 숨김 · 마이크 확인 · 닫기는 abort, 진짜 듣기 · 새 버림은 stop 으로 닫는다.
@@ -340,6 +367,7 @@ export function createBrowserSpeech(options: BrowserSpeechOptions): SpeechPort {
         ? undefined
         : new Map<number, ResultReadout[]>();
     const recognizers = new Map<number, RecognitionLike>();
+    const sessions = new Map<number, ReturnType<typeof countSession>>();
     const pending: { input: ListenInput; seq: number }[] = [];
     let seq = 0;
     let drainTimer: number | undefined;
@@ -351,7 +379,14 @@ export function createBrowserSpeech(options: BrowserSpeechOptions): SpeechPort {
     });
 
     const beganAt = now();
-    trace({ at: beganAt, kind: "listen-begin", listen: listenId, rule });
+    trace({
+      at: beganAt,
+      kind: "listen-begin",
+      listen: listenId,
+      rule,
+      ...(hiddenMs > 0 ? { hiddenMs } : {}),
+    });
+    hiddenMs = 0;
     let step: ListenStep = startListen(rule, settings, beganAt);
 
     const push = (input: ListenInput, sync = false) => {
@@ -445,6 +480,7 @@ export function createBrowserSpeech(options: BrowserSpeechOptions): SpeechPort {
           recognizer: id,
           event: { type: "end" },
         });
+        sessions.get(id)?.ended();
         push({ type: "end", now: at, recognizer: id });
       };
     };
@@ -458,15 +494,20 @@ export function createBrowserSpeech(options: BrowserSpeechOptions): SpeechPort {
       } catch {
         threw = true;
       }
-      trace({
-        at: now(),
-        kind: "recognizer-call",
-        listen: listenId,
-        recognizer: id,
-        call: which,
-        ...(threw ? { threw } : {}),
-        ...(synth ? { synth } : {}),
-      });
+      const opened = which === "start" && !threw ? countSession() : undefined;
+      if (opened) sessions.set(id, opened);
+      trace(
+        {
+          at: now(),
+          kind: "recognizer-call",
+          listen: listenId,
+          recognizer: id,
+          call: which,
+          ...(threw ? { threw } : {}),
+          ...(synth ? { synth } : {}),
+        },
+        opened,
+      );
       return threw;
     };
 
@@ -977,13 +1018,18 @@ export function createBrowserSpeech(options: BrowserSpeechOptions): SpeechPort {
       recognition.onspeechstart = () => finish({ ok: true });
       recognition.onresult = () => finish({ ok: true });
       recognition.onerror = (event) => fail(event.error);
-      recognition.onend = () => fail(MIC_CHECK_ENDED_CODE);
+      let opened: ReturnType<typeof countSession> | undefined;
+      recognition.onend = () => {
+        opened?.ended();
+        fail(MIC_CHECK_ENDED_CODE);
+      };
       timer = window.setTimeout(
         () => fail(MIC_CHECK_TIMEOUT_CODE),
         settings.maxListenMs + settings.watchdogExtraMs,
       );
       try {
         recognition.start();
+        opened = countSession();
       } catch {
         fail(START_FAILED_CODE);
       }
@@ -1029,6 +1075,7 @@ export function createBrowserSpeech(options: BrowserSpeechOptions): SpeechPort {
       return { stop() {}, abort() {} };
     }
     const recognition = new Ctor();
+    let opened: ReturnType<typeof countSession> | undefined;
     prepare(recognition);
     for (const name of PLAIN_RECOGNITION_EVENTS) {
       recognition[`on${name}`] = () => {
@@ -1068,6 +1115,7 @@ export function createBrowserSpeech(options: BrowserSpeechOptions): SpeechPort {
         discard: discardId,
         event: { type: "end" },
       });
+      opened?.ended();
       if (ended) return;
       ended = true;
       if (activeDiscard === session) activeDiscard = undefined;
@@ -1083,6 +1131,7 @@ export function createBrowserSpeech(options: BrowserSpeechOptions): SpeechPort {
       } catch {
         threw = true;
       }
+      if (which === "start" && !threw) opened = countSession();
       trace({
         at: now(),
         kind: "discard-call",
@@ -1158,7 +1207,12 @@ export function createBrowserSpeech(options: BrowserSpeechOptions): SpeechPort {
 
   // 쪽이 숨으면 듣기는 '끊김', 읽어 주기는 멈춘다. 숨은 동안 다시 시작하지 않는다(나-4).
   const onVisibility = () => {
-    if (!document.hidden) return;
+    if (!document.hidden) {
+      if (hiddenAt !== undefined) hiddenMs += now() - hiddenAt;
+      hiddenAt = undefined;
+      return;
+    }
+    hiddenAt ??= now();
     trace({ at: now(), kind: "page-hidden" });
     activeDiscard?.close("abort", "hidden");
     activeListen?.cancelNow("hidden");

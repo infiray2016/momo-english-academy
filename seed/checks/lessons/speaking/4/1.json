@@ -47,6 +47,112 @@
           }
         ]
       }
+    },
+    {
+      "cell": "lesson:speaking:4:1:assigned:2:1",
+      "contentHash": "cb7cab2151a00c96b28aed848f1cfb884876f386f019bfee8bd67dffdbc0b46e",
+      "solve": {
+        "at": "2026-12-23T05:59:25.457Z",
+        "model": "claude-sonnet-5-5",
+        "inputTokens": 2145,
+        "outputTokens": 227,
+        "costUsd": 0.00656,
+        "items": [
+          {
+            "no": 5,
+            "verdict": "same",
+            "solverAnswer": 3
+          },
+          {
+            "no": 6,
+            "verdict": "same",
+            "solverAnswer": 1
+          },
+          {
+            "no": 7,
+            "verdict": "same",
+            "solverAnswer": 4
+          },
+          {
+            "no": 13,
+            "verdict": "multiple",
+            "solverAnswer": 1
+          },
+          {
+            "no": 14,
+            "verdict": "same",
+            "solverAnswer": 2
+          },
+          {
+            "no": 15,
+            "verdict": "same",
+            "solverAnswer": 4
+          },
+          {
+            "no": 16,
+            "verdict": "same",
+            "solverAnswer": 1
+          }
+        ]
+      },
+      "human": {
+        "contentHash": "cb7cab2151a00c96b28aed848f1cfb884876f386f019bfee8bd67dffdbc0b46e",
+        "at": "2026-12-23T06:55:52.213Z",
+        "items": [
+          {
+            "no": 13,
+            "decision": "correct"
+          }
+        ]
+      }
+    },
+    {
+      "cell": "lesson:speaking:4:1:assigned:3:1",
+      "contentHash": "f9e200f56bdbbbafef856f2904deabadf56bbe5a2e06bdfb8ed267586f5ac6de",
+      "solve": {
+        "at": "2026-12-23T05:59:28.230Z",
+        "model": "claude-sonnet-5-5",
+        "inputTokens": 2095,
+        "outputTokens": 225,
+        "costUsd": 0.00644,
+        "items": [
+          {
+            "no": 5,
+            "verdict": "same",
+            "solverAnswer": 1
+          },
+          {
+            "no": 6,
+            "verdict": "same",
+            "solverAnswer": 4
+          },
+          {
+            "no": 7,
+            "verdict": "same",
+            "solverAnswer": 2
+          },
+          {
+            "no": 13,
+            "verdict": "same",
+            "solverAnswer": 2
+          },
+          {
+            "no": 14,
+            "verdict": "same",
+            "solverAnswer": 3
+          },
+          {
+            "no": 15,
+            "verdict": "same",
+            "solverAnswer": 2
+          },
+          {
+            "no": 16,
+            "verdict": "same",
+            "solverAnswer": 4
+          }
+        ]
+      }
     }
   ]
 }

@@ -40,6 +40,7 @@ import {
   TALK_SITUATION_PLACES,
   type TalkShortPlace,
 } from "@/core/seed/structure";
+import { homophoneGroupsFor } from "@/core/speech/homophones";
 
 /** 시드 폴더 이름(P4a 배치). */
 const SEED_DIR = "seed";
@@ -127,13 +128,16 @@ export function getOutputCheckLists(
 let homophonesMissingWarned = false;
 
 /**
- * 동음이의어 묶음(배치 · 세션 채점이 같이 쓴다 — 한 곳, P11 차례 4). 시드 목록 파일이 없는 개발용 · e2e 길(시험용 시드는 DB 에만
+ * 그 단계의 동음이의어 묶음(배치 · 세션 채점 · 회화가 같이 쓴다 — 한 곳, P11 차례 4). 시드 목록 파일이 없는 개발용 · e2e 길(시험용 시드는 DB 에만
  * 있음)에서는 빈 묶음으로 본다 — 일치율이 조금 엄해질 뿐 판정은 된다. 운영에서 빌드 추적이 빠져 없을 때 조용히 엄해지지 않게
  * 처음 한 번 경고를 남긴다(이름만, 검토 review-p10-5-6-code M-3). 규격이 틀린 파일은 던진다.
  */
-export function seedHomophones(opts: SeedListOptions = {}): string[][] {
+export function seedHomophones(
+  level: number,
+  opts: SeedListOptions = {},
+): string[][] {
   try {
-    return loadSeedList("homophones", opts).groups;
+    return homophoneGroupsFor(loadSeedList("homophones", opts), level);
   } catch (error) {
     if (error instanceof SeedListError && error.reason === "missing") {
       if (!homophonesMissingWarned) {

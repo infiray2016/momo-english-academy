@@ -23,5 +23,6 @@
   "speech.deaf_silence_ms": 1500,
   "speech.deaf_retry_max": 0,
   "speech.deaf_detect": "ios",
-  "speech.deaf_skip_after": 3
+  "speech.deaf_skip_after": 3,
+  "speech.deaf_button_min_ms": 2000
 }

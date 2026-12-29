@@ -439,7 +439,7 @@ export function buildChatCoreBaseline() {
         new Set(m.ctx.unitWords).has(v.word),
       ),
     }),
-    seedHomophones(),
+    seedHomophones(3),
   );
   const states = [
     {

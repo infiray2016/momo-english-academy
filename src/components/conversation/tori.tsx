@@ -183,29 +183,52 @@ export function useReducedMotion(): boolean {
   return reduced;
 }
 
-/** 문장 하나가 흘러나오듯(움직임 줄이기면 바로). 다 흐르면 onDone. */
-function TypedText({ text, onDone }: { text: string; onDone?: () => void }) {
+/** 문장 하나가 흘러나오듯(움직임 줄이기면 바로). 다 흐르면 onDone, 첫 글자가 화면에 그려진 뒤 onDrawn(시각 기록만). */
+function TypedText({
+  text,
+  onDone,
+  onDrawn,
+}: {
+  text: string;
+  onDone?: () => void;
+  onDrawn?: (() => void) | undefined;
+}) {
   const reduced = useReducedMotion();
   const [shown, setShown] = useState(0);
   const done = useRef(onDone);
   done.current = onDone;
+  const drawn = useRef(onDrawn);
+  drawn.current = onDrawn;
   useEffect(() => {
+    // 첫 글자를 둔 그림이 화면에 나간 뒤: 다음 그림 틀이 그리기 앞이라 그다음 틀에서 알린다
+    let frame = 0;
+    const reportDrawn = () => {
+      if (!drawn.current) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = window.requestAnimationFrame(() => drawn.current?.());
+      });
+    };
     if (reduced) {
       setShown(text.length);
       done.current?.();
-      return;
+      reportDrawn();
+      return () => window.cancelAnimationFrame(frame);
     }
     setShown(0);
     let n = 0;
     const timer = window.setInterval(() => {
       n += 1;
       setShown(n);
+      if (n === 1) reportDrawn();
       if (n >= text.length) {
         window.clearInterval(timer);
         done.current?.();
       }
     }, TYPE_MS_PER_CHAR);
-    return () => window.clearInterval(timer);
+    return () => {
+      window.clearInterval(timer);
+      window.cancelAnimationFrame(frame);
+    };
   }, [text, reduced]);
   return (
     <>
@@ -672,6 +695,7 @@ export function LessonToriBubble({
   onReplay,
   onSound,
   onAllTyped,
+  onFirstDrawn,
   answerTip,
   onAnswerTipShown,
   soundWait = false,
@@ -708,6 +732,8 @@ export function LessonToriBubble({
   /** 소리 줄 단추 누름 — 그 줄만 다시 읽는다. */
   onSound: (items: SpeakItem[]) => void;
   onAllTyped?: (done: boolean) => void;
+  /** 이 말풍선의 첫 글자가 화면에 그려진 뒤(듣기 기록의 시간 묶음 tm.g 에만 쓴다). */
+  onFirstDrawn?: () => void;
   answerTip?: boolean;
   onAnswerTipShown?: () => void;
   /**
@@ -851,6 +877,7 @@ export function LessonToriBubble({
                     <TypedText
                       text={fillName(line, englishName)}
                       onDone={onTyped}
+                      onDrawn={i === 0 ? onFirstDrawn : undefined}
                     />
                   </span>
                 ))}
@@ -1063,6 +1090,7 @@ export function useSpeakQueue(
     englishName,
     onSpoken,
     onStarted,
+    onSoundStart,
     tts,
   }: {
     rate: number;
@@ -1072,6 +1100,8 @@ export function useSpeakQueue(
     onSpoken?: (item: SpeakItem, outcome: SpeakOutcome) => void;
     /** 한 항목의 소리가 시작한 때(음성 접점의 시작 알림 — 한국어 도움 답이 아이 차례를 여는 때, 정한 것 11). 없으면 부르지 않는다. */
     onStarted?: (item: SpeakItem) => void;
+    /** 모든 항목의 소리가 시작한 때(AI 음성 · 기기 음성 — 듣기 기록의 시간 묶음 tm.a 에만 쓴다). */
+    onSoundStart?: (item: SpeakItem) => void;
     /** AI 음성 몫(켠 기기에서만). 없으면 지금 그대로. */
     tts?: SpeakQueueTts | undefined;
   },
@@ -1081,6 +1111,8 @@ export function useSpeakQueue(
   spoken.current = onSpoken;
   const startedRef = useRef(onStarted);
   startedRef.current = onStarted;
+  const soundStartRef = useRef(onSoundStart);
+  soundStartRef.current = onSoundStart;
   const ttsRef = useRef(tts);
   ttsRef.current = tts;
   const generation = useRef(0);
@@ -1172,6 +1204,7 @@ export function useSpeakQueue(
         options = {
           ...optionsOf(item),
           onStart: () => {
+            soundStartRef.current?.(item);
             ttsRef.current?.onSound(item);
             if (item.ko !== undefined) startedRef.current?.(item);
           },
@@ -1180,10 +1213,11 @@ export function useSpeakQueue(
       } else {
         options = {
           rate,
-          // 시작 알림은 듣는 쪽이 있을 때만 건다(한국어로 묻지 않는 수업의 읽기는 지금 그대로)
-          ...(item.ko !== undefined && startedRef.current
-            ? { onStart: () => startedRef.current?.(item) }
-            : {}),
+          // 시작 알림은 시각을 적는 데에만 쓴다. 한국어 도움 답은 지금처럼 그 걸이도 부른다
+          onStart: () => {
+            soundStartRef.current?.(item);
+            if (item.ko !== undefined) startedRef.current?.(item);
+          },
         };
       }
       const outcome = await current.speak(text, options);

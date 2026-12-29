@@ -46,7 +46,12 @@ import {
   tokenize,
   wordIdsIn,
 } from "@/core/seed/text";
-import { checkMeaning, meaningFrame } from "@/core/speaking/meaning";
+import {
+  checkMeaning,
+  meaningFrame,
+  meaningRulesOf,
+} from "@/core/speaking/meaning";
+import { homophoneGroupsFor } from "@/core/speech/homophones";
 import { assembleSentence, frameBlanks } from "@/core/writing/guided";
 
 /** 가르치는 수업 검사가 읽는 설정 키(델타 spec 설계 12). 구간 키는 `<머리>.<구간>` 으로 편다. */
@@ -1744,7 +1749,8 @@ function checkSpeakingMeaning(
 ): void {
   if (!storyQuestionScope(ctx)) return;
   const words = [...ctx.index.vocab.values()];
-  const homophones = ctx.index.homophones.groups;
+  const homophones = homophoneGroupsFor(ctx.index.homophones, ctx.level);
+  const rules = meaningRulesOf(ctx.level);
   const items: {
     path: string;
     en: string;
@@ -1766,6 +1772,7 @@ function checkSpeakingMeaning(
     if (modelAnswer === undefined || !DO_QUESTION.test(item.en.trim()))
       continue;
     const frame = meaningFrame({
+      rules,
       question: item.en,
       modelAnswer,
       words,
@@ -1790,6 +1797,7 @@ function checkSpeakingMeaning(
     ];
     for (const [path, answer] of answers) {
       const verdict = checkMeaning({
+        rules,
         question: item.en,
         modelAnswer,
         answer,

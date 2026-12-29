@@ -503,7 +503,7 @@ export function PlacementFlow({
                 speechSettings={config.speech}
                 repeat={current.repeat}
                 maxRetries={config.maxRetries}
-                homophones={config.homophones}
+                homophones={current.repeat.homophones}
                 disabled={answerOff}
                 onAnswer={onAnswer}
                 onMicProblem={onMicProblem}

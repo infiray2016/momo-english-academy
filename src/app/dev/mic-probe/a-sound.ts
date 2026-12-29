@@ -94,6 +94,16 @@ const failed = (
 
 const now = () => performance.now();
 
+/** 이득 → 눌림 방지 → 출력으로 잇는 마디의 입구(V 라운드의 '이득 있음' 소리). 소스를 떼면 함께 버려진다. */
+function boostOf(ctx: AudioContext, gain: number): AudioNode {
+  const node = ctx.createGain();
+  node.gain.value = gain;
+  const press = ctx.createDynamicsCompressor();
+  node.connect(press);
+  press.connect(ctx.destination);
+  return node;
+}
+
 /** Web Audio 길: 누름 안에서 AudioContext 를 만들어 resume 하고, 소리마다 받아 와 풀어서 버퍼로 재생한다. */
 export class WebAudioPath implements RoundSpeech {
   private ctx: AudioContext | null = null;
@@ -104,6 +114,8 @@ export class WebAudioPath implements RoundSpeech {
   private playing = false;
   private turn = 0;
   private parked = false;
+  /** 미리 받아 풀어 둔 소리(V 라운드 — 받는 시간이 '닫고 0.3초 뒤'에 섞이지 않게). A 라운드는 쓰지 않는다. */
+  private readonly kept = new Map<string, AudioBuffer>();
 
   /** AudioContext 상태(없으면 null). */
   audioState(): string | null {
@@ -259,6 +271,47 @@ export class WebAudioPath implements RoundSpeech {
       );
   }
 
+  /** 소리 하나를 미리 받아 풀어 둔다. 그 뒤 speak 는 같은 주소의 소리를 다시 받지 않는다(V 라운드). */
+  keep(url: string, reply: (ok: boolean, detail: string) => void) {
+    const ctx = this.ctx;
+    if (ctx === null) {
+      reply(false, "no-context");
+      return;
+    }
+    fetchBytes(url)
+      .then((bytes) => decode(ctx, bytes))
+      .then(
+        (buffer) => {
+          this.kept.set(url, buffer);
+          reply(true, `${Math.round(buffer.duration * 1000)}ms`);
+        },
+        (error: unknown) => reply(false, errorFields(error).code),
+      );
+  }
+
+  /** 지금 소리 출력의 상태 · currentTime(초) · outputLatency(ms) · sampleRate(V 라운드). 없는 값은 null. */
+  output() {
+    const ctx = this.ctx;
+    if (ctx === null) {
+      return { state: null, time: null, latencyMs: null, rate: null };
+    }
+    const latency: number | undefined = ctx.outputLatency;
+    return {
+      state: ctx.state as string,
+      time: Math.round(ctx.currentTime * 1000) / 1000,
+      latencyMs:
+        typeof latency === "number" ? Math.round(latency * 10_000) / 10 : null,
+      rate: ctx.sampleRate,
+    };
+  }
+
+  /** 멈춰 있으면 누름 안에서 깨운다(V 라운드의 답 단추). 돌고 있으면 아무것도 하지 않는다. */
+  wake() {
+    const ctx = this.ctx;
+    if (ctx === null || ctx.state === "running") return;
+    void ctx.resume().catch(() => undefined);
+  }
+
   state() {
     return { speaking: this.playing, pending: this.loading };
   }
@@ -274,69 +327,76 @@ export class WebAudioPath implements RoundSpeech {
     this.turn += 1;
     const turn = this.turn;
     this.loading = true;
-    fetchBytes(options.text)
-      .then((bytes) => decode(ctx, bytes))
-      .then(
-        (buffer) => {
-          if (turn !== this.turn) return;
-          this.loading = false;
-          const source = ctx.createBufferSource();
-          source.buffer = buffer;
-          source.connect(ctx.destination);
-          source.onended = () => {
-            if (this.source !== source) return;
-            this.source = null;
-            this.playing = false;
-            tryCall(() => source.disconnect());
-            handlers.end();
-          };
-          this.source = source;
-          this.playing = true;
-          const begin = (note: string) => {
-            source.start();
-            this.sourceAt = ctx.currentTime;
-            handlers.start(`${ctx.state}${note}`);
-          };
-          if (ctx.state === "running") {
-            begin("");
-            return;
-          }
-          // 재워 뒀거나 인식 세션이 끼어 멈춘 때: 깨운 뒤에 낸다. 누름 밖이라 못 깨우면 소리 없이 오류로 알린다(러너가 '깨우기'로 적는다)
-          const from = ctx.state;
-          const began = now();
-          let settled = false;
-          const fail = (code: string) => {
+    const kept = this.kept.get(options.text);
+    const load =
+      kept === undefined
+        ? fetchBytes(options.text).then((bytes) => decode(ctx, bytes))
+        : Promise.resolve(kept);
+    load.then(
+      (buffer) => {
+        if (turn !== this.turn) return;
+        this.loading = false;
+        const source = ctx.createBufferSource();
+        source.buffer = buffer;
+        source.connect(
+          options.boost === undefined
+            ? ctx.destination
+            : boostOf(ctx, options.boost),
+        );
+        source.onended = () => {
+          if (this.source !== source) return;
+          this.source = null;
+          this.playing = false;
+          tryCall(() => source.disconnect());
+          handlers.end();
+        };
+        this.source = source;
+        this.playing = true;
+        const begin = (note: string) => {
+          source.start();
+          this.sourceAt = ctx.currentTime;
+          handlers.start(`${ctx.state}${note}`);
+        };
+        if (ctx.state === "running") {
+          begin("");
+          return;
+        }
+        // 재워 뒀거나 인식 세션이 끼어 멈춘 때: 깨운 뒤에 낸다. 누름 밖이라 못 깨우면 소리 없이 오류로 알린다(러너가 '깨우기'로 적는다)
+        const from = ctx.state;
+        const began = now();
+        let settled = false;
+        const fail = (code: string) => {
+          if (settled || turn !== this.turn) return;
+          settled = true;
+          window.clearTimeout(cap);
+          this.halt();
+          handlers.error(code);
+        };
+        const cap = window.setTimeout(
+          () => fail(`resume-blocked(${ctx.state})`),
+          RESUME_WAIT_MS,
+        );
+        ctx.resume().then(
+          () => {
             if (settled || turn !== this.turn) return;
+            if (ctx.state !== "running") {
+              fail(`resume-blocked(${ctx.state})`);
+              return;
+            }
             settled = true;
             window.clearTimeout(cap);
-            this.halt();
-            handlers.error(code);
-          };
-          const cap = window.setTimeout(
-            () => fail(`resume-blocked(${ctx.state})`),
-            RESUME_WAIT_MS,
-          );
-          ctx.resume().then(
-            () => {
-              if (settled || turn !== this.turn) return;
-              if (ctx.state !== "running") {
-                fail(`resume-blocked(${ctx.state})`);
-                return;
-              }
-              settled = true;
-              window.clearTimeout(cap);
-              begin(` resumed=${Math.round(now() - began)}ms from=${from}`);
-            },
-            (error: unknown) =>
-              fail(`resume-blocked(${errorFields(error).code})`),
-          );
-        },
-        (error: unknown) => {
-          if (turn !== this.turn) return;
-          this.loading = false;
-          handlers.error(errorFields(error).code);
-        },
-      );
+            begin(` resumed=${Math.round(now() - began)}ms from=${from}`);
+          },
+          (error: unknown) =>
+            fail(`resume-blocked(${errorFields(error).code})`),
+        );
+      },
+      (error: unknown) => {
+        if (turn !== this.turn) return;
+        this.loading = false;
+        handlers.error(errorFields(error).code);
+      },
+    );
   }
 
   cancel() {

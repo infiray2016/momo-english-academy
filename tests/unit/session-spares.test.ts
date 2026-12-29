@@ -43,6 +43,7 @@ const PASS = TEST_SETTINGS["speaking.answer_match_pass"].value;
 const [GOOD_RATE] = TEST_SETTINGS["ui.match_phrase_levels"].value;
 
 const ctxOf = (unitWords: readonly string[], appJudgedQuestions: boolean) => ({
+  level: 3,
   answerMatchPass: PASS,
   homophones: [],
   unitWords,
@@ -347,6 +348,7 @@ describe("기기 쪽 짝 입력", () => {
     if (!word) throw new Error("낱말 없음");
     const no = solo("repeat-word", 0);
     const view = {
+      level: 3,
       activities,
       lesson: s,
       config: {

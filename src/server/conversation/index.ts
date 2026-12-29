@@ -1955,7 +1955,7 @@ export async function loadTalkLessonView(
     talkShortLines: seedTalkShortLinesAt(state.level),
     settings: settings.view,
     pictures: await picturesByKeys(db, lessonImageKeysOf(state.card, prep)),
-    homophones: (deps.homophones ?? seedHomophones)(),
+    homophones: (deps.homophones ?? seedHomophones)(state.level),
     lemmaEntries: state.lemmaEntries,
     friendship: {
       value: await friendshipOf(db, profile.id),
@@ -2111,8 +2111,8 @@ const LessonFollowSchema = z.strictObject({
   heard: z.array(z.string().max(TALK_TEXT_MAX)).max(HEARD_MAX),
   failures: z.int().min(0).max(FAILURES_MAX),
   skipped: z.enum(TALK_FOLLOW_SKIPS).optional(),
-  /** 그 차례의 듣기 사건 요약(C149 · 감시 칸 sp, 정한 것 10 — 글 · 소리 없음). */
-  clientListen: ClientListenSchema.optional(),
+  /** 그 차례의 듣기 사건 요약(C149 · 감시 칸 sp, 정한 것 10 — 글 · 소리 없음). 꼴이 맞지 않으면 요약만 비운다(C301 보완 1). */
+  clientListen: ClientListenSchema.optional().catch(undefined),
 });
 
 /**

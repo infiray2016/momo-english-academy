@@ -61,6 +61,7 @@ import {
   splitSentences,
   tokenize,
 } from "@/core/seed/text";
+import { allHomophoneGroups } from "@/core/speech/homophones";
 
 /** 목록 꼴 수(06:187 '꼴 수는 시드 꼴 검사 상수') — 신호 말 긴 꼴 · 짧은 꼴, 상황 줄. */
 export const TALK_CUE_LONG_MIN = 1;
@@ -489,7 +490,9 @@ export function checkTalkLists(
   const alike = files.soundAlikes;
   if (alike) {
     const file = SEED_FILES.soundAlikes;
-    const headOf = homophoneHeadOf(files.homophones?.groups ?? []);
+    const headOf = homophoneHeadOf(
+      allHomophoneGroups(files.homophones ?? { groups: [] }),
+    );
     const lexicon = ctx.lexicon;
     const units = (ctx.talkUnitWords ?? []).map(
       (words) => new Set(words.map((w) => w.toLowerCase())),

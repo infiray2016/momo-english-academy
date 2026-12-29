@@ -106,6 +106,7 @@ export const speechSettingsSchema = z.strictObject({
   deafRetryMax: z.number().int().nonnegative(),
   deafDetect: z.enum(DEAF_DETECT_VALUES),
   deafSkipAfter: z.number().int().positive(),
+  deafButtonMinMs: positiveMs,
 }) satisfies z.ZodType<SpeechSettings>;
 
 const count = z.number().int().nonnegative();

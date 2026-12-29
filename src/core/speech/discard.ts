@@ -187,6 +187,11 @@ export type DiscardFlowInput =
   | { type: "discard-end"; discard: number }
   | { type: "discard-error"; discard: number; code: string }
   | { type: "real-end"; kind: RealEndKind; why?: DiscardReopenWhy }
+  /**
+   * 층이 쉬는 동안 음성 접점에서 바로 연 듣기가 방금 이렇게 끝났다(말하기 · 쓰기 세션이 못 들은 듣기로 층을 켤 때 한 번 — 13절 C292
+   * 보완 2 (2) · 보완 4). 쪽을 연 뒤의 대기에서만 받고, 그 진짜가 이 기계에서 열렸던 것과 같게 잇는다. 이 입력이 오지 않으면 기계는 지금 그대로 돈다.
+   */
+  | { type: "past-real"; kind: RealEndKind }
   | { type: "hidden" }
   | { type: "visible" }
   /** 대화가 쉬는 안내 · 막힘 · 마무리 · 홈으로 감(정리 따라 말하기는 떠남이 아님). */
@@ -545,6 +550,11 @@ function onInput(
       return;
     case "real-end":
       onRealEnd(d, input.kind, input.why, now, fx);
+      return;
+    case "past-real":
+      if (d.phase !== "rest" || d.lastSessionEndAt !== undefined) return;
+      d.phase = "real";
+      onRealEnd(d, input.kind, undefined, now, fx);
       return;
     case "hidden":
       d.hidden = true;

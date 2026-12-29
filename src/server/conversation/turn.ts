@@ -79,8 +79,8 @@ const TurnRequestSchema = z.strictObject({
   listenEndSeconds: z.number().min(0).max(LISTEN_END_MAX_SECONDS).optional(),
   confirmSkipped: z.boolean().optional(),
   prevPerceivedWaitMs: z.int().min(0).max(PERCEIVED_WAIT_MAX_MS).optional(),
-  /** 그 턴의 듣기 사건 요약(C149 — 글 · 소리 없음, 5절 talk_turns client_listen). */
-  clientListen: ClientListenSchema.optional(),
+  /** 그 턴의 듣기 사건 요약(C149 — 글 · 소리 없음, 5절 talk_turns client_listen). 꼴이 맞지 않으면 요약만 비우고 턴은 받는다(C301 보완 1). */
+  clientListen: ClientListenSchema.optional().catch(undefined),
   /**
    * 인식기 정보(이야기 방식 spec 설계 11 · 묶음 P1 의 꼴 — 확신 정도 · 다른 후보 글 · 중간 결과만). 이야기 방식 수업만 읽고, 다른 후보 글은 다듬기 ·
    * 이름 가림을 지나 알림 줄(보낸 사용자 메시지)에만 남는다. 듣기 요약(client_listen)의 칸 이름(cf · na · int · mx)과는 층이 달라 맞추지 않는다.

@@ -1,7 +1,8 @@
 import "server-only";
 // 설정 읽기(12절, plan-p03a 파일별 값 8).
 // 범위가 '프로필'인 키는 그 프로필 행을, 없으면 profile_id 가 빈 기본 행을 쓴다(B5-19).
-// 행이 없으면 오류이고 코드에 기본값을 두지 않는다(묶음 위험 4). 키별 Zod 규격은 부르는 쪽이 넘긴다.
+// 행이 없으면 오류이고 코드에 기본값을 두지 않는다(묶음 위험 4). 키별 Zod 규격은 부르는 쪽이 넘긴다. 행이 없어도 되는 키(다른 키의 값으로 읽는 키,
+// 13절 C349 (나))는 부르는 쪽이 규격의 맨 바깥을 optional() 로 감싸 밝히고, 그 키는 결과에 넣지 않는다.
 import { and, eq, inArray, isNull, or } from "drizzle-orm";
 import { z } from "zod";
 import { settings } from "@/db/schema/operations";
@@ -92,7 +93,11 @@ export async function getSettings<S extends SettingSchemas>(
       : undefined;
     const row =
       profileRow ?? rows.find((r) => r.key === key && r.profileId === null);
-    if (!row) throw new SettingMissingError(key);
+    // z.unknown() 도 undefined 를 받으므로 받는지가 아니라 optional() 로 감쌌는지를 본다(빠진 행을 드러내는 다른 키는 그대로 던진다)
+    if (!row) {
+      if (schemas[key] instanceof z.ZodOptional) continue;
+      throw new SettingMissingError(key);
+    }
     const parsed = schemas[key].safeParse(row.value);
     if (!parsed.success)
       throw new SettingInvalidError(key, parsed.error.issues);

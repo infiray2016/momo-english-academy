@@ -9,6 +9,7 @@ import {
   checkMeaning,
   type MeaningWord,
   meaningFrame,
+  meaningRulesOf,
   meaningWordsFor,
 } from "@/core/speaking/meaning";
 import { bestMatchRate } from "@/core/speech/match-rate";
@@ -21,8 +22,20 @@ const words: MeaningWord[] = JSON.parse(
 const homophones: string[][] = JSON.parse(
   readFileSync(join(SEED, "lists/homophones.json"), "utf8"),
 ).groups;
-const judge = (question: string, modelAnswer: string, answer: string) =>
-  checkMeaning({ question, modelAnswer, answer, words, homophones });
+const judge = (
+  question: string,
+  modelAnswer: string,
+  answer: string,
+  rules = meaningRulesOf(3),
+) =>
+  checkMeaning({
+    rules,
+    question,
+    modelAnswer,
+    answer,
+    words,
+    homophones,
+  });
 
 const MILK_Q = "Do Dan and Tess drink juice?";
 const MILK_A = "No, they drink milk.";
@@ -31,6 +44,7 @@ describe("말하기 질문 의미 검사(설계 8)", () => {
   it("AC-22k 질문 · 바른 답에서 바로잡은 정보와 틀린 정보를 뽑는다(누가 자리는 빠진다)", () => {
     expect(
       meaningFrame({
+        rules: "low",
         question: MILK_Q,
         modelAnswer: MILK_A,
         words,
@@ -44,6 +58,7 @@ describe("말하기 질문 의미 검사(설계 8)", () => {
     });
     expect(
       meaningFrame({
+        rules: "low",
         question: "Do Dan and Tess wash the cups?",
         modelAnswer: "Yes, they wash the cups.",
         words,
@@ -139,6 +154,7 @@ describe("말하기 질문 의미 검사(설계 8)", () => {
     for (const answer of answers) {
       const full = judge(MILK_Q, MILK_A, answer);
       const small = checkMeaning({
+        rules: "low",
         question: MILK_Q,
         modelAnswer: MILK_A,
         answer,
@@ -183,7 +199,12 @@ describe("말하기 질문 의미 검사(설계 8)", () => {
               ...(item.acceptedMeaning ?? []),
             ]) {
               expect(
-                judge(item.en, item.modelAnswer, answer),
+                judge(
+                  item.en,
+                  item.modelAnswer,
+                  answer,
+                  meaningRulesOf(Number(level)),
+                ),
                 `${item.at}: ${answer}`,
               ).toBe("ok");
               checked++;
@@ -209,6 +230,7 @@ describe("말하기 질문 의미 검사(설계 8)", () => {
           if (raw.teach === undefined) continue;
           const lesson = SpeakingLessonSchema.parse(raw);
           const ctx = {
+            level: Number(level),
             pass,
             homophones,
             words: meaningWordsFor(questionTextsOf(lesson), words, homophones),

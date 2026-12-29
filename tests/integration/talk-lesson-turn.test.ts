@@ -478,7 +478,7 @@ describe("새 꼴 회화 수업 턴 길(묶음 8)", () => {
     // 실제 동음이의어 목록(seedHomophones)을 넣는다. 시험용 카드의 단원 단어는 실제 묶음에 없을 수 있어, 그 단어와 같은 소리인 낱말 하나를 묶음으로
     // 앞에 더한다(앞 묶음이 이긴다 — 실제 묶음에 그 단어가 있어도 이 묶음으로 읽힌다)
     const heard = `${target}zz`;
-    const groups = [[target, heard], ...seedHomophones()];
+    const groups = [[target, heard], ...seedHomophones(1)];
     const say = async (
       sessionId: string,
       id: string,

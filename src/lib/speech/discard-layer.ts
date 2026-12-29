@@ -143,6 +143,11 @@ export interface DiscardLayer {
   quiet(): void;
   /** 떠남(쉬는 안내 · 막힘 · 마무리 · 홈 — 정리 따라 말하기는 떠남이 아님): 열린 버림을 stop 하고 진짜 · 걸린 누름을 끊는다. */
   leave(): void;
+  /**
+   * 층이 쉬는 동안(부르는 쪽이 음성 접점을 바로 쓴 동안) 방금 끝난 듣기를 앞 세션으로 받는다(말하기 · 쓰기 세션 — 13절 C292 보완 2 (2)). 그
+   * 듣기가 층에서 열렸던 것과 같게 이어진다. 층을 처음부터 쓰는 회화는 부르지 않는다.
+   */
+  adopt(outcome: ListenOutcome): void;
   setSoundSource(source: DiscardSoundSource | undefined): void;
   view(): DiscardView;
   /** view 가 바뀔 때마다 부른다(걸 때 지금 값으로 한 번). 돌려준 함수로 끊는다. */
@@ -929,6 +934,8 @@ function createDiscardLayer(
     serverWait: (on) => send({ type: "server-wait", on }),
     quiet: () => send({ type: "quiet" }),
     leave,
+    adopt: (outcome) =>
+      send({ type: "past-real", kind: realEndOf(outcome, undefined).kind }),
     setSoundSource(next) {
       source = next;
     },

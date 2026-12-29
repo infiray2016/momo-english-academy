@@ -14,21 +14,31 @@ import {
   HESITATIONS,
   LEADING_HESITATION,
   type MeaningWord,
+  meaningRulesOf,
   meaningWordsFor,
 } from "@/core/speaking/meaning";
+import { homophoneGroupsFor } from "@/core/speech/homophones";
 import { normalizeForMatch } from "@/core/speech/match-rate";
 import { TEST_SETTINGS } from "../fixtures/settings";
 import {
+  NAMED_SUBJECT_ANSWERS,
   NEGATION_ANSWERS,
+  PREPOSITION_ANSWERS,
+  SAME_SOUND_ANSWERS,
   SPEAKING_4_1_ANSWERS,
   STORY_MODIFIER_ANSWERS,
+  TWIN_SOUND_ANSWERS,
 } from "../fixtures/speaking-4-1-answers";
 
 const SEED = resolve(__dirname, "../../seed");
 const read = (path: string) =>
   JSON.parse(readFileSync(join(SEED, path), "utf8"));
 const vocab: (MeaningWord & { meaningKo: string })[] = read("vocab.json").vocab;
-const homophones: string[][] = read("lists/homophones.json").groups;
+/** 새 규칙이 걸리는 단계(이 파일의 답 표 수업)와 처음 규칙의 단계. */
+const LEVEL = 4;
+const LOW_LEVEL = 3;
+const rules = meaningRulesOf(LEVEL);
+const homophones = homophoneGroupsFor(read("lists/homophones.json"), LEVEL);
 const pass = TEST_SETTINGS["speaking.answer_match_pass"].value;
 
 const lesson = SpeakingLessonSchema.parse(
@@ -51,7 +61,12 @@ describe("말하기 4단계 첫 수업 질문의 답 표", () => {
     const item = items.find((i) => i.en === c.question);
     if (!item) continue;
     const final = (heard: string, words: readonly MeaningWord[]) =>
-      judgeSpeakingQuestion(item, heard, { pass, homophones, words }).final;
+      judgeSpeakingQuestion(item, heard, {
+        level: LEVEL,
+        pass,
+        homophones,
+        words,
+      }).final;
     it.each(c.right)(`${c.question} 맞음: %s`, (heard) => {
       expect(final(heard, narrow)).toBe("correct");
       expect(final(heard, vocab)).toBe("correct");
@@ -77,8 +92,12 @@ describe("이야기 · 바른 답에 꾸밈말 · 때 · 부정이 있을 때", 
       homophones,
     );
     const final = (heard: string, table: readonly MeaningWord[]) =>
-      judgeSpeakingQuestion(item, heard, { pass, homophones, words: table })
-        .final;
+      judgeSpeakingQuestion(item, heard, {
+        level: LEVEL,
+        pass,
+        homophones,
+        words: table,
+      }).final;
     it.each(c.right)(`${c.storyEn} 맞음: %s`, (heard) => {
       expect(final(heard, words)).toBe("correct");
       expect(final(heard, vocab)).toBe("correct");
@@ -88,6 +107,76 @@ describe("이야기 · 바른 답에 꾸밈말 · 때 · 부정이 있을 때", 
       expect(final(heard, vocab)).toBe("retry");
     });
   }
+});
+
+describe("소리가 같은 낱말 · 빠뜨리거나 바꾼 자리 말 · 사람을 넣은 답", () => {
+  for (const c of [
+    ...SAME_SOUND_ANSWERS,
+    ...TWIN_SOUND_ANSWERS,
+    ...PREPOSITION_ANSWERS,
+    ...NAMED_SUBJECT_ANSWERS,
+  ]) {
+    const item: JudgeableQuestion = {
+      en: c.question,
+      storyEn: c.storyEn,
+      modelAnswer: c.modelAnswer,
+      accepted: [c.modelAnswer],
+    };
+    const words = meaningWordsFor(
+      [c.storyEn, c.question, c.modelAnswer],
+      vocab,
+      homophones,
+    );
+    // 혼자 질문은 AI 가 맞음이라 해도 앱이 다시로 바꾸는지가 문제라 AI 판정을 맞음으로 둔다
+    const final = (heard: string, table: readonly MeaningWord[]) =>
+      judgeSpeakingQuestion(
+        item,
+        heard,
+        { level: LEVEL, pass, homophones, words: table },
+        "correct",
+      ).final;
+    it.each(c.right)(`${c.question} 맞음: %s`, (heard) => {
+      expect(final(heard, words)).toBe("correct");
+      expect(final(heard, vocab)).toBe("correct");
+    });
+    it.each(c.wrong)(`${c.question} 다시: %s`, (heard) => {
+      expect(final(heard, words)).toBe("retry");
+      expect(final(heard, vocab)).toBe("retry");
+    });
+  }
+
+  it("예 · 아니요 질문: 4단계는 to 를 빠뜨려도 맞고 3단계는 처음 규칙대로 다시다. 4단계는 know 를 no 로 세지 않되 답 첫머리의 no 는 방향이다", () => {
+    const check = (
+      question: string,
+      modelAnswer: string,
+      answer: string,
+      level = LEVEL,
+    ) =>
+      checkMeaning({
+        rules: meaningRulesOf(level),
+        question,
+        modelAnswer,
+        answer,
+        words: vocab,
+        homophones: homophoneGroupsFor(read("lists/homophones.json"), level),
+      });
+    const go = "Do Dan and Tess go home?";
+    const lake = "No, they go to the lake.";
+    expect(check(go, lake, "No, they go the lake.")).toBe("ok");
+    expect(check(go, lake, "No, they go the lake.", LOW_LEVEL)).toBe("key");
+    expect(check(go, lake, "No, they go from the lake.")).toBe("key");
+    expect(check(go, lake, "No, they go home.")).toBe("key");
+    const know = "Do Dan and Tess know the song?";
+    const yes = "Yes, they know the song.";
+    expect(check(know, yes, "They know the song.")).toBe("ok");
+    expect(check(know, yes, "No, they know the song.")).toBe("direction");
+    expect(check(know, yes, "They do not know the song.")).toBe("negated");
+    const wash = "Do Dan and Tess wash their cups?";
+    const bike = "No, they wash their bike.";
+    expect(
+      check(wash, bike, "They don't wash their cups, they wash their bike."),
+    ).toBe("ok");
+  });
 });
 
 describe("머뭇거리는 소리", () => {
@@ -108,6 +197,7 @@ describe("머뭇거리는 소리", () => {
     for (const answer of ["um", "uh, hmm", "Well, um."])
       expect(
         checkMeaning({
+          rules,
           question: "Do they?",
           modelAnswer: "Yes, they do.",
           answer,
@@ -121,6 +211,7 @@ describe("머뭇거리는 소리", () => {
   it("머뭇거리는 소리는 not 의 범위 · 방향을 바꾸지 않는다(3단계 꼴)", () => {
     const check = (answer: string) =>
       checkMeaning({
+        rules,
         question: "Do Dan and Tess drink juice?",
         modelAnswer: "No, they drink milk.",
         answer,
@@ -147,6 +238,7 @@ describe("부정", () => {
   it("'A 가 아니라 B' 로 맞게 말한 답은 뜻이 맞고, 뒤바꾼 답은 부정이다", () => {
     const check = (answer: string) =>
       checkMeaning({
+        rules,
         question: "What does the man drive?",
         modelAnswer: "He drives a bus.",
         answer,
@@ -164,6 +256,7 @@ describe("부정", () => {
   it("예 · 아니요 질문의 판정은 그대로다", () => {
     const check = (modelAnswer: string, answer: string) =>
       checkMeaning({
+        rules,
         question: "Do Dan and Tess drink juice?",
         modelAnswer,
         answer,

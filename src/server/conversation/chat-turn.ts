@@ -14,7 +14,7 @@ import { after } from "next/server";
 import type { LevelContext } from "@/core/ai/calls/common";
 import {
   CHAT_QUESTION_MAX,
-  CHAT_SENTENCE_MAX,
+  chatSentenceMaxOf,
   type TalkChatInput,
   talkChatTopicOf,
 } from "@/core/ai/calls/talk-chat";
@@ -583,7 +583,7 @@ async function chatTeacherTurn(
   const request = entry.kind === "child" ? entry.request : null;
   const rows = leadConversationOrder(state.liveRows);
   const lists = (deps.talkLists ?? seedLessonTalkLists)();
-  const homophones = (deps.homophones ?? seedHomophones)();
+  const homophones = (deps.homophones ?? seedHomophones)(state.level);
   // 소리 가까운 되받음 판단의 자료(13절 C261): 이번 아이 행 앞의 대화 행에서 바로 앞 선생님 말 · 앞 차례 글(이미 읽은 행 — DB · 호출 없음)
   const input: ChatInput =
     entry.kind === "child"
@@ -671,7 +671,7 @@ async function chatTeacherTurn(
       allowed: new Set(lists.allowed.allowed),
       ...(allowedLemmaOf === undefined ? {} : { allowedLemmaOf }),
     },
-    sentenceMax: CHAT_SENTENCE_MAX,
+    sentenceMax: chatSentenceMaxOf(level),
     questionMax: CHAT_QUESTION_MAX,
     madeUpPhrases: lists.madeUp,
   };

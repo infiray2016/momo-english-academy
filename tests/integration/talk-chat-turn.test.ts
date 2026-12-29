@@ -17,6 +17,7 @@ import { readTalkMove, talkMoveOf } from "@/core/conversation/move";
 import { TalkLessonSchema } from "@/core/seed/schema/lesson";
 import { lessons } from "@/db/schema/content";
 import { attempts, sessions, talkTurns } from "@/db/schema/learning";
+import { settings } from "@/db/schema/operations";
 import { insertAiCall } from "@/server/ai/store";
 import { loadTalkLessonView } from "@/server/conversation";
 import { chatCompareAttemptId } from "@/server/conversation/chat-eval";
@@ -542,6 +543,21 @@ describe("이야기 방식 턴 길(묶음 S1)", () => {
     expect(lastUserMessage()).toBe('Child (speech-to-text): "Bunny"');
     const teacher = (await turnsOf(db, sessionId)).at(-1);
     expect(readTalkMove(teacher?.move)?.chat?.note).toBeUndefined();
+  });
+
+  it("AC-27b C349 이미 떠 있는 DB 에 talk.chat_turn_words.6 행이 없어도 이야기 방식 수업과 대화 호출이 멈추지 않는다", async () => {
+    const key = "talk.chat_turn_words.6";
+    const [row] = await db.select().from(settings).where(eq(settings.key, key));
+    if (!row) throw new Error("시험 설정에 6단계 낱말 수 행이 없다");
+    await db.delete(settings).where(eq(settings.key, key));
+    try {
+      const { sessionId } = await startedChat();
+      h.fake.push(chatTurnRule({ say: "Great! Do you like cats?" }));
+      const lines = await turn(say(sessionId, "I am fine."));
+      expect(textOf(lines)).toContain("Great! Do you like cats?");
+    } finally {
+      await db.insert(settings).values(row);
+    }
   });
 
   it("AC-27k 안전 상한 차례: 사실 줄을 붙여 부르고 그 말을 닫는 줄의 끝인사로 낸 뒤 수업을 닫는다(셈은 quiet 포함)", async () => {

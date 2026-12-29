@@ -27,6 +27,7 @@ const vocab: MeaningWord[] = JSON.parse(
   readFileSync(join(resolve(__dirname, "../../seed"), "vocab.json"), "utf8"),
 ).vocab;
 const ctx: OutcomeContext = {
+  level: 3,
   answerMatchPass: TEST_SETTINGS["speaking.answer_match_pass"].value,
   homophones: [],
   unitWords: speaking.unitWords,

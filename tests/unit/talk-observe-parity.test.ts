@@ -1776,7 +1776,7 @@ function serverPlanned(m: Materials, sim: TalkSim, p: PreparedTurn) {
     ),
     card: m.card,
     lemmaOf: m.lemmaOf,
-    homophones: low ? seedHomophones() : [],
+    homophones: low ? seedHomophones(m.ctx.level) : [],
     soundAlikes: lists?.soundAlikes ?? [],
   });
   const planned = talkCallTurnOf({
@@ -1926,7 +1926,7 @@ describe("내용 고침 1(13절 C217) — 도구 배선이 서버와 같은 길"
         lemmaOf: m.lemmaOf,
         homophones,
       });
-    expect(answered(seedHomophones())).toEqual([2]);
+    expect(answered(seedHomophones(3))).toEqual([2]);
     expect(answered([])).toEqual([]);
     const lite = lessonChildLiteOf(
       talkLessonPositionOf(p.flowArgs),
@@ -3773,7 +3773,7 @@ async function serverChatTurn(
         leadConversationOrder(live).filter((r) => r.id !== thisChild.id),
         {
           maxWords: settings.chat.nearHeardMaxWords,
-          homophones: seedHomophones(),
+          homophones: seedHomophones(3),
         },
       ),
     );
@@ -3930,7 +3930,7 @@ async function serverChatTurn(
       : { kind: "failed", reason: outcome.reason };
   // (라) 응답 갈래의 조립(서버와 같은 재료)
   const lists = seedLessonTalkLists();
-  const homophones = seedHomophones();
+  const homophones = seedHomophones(3);
   const lineOptions = lineOptionsOf({
     sentenceMaxWords: m.ctx.sentenceMaxWords,
     unitWords: m.ctx.unitWords,
@@ -5428,12 +5428,12 @@ describe("T1 fix 1 — 단원 낱말 재료는 서버와 같은 core 함수(chat
     const { lemmaOf: a, ...toolCtx } = chatJudgeContextFrom(
       lesson,
       { unitWords: m.ctx.unitWords, lemmaOf: m.unitLemmaOf ?? m.lemmaOf },
-      seedHomophones(),
+      seedHomophones(3),
     );
     const { lemmaOf: b, ...serverCtx } = chatJudgeContextFrom(
       lesson,
       server,
-      seedHomophones(),
+      seedHomophones(3),
     );
     expect(toolCtx).toEqual(serverCtx);
     for (const p of probes) expect(a(p), p).toBe(b(p));

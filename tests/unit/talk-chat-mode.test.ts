@@ -21,6 +21,7 @@ import {
 } from "@/core/conversation/lead-mode";
 import {
   TALK_CHAT_KEYS,
+  TALK_CHAT_OPTIONAL_KEYS,
   talkLessonSettingsFrom,
 } from "@/core/conversation/lesson-turns";
 import { TALK_LOW_BAND } from "@/core/seed/structure";
@@ -75,6 +76,8 @@ const settingsWith = (key: string, value: unknown, band = "1-3" as const) =>
 const CHAT_VALUES: Record<string, unknown> = {
   "talk.chat_turn_words.1-3": 8,
   "talk.chat_turn_words.4-6": 12,
+  // 13절 C349 — 6단계만 따로 둔 값(행이 없으면 4-6 의 값)
+  "talk.chat_turn_words.6": 18,
   "talk.chat_quiet_seconds": 15,
   "talk.chat_teacher_run_max": 1,
   "talk.chat_hint_context_turns": 6,
@@ -216,6 +219,7 @@ describe("설정 읽기(이야기 방식 묶음 C — 설계 1 · 설정 표)", 
       `talk.chat_turn_words.${TALK_LOW_BAND}`,
     );
     expect(TALK_CHAT_KEYS.turnWords46).toBe("talk.chat_turn_words.4-6");
+    expect(TALK_CHAT_KEYS.turnWords6).toBe("talk.chat_turn_words.6");
     for (const [key, value] of Object.entries(CHAT_VALUES)) {
       const row = seed.settings.find((s) => s.key === key);
       expect(row, key).toEqual({
@@ -239,6 +243,7 @@ describe("설정 읽기(이야기 방식 묶음 C — 설계 1 · 설정 표)", 
         ).toEqual({
           turnWords: 8,
           turnWords46: 12,
+          turnWords6: 18,
           quietSeconds: 15,
           teacherRunMax: 1,
           hintContextTurns: 6,
@@ -282,7 +287,9 @@ describe("설정 읽기(이야기 방식 묶음 C — 설계 1 · 설정 표)", 
       [TALK_CHAT_KEYS.dayPartHours, [5, 12, 24]],
       [TALK_CHAT_KEYS.dayPartHours, [5, 12.5, 18]],
     ];
-    for (const key of Object.values(TALK_CHAT_KEYS)) bad.push([key, undefined]);
+    // 6단계 낱말 수만 행이 없어도 된다(4-6 의 값 — 13절 C349 (나), talk-chat-level6 이 본다)
+    for (const key of Object.values(TALK_CHAT_KEYS))
+      if (!TALK_CHAT_OPTIONAL_KEYS.includes(key)) bad.push([key, undefined]);
     for (const [key, value] of bad)
       expect(
         () => settingsWith(key, value),

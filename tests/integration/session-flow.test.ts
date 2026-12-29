@@ -718,6 +718,7 @@ describe("가르치는 수업 짝", () => {
       lesson: view.lesson,
       finals,
       ctx: {
+        level: view.level,
         answerMatchPass: view.config.speaking.answerMatchPass,
         homophones: view.homophones,
         unitWords: view.lesson.unitWords,

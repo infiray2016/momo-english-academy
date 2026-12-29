@@ -43,8 +43,8 @@ const spoken = {
   heard: z.array(z.string()),
   failures: z.int().min(0),
   skipped: z.enum(SKIPS).optional(),
-  /** 그 차례의 듣기 사건 요약(C149 — 글 · 소리 없음). 이 칸 전 옛 시도에는 없다. */
-  clientListen: ClientListenSchema.optional(),
+  /** 그 차례의 듣기 사건 요약(C149 — 글 · 소리 없음). 이 칸 전 옛 시도에는 없다. 꼴이 맞지 않으면 요약만 비운다(C301 보완 1). */
+  clientListen: ClientListenSchema.optional().catch(undefined),
 };
 
 /**

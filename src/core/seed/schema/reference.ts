@@ -2,6 +2,7 @@
 // 모든 객체는 모르는 키를 거부한다(z.strictObject). 변환 · 날짜 객체를 쓰지 않는다(JSON 그대로 읽는다, plan 위험 9).
 // 영역 · 단계마다 맞는지(구간 · CEFR · 쓰기 모양 · 단원 단어 수 등)는 P4b 규격 파일 정합이 본다.
 import { z } from "zod";
+import { BANDS } from "@/core/level-band";
 import {
   AREAS,
   BAND_NAMES,
@@ -444,9 +445,18 @@ export type ModelPricesFile = z.infer<typeof ModelPricesFileSchema>;
 
 // ── 목록 넷 lists/(5절 '빌드에 묶어 배포') ───────────────────────
 
-/** 6.2 · 3.4 동음이의어. 묶음마다 2개 이상. */
+const HomophoneGroupSchema = z.array(Text).min(2);
+/**
+ * 6.2 · 3.4 동음이의어. 묶음마다 2개 이상. groups 는 모든 단계가 쓰고, later 는 적힌 구간부터만 쓰는 묶음이다(1~3단계의 판단을 바꾸지 않고
+ * 더하는 묶음, 13절 C285). 읽는 쪽은 core/speech/homophones homophoneGroupsFor 로 단계에 맞는 묶음을 얻는다.
+ */
 export const HomophonesFileSchema = z.strictObject({
-  groups: z.array(z.array(Text).min(2)),
+  groups: z.array(HomophoneGroupSchema),
+  later: z
+    .array(
+      z.strictObject({ fromBand: z.enum(BANDS), words: HomophoneGroupSchema }),
+    )
+    .optional(),
 });
 export type HomophonesFile = z.infer<typeof HomophonesFileSchema>;
 

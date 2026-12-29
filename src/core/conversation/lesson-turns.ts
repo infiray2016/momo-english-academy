@@ -151,13 +151,16 @@ export type TalkLessonSettings = {
 /**
  * 이야기 방식 설정(12절 talk.chat_* — 이야기 방식 spec 판 3 설정 표 · 설계 2 · 6 · 7 · 8-2 · 11, 값은 잠정). 이야기 방식은 1-3 · 4-6 구간에서 돌므로
  * (13절 C254 (2)) 낱말 수는 그 두 구간 키를 둔다(talk.chat_turn_words.1-3 · 4-6 — 다른 구간은 행이 없다). 안내문 조립은 그 단계 구간의 키를
- * 설정값에서 바로 읽는다(talk-chat.ts talkChatRulesOf). 여기서는 두 키 모두 늘 읽어 빠진 DB 를 다른 키처럼 드러낸다.
+ * 설정값에서 바로 읽는다(talk-chat.ts talkChatRulesOf). 여기서는 두 키 모두 늘 읽어 빠진 DB 를 다른 키처럼 드러낸다. 6단계만 따로 둔
+ * talk.chat_turn_words.6 은 행이 없어도 되고(TALK_CHAT_OPTIONAL_KEYS), 없으면 4-6 의 값이다(13절 C349 (나)).
  */
 export type TalkChatSettings = {
   /** talk.chat_turn_words.1-3 — 안내문 '말하는 범위'의 한 차례 낱말 수(1~3단계). */
   turnWords: number;
   /** talk.chat_turn_words.4-6 — 같은 값의 4~6단계 구간(13절 C254 (4), 잠정). */
   turnWords46: number;
+  /** talk.chat_turn_words.6 — 6단계만 따로 둔 같은 값. 행이 없으면 turnWords46 과 같다(13절 C349 (나), 잠정). */
+  turnWords6: number;
   /** talk.chat_quiet_seconds — 아이 차례가 열리고 읽기가 끝난 뒤 입력 없이 기다리는 시간(초). 0 이면 조용함 입구를 보내지 않는다(끔). */
   quietSeconds: number;
   /** talk.chat_teacher_run_max — 조용함으로 선생님이 혼자 잇달아 말하는 차례 수의 상한. */
@@ -189,6 +192,7 @@ export type TalkChatSettings = {
 export const TALK_CHAT_KEYS = {
   turnWords: "talk.chat_turn_words.1-3",
   turnWords46: "talk.chat_turn_words.4-6",
+  turnWords6: "talk.chat_turn_words.6",
   quietSeconds: "talk.chat_quiet_seconds",
   teacherRunMax: "talk.chat_teacher_run_max",
   hintContextTurns: "talk.chat_hint_context_turns",
@@ -201,6 +205,11 @@ export const TALK_CHAT_KEYS = {
   dayPartHours: "talk.chat_day_part_hours",
   nearHeardMaxWords: "talk.chat_near_heard_max_words",
 } as const satisfies Record<keyof TalkChatSettings, string>;
+
+/** 이야기 방식 설정 키 가운데 행이 없어도 되는 것(없으면 다른 키의 값으로 읽는다 — 13절 C349 (나)). 설정을 읽는 쪽이 이 키만 빠진 행을 받는다. */
+export const TALK_CHAT_OPTIONAL_KEYS: readonly string[] = [
+  TALK_CHAT_KEYS.turnWords6,
+];
 
 /** 하루 시각(0~23 정수). */
 const HOUR_SCHEMA = z.int().min(0).max(23);
@@ -270,7 +279,10 @@ export function talkLessonSettingsFrom(
   };
 }
 
-/** 이야기 방식 설정을 읽는다(talkLessonSettingsFrom 이 부른다 — 구간과 관계없이 같은 키). 없거나 꼴이 틀리면 던진다. */
+/**
+ * 이야기 방식 설정을 읽는다(talkLessonSettingsFrom 이 부른다 — 구간과 관계없이 같은 키). 없거나 꼴이 틀리면 던진다. 6단계 낱말 수만 행이 없을 때 4-6 의
+ * 값을 쓴다(꼴이 틀린 값은 똑같이 던진다).
+ */
 function talkChatSettingsFrom(
   read: (key: string) => unknown,
 ): TalkChatSettings {
@@ -278,9 +290,14 @@ function talkChatSettingsFrom(
   const positive = z.int().min(1);
   const count = z.int().min(0);
   const seconds = z.number().min(0);
+  const turnWords46 = readValue(read, k.turnWords46, positive, "1 이상 정수");
   return {
     turnWords: readValue(read, k.turnWords, positive, "1 이상 정수"),
-    turnWords46: readValue(read, k.turnWords46, positive, "1 이상 정수"),
+    turnWords46,
+    turnWords6:
+      read(k.turnWords6) === undefined
+        ? turnWords46
+        : readValue(read, k.turnWords6, positive, "1 이상 정수"),
     quietSeconds: readValue(read, k.quietSeconds, seconds, "0 이상 수"),
     teacherRunMax: readValue(read, k.teacherRunMax, positive, "1 이상 정수"),
     hintContextTurns: readValue(

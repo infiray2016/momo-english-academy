@@ -1,7 +1,7 @@
 // iPad 버리는 듣기 통합 시험(plan 'iPad 버리는 듣기' 묶음 5 · 증명 표 AC-10 · 12 · 13 = 15절 AC-24j · AC-24l · AC-24m — 정적, 실행은 CI).
 // 시험용 시드의 회화 1단계 단원 1 수업 1(새 꼴 카드)로 세션을 열고(loadTalkLessonView), 인사 턴은 회화 턴 길(runTalkTurnRequest — 가짜
 // Anthropic), 짧은 준비는 따라 말하기 저장(saveLessonFollowAlong)으로 보낸다. 화면이 보내는 듣기 요약(client_listen)에 '그 앞 버림' 칸(dc)을
-// 실어, 그 칸이 talk_turns.client_listen · attempts.input 에 글 없이 그대로 들고(spec 설계 5), 표지 글이 든 꼴 밖 칸은 거절되며, dc 가 있어도
+// 실어, 그 칸이 talk_turns.client_listen · attempts.input 에 글 없이 그대로 들고(spec 설계 5), 표지 글이 든 꼴 밖 칸은 그 요약만 버려지고(C301 보완 1), dc 가 있어도
 // 입력 방식 · 글 · '모름'의 출처 · AI 에 보낸 사용자 메시지(셈 · validity 의 바탕, 04:73 · 04:85)가 dc 없는 같은 턴과 같음을 본다.
 import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
@@ -228,7 +228,7 @@ describe("iPad 버리는 듣기 — 기록 칸(dc) 통합(묶음 5)", () => {
     }
   });
 
-  it("AC-24l 표지 글이 든 dc(꼴 밖 칸)는 회화 턴 · 따라 말하기 저장 모두 거절되고 그 글은 어느 행에도 없다", async () => {
+  it("AC-24l 표지 글이 든 dc(꼴 밖 칸)면 회화 턴 · 따라 말하기 저장이 요약만 버리고 받으며 그 글은 어느 행에도 없다(C301 보완 1)", async () => {
     const sessionId = await openSession();
     const marked = {
       ...WITH_DC,
@@ -240,10 +240,26 @@ describe("iPad 버리는 듣기 — 기록 칸(dc) 통합(묶음 5)", () => {
       { mode: "speech", text: "I'm good." },
       marked,
     );
-    expect(lines).toEqual([{ t: "error" }]);
-    expect(child).toBeUndefined();
+    expect(lines.at(-1)?.t).not.toBe("error");
+    if (!child) throw new Error("아이 행이 없다");
+    expect(child.text).toBe("I'm good.");
+    expect(child.clientListen).toBeNull();
     expect(JSON.stringify(rows)).not.toContain(MARK);
-    expect(requestsOf(h, TURN_MARK)).toBe(0);
+    expect(requestsOf(h, TURN_MARK)).toBe(1);
+    for (const r of h.fake.requests) expect(r.bodyText).not.toContain(MARK);
+    // 남은 인사를 마치고 짧은 준비로 넘겨 따라 말하기 저장도 본다
+    const { greetingTurns } = TalkLessonSchema.parse(lesson.content).card;
+    for (let i = 1; i < greetingTurns; i++)
+      await turn(
+        sessionId,
+        `discard-marked-greet-${i}`,
+        { mode: "speech", text: "I'm good." },
+        undefined,
+      );
+    const toPrep = await advanceTalkLesson({ sessionId, to: "prep" }, h.deps());
+    if (!toPrep.ok) throw new Error("짧은 준비로 넘기지 못했다");
+    const first = toPrep.prep?.words?.[0];
+    if (!first) throw new Error("쪽지 낱말이 없다");
     expect(
       await saveLessonFollowAlong(
         {
@@ -251,18 +267,24 @@ describe("iPad 버리는 듣기 — 기록 칸(dc) 통합(묶음 5)", () => {
           clientAttemptId: `prep-${sessionId}-marked`,
           segment: "prep",
           index: 0,
-          target: "apple",
-          heard: [],
+          target: first.modelLine,
+          heard: [first.modelLine],
           failures: 0,
           clientListen: marked,
         },
         h.deps(),
       ),
-    ).toEqual({ ok: false, reason: "invalid" });
+    ).toEqual({ ok: true, saved: true });
     const saved = await db
       .select({ input: attempts.input })
       .from(attempts)
       .where(eq(attempts.sessionId, sessionId));
+    const prep = saved
+      .map((r) => parseTalkAttemptInput(r.input))
+      .find((input) => input?.kind === "talk-prep");
+    if (prep?.kind !== "talk-prep") throw new Error("따라 말하기 시도가 없다");
+    expect(prep.heard).toEqual([first.modelLine]);
+    expect(prep.clientListen).toBeUndefined();
     expect(JSON.stringify(saved)).not.toContain(MARK);
   });
 
@@ -404,7 +426,7 @@ describe("iPad Google 음성 — 기록 칸(tv) 통합(iPad AI 음성 켜기 묶
     for (const r of h.fake.requests) expect(r.bodyText).not.toContain('"tv"');
   });
 
-  it("AC-N41 tv 가 없는 옛 꼴 · 범위 밖 기록도 그대로 받고, 글 칸이 든 tv 는 회화 턴 · 따라 말하기 저장 모두 거절된다", async () => {
+  it("AC-N41 tv 가 없는 옛 꼴 · 범위 밖 기록도 그대로 받고, 글 칸이 든 tv 면 회화 턴이 요약만 버리고 받는다(C301 보완 1)", async () => {
     const sessionId = await openSession();
     const old = await turn(
       sessionId,
@@ -425,24 +447,10 @@ describe("iPad Google 음성 — 기록 칸(tv) 통합(iPad AI 음성 켜기 묶
       { mode: "speech", text: "I'm good." },
       marked,
     );
-    expect(bad.lines).toEqual([{ t: "error" }]);
-    expect(bad.child).toBeUndefined();
+    expect(bad.lines.at(-1)?.t).not.toBe("error");
+    if (!bad.child) throw new Error("아이 행이 없다");
+    expect(bad.child.clientListen).toBeNull();
     expect(JSON.stringify(bad.rows)).not.toContain(MARK);
-    expect(
-      await saveLessonFollowAlong(
-        {
-          sessionId,
-          clientAttemptId: `prep-${sessionId}-voice-marked`,
-          segment: "prep",
-          index: 0,
-          target: "apple",
-          heard: [],
-          failures: 0,
-          clientListen: marked,
-        },
-        h.deps(),
-      ),
-    ).toEqual({ ok: false, reason: "invalid" });
   });
 
   it("AC-31i 따라 말하기 저장은 바뀐 수업의 tv(p device · sw)를 attempts.input 에 그대로 둔다", async () => {

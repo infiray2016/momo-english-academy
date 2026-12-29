@@ -187,7 +187,7 @@ const serverKoLeadOf = (
     unitWords: m.ctx.unitWords,
     lemmaOf: m.lemmaOf,
     minMatch: LEAD_VALUES["talk.hint_read_match"] as number,
-    homophones: seedHomophones(),
+    homophones: seedHomophones(3),
   });
 
 describe("대본 도구의 Claude 주도 길 — 한국어 도움 뒤 차례(서버와 같은 재료)", () => {

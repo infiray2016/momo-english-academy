@@ -230,6 +230,7 @@ describe("기술 오류 문항(R-55)", () => {
   const ref = referenceSet(defaultSettings());
   const lesson = speakingLesson(ref, 1).lesson;
   const ctx = {
+    level: 1,
     answerMatchPass: TEST_SETTINGS["speaking.answer_match_pass"].value,
     homophones: [],
     unitWords: lesson.unitWords,

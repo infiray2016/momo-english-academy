@@ -44,7 +44,7 @@ import { APIError } from "@anthropic-ai/sdk";
 import type { z } from "zod";
 import {
   CHAT_QUESTION_MAX,
-  CHAT_SENTENCE_MAX,
+  chatSentenceMaxOf,
 } from "../../src/core/ai/calls/talk-chat";
 import { TALK_CHAT_EVAL_SYSTEM } from "../../src/core/ai/calls/talk-chat-eval";
 import {
@@ -1142,7 +1142,7 @@ function lineOptionsOf(
 
 /**
  * 이야기 방식 수준 기록의 재료(앱 ChatReplyCheck — 대본 도구 talk-observe 의 check 와 같은 꼴, 13절 C261 FR-1): 범위는 이 수업에서 아이가 말한 낱말 ·
- * 다시 묻는 낱말까지, 자는 안내문과 묶인 CHAT_SENTENCE_MAX · CHAT_QUESTION_MAX 다. 기록이 없는 옛 실행을 앱과 같은 함수로 다시 셀 때 쓴다.
+ * 다시 묻는 낱말까지, 자는 안내문과 묶인 chatSentenceMaxOf(그 단계) · CHAT_QUESTION_MAX 다. 기록이 없는 옛 실행을 앱과 같은 함수로 다시 셀 때 쓴다.
  */
 export function chatCheckOf(
   setup: Setup,
@@ -1172,7 +1172,7 @@ export function chatCheckOf(
       allowed: new Set(m.talkLists.allowed.allowed),
       allowedLemmaOf: m.allowedLemmaOf,
     },
-    sentenceMax: CHAT_SENTENCE_MAX,
+    sentenceMax: chatSentenceMaxOf(m.level),
     questionMax: CHAT_QUESTION_MAX,
     madeUpPhrases: m.talkLists.madeUp,
   };

@@ -10,7 +10,7 @@ import type {
 } from "@/core/speech/listen";
 import type { SpeakHeard } from "@/core/speech/pace";
 import type { SpeakSkipReason } from "@/core/teacher/voice";
-import type { IosVoiceNote } from "@/core/tts/ios-voice";
+import type { IosAudioState, IosVoiceNote } from "@/core/tts/ios-voice";
 import type { TtsFallbackWhy } from "@/core/tts/path";
 
 /**
@@ -258,9 +258,32 @@ export {
 } from "@/core/speech/discard";
 export type { DiscardNote };
 
+/**
+ * 방금 시작한 인식 세션(진짜 듣기의 start 기록과 함께만 — 듣기 사건 기록 sn · ov). 사건의 꼴은 그대로 두려고 기록 통로의 둘째 값으로 넘긴다.
+ */
+export type OpenedSession = {
+  /** 이 문서에서 몇 번째로 연 인식 세션인가(버림 · 마이크 확인 포함, 1 부터). */
+  no: number;
+  /** 바로 앞 인식 세션의 end 전에 열었는가. */
+  overlap: boolean;
+};
+
+/** 음성 접점의 기록 통로. */
+export type SpeechTraceSink = (
+  entry: SpeechTraceEntry,
+  opened?: OpenedSession,
+) => void;
+
 /** at 은 performance.now() 기준 ms. listen 은 듣기 번호, recognizer 는 그 듣기 안의 객체 번호. */
 export type SpeechTraceEntry =
-  | { at: number; kind: "listen-begin"; listen: number; rule: EndRule }
+  | {
+      at: number;
+      kind: "listen-begin";
+      listen: number;
+      rule: EndRule;
+      /** 앞 듣기를 연 뒤 쪽이 가려져 있던 길이의 합(ms — 듣기 사건 기록 hm). 가려진 적이 없으면 없다. */
+      hiddenMs?: number;
+    }
   | {
       at: number;
       kind: "recognizer-call";
@@ -343,7 +366,13 @@ export type SpeechTraceEntry =
    * iPad Google 음성 칸(iPad AI 음성 켜기 plan 접점 표 '기록 사건 voice-note'): 범위 안 · 바뀐 수업의 감싸개가 진짜 listen 바로 앞에 남기고,
    * 듣기 사건 요약이 다음 진짜 요약의 tv 로 붙인다. 글 칸이 없다. 범위 밖에는 없다.
    */
-  | { at: number; kind: "voice-note"; tv: IosVoiceNote }
+  | {
+      at: number;
+      kind: "voice-note";
+      tv: IosVoiceNote;
+      /** 못 들은 듣기가 끝난 때의 소리 출력 상태(dn 이 있는 칸에만 — 요약의 tv.ae). */
+      ae?: IosAudioState;
+    }
   // ── 관찰 페이지 2판(task-speech-probe-2) — 관찰 페이지가 직접 남긴다. 음성 접점(browser.ts)은 내지 않는다 ──
   | { at: number; kind: "env"; reason: ProbeEnvReason; facts: ProbeEnvFacts }
   | {

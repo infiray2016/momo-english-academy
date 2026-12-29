@@ -74,6 +74,7 @@ import {
   type SpeechSettings,
 } from "@/core/speech/listen";
 import { josa, TEACHER_TEXT, teacherNameOf } from "@/core/teacher/name";
+import { iosUnheardOf } from "@/core/tts/ios-voice";
 import type { DiscardLayer } from "@/lib/speech/discard-layer";
 import type {
   ListenCallbacks,
@@ -275,6 +276,47 @@ export function silentListenOf(event: SpeechEvent): boolean {
 }
 
 /**
+ * 같은 질문 말소리 없음 셈의 한 걸음(순수, C44 · 13절 C292 (2)): no-speech 로 끝난 듣기면 하나 늘리고 문턱(talk.nospeech_dontknow_count)에 닿으면
+ * move('모름'으로 넘어감)다. 못 들은 듣기 표지가 있으면(unheard — 기기 쪽) 세지 않는다.
+ */
+export function nospeechStepOf(
+  count: number,
+  event: SpeechEvent,
+  unheard: boolean,
+  limit: number,
+): { count: number; move: boolean } {
+  if (unheard || !silentListenOf(event)) return { count, move: false };
+  const next = count + 1;
+  return { count: next, move: next >= limit };
+}
+
+/**
+ * 듣기 끝 하나의 판정(13절 C292 (2)): 못 들은 듣기 표지가 있으면(기기 쪽) 틀의 실패 셈(onSpeech)을 부르지 않고 다시 말할 차례(retry)만 보인다.
+ * 표지가 없으면 틀의 판정 그대로다.
+ */
+export function turnVerdictOf(
+  outcome: ListenOutcome,
+  event: SpeechEvent,
+  onSpeech: (event: SpeechEvent) => SpeechVerdict,
+): SpeechVerdict {
+  return iosUnheardOf(outcome) === undefined ? onSpeech(event) : "retry";
+}
+
+/**
+ * 한국어 듣기 실패 셈의 한 걸음(순수, 13절 C292 (2)): 못 들은 듣기 표지가 있으면(기기 쪽) 셈도 숨김도 그대로다 — 단추를 숨기지 않고 되살림
+ * 차례를 잇는다. 표지가 없으면 지금 규칙(koFailStepOf)이다.
+ */
+export function koFailAfter(
+  fails: number,
+  outcome: ListenOutcome,
+  hideAfter: number,
+): { fails: number; hide: boolean } {
+  return iosUnheardOf(outcome) === undefined
+    ? koFailStepOf(fails, koListenEndOf(outcome).kind, hideAfter)
+    : { fails, hide: false };
+}
+
+/**
  * 아이가 말을 멈춘 때(순수, 체감 대기의 시작 — C23 · NFR-8): 들은 결과면 듣기 끝 − 끝 조용함(그 대기는 체감 대기에 든다), 결과 없음 · 오류 ·
  * 멈춤이면 듣기 끝 그대로(말이 없었으므로 끝 조용함을 빼지 않는다).
  */
@@ -293,6 +335,8 @@ export type ChildSend = {
   confirmSkipped?: boolean;
   /** 아이가 말을 멈춘 때(performance.now() — 인식 결과가 온 때 − 끝 조용함, '모름' 단추는 누른 때). 체감 대기의 시작(C23). */
   listenEndedAt: number;
+  /** 인식 확인의 시각과 끝난 방식(performance.now — 듣기 기록의 시간 묶음 tm 에만 쓴다). from 은 확인이 뜬 때이고 바로 보냈으면 없다. */
+  confirmTime?: { from?: number; to: number; end: "timer" | "send" | "skip" };
   /** 이야기 방식: 후보 수를 넘긴 듣기의 인식기 칸(말 입력만 — spec 설계 11). 없으면 칸 없음. */
   recognizer?: TalkRecognizerBody;
 };
@@ -917,6 +961,21 @@ export function ChildTurn(props: ChildTurnProps) {
     });
   }
 
+  /** 인식 확인이 뜬 때(tm 의 c0). */
+  const confirmFrom = useRef<number | undefined>(undefined);
+  function confirmTimeOf(
+    end: "timer" | "send",
+  ): Pick<ChildSend, "confirmTime"> {
+    const from = confirmFrom.current;
+    return {
+      confirmTime: {
+        ...(from === undefined ? {} : { from }),
+        to: performance.now(),
+        end,
+      },
+    };
+  }
+
   /** 말 입력에 실을 인식기 칸(후보 수를 넘긴 차례의 듣기만 — 다른 후보 글은 이 요청 본문에만, spec 설계 11). */
   function recognizerPart(): { recognizer?: TalkRecognizerBody } {
     if (props.alternatives === undefined) return {};
@@ -1001,6 +1060,9 @@ export function ChildTurn(props: ChildTurnProps) {
 
   /** 듣기 결과를 안내 · 보냄으로 옮기고 그 끝의 갈래를 돌려준다. */
   function listenEnded(outcome: ListenOutcome): TurnListenEnd {
+    const unheard = iosUnheardOf(outcome);
+    // 되살림 차례의 끝: 틀이 '이 탭을 닫고 새로 열기' 안내를 보인다 — 회복 · 안내 줄 없이 멈춘다(13절 C292 (3))
+    if (unheard?.stage === "guide") return "deaf-over";
     const deaf = deafStreakOf(
       deafStreak.current,
       deafListenOf(outcome),
@@ -1021,7 +1083,7 @@ export function ChildTurn(props: ChildTurnProps) {
     }
     const event = speechEventOf(outcome);
     if (!event) return "none";
-    const verdict = props.onSpeech(event);
+    const verdict = turnVerdictOf(outcome, event, props.onSpeech);
     if (verdict === "heard" && event.type === "heard") {
       nospeech.current = 0;
       const text = event.text.trim();
@@ -1045,12 +1107,22 @@ export function ChildTurn(props: ChildTurnProps) {
         ...recognizerPart(),
       };
       if (plan.autoSend) {
-        send({ ...payload, confirmSkipped: true });
+        send({
+          ...payload,
+          confirmSkipped: true,
+          confirmTime: { to: performance.now(), end: "skip" },
+        });
         return "heard";
       }
       setConfirm({ text, bigRetry: plan.bigRetry });
+      confirmFrom.current = performance.now();
       confirmTimer.current = window.setTimeout(
-        () => send({ ...payload, confirmSkipped: false }),
+        () =>
+          send({
+            ...payload,
+            confirmSkipped: false,
+            ...confirmTimeOf("timer"),
+          }),
         plan.waitMs,
       );
       return "heard";
@@ -1066,19 +1138,24 @@ export function ChildTurn(props: ChildTurnProps) {
     )
       return "blocked";
     // no-speech 로 끝난 듣기가 이어지면 '모름'과 같이(C44 — 같은 질문 talk.nospeech_dontknow_count 번, 결과 없음은 세지 않음 C148)
-    if (silentListenOf(event)) {
-      nospeech.current += 1;
-      if (nospeech.current >= settings.nospeechDontknowCount) {
-        // 말없이 '모름'이 가지 않게 한 줄 안내 뒤 보낸다(U5-4)
-        setMessage(CHILD_TURN_TEXT.nospeechMove(props.teacherName));
-        setAttemptSaid((c) => attemptSaidStep(c, { kind: "nospeech_move" }));
-        setMoving(true);
-        moveTimer.current = window.setTimeout(
-          () => send({ input: { mode: "dont_know", nospeech: true } }),
-          settings.speech.skipNoticeMs,
-        );
-        return "nospeech-move";
-      }
+    // 못 들은 듣기로 센 것은 기기 쪽이라 들지 않는다(13절 C292 (2))
+    const silent = nospeechStepOf(
+      nospeech.current,
+      event,
+      unheard !== undefined,
+      settings.nospeechDontknowCount,
+    );
+    nospeech.current = silent.count;
+    if (silent.move) {
+      // 말없이 '모름'이 가지 않게 한 줄 안내 뒤 보낸다(U5-4)
+      setMessage(CHILD_TURN_TEXT.nospeechMove(props.teacherName));
+      setAttemptSaid((c) => attemptSaidStep(c, { kind: "nospeech_move" }));
+      setMoving(true);
+      moveTimer.current = window.setTimeout(
+        () => send({ input: { mode: "dont_know", nospeech: true } }),
+        settings.speech.skipNoticeMs,
+      );
+      return "nospeech-move";
     }
     setMessage(TEACHER_TEXT.notHeard(props.teacherName));
     setAttemptSaid((c) => attemptSaidStep(c, { kind: "failed" }));
@@ -1167,8 +1244,11 @@ export function ChildTurn(props: ChildTurnProps) {
     setSoundIn(false);
     setKoListening(false);
     props.onListening(false);
+    const unheard = iosUnheardOf(outcome);
+    // 되살림 차례의 끝은 틀의 안내가 맡는다(영어 차례와 같게 — 13절 C292 (3))
+    if (unheard?.stage === "guide") return;
     const end = koListenEndOf(outcome);
-    const step = koFailStepOf(koFailsNow.current, end.kind, ko.failHideAfter);
+    const step = koFailAfter(koFailsNow.current, outcome, ko.failHideAfter);
     koFailsNow.current = step.fails;
     ko.onFails(step.fails, step.hide);
     if (step.hide) {
@@ -1477,6 +1557,7 @@ export function ChildTurn(props: ChildTurnProps) {
                   input: { mode: "speech", text: confirm.text },
                   listenEndSeconds: (rule.endSilenceMs ?? 0) / MS_PER_SECOND,
                   confirmSkipped: false,
+                  ...confirmTimeOf("send"),
                   ...recognizerPart(),
                 });
               }}

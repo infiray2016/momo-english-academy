@@ -25,6 +25,7 @@ import {
 import type { EndRule, ListenOutcome } from "@/core/speech/listen";
 import {
   IOS_AUDIO_STATES,
+  IOS_REVIVE_STAGES,
   IOS_SWITCH_WHYS,
   type IosVoiceNote,
 } from "@/core/tts/ios-voice";
@@ -194,18 +195,19 @@ describe("dc 칸 꼴(설계 5 · 접점 표 'client_listen dc')", () => {
         mf: 0,
       };
       expect(ClientListenSchema.safeParse(body).success).toBe(false);
-      expect(
-        parseTalkAttemptInput({
-          v: 1,
-          kind: "talk-wrapup",
-          step: "final",
-          target: "fan",
-          heard: [],
-          failures: 0,
-          index: 0,
-          clientListen: body,
-        }),
-      ).toBeUndefined();
+      // 시도 꼴은 그런 요약만 버리고 시도는 읽는다(C301 보완 1)
+      const attempt = {
+        v: 1,
+        kind: "talk-wrapup",
+        step: "final",
+        target: "fan",
+        heard: [],
+        failures: 0,
+        index: 0,
+      };
+      expect(parseTalkAttemptInput({ ...attempt, clientListen: body })).toEqual(
+        attempt,
+      );
     }
   });
 
@@ -461,13 +463,18 @@ describe("iPad Google 음성 기록 칸 tv 꼴(iPad AI 음성 켜기 spec 설계
       { p: "device" },
       { p: "device", sw: "length" },
       { p: "ai", ac: "interrupted" },
+      { p: "ai", dn: 1 },
+      { p: "device", dn: 3, dr: "guide" },
     ] as IosVoiceNote[])
       expect(ClientListenEntrySchema.parse({ ...entry, tv })).toEqual({
         ...entry,
         tv,
       });
     const shape = IosVoiceNoteSchema.shape;
-    expect(Object.keys(shape).sort()).toEqual(["ac", "ck", "p", "sw"]);
+    // ae 는 2026-12-24 에 더하는 칸(C301 보완 1)이라 listen-log-cells 시험이 본다
+    const keys = Object.keys(shape).filter((key) => key !== "ae");
+    expect(keys.sort()).toEqual(["ac", "ck", "dn", "dr", "p", "sw"]);
+    expect(shape.dr.unwrap().options).toEqual([...IOS_REVIVE_STAGES]);
     expect(shape.p.options).toEqual(["ai", "device"]);
     expect(shape.ac.unwrap().options).toEqual([...IOS_AUDIO_STATES]);
     expect(shape.sw.unwrap().options).toEqual([...IOS_SWITCH_WHYS]);
@@ -480,6 +487,8 @@ describe("iPad Google 음성 기록 칸 tv 꼴(iPad AI 음성 켜기 spec 설계
       { p: "ai", ac: "paused" },
       { p: "ai", ck: "yes" },
       { p: "device", sw: "streak" },
+      { p: "ai", dn: 0 },
+      { p: "ai", dn: 2, dr: "reload" },
       { ...TV, text: MARK },
       { ...TV, heard: [MARK] },
     ]) {
@@ -494,18 +503,19 @@ describe("iPad Google 음성 기록 칸 tv 꼴(iPad AI 음성 켜기 spec 설계
         mf: 0,
       };
       expect(ClientListenSchema.safeParse(body).success).toBe(false);
-      expect(
-        parseTalkAttemptInput({
-          v: 1,
-          kind: "talk-wrapup",
-          step: "final",
-          target: "fan",
-          heard: [],
-          failures: 0,
-          index: 0,
-          clientListen: body,
-        }),
-      ).toBeUndefined();
+      // 시도 꼴은 그런 요약만 버리고 시도는 읽는다(C301 보완 1)
+      const attempt = {
+        v: 1,
+        kind: "talk-wrapup",
+        step: "final",
+        target: "fan",
+        heard: [],
+        failures: 0,
+        index: 0,
+      };
+      expect(parseTalkAttemptInput({ ...attempt, clientListen: body })).toEqual(
+        attempt,
+      );
     }
   });
 

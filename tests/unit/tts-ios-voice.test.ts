@@ -19,15 +19,20 @@ import {
   iosHeardOf,
   iosListenStep,
   iosScopeSettingsOf,
+  iosSwitchedHeardOf,
+  iosSwitchedStep,
   iosSwitchWhen,
+  iosUnheardOf,
   iosVoiceMarkOf,
   iosVoiceMarkText,
   iosVoiceParamOf,
   iosVoicePathOf,
   iosVoiceSearchOf,
+  withIosUnheard,
 } from "@/core/tts/ios-voice";
 import type { TtsFallbackWhy } from "@/core/tts/path";
 import type { TtsMode } from "@/core/tts/settings";
+import { testSettingValues } from "../fixtures/settings";
 
 const IPAD = { name: "iPad Safari 27.0" };
 const IPHONE = { name: "iPhone Safari 27.0" };
@@ -182,23 +187,34 @@ const noSpeech: ListenOutcome = {
   partialText: "",
 };
 const nothing: IosHeard = { sound: false, text: false, button: false };
+/** speech.deaf_button_min_ms · speech.deaf_skip_after(시험용 설정). */
+const BUTTON_MIN = testSettingValues()["speech.deaf_button_min_ms"] as number;
+const SKIP_AFTER = testSettingValues()["speech.deaf_skip_after"] as number;
 
 describe("들음 판정 iosHeardOf(설계 3 규칙 3)", () => {
   it("결과 없음 · 모은 글 없는 말소리 없음 오류이고 소리 · 결과가 없으면 silent", () => {
-    expect(iosHeardOf(noResult, nothing)).toBe("silent");
-    expect(iosHeardOf(noSpeech, nothing)).toBe("silent");
+    expect(iosHeardOf(noResult, nothing, BUTTON_MIN)).toBe("silent");
+    expect(iosHeardOf(noSpeech, nothing, BUTTON_MIN)).toBe("silent");
   });
 
   it("speechstart(소리) · 결과가 하나라도 있으면 heard — 끝이 결과 없음 · 말소리 없음 · 단추여도", () => {
-    expect(iosHeardOf(said, nothing)).toBe("heard");
-    expect(iosHeardOf(noResult, { ...nothing, sound: true })).toBe("heard");
-    expect(iosHeardOf(noSpeech, { ...nothing, text: true })).toBe("heard");
-    expect(
-      iosHeardOf(noResult, { sound: true, text: false, button: true }),
-    ).toBe("heard");
-    expect(iosHeardOf({ ...noSpeech, partialText: "app" }, nothing)).toBe(
+    expect(iosHeardOf(said, nothing, BUTTON_MIN)).toBe("heard");
+    expect(iosHeardOf(noResult, { ...nothing, sound: true }, BUTTON_MIN)).toBe(
       "heard",
     );
+    expect(iosHeardOf(noSpeech, { ...nothing, text: true }, BUTTON_MIN)).toBe(
+      "heard",
+    );
+    expect(
+      iosHeardOf(
+        noResult,
+        { sound: true, text: false, button: true },
+        BUTTON_MIN,
+      ),
+    ).toBe("heard");
+    expect(
+      iosHeardOf({ ...noSpeech, partialText: "app" }, nothing, BUTTON_MIN),
+    ).toBe("heard");
   });
 
   it("AC-31c 멈춤 · 끊김 · 오류도 모은 글이 있으면 heard(결과가 하나라도 있었음) — 단추로 끝냈어도", () => {
@@ -215,11 +231,12 @@ describe("들음 판정 iosHeardOf(설계 3 규칙 3)", () => {
       },
     ];
     for (const outcome of withText) {
-      expect(iosHeardOf(outcome, nothing), JSON.stringify(outcome)).toBe(
-        "heard",
-      );
       expect(
-        iosHeardOf(outcome, { ...nothing, button: true }),
+        iosHeardOf(outcome, nothing, BUTTON_MIN),
+        JSON.stringify(outcome),
+      ).toBe("heard");
+      expect(
+        iosHeardOf(outcome, { ...nothing, button: true }, BUTTON_MIN),
         JSON.stringify(outcome),
       ).toBe("heard");
     }
@@ -254,11 +271,98 @@ describe("들음 판정 iosHeardOf(설계 3 규칙 3)", () => {
         },
         nothing,
       ],
-      // 범위 안 진짜는 규칙에서 deaf 를 빼고 열므로 오지 않는다. 오면 셈을 바꾸지 않는다
-      [{ kind: "deaf", audiostartMs: 12, retries: 0 }, nothing],
     ];
     for (const [outcome, heard] of others)
-      expect(iosHeardOf(outcome, heard), JSON.stringify(outcome)).toBe("other");
+      expect(
+        iosHeardOf(outcome, heard, BUTTON_MIN),
+        JSON.stringify(outcome),
+      ).toBe("other");
+  });
+});
+
+describe("단추로 끝낸 듣기(13절 C292 (1))", () => {
+  const pressed = (openMs?: number): IosHeard => ({
+    ...nothing,
+    button: true,
+    openMs,
+  });
+
+  it("audiostart 뒤 speech.deaf_button_min_ms 넘게 열려 있었고 소리 · 결과가 없으면 silent, 그보다 짧거나 같으면 other", () => {
+    for (const outcome of [noResult, noSpeech]) {
+      expect(iosHeardOf(outcome, pressed(BUTTON_MIN + 1), BUTTON_MIN)).toBe(
+        "silent",
+      );
+      expect(iosHeardOf(outcome, pressed(BUTTON_MIN), BUTTON_MIN)).toBe(
+        "other",
+      );
+      expect(iosHeardOf(outcome, pressed(200), BUTTON_MIN)).toBe("other");
+    }
+    // 문턱은 인자로 받는다(설정값)
+    expect(iosHeardOf(noResult, pressed(200), 100)).toBe("silent");
+  });
+
+  it("audiostart 가 오지 않은 단추 끝은 길어도 other, 들은 것이 있으면 길어도 heard, 끊김 · 그 밖 오류는 길어도 other", () => {
+    const long = pressed(BUTTON_MIN * 3);
+    expect(iosHeardOf(noSpeech, pressed(undefined), BUTTON_MIN)).toBe("other");
+    expect(iosHeardOf(noSpeech, { ...long, sound: true }, BUTTON_MIN)).toBe(
+      "heard",
+    );
+    expect(iosHeardOf(said, long, BUTTON_MIN)).toBe("heard");
+    expect(
+      iosHeardOf(
+        { kind: "interrupted", reason: "hidden", partialText: "" },
+        long,
+        BUTTON_MIN,
+      ),
+    ).toBe("other");
+    expect(
+      iosHeardOf(
+        { kind: "error", code: "network", group: "network", partialText: "" },
+        long,
+        BUTTON_MIN,
+      ),
+    ).toBe("other");
+  });
+
+  it("바뀐 수업: 띠 감지가 끝낸 deaf 와 단추로 끝낸 긴 무음만 silent 이고, 저절로 끝난 말소리 없음 · 결과 없음과 짧은 누름은 other", () => {
+    const deaf: ListenOutcome = { kind: "deaf", audiostartMs: 12, retries: 0 };
+    const kindOf = (o: ListenOutcome, h: IosHeard) =>
+      iosSwitchedHeardOf(o, h, BUTTON_MIN);
+    expect(kindOf(deaf, nothing)).toBe("silent");
+    expect(kindOf(noSpeech, pressed(BUTTON_MIN + 1))).toBe("silent");
+    expect(kindOf(deaf, pressed(300))).toBe("other");
+    expect(kindOf(noSpeech, nothing)).toBe("other");
+    expect(kindOf(noResult, nothing)).toBe("other");
+    expect(kindOf(said, nothing)).toBe("heard");
+  });
+
+  it("바뀐 수업의 셈: speech.deaf_skip_after 번째에 guide, 그 전은 회복이고 들은 듣기에서 0 이 된다", () => {
+    const steps: ReturnType<typeof iosSwitchedStep>[] = [];
+    let n = 0;
+    for (let i = 0; i < SKIP_AFTER; i += 1) {
+      const s = iosSwitchedStep(n, "silent", SKIP_AFTER);
+      steps.push(s);
+      n = s.n;
+    }
+    expect(steps.map((s) => s.guide)).toEqual([
+      ...Array(SKIP_AFTER - 1).fill(false),
+      true,
+    ]);
+    expect(steps.every((s) => s.deaf)).toBe(true);
+    expect(iosSwitchedStep(2, "other", SKIP_AFTER)).toEqual({
+      n: 2,
+      deaf: false,
+      guide: false,
+    });
+    expect(iosSwitchedStep(2, "heard", SKIP_AFTER).n).toBe(0);
+  });
+
+  it("못 들은 듣기 표지는 결과의 다른 칸을 바꾸지 않고, 표지가 없는 결과에서는 없음이다", () => {
+    const marked = withIosUnheard(noSpeech, { n: 1 });
+    expect(marked).toMatchObject(noSpeech);
+    expect(iosUnheardOf(marked)).toEqual({ n: 1 });
+    expect(iosUnheardOf(noSpeech)).toBeUndefined();
+    expect(iosUnheardOf(said)).toBeUndefined();
   });
 });
 
@@ -269,16 +373,28 @@ describe("못 들음 셈 iosListenStep(설계 3 표 · AC-3 표본 차례)", () 
     let n = 0;
     const heardFirst = iosListenStep(
       n,
-      iosHeardOf(said, { sound: true, text: true, button: false }),
+      iosHeardOf(said, { sound: true, text: true, button: false }, BUTTON_MIN),
       at,
     );
     expect(heardFirst).toEqual({ n: 0, deaf: false, switchNow: false });
     n = heardFirst.n;
-    const first = iosListenStep(n, iosHeardOf(noSpeech, nothing), at);
+    const first = iosListenStep(
+      n,
+      iosHeardOf(noSpeech, nothing, BUTTON_MIN),
+      at,
+    );
     expect(first).toEqual({ n: 1, deaf: false, switchNow: false });
-    const second = iosListenStep(first.n, iosHeardOf(noResult, nothing), at);
+    const second = iosListenStep(
+      first.n,
+      iosHeardOf(noResult, nothing, BUTTON_MIN),
+      at,
+    );
     expect(second).toEqual({ n: 2, deaf: true, switchNow: false });
-    const third = iosListenStep(second.n, iosHeardOf(noSpeech, nothing), at);
+    const third = iosListenStep(
+      second.n,
+      iosHeardOf(noSpeech, nothing, BUTTON_MIN),
+      at,
+    );
     expect(third).toEqual({ n: 3, deaf: true, switchNow: true });
   });
 
