@@ -1,5 +1,5 @@
-// 아이 화면(여러 자녀 spec 설계 2 · 4, 13절 C356): '누가 공부해요?' 화면과 고르기(AC-2 · AC-3), 첫째로 그려진 낡은 창에서 아이 id 없이 온 요청(둘째에게
-// 적용되지 않음), 첫째가 끊긴 채 낸 답이 돌아온 뒤 첫째의 기록에 저장되는 것(AC-6). 이름은 지어낸 값이다.
+// 아이 화면(여러 자녀 spec 설계 2 · 4, 13절 C356): '누가 공부해요?' 화면과 고르기(AC-K2 · AC-K3), 첫째로 그려진 낡은 창에서 아이 id 없이 온 요청(둘째에게
+// 적용되지 않음), 첫째가 끊긴 채 낸 답이 돌아온 뒤 첫째의 기록에 저장되는 것(AC-K6). 이름은 지어낸 값이다.
 import { randomUUID } from "node:crypto";
 import { and, eq, isNotNull } from "drizzle-orm";
 import type { ReactNode } from "react";
@@ -117,7 +117,7 @@ beforeEach(async () => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-describe("누가 공부해요?(AC-2)", () => {
+describe("누가 공부해요?(AC-K2)", () => {
   const html = async () => htmlOf(await WhoPage());
 
   it("제목 하나와 아이마다의 이름 · 아바타만 있고, 카드는 더한 차례다. 단계 · 별 · 연속 일수도 아이의 영어 이름도 없다", async () => {
@@ -189,7 +189,7 @@ describe("누가 공부해요?(AC-2)", () => {
   });
 });
 
-describe("사람 바꾸기 단추(AC-3)", () => {
+describe("사람 바꾸기 단추(AC-K3)", () => {
   it("아이가 둘이면 홈 위 띠에 있고, 한 명이면 단추도 배치를 바꾸는 껍데기도 없다", async () => {
     pick(first);
     const two = await htmlOf(await HomePage());
@@ -292,7 +292,7 @@ describe("첫째로 그려진 낡은 창에서 온, 아이 id 가 없는 요청"
   });
 });
 
-describe("네트워크가 끊긴 채 아이를 바꿈(AC-6)", () => {
+describe("네트워크가 끊긴 채 아이를 바꿈(AC-K6)", () => {
   it("첫째의 답은 둘째가 공부하는 동안 기기에 남았다가, 첫째로 돌아오면 첫째의 기록에 저장된다", async () => {
     const map = new Map<string, string>();
     const storage = {

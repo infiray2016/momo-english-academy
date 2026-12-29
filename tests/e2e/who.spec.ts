@@ -1,4 +1,4 @@
-// '누가 공부해요?' 와 '사람 바꾸기'(여러 자녀 spec 설계 2 ~ 4 · 그림 1 · 5, AC-2 · AC-3 · AC-6, 13절 C356). 아이가 둘인 집에서 고르기 · 다시 묻는 때 ·
+// '누가 공부해요?' 와 '사람 바꾸기'(여러 자녀 spec 설계 2 ~ 4 · 그림 1 · 5, AC-K2 · AC-K3 · AC-K6, 13절 C356). 아이가 둘인 집에서 고르기 · 다시 묻는 때 ·
 // 바꾸기, 끊긴 채 낸 답과 쓰던 글이 형제 사이에서 지워지지 않는 것, 두 창으로 열어 둔 때를 본다. 이름은 지어낸 값이다.
 import type { BrowserContext, Page } from "@playwright/test";
 import { and, eq } from "drizzle-orm";
@@ -106,7 +106,7 @@ const queued = (page: Page) =>
 const savedIn = (sessionId: string) =>
   countRows(attempts, eq(attempts.sessionId, sessionId));
 
-test("AC-2 아이가 둘이면 홈이 누가 공부하는지 묻고, 이름과 아바타만 보인다. 고르면 그날은 다시 묻지 않고 다음 학습일에 한 번 묻는다", async ({
+test("AC-K2 아이가 둘이면 홈이 누가 공부하는지 묻고, 이름과 아바타만 보인다. 고르면 그날은 다시 묻지 않고 다음 학습일에 한 번 묻는다", async ({
   page,
   context,
 }) => {
@@ -144,7 +144,7 @@ test("AC-2 아이가 둘이면 홈이 누가 공부하는지 묻고, 이름과 �
   await expect(board(page, T.first)).toBeVisible();
 });
 
-test("AC-3 '사람 바꾸기'로 둘째를 고르면 이름과 단계가 둘째의 것이다", async ({
+test("AC-K3 '사람 바꾸기'로 둘째를 고르면 이름과 단계가 둘째의 것이다", async ({
   page,
 }) => {
   const { first } = await twoChildren();
@@ -200,7 +200,7 @@ test("AC-3 '사람 바꾸기'로 둘째를 고르면 이름과 단계가 둘째�
   await expect(writing).toContainText("1단계");
 });
 
-test("AC-3 아이가 한 명이면 단추가 없고, 고르는 화면은 홈으로 보내며, 기기에 표지를 두지 않는다", async ({
+test("AC-K3 아이가 한 명이면 단추가 없고, 고르는 화면은 홈으로 보내며, 기기에 표지를 두지 않는다", async ({
   page,
 }) => {
   await insertHousehold({ displayName: T.first });
@@ -212,7 +212,7 @@ test("AC-3 아이가 한 명이면 단추가 없고, 고르는 화면은 홈으�
   ).toBeNull();
 });
 
-test("AC-6 끊긴 채 낸 첫째의 답과 고른 보기는 둘째가 수업을 해도 남고, 첫째로 돌아오면 첫째의 기록에 저장된다", async ({
+test("AC-K6 끊긴 채 낸 첫째의 답과 고른 보기는 둘째가 수업을 해도 남고, 첫째로 돌아오면 첫째의 기록에 저장된다", async ({
   page,
 }) => {
   const { first, second } = await twoChildren();

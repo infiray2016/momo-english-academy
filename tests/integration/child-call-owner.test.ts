@@ -1,4 +1,4 @@
-// AI 호출과 비용은 부른 아이의 것으로만 기록된다(여러 자녀 spec AC-10). 두 아이의 기기가 번갈아 생각 꺼내기와 첨삭(응답 뒤에 도는 호출)을 부른다.
+// AI 호출과 비용은 부른 아이의 것으로만 기록된다(여러 자녀 spec AC-K10). 두 아이의 기기가 번갈아 생각 꺼내기와 첨삭(응답 뒤에 도는 호출)을 부른다.
 // AI 는 가짜이고 이름은 지어낸 값이다.
 import { randomUUID } from "node:crypto";
 import {
@@ -150,7 +150,7 @@ const calls = async () =>
     }))
     .sort((a, b) => a.tokens - b.tokens);
 
-it("AC-10 두 아이가 번갈아 부른 AI 호출이 저마다 부른 아이와 그 수업의 것으로 기록되고, 비용이 섞이지 않는다", async () => {
+it("AC-K10 두 아이가 번갈아 부른 AI 호출이 저마다 부른 아이와 그 수업의 것으로 기록되고, 비용이 섞이지 않는다", async () => {
   const start = { writing: COMPOSITION_LEVEL };
   const first = await addChild(db, {
     displayName: "하나",

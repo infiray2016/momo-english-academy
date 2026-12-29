@@ -1,4 +1,4 @@
-// 집의 아이를 읽는 곳은 src/server/profile/index.ts 하나다(여러 자녀 spec NFR-3 · 설계 9 (2), AC-12). 그 밖의 파일이 profiles 표를 그 표의 id 로
+// 집의 아이를 읽는 곳은 src/server/profile/index.ts 하나다(여러 자녀 spec NFR-3 · 설계 9 (2), AC-K12). 그 밖의 파일이 profiles 표를 그 표의 id 로
 // 조건을 걸지 않고 읽으면 아이가 둘인 집에서 아무 아이나 읽으므로 막는다. 조건은 eq · inArray 만 받는다(ne · isNotNull 은 좁히지 못한다). 다른 표에
 // 이어 읽는 것(innerJoin 등)은 모두 세고, 괜찮은 자리는 까닭과 함께 JOINS_ALLOWED 에 둔다. 한 줄로 이어 쓰지 않은 질의는 따라가지 못해 위반으로 센다(닫힌 쪽).
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -125,7 +125,7 @@ function unscopedReads(path: string, text: string): string[] {
   return found;
 }
 
-describe("집의 아이를 읽는 곳은 하나다(AC-12)", () => {
+describe("집의 아이를 읽는 곳은 하나다(AC-K12)", () => {
   it("src/server/profile/index.ts 밖에서 조건 없이 profiles 를 읽는 코드가 없다", () => {
     const files = sourceFiles("src");
     expect(files).toContain(HOUSEHOLD_FILE);

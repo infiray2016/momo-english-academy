@@ -27,13 +27,13 @@ const cookie = (childId: string, learningDay = TODAY) => ({
 });
 
 describe("지금 아이", () => {
-  it("AC-1 아이가 없으면 없고, 한 명이면 쿠키와 관계없이 그 아이다", () => {
+  it("AC-K1 아이가 없으면 없고, 한 명이면 쿠키와 관계없이 그 아이다", () => {
     expect(currentChildOf([])).toBeUndefined();
     expect(currentChildOf([FIRST])).toBe(FIRST);
     expect(currentChildOf([FIRST], cookie(STRANGER))).toBe(FIRST);
   });
 
-  it("AC-1 둘 이상이면 쿠키의 아이이고, 쿠키가 없거나 목록에 없는 id 면 첫 아이로 넘어가지 않고 없다", () => {
+  it("AC-K1 둘 이상이면 쿠키의 아이이고, 쿠키가 없거나 목록에 없는 id 면 첫 아이로 넘어가지 않고 없다", () => {
     const both = [FIRST, SECOND];
     expect(currentChildOf(both, cookie(SECOND.id))).toBe(SECOND);
     // 수업 도중에 학습일이 바뀌어도 그 아이다(묻는 것은 홈의 일이다)
@@ -43,7 +43,7 @@ describe("지금 아이", () => {
   });
 });
 
-describe("홈에서 묻는 때(AC-2)", () => {
+describe("홈에서 묻는 때(AC-K2)", () => {
   const both = [FIRST, SECOND];
   const chosen = (value?: ReturnType<typeof cookie>, askDaily = true) => ({
     cookie: value,
@@ -87,7 +87,7 @@ describe("홈에서 묻는 때(AC-2)", () => {
 });
 
 describe("쿠키 값", () => {
-  it("AC-12 쿠키 값은 아이 id 와 학습일뿐이고 이름이 없으며, 읽으면 그대로 돌아온다", () => {
+  it("AC-K12 쿠키 값은 아이 id 와 학습일뿐이고 이름이 없으며, 읽으면 그대로 돌아온다", () => {
     const text = childCookieText({ childId: SECOND.id, learningDay: TODAY });
     expect(text).toBe(`${SECOND.id}.${TODAY}`);
     expect(text).not.toContain(SECOND.displayName);

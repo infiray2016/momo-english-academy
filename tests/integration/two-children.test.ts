@@ -1,5 +1,5 @@
-// 아이가 둘인 집(여러 자녀 spec 설계 1 ~ 4 · 9, 13절 C356): 쿠키가 가리키는 아이의 것만 나오고(AC-1), 한 명인 집은 그대로이며(AC-4), 다른 아이의
-// 수업과 답은 id 를 알아도 볼 수 없고 저장할 수도 없다(AC-5). 응답 뒤 일(after)을 부르는 일곱 자리는 쿠키를 읽을 수 없는 상태로 한 번씩 돌린다
+// 아이가 둘인 집(여러 자녀 spec 설계 1 ~ 4 · 9, 13절 C356): 쿠키가 가리키는 아이의 것만 나오고(AC-K1), 한 명인 집은 그대로이며(AC-K4), 다른 아이의
+// 수업과 답은 id 를 알아도 볼 수 없고 저장할 수도 없다(AC-K5). 응답 뒤 일(after)을 부르는 일곱 자리는 쿠키를 읽을 수 없는 상태로 한 번씩 돌린다
 // (plan 위험 3). 쪽과 서버 액션을 그대로 부르고, AI 와 Google 은 가짜다. 이름은 지어낸 값이다.
 import { randomUUID } from "node:crypto";
 import { eq, inArray } from "drizzle-orm";
@@ -259,7 +259,7 @@ const draftOf = (sessionId: string, activityNo: number) => ({
   text: DRAFT,
 });
 
-describe("쿠키가 가리키는 아이(AC-1)", () => {
+describe("쿠키가 가리키는 아이(AC-K1)", () => {
   /** 읽기 단어장: 1단계 단원 1 의 목표 낱말 n 개를 안다. */
   async function knowWords(profileId: string, n: number) {
     const list = await lessonOf(db, "reading");
@@ -354,7 +354,7 @@ describe("쿠키가 가리키는 아이(AC-1)", () => {
     expect(await FirstRunPage()).toBeTruthy();
   });
 
-  it("AC-2 어제 고른 기기는 홈에서 한 번 묻고, 진행 중인 수업에서는 묻지 않는다. 묻기를 끄면 홈도 묻지 않는다", async () => {
+  it("AC-K2 어제 고른 기기는 홈에서 한 번 묻고, 진행 중인 수업에서는 묻지 않는다. 묻기를 끄면 홈도 묻지 않는다", async () => {
     pick(first, YESTERDAY);
     const going = await addSession(db, first, "reading");
     await expect(HomePage()).rejects.toThrow("이동 /who");
@@ -387,7 +387,7 @@ describe("쿠키가 가리키는 아이(AC-1)", () => {
   });
 });
 
-describe("아이가 한 명인 집(AC-4)", () => {
+describe("아이가 한 명인 집(AC-K4)", () => {
   beforeEach(async () => {
     await db.delete(profiles).where(eq(profiles.id, second));
     await dropChildSettings(db);
@@ -573,7 +573,7 @@ describe("수업과 배치 평가를 시작하는 서버 액션은 쿠키를 쓰
   });
 });
 
-describe("다른 아이의 수업과 답(AC-5)", () => {
+describe("다른 아이의 수업과 답(AC-K5)", () => {
   type Ids = {
     reading: string;
     finished: string;
