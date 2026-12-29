@@ -36,7 +36,8 @@ export const LESSON_BADGE =
 
 /**
  * 'AI 쉬는 중' 표지('[이름](이/가) 잠깐 쉬어요' — 4절 홈 · 수업 목록 'AI 쉬는 중' 행). 누르면 보이는 안내(TEACHER_TEXT.aiRest)의 첫 문장이라 두
- * 글이 어긋나지 않는다. 홈 카드도 같이 쓴다.
+ * 글이 어긋나지 않는다. 홈 카드도 같이 쓴다. 글이 표지 가운데 가장 길어, 글자 크기는 그대로 두고 카드의 너비를
+ * 다 쓰며 글자 사이를 좁힌다(LESSON_REST_BADGE). 세로는 한 줄, 가로는 두 줄에 들어 번호를 가리지 않는다.
  */
 export function restMarkOf(teacherName: string | null | undefined): string {
   return TEACHER_TEXT.aiRest(teacherName).split(". ")[0] ?? "";
@@ -44,7 +45,7 @@ export function restMarkOf(teacherName: string | null | undefined): string {
 
 /** 쉬는 수업 카드의 표지 꼴: 같은 자리 · 같은 크기의 종이색 표지(먹색 표지는 '여기부터 해요' · '안 해 본 수업'). */
 export const LESSON_REST_BADGE =
-  "border-(length:--paper-edge) border-ink bg-paper text-ink";
+  "inset-x-0 whitespace-normal px-1 tracking-tighter border-(length:--paper-edge) border-ink bg-paper text-ink";
 
 /** 기다림 · 안내 · 오류 한 줄 칸(격자 한 줄 전체 — 누른 카드 줄 바로 뒤). */
 export const LESSON_ROW = "col-span-full flex flex-col items-center gap-1";

@@ -1,6 +1,15 @@
 // 읽기 수업의 설정값(읽기 수업을 앱으로 AC-R8). 여는 때의 값이 그 수업 내내 쓰인다.
 import { and, eq, isNull } from "drizzle-orm";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
+import type { TutorOpen } from "@/core/tutor/reading/contract";
 import type { TutorRules } from "@/core/tutor/reading/shape";
 import { settings } from "@/db/schema/operations";
 import type { Db } from "@/server/db";
@@ -8,12 +17,14 @@ import type { TutorKit } from "@/server/tutor/source";
 import { TEST_SETTINGS } from "../fixtures/settings";
 import { setupTalkDb, type TalkDb } from "./talk-fixture";
 import {
+  answerRule,
   benchOf,
   fakeEngine,
   fakeKit,
   openLesson,
   openSession,
   rowOf,
+  turnBody,
 } from "./tutor-fixture";
 
 let bed: TalkDb;
@@ -34,6 +45,7 @@ const KEYS = [
   "lesson.extra_practice.reading",
   "lesson.tutor_speed",
   "lesson.tutor_slow_seconds",
+  "tts.rate_factor",
 ] as const;
 beforeEach(async () => {
   for (const key of KEYS) await put(key, TEST_SETTINGS[key].value);
@@ -117,5 +129,44 @@ describe("AC-R8 부모의 설정", () => {
         rates: { en: expect.any(Number), ko: expect.any(Number) },
       },
     });
+  });
+
+  /** 맺고 나서 다시 연 수업. 열 때마다 끝 종이를 준다. */
+  async function endedLesson() {
+    const { sessionId } = await openLesson(db);
+    const bench = benchOf(db);
+    bench.fake.push(answerRule(["잘했어요."], { done: true }));
+    await bench.turnLines(sessionId, turnBody(sessionId));
+    const reopen = async () => {
+      const res = await bench.open(sessionId, "?enter=1");
+      expect(res.status).toBe(200);
+      const { view } = (await res.json()) as TutorOpen;
+      expect(view.phase).toBe("closed");
+      return view;
+    };
+    return { sessionId, reopen };
+  }
+
+  it("AC-R7 끝 종이의 소리는 적어 둔 것이 아니라 여는 때의 설정에서 온다", async () => {
+    const { sessionId, reopen } = await endedLesson();
+    const ended = await reopen();
+    expect(ended.voice).toMatchObject({
+      mode: "real",
+      isReady: expect.any(Boolean),
+    });
+    await put("tts.rate_factor", 0.5);
+    const again = await reopen();
+    expect(again.voice?.rates?.en).not.toBe(ended.voice?.rates?.en);
+    expect((await rowOf(db, sessionId)).recap).not.toHaveProperty("voice");
+  });
+
+  it("AC-R7 소리 설정을 읽지 못해도 끝 종이는 소리 없이 열린다", async () => {
+    const log = vi.spyOn(console, "error").mockReturnValue();
+    const { reopen } = await endedLesson();
+    await reopen();
+    await put("tts.rate_factor", "빠르게");
+    expect(await reopen()).not.toHaveProperty("voice");
+    expect(log).toHaveBeenCalledWith(expect.stringContaining("소리 없이"));
+    log.mockRestore();
   });
 });

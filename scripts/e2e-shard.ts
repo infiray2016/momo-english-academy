@@ -51,6 +51,12 @@ const SECONDS: Readonly<Record<string, number>> = {
   "teacher-choice.spec.ts": 84,
   "teacher-window.spec.ts": 252,
   "timeout.spec.ts": 21,
+  "tutor-ko.spec.ts": 42,
+  "tutor-leave.spec.ts": 65,
+  "tutor-list.spec.ts": 10,
+  "tutor-walk-fact.spec.ts": 85,
+  "tutor-walk-story.spec.ts": 122,
+  "tutor-ways.spec.ts": 110,
   "writing.spec.ts": 63,
 };
 

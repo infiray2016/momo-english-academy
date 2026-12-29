@@ -130,9 +130,9 @@ export async function acceptTurn(
         },
       };
     },
-    async ({ tx, row }) =>
+    async ({ tx, row, ...shut }) =>
       (await isSeen(tx, sessionId, row, body.attemptId))
-        ? { type: "seen", view: recapOf(where, row) }
+        ? { type: "seen", view: recapOf(shut, row) }
         : closed(),
   );
 }

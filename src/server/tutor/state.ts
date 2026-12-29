@@ -26,6 +26,7 @@ import {
   missing,
   otherVersion,
   recapOf,
+  type Shut,
   saveNow,
   settleSession,
   type TutorAt,
@@ -81,9 +82,9 @@ export async function openTutor(
       return moved.type === "refused" ? moved : { ...row, ...moved };
     },
     // 맺지 못한 채 닫힌 수업(다른 수업을 시작함 · 오래됨 · 단계가 바뀜)으로 돌아온 화면은 목록으로 간다
-    ({ row, session }) =>
+    ({ row, session, ...shut }) =>
       session.status === "completed"
-        ? { ...row, ...endOf(where, row) }
+        ? { ...row, ...endOf(shut, row) }
         : closed(),
   );
   if (read.type === "refused") return read;
@@ -103,9 +104,12 @@ export async function openTutor(
     throw error;
   }
 }
-const endOf = (where: TutorAt, row: Pick<TutorLessonRow, "recap">): Moved => ({
+const endOf = (
+  shut: Pick<Shut, "child" | "screen">,
+  row: Pick<TutorLessonRow, "recap">,
+): Moved => ({
   type: "moved",
-  view: recapOf(where, row),
+  view: recapOf(shut, row),
 });
 
 /** 돌아와서 기다리는 동안 1초마다 읽는 신호. 상태를 풀지 않고, 아무것도 적지 않는다. */
@@ -170,7 +174,7 @@ export async function moveTutor(
       return { type: "moved", view: viewOf(deps, held, saved) };
     },
     // 끝내기의 답이 닿지 않아 다시 누른 때에도 끝 종이를 준다
-    ({ row }) => (body.kind === "end" ? endOf(where, row) : closed()),
+    ({ row, ...shut }) => (body.kind === "end" ? endOf(shut, row) : closed()),
   );
 }
 
