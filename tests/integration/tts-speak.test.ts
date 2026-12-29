@@ -202,6 +202,28 @@ describe("합성 끝점 길", () => {
     }
   });
 
+  it("고른 후보와 빠르기로 합성하고, 고르지 않았거나 명단에 없는 후보이면 지금 목소리다(13절 C362)", async () => {
+    const heard = async (over: Record<string, unknown>) => {
+      const response = await handleTtsSpeak(req(good(over)), deps());
+      expect(response.status).toBe(200);
+      const sent = fake.synthCalls.at(-1)?.body as {
+        voice: { name: string };
+        audioConfig: { speakingRate: number };
+      };
+      return [sent.voice.name, sent.audioConfig.speakingRate];
+    };
+    const now = "en-US-Chirp3-HD-Sulafat";
+    expect(await heard({ rate: 0.72, voice: "leda" })).toEqual([
+      "en-US-Chirp3-HD-Leda",
+      0.72,
+    ]);
+    expect(await heard({ rate: 0.98 })).toEqual([now, 0.98]);
+    expect(await heard({ voice: "sulafat" })).toEqual([now, enRate()]);
+    expect(await heard({ voice: "puck" })).toEqual([now, enRate()]);
+    const bad = await handleTtsSpeak(req(good({ voice: "Leda" })), deps());
+    expect(bad.status).toBe(400);
+  });
+
   it("AC-28l 합성 기록: 요청마다 tts_calls 한 행(두 시간 칸 · 갈래 · 글자 수)이고 ai_calls · ai_status 는 그대로다", async () => {
     await handleTtsSpeak(req(good()), deps());
     await handleTtsSpeak(

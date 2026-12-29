@@ -754,11 +754,14 @@ export type LiveView = {
    * 이 서버의 소리(13절 C324). real: 앱의 합성 모듈로 Google 의 목소리를 부른다 · fake: 시험용 소리를 답한다 · off: 소리 길이 없다.
    * isReady 는 소리를 낼 수 있는가다(real 이면 인증 값이 있는가). 거짓이면 화면은 소리를 낼 수 없다고 알리고, 기기의 목소리로 바꾸지 않는다.
    * rates: 설정에서 정한 빠르기(영어 문장 · 한국어 말). 화면은 이 값을 그대로 보낸다. 서버는 늘 채운다.
+   * voices: 부모가 고른 목소리(선생님 키 → 후보의 key, 13절 C362). speedFactor: rates 에 이미 곱한 말 빠르기의 배수. 고르지 않았거나 '보통'이면 없다.
    */
   voice?: {
     mode: "real" | "fake" | "off";
     isReady: boolean;
     rates: { en: number; ko: number };
+    voices?: Record<string, string>;
+    speedFactor?: number;
   };
   /** 나갔다가 돌아와 이어서 하는 수업인가. */
   resumed: boolean;

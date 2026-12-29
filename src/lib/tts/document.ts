@@ -40,12 +40,14 @@ import { createTtsAudioOutput, type TtsAudioOutput } from "./web-audio";
  */
 export const TTS_MEMORY_MAX_BYTES = 16 * 1024 * 1024;
 
-/** 읽을 줄 하나(줄 열쇠는 글 · 쓰임 · 언어 · 선생님 · 빠르기 — 접점 라). */
+/** 읽을 줄 하나(줄 열쇠는 글 · 쓰임 · 언어 · 선생님 · 고른 목소리 · 빠르기 — 접점 라). */
 export type TtsLine = Readonly<{
   text: string;
   use: VoiceUse;
   lang: string;
   teacher?: string | undefined;
+  /** 부모가 고른 목소리의 후보 key(13절 C362). 고르지 않았으면 칸이 없다. */
+  voice?: string | undefined;
   /** 소수 둘째 자리로 맞춘 합성 빠르기(core/tts/rate ttsRateOf). */
   rate: number;
   kind: TtsTextKind;
@@ -57,6 +59,8 @@ export type TtsLessonContext = Readonly<{
   /** 대신 음성의 단위(core/tts/mode ttsFallbackUnit). */
   unit: TtsFallbackUnit;
   sessionId?: string | undefined;
+  /** 이 수업의 선생님별 고른 목소리(13절 C362). */
+  voices?: Readonly<Record<string, string>> | undefined;
 }>;
 
 /** 감싸개가 안쪽 읽기 앞에 거는 그 읽기의 길. */
@@ -183,13 +187,14 @@ type LineState = {
   listeners: Set<() => void>;
 };
 
-/** 줄 열쇠(글 · 쓰임 · 언어 · 선생님 · 빠르기). */
+/** 줄 열쇠(글 · 쓰임 · 언어 · 선생님 · 고른 목소리 · 빠르기). */
 function keyOf(line: TtsLine): string {
   return JSON.stringify([
     normalizeTtsText(line.text),
     line.use,
     line.lang,
     line.teacher ?? "",
+    line.voice ?? "",
     ttsRateText(line.rate),
   ]);
 }
@@ -222,6 +227,8 @@ export function createTtsDocument(
   let ctx: TtsLessonContext | undefined;
   let lesson: TtsLessonState = TTS_LESSON_START;
   let lessonId = 0;
+  /** 앞 수업의 고른 목소리와 말 빠르기(수업을 닫아도 남는다). */
+  let lastSound: string | undefined;
   let deviceCount = 0;
 
   function stateOf(line: TtsLine): LineState {
@@ -290,6 +297,7 @@ export function createTtsDocument(
       use: line.use,
       lang: line.lang,
       ...(line.teacher === undefined ? {} : { teacher: line.teacher }),
+      ...(line.voice === undefined ? {} : { voice: line.voice }),
       rate: line.rate,
       kind: line.kind,
       ...(ctx?.sessionId === undefined ? {} : { sessionId: ctx.sessionId }),
@@ -362,9 +370,13 @@ export function createTtsDocument(
     lesson = TTS_LESSON_START;
     queue = [];
     armed.clear();
+    // 고른 목소리나 말 빠르기가 앞 수업과 다르면 받아 둔 소리도 버린다. 글만 보고 찾는 claim 과 renew 가 옛 소리를 내지 않게 한다(13절 C362)
+    const sound = JSON.stringify([next.voices ?? {}, next.settings.rateFactor]);
+    const changed = lastSound !== undefined && lastSound !== sound;
+    lastSound = sound;
     // 준비된 소리는 문서가 열린 동안 남기고, 나머지(가져오는 중 · 실패 · 셈)는 새 수업에서 처음부터 센다
     for (const [key, state] of [...lines]) {
-      if (state.status !== "ready") dropLine(key, state);
+      if (changed || state.status !== "ready") dropLine(key, state);
     }
     // 누름 밖일 수 있는 깨워 보기라 '깨우는 중'으로 세지 않는다(C255 보완 4: 누름의 깨우기만 기다린다). iOS 범위 안 객체는 깨워 보지 않는다
     if (openWake) output.wake("open");

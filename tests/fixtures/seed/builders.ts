@@ -987,6 +987,14 @@ function teacherAssets(key: string) {
   };
 }
 
+/** 부모가 고르는 목소리 후보(저장소 명단과 같은 꼴, 13절 C362). */
+const voiceChoices = (names: string[]) =>
+  names.map((name) => ({
+    key: name.toLowerCase(),
+    en: `en-US-Chirp3-HD-${name}`,
+    ko: `ko-KR-Chirp3-HD-${name}`,
+  }));
+
 /** 견본 명단(1-가 명단과 같은 이름 · 빼는 낱말 · 목소리 미나 · 리오, 5절 · C130 · C141). 모델 · 초상 칸은 가짜 경로다. */
 export function teacherRoster(): TeachersFile {
   return {
@@ -1015,6 +1023,16 @@ export function teacherRoster(): TeachersFile {
               ko: "ko-KR-Chirp3-HD-Sulafat",
             },
           },
+          aiChoices: {
+            chirp3_hd: voiceChoices([
+              "Sulafat",
+              "Leda",
+              "Aoede",
+              "Zephyr",
+              "Autonoe",
+              "Laomedeia",
+            ]),
+          },
         },
         source: { ...TEACHER_SOURCE },
       },
@@ -1039,6 +1057,16 @@ export function teacherRoster(): TeachersFile {
               en: "en-US-Chirp3-HD-Puck",
               ko: "ko-KR-Chirp3-HD-Puck",
             },
+          },
+          aiChoices: {
+            chirp3_hd: voiceChoices([
+              "Puck",
+              "Achird",
+              "Sadachbia",
+              "Fenrir",
+              "Zubenelgenubi",
+              "Umbriel",
+            ]),
           },
         },
         source: { ...TEACHER_SOURCE },

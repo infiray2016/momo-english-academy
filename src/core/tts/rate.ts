@@ -24,6 +24,18 @@ export function ttsRateOf(deviceRate: number, factor: number): number {
   return roundTtsRate(deviceRate * factor);
 }
 
+/** 두 배수(tts.rate_factor · tts.rate_factor_ko)에 말 빠르기의 배수를 곱한 값(13절 C362). 화면에 주는 값과 서버의 허용 집합이 함께 쓴다. */
+export const spedFactorsOf = (
+  {
+    rateFactor,
+    rateFactorKo,
+  }: Pick<TtsRateInputs, "rateFactor" | "rateFactorKo">,
+  speedFactor: number,
+) => ({
+  rateFactor: rateFactor * speedFactor,
+  rateFactorKo: rateFactorKo * speedFactor,
+});
+
 export type TtsRateInputs = {
   /** speech.rate.<구간> 의 값들. */
   bandRates: readonly number[];
@@ -35,23 +47,28 @@ export type TtsRateInputs = {
   rateFactor: number;
   /** tts.rate_factor_ko. */
   rateFactorKo: number;
+  /** 고를 수 있는 말 빠르기의 배수들. 주지 않으면 '보통'(1) 하나다. */
+  speedFactors?: readonly number[] | undefined;
 };
 
 /**
  * 쓰임마다 설정값에서 나올 수 있는 빠르기(서버의 값 검증, spec 설계 9 끝점). 선생님 한국어 줄은 speech.rate_ko × tts.rate_factor_ko 하나,
- * 선생님 영어 · 글 자료는 구간마다 speech.rate.<구간> × tts.rate_factor 와 그 값 × speech.slow_rate_factor 다. 겹침 없이 작은 것부터.
+ * 선생님 영어 · 글 자료는 구간마다 speech.rate.<구간> × tts.rate_factor 와 그 값 × speech.slow_rate_factor 다. 말 빠르기(speedFactors)마다
+ * 있다. 겹침 없이 작은 것부터.
  */
 export function allowedTtsRates(
   use: VoiceUse,
   inputs: TtsRateInputs,
 ): readonly number[] {
-  const rates =
-    use === "teacher_ko"
-      ? [ttsRateOf(inputs.rateKo, inputs.rateFactorKo)]
+  const rates = (inputs.speedFactors ?? [1]).flatMap((speedFactor) => {
+    const { rateFactor, rateFactorKo } = spedFactorsOf(inputs, speedFactor);
+    return use === "teacher_ko"
+      ? [ttsRateOf(inputs.rateKo, rateFactorKo)]
       : inputs.bandRates.flatMap((band) => [
-          ttsRateOf(band, inputs.rateFactor),
-          ttsRateOf(band * inputs.slowRateFactor, inputs.rateFactor),
+          ttsRateOf(band, rateFactor),
+          ttsRateOf(band * inputs.slowRateFactor, rateFactor),
         ]);
+  });
   return [...new Set(rates)].sort((a, b) => a - b);
 }
 

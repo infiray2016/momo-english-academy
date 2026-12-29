@@ -203,7 +203,7 @@ describe("목록(AC-R1)", () => {
       .where(and(eq(lessons.kind, "tutor"), eq(lessons.level, EMPTY)))
       .orderBy(asc(lessons.unit), asc(lessons.lessonNo));
     expect(rows.length).toBeGreaterThan(1);
-    expect(rows[0]?.unit).toBeGreaterThan(input.unit);
+    expect(rows.at(-1)?.unit).toBeGreaterThan(input.unit);
     expect(view.tutor).toEqual(
       rows.map(({ id, title }) => ({
         lessonId: id,

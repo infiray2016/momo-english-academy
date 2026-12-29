@@ -1,0 +1,1608 @@
+{
+  "id": "six-party",
+  "level": 6,
+  "unit": 4,
+  "genreKo": "이야기",
+  "titleKo": "파티는 언제일까",
+  "goalKo": "날짜가 나오는 글을 읽고, 왜 그랬는지 까닭을 찾아봐요.",
+  "learnKo": "때를 묻는 When 과 날짜를 말하는 in · on, 일어난 일과 그 까닭을 because 로 이은 문장 읽기",
+  "topicKo": "친구의 생일 파티에 초대받은 일",
+  "openKo": [
+    "오늘은 친구 벤의 생일 파티에 초대받은 이야기를 같이 읽어요.",
+    "그런데 벤의 집에 가 보니 조금 이상했대요. 무슨 일이 있었을까요?",
+    "먼저 혼자 훑어봐도 되고, '계속해요'를 누르면 제가 한 문장씩 읽고 설명하면서 끝까지 같이 갈게요."
+  ],
+  "afterReadKo": "글을 끝까지 같이 읽었어요. 궁금한 것이 있으면 '질문하기'를 누르고, '계속해요'를 누르면 문제를 낼게요.",
+  "childKo": "초등 고학년쯤의 학습자. 100단어쯤의 영어 글을 혼자 읽어 본 적이 있고, 긴 문장을 뜻 덩이로 끊어 읽는 연습을 하고 있다. 쉬운 문장은 풀어 주지 않아도 된다. 그 밖에 미리 아는 것은 없으니, 아이가 하는 것을 보고 맞춘다.",
+  "newWords": [
+    {
+      "en": "invite",
+      "ko": "초대하다"
+    },
+    {
+      "en": "date",
+      "ko": "날짜"
+    },
+    {
+      "en": "month",
+      "ko": "달(1월, 2월 같은 달)"
+    },
+    {
+      "en": "March",
+      "ko": "3월"
+    },
+    {
+      "en": "April",
+      "ko": "4월"
+    },
+    {
+      "en": "welcome",
+      "ko": "어서 와, 환영해"
+    }
+  ],
+  "elementKo": [
+    "When 은 '언제'예요. When is your birthday? 는 '네 생일이 언제야?' 하고 때를 묻는 말이에요.",
+    "in February 처럼 달만 말할 때는 앞에 in 을 쓰고, on March 4 처럼 날짜까지 말할 때는 on 을 써요.",
+    "invite 와 smile 처럼 e 로 끝나는 말에는 d 만 붙어서 invited, smiled 가 돼요. hurry 는 y 를 i 로 바꿔서 hurried 가 돼요.",
+    "because 바로 뒤에는 까닭이 와요. 이 글의 because 문장 둘은 모두 앞이 일어난 일이고, 뒤가 그 까닭이에요.",
+    "weren't 는 were not 을 줄인 말이에요. any 가 weren't 와 함께 나오면 '하나도 없었다'는 뜻이에요."
+  ],
+  "callKo": ["카드 문장은", "풍선 문장은"],
+  "story": {
+    "title": "When Is the Party?",
+    "icon": "🎈",
+    "paragraphs": [
+      ["s1", "s2", "s3", "s4", "s5"],
+      ["s6", "s7", "s8", "s9", "s10"],
+      ["s11", "s12", "s13", "s14", "s15"]
+    ],
+    "sentences": [
+      {
+        "id": "s1",
+        "en": "In February, Ben invited me to his birthday party.",
+        "ko": "2월에 벤이 나를 생일 파티에 초대했어요.",
+        "chunks": [
+          ["In February,", "2월에"],
+          ["Ben invited me", "벤이 나를 초대했어요"],
+          ["to his birthday party.", "자기 생일 파티에"]
+        ],
+        "teachKo": [
+          "February 는 '2월'이에요. 달만 말할 때는 앞에 in 을 써요.",
+          "invite 는 '초대하다'예요. e 로 끝나는 말이라서 d 만 붙여 invited 가 됐어요."
+        ]
+      },
+      {
+        "id": "s2",
+        "en": "He was new at school, and he was from England.",
+        "ko": "벤은 학교에 새로 온 친구였고, 영국에서 왔어요.",
+        "chunks": [
+          ["He was new at school,", "벤은 학교에 새로 온 친구였어요"],
+          ["and he was from England.", "그리고 영국에서 왔어요"]
+        ],
+        "teachKo": [
+          "new at school 은 '학교에 새로 온'이라는 뜻이에요.",
+          "from 은 '~에서 온'이에요. England 는 영국에 있는 곳이라서, 여기서는 '영국'이라고 읽으면 돼요."
+        ]
+      },
+      {
+        "id": "s3",
+        "en": "\"When is your birthday?\" I asked him.",
+        "ko": "\"네 생일이 언제야?\" 내가 벤에게 물었어요.",
+        "chunks": [
+          ["\"When is your birthday?\"", "\"네 생일이 언제야?\""],
+          ["I asked him.", "내가 벤에게 물었어요"]
+        ],
+        "teachKo": [
+          "When 은 '언제'예요. 때를 물을 때 문장 맨 앞에 써요.",
+          "him 은 벤을 가리켜요. asked 는 ask 에 ed 가 붙은 꼴이고요."
+        ]
+      },
+      {
+        "id": "s4",
+        "en": "He smiled and passed me a card.",
+        "ko": "벤은 빙그레 웃으며 나에게 카드를 건넸어요.",
+        "chunks": [
+          ["He smiled", "벤은 빙그레 웃었어요"],
+          ["and passed me a card.", "그리고 나에게 카드를 건넸어요"]
+        ],
+        "teachKo": [
+          "pass 는 '건네다'예요. passed me a card 는 '나에게 카드를 건넸어요'라는 뜻이에요."
+        ]
+      },
+      {
+        "id": "s5",
+        "en": "The date was only two numbers, 3 and 4.",
+        "ko": "날짜는 숫자 두 개뿐이었어요. 3과 4였어요.",
+        "chunks": [
+          ["The date was only two numbers,", "날짜는 숫자 두 개뿐이었어요"],
+          ["3 and 4.", "3과 4"]
+        ],
+        "teachKo": [
+          "date 는 '날짜'예요. only 는 '~뿐'이라는 뜻이고요.",
+          "달 이름은 없고 숫자만 있어요. 나라면 몇 월 며칠이라고 읽을지 생각해 봐요."
+        ]
+      },
+      {
+        "id": "s6",
+        "en": "On March 4, I hurried to Ben's house.",
+        "ko": "3월 4일에 나는 서둘러 벤의 집으로 갔어요.",
+        "chunks": [
+          ["On March 4,", "3월 4일에"],
+          ["I hurried to Ben's house.", "나는 서둘러 벤의 집으로 갔어요"]
+        ],
+        "teachKo": [
+          "March 는 '3월'이에요. 이번에는 날짜까지 말해서 앞에 on 을 썼어요.",
+          "hurry 는 '서두르다'예요. 지난 일이라서 끝의 y 를 알파벳 i 로 바꾸고 ed 를 붙여 hurried 가 됐어요."
+        ]
+      },
+      {
+        "id": "s7",
+        "en": "I was worried because there weren't any balloons outside.",
+        "ko": "나는 걱정이 됐어요. 밖에 풍선이 하나도 없었거든요.",
+        "chunks": [
+          ["I was worried", "나는 걱정이 됐어요"],
+          [
+            "because there weren't any balloons outside.",
+            "왜냐하면 밖에 풍선이 하나도 없었거든요"
+          ]
+        ],
+        "teachKo": [
+          "because 앞에서 한 번 끊어 읽어요. worried 는 '걱정하는'이라는 마음이고, 뒤에 그 까닭이 나와요.",
+          "there weren't any 는 묶어서 '하나도 없었어요'예요. outside 는 '밖에'고요."
+        ]
+      },
+      {
+        "id": "s8",
+        "en": "Ben opened the door, but the house was quiet.",
+        "ko": "벤이 문을 열었지만, 집은 조용했어요.",
+        "chunks": [
+          ["Ben opened the door,", "벤이 문을 열었어요"],
+          ["but the house was quiet.", "그런데 집은 조용했어요"]
+        ],
+        "teachKo": [
+          "but 뒤에는 짐작한 것과 다른 말이 와요. 파티 날이라면 시끌시끌할 텐데, 집이 quiet, 조용했다는 거예요."
+        ]
+      },
+      {
+        "id": "s9",
+        "en": "\"Am I late?\" I asked.",
+        "ko": "\"내가 늦었어?\" 내가 물었어요.",
+        "teachKo": [
+          "late 는 '늦은'이에요. Am I 로 시작해서 '내가 ~한 거야?' 하고 묻는 말이에요."
+        ]
+      },
+      {
+        "id": "s10",
+        "en": "\"No! My birthday is next month!\" he answered.",
+        "ko": "\"아니! 내 생일은 다음 달이야!\" 벤이 대답했어요.",
+        "chunks": [
+          [
+            "\"No! My birthday is next month!\"",
+            "\"아니! 내 생일은 다음 달이야!\""
+          ],
+          ["he answered.", "벤이 대답했어요"]
+        ],
+        "teachKo": [
+          "next month 는 '다음 달'이에요. 벤이 이 말을 한 날은 3월 4일이에요."
+        ]
+      },
+      {
+        "id": "s11",
+        "en": "I showed his mom the card because I was sure.",
+        "ko": "나는 벤의 엄마에게 카드를 보여 주었어요. 틀림없다고 생각했거든요.",
+        "chunks": [
+          [
+            "I showed his mom the card",
+            "나는 벤의 엄마에게 카드를 보여 주었어요"
+          ],
+          ["because I was sure.", "왜냐하면 틀림없다고 생각했거든요"]
+        ],
+        "teachKo": [
+          "show 는 '보여 주다'예요. showed 바로 뒤에 누구에게 보여 주었는지가 먼저 나오고, 무엇을 보여 주었는지가 그다음에 나와요.",
+          "sure 는 '틀림없다고 믿는'이에요. 내가 날짜를 맞게 읽었다고 믿은 거예요."
+        ]
+      },
+      {
+        "id": "s12",
+        "en": "\"In England, we write the day first,\" she answered.",
+        "ko": "\"영국에서는 며칠인지를 먼저 써.\" 벤의 엄마가 대답했어요.",
+        "chunks": [
+          ["\"In England,", "\"영국에서는"],
+          ["we write the day first,\"", "며칠인지를 먼저 써\""],
+          ["she answered.", "벤의 엄마가 대답했어요"]
+        ],
+        "teachKo": [
+          "write 는 '쓰다', first 는 '먼저'예요.",
+          "the day 는 여기서 '며칠인지'를 말해요. 우리는 몇 월인지를 먼저 쓰지요?"
+        ]
+      },
+      {
+        "id": "s13",
+        "en": "My 3 was March, but their 3 was a day!",
+        "ko": "나의 3은 3월이었지만, 벤네 가족의 3은 3일이었어요!",
+        "chunks": [
+          ["My 3 was March,", "나의 3은 3월이었어요"],
+          ["but their 3 was a day!", "그런데 벤네 가족의 3은 3일이었어요!"]
+        ],
+        "teachKo": [
+          "My 3 는 내가 읽은 3이고, their 3 는 벤네 가족이 쓴 3이에요. a day 는 여기서 '하루'가 아니라 '며칠인지'를 말해요.",
+          "같은 숫자를 서로 다르게 읽은 거예요. 그럼 카드의 4는 무엇이었을까요?"
+        ]
+      },
+      {
+        "id": "s14",
+        "en": "On April 3, I was the first person there.",
+        "ko": "4월 3일에 나는 그곳에 맨 먼저 온 사람이었어요.",
+        "chunks": [
+          ["On April 3,", "4월 3일에"],
+          [
+            "I was the first person there.",
+            "나는 그곳에 맨 먼저 온 사람이었어요"
+          ]
+        ],
+        "teachKo": [
+          "April 은 '4월'이에요. 카드의 4는 4월이었던 거예요.",
+          "the first person 은 '첫 번째 사람', 그러니까 맨 먼저 온 사람이에요."
+        ]
+      },
+      {
+        "id": "s15",
+        "en": "\"Welcome! You are early again!\" Ben laughed.",
+        "ko": "\"어서 와! 너 또 일찍 왔네!\" 벤이 웃었어요.",
+        "chunks": [
+          [
+            "\"Welcome! You are early again!\"",
+            "\"어서 와! 너 또 일찍 왔네!\""
+          ],
+          ["Ben laughed.", "벤이 웃었어요"]
+        ],
+        "teachKo": [
+          "Welcome 은 '어서 와' 하고 반기는 인사예요.",
+          "early 는 '일찍 온', again 은 '또'예요. 벤은 왜 '또'라고 했을까요?"
+        ]
+      }
+    ],
+    "glossary": [
+      {
+        "en": "February",
+        "ko": "2월"
+      },
+      {
+        "en": "Ben",
+        "ko": "벤(친구 이름)",
+        "forms": ["Ben's"]
+      },
+      {
+        "en": "invite",
+        "ko": "초대하다",
+        "forms": ["invited"]
+      },
+      {
+        "en": "birthday",
+        "ko": "생일"
+      },
+      {
+        "en": "party",
+        "ko": "파티"
+      },
+      {
+        "en": "new",
+        "ko": "새로 온, 새로운"
+      },
+      {
+        "en": "school",
+        "ko": "학교"
+      },
+      {
+        "en": "from",
+        "ko": "~에서 온"
+      },
+      {
+        "en": "England",
+        "ko": "영국(잉글랜드)"
+      },
+      {
+        "en": "when",
+        "ko": "언제"
+      },
+      {
+        "en": "ask",
+        "ko": "묻다",
+        "forms": ["asked"]
+      },
+      {
+        "en": "him",
+        "ko": "그에게, 그를"
+      },
+      {
+        "en": "smile",
+        "ko": "빙그레 웃다",
+        "forms": ["smiled"]
+      },
+      {
+        "en": "pass",
+        "ko": "건네다",
+        "forms": ["passed"]
+      },
+      {
+        "en": "card",
+        "ko": "카드"
+      },
+      {
+        "en": "date",
+        "ko": "날짜"
+      },
+      {
+        "en": "only",
+        "ko": "~뿐, 오직"
+      },
+      {
+        "en": "two",
+        "ko": "둘"
+      },
+      {
+        "en": "number",
+        "ko": "숫자",
+        "forms": ["numbers"]
+      },
+      {
+        "en": "March",
+        "ko": "3월"
+      },
+      {
+        "en": "hurry",
+        "ko": "서두르다",
+        "forms": ["hurried"]
+      },
+      {
+        "en": "house",
+        "ko": "집"
+      },
+      {
+        "en": "was",
+        "ko": "~였다, 있었다"
+      },
+      {
+        "en": "worried",
+        "ko": "걱정하는"
+      },
+      {
+        "en": "because",
+        "ko": "왜냐하면"
+      },
+      {
+        "en": "there weren't any",
+        "ko": "하나도 없었다"
+      },
+      {
+        "en": "balloon",
+        "ko": "풍선",
+        "forms": ["balloons"]
+      },
+      {
+        "en": "outside",
+        "ko": "밖에"
+      },
+      {
+        "en": "open",
+        "ko": "열다",
+        "forms": ["opened"]
+      },
+      {
+        "en": "door",
+        "ko": "문"
+      },
+      {
+        "en": "but",
+        "ko": "그런데, 하지만"
+      },
+      {
+        "en": "quiet",
+        "ko": "조용한"
+      },
+      {
+        "en": "late",
+        "ko": "늦은"
+      },
+      {
+        "en": "next month",
+        "ko": "다음 달"
+      },
+      {
+        "en": "month",
+        "ko": "달(1월, 2월 같은 달)"
+      },
+      {
+        "en": "answer",
+        "ko": "대답하다",
+        "forms": ["answered"]
+      },
+      {
+        "en": "show",
+        "ko": "보여 주다",
+        "forms": ["showed"]
+      },
+      {
+        "en": "mom",
+        "ko": "엄마"
+      },
+      {
+        "en": "sure",
+        "ko": "틀림없다고 믿는"
+      },
+      {
+        "en": "write",
+        "ko": "쓰다"
+      },
+      {
+        "en": "day",
+        "ko": "날, 며칠"
+      },
+      {
+        "en": "first",
+        "ko": "먼저, 첫 번째"
+      },
+      {
+        "en": "their",
+        "ko": "그들의"
+      },
+      {
+        "en": "April",
+        "ko": "4월"
+      },
+      {
+        "en": "person",
+        "ko": "사람"
+      },
+      {
+        "en": "there",
+        "ko": "그곳에"
+      },
+      {
+        "en": "welcome",
+        "ko": "어서 와, 환영해"
+      },
+      {
+        "en": "early",
+        "ko": "이른, 일찍 온"
+      },
+      {
+        "en": "again",
+        "ko": "또, 다시"
+      },
+      {
+        "en": "laugh",
+        "ko": "웃다",
+        "forms": ["laughed"]
+      }
+    ]
+  },
+  "notes": [
+    {
+      "id": "g1",
+      "nameKo": "때를 묻는 When",
+      "whenKo": "아이가 When 을 물었거나, 때를 말하는 in 과 on 을 헷갈려할 때",
+      "linesKo": [
+        "When 은 '언제'예요. When is ~? 는 '~이 언제야?' 하고 묻는 말이에요.",
+        "2월처럼 달만 말할 때는 in, 3월 4일처럼 날짜까지 말할 때는 on 을 써요."
+      ],
+      "examples": [
+        {
+          "en": "\"When is your birthday?\" I asked him.",
+          "ko": "\"네 생일이 언제야?\" 내가 벤에게 물었어요."
+        },
+        {
+          "en": "In February, Ben invited me to his birthday party.",
+          "ko": "2월에 벤이 나를 생일 파티에 초대했어요."
+        },
+        {
+          "en": "On March 4, I hurried to Ben's house.",
+          "ko": "3월 4일에 나는 서둘러 벤의 집으로 갔어요."
+        }
+      ]
+    },
+    {
+      "id": "g2",
+      "nameKo": "까닭을 알려 주는 because",
+      "whenKo": "아이가 because 를 물었거나, because 로 이어진 긴 문장에서 무엇이 까닭인지 헷갈려할 때. 오늘 글의 두 문장으로 보여 준다",
+      "linesKo": [
+        "because 앞까지 먼저 읽으면 무슨 일이 있었는지 알 수 있어요.",
+        "because 뒤에는 '왜?'의 답이 있어요. '왜냐하면 ~거든요'라고 읽으면 돼요."
+      ],
+      "examples": [
+        {
+          "en": "I was worried because there weren't any balloons outside.",
+          "ko": "나는 걱정이 됐어요. 밖에 풍선이 하나도 없었거든요."
+        },
+        {
+          "en": "I showed his mom the card because I was sure.",
+          "ko": "나는 벤의 엄마에게 카드를 보여 주었어요. 틀림없다고 생각했거든요."
+        }
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "id": "c1",
+      "kind": "find",
+      "nameKo": "정보 찾기",
+      "demand": "info",
+      "askEn": "What was on the card? Find the sentence.",
+      "askKo": "카드에는 무엇이 적혀 있었나요? 알려 주는 문장을 찾아요.",
+      "answerLines": ["s5"],
+      "answerKey": "on-card",
+      "tells": [],
+      "cuesKo": ["숫자 두", "숫자만", "3과 4", "3 과 4"],
+      "whenKo": "읽기 확인의 정보 찾기로 쓸 수 있다. card 가 나오는 문장은 s4 이지만, 적혀 있던 것은 그다음 문장에 있다."
+    },
+    {
+      "id": "c2",
+      "kind": "find",
+      "nameKo": "정보 찾기",
+      "demand": "info",
+      "askEn": "How do people in England write a date? Find the sentence.",
+      "askKo": "영국 사람들은 날짜를 어떻게 쓰나요? 알려 주는 문장을 찾아요.",
+      "answerLines": ["s12"],
+      "answerKey": "day-first",
+      "tells": [],
+      "cuesKo": [
+        "날을 먼저",
+        "날부터",
+        "날이 먼저",
+        "며칠부터",
+        "며칠인지를 먼저",
+        "며칠을 먼저"
+      ],
+      "whenKo": "읽기 확인의 정보 찾기로 쓸 수 있다. 벤의 엄마가 한 말에서 날짜를 쓰는 차례를 알아야 찾을 수 있다."
+    },
+    {
+      "id": "c3",
+      "kind": "choose",
+      "nameKo": "내용 이해하기",
+      "demand": "content",
+      "askEn": "Why was Ben's house quiet on March 4?",
+      "askKo": "3월 4일에 벤의 집은 왜 조용했나요?",
+      "options": [
+        "The party was over.",
+        "Ben was very sick.",
+        "It wasn't his birthday.",
+        "His family was away."
+      ],
+      "answer": "It wasn't his birthday.",
+      "answerLines": ["s8", "s10"],
+      "answerKey": "not-birthday",
+      "tells": ["why-march"],
+      "cuesKo": [
+        "생일이 아니",
+        "생일은 다음 달",
+        "생일이 다음 달",
+        "생일은 4월",
+        "생일이 4월"
+      ],
+      "revealsKo": [
+        "생일이 아니",
+        "생일은 4월",
+        "생일이 4월",
+        "파티 날이 아니"
+      ],
+      "whenKo": "읽기 확인의 내용 이해로 쓸 수 있다. 집이 조용했다는 문장과 생일이 다음 달이라는 벤의 말을 이어야 한다. c6 도 쓰면 서로 답을 알려 주므로 둘 가운데 하나만 쓴다."
+    },
+    {
+      "id": "c4",
+      "kind": "choose",
+      "nameKo": "내용 이해하기",
+      "demand": "content",
+      "askEn": "When was Ben's birthday?",
+      "askKo": "벤의 생일은 언제였나요?",
+      "options": ["on March 4", "on April 3", "on February 3", "on April 4"],
+      "answer": "on April 3",
+      "answerLines": ["s10", "s13", "s14"],
+      "answerKey": "when-birthday",
+      "tells": [],
+      "cuesKo": ["4월 3일"],
+      "revealsKo": [
+        "생일은 4월 3일",
+        "생일이 4월 3일",
+        "4월 3일이 생일",
+        "4월 3일이 벤의 생일"
+      ],
+      "whenKo": "읽기 확인의 내용 이해로 쓸 수 있다. 생일이 다음 달이라는 말과 카드의 3이 날이라는 말, 4월 3일에 다시 간 문장을 이어야 한다."
+    },
+    {
+      "id": "c5",
+      "kind": "choose",
+      "nameKo": "내용 이해하기",
+      "demand": "content",
+      "askEn": "What was the 3 on Ben's card?",
+      "askKo": "벤의 카드에 적힌 3은 무엇이었나요?",
+      "options": ["a day", "a month", "a year", "an age"],
+      "answer": "a day",
+      "answerLines": ["s12", "s13"],
+      "answerKey": "three-is-day",
+      "tells": [],
+      "cuesKo": ["3은 날", "3 은 날", "3일", "며칠인지", "날이었"],
+      "revealsKo": ["3은 날", "3 은 날", "3이 날", "3은 3일", "3 은 3일"],
+      "whenKo": "읽기 확인의 내용 이해로 쓸 수 있다. 며칠인지를 먼저 쓴다는 말과 their 3 가 벤네 가족의 3이라는 것을 이어야 한다."
+    },
+    {
+      "id": "c6",
+      "kind": "choose",
+      "nameKo": "까닭 알기",
+      "demand": "relation",
+      "askEn": "Why was the writer at Ben's house on March 4?",
+      "askKo": "글을 쓴 아이는 왜 3월 4일에 벤의 집에 갔나요?",
+      "options": [
+        "Ben's birthday was that day.",
+        "Ben's mom called the writer.",
+        "The writer wanted to see Ben's mom.",
+        "The writer was wrong about the date."
+      ],
+      "answer": "The writer was wrong about the date.",
+      "answerLines": ["s5", "s6", "s13"],
+      "answerKey": "why-march",
+      "tells": ["not-birthday"],
+      "cuesKo": [
+        "날짜를 잘못",
+        "날짜를 다르게",
+        "날짜를 틀",
+        "잘못 읽",
+        "3월로 읽"
+      ],
+      "whenKo": "읽기 확인의 관계와 추론으로 쓸 수 있다. 3월 4일에 간 까닭은 그 문장에 없어서, 카드의 숫자 두 개를 어떻게 읽었는지와 이어야 한다. c3 도 쓰면 서로 답을 알려 주므로 둘 가운데 하나만 쓴다."
+    },
+    {
+      "id": "c7",
+      "kind": "choose",
+      "nameKo": "일의 차례 알기",
+      "demand": "relation",
+      "askEn": "What happened first?",
+      "askKo": "보기 가운데 가장 먼저 일어난 일은 무엇인가요?",
+      "options": [
+        "The writer asked about the birthday.",
+        "Ben passed the writer a card.",
+        "Ben opened his door.",
+        "The writer was worried."
+      ],
+      "answer": "The writer asked about the birthday.",
+      "answerLines": ["s3"],
+      "answerKey": "first",
+      "tells": [],
+      "cuesKo": [
+        "가장 먼저 생일",
+        "제일 먼저 생일",
+        "맨 처음 생일",
+        "가장 먼저 일어난 일은 생일",
+        "생일을 물은 게 가장 먼저",
+        "생일을 물은 게 제일 먼저",
+        "생일을 물어본 게 가장 먼저",
+        "생일을 물어본 게 제일 먼저",
+        "생일을 먼저 물"
+      ],
+      "whenKo": "읽기 확인의 관계와 추론으로 쓸 수 있다. 보기 넷이 모두 글에 나온 일이고, 그 가운데 가장 먼저 일어난 일을 묻는다."
+    },
+    {
+      "id": "c8",
+      "kind": "choose",
+      "nameKo": "미루어 알기",
+      "demand": "relation",
+      "askEn": "Ben writes \"7 and 8\" on his next card. What date is it?",
+      "askKo": "벤이 다음 카드에 \"7과 8\"이라고 썼어요. 며칠일까요?",
+      "options": ["July 8", "August 7", "August 8", "July 7"],
+      "answer": "August 7",
+      "answerLines": ["s12", "s13"],
+      "answerKey": "next-card",
+      "tells": [],
+      "cuesKo": ["8월"],
+      "whenKo": "읽기 확인의 관계와 추론으로 쓸 수 있다. 글에 없는 날짜라서, 벤네 가족은 며칠인지를 먼저 쓴다는 것에서 미루어 안다."
+    },
+    {
+      "id": "c9",
+      "kind": "choose",
+      "nameKo": "전체 이야기 알기",
+      "demand": "relation",
+      "askEn": "What is the story about?",
+      "askKo": "무엇에 대한 이야기인가요?",
+      "options": [
+        "a quiet party in March",
+        "a new student's first day",
+        "a trip to England in April",
+        "one card and two dates"
+      ],
+      "answer": "one card and two dates",
+      "answerLines": [],
+      "answerKey": "main-idea",
+      "tells": ["why-march"],
+      "cuesKo": [
+        "카드 하나",
+        "카드 한 장",
+        "날짜 두",
+        "두 날짜",
+        "두 가지 날짜"
+      ],
+      "whenKo": "읽기 확인의 관계와 추론으로 쓸 수 있다. 글 전체를 묻는다. 3월에는 파티가 없었고, 벤이 학교에 온 첫날의 일은 나오지 않는다. 보기에서 날짜를 두 가지로 읽은 것을 알 수 있으므로 c6 도 쓰려면 c6 을 먼저 쓴다."
+    }
+  ],
+  "more": [
+    {
+      "id": "p1",
+      "kind": "choose",
+      "nameKo": "내용 이해하기",
+      "demand": "content",
+      "askEn": "How early was the writer on March 4?",
+      "askKo": "3월 4일에 글을 쓴 아이는 얼마나 일찍 갔나요?",
+      "options": [
+        "about a day",
+        "about a week",
+        "about a month",
+        "about a year"
+      ],
+      "answer": "about a month",
+      "answerLines": ["s6", "s10", "s14"],
+      "answerKey": "how-early",
+      "tells": ["not-birthday", "first-early", "why-march"],
+      "cuesKo": ["한 달"],
+      "whenKo": "오늘 글의 더 풀기에 쓴다. 3월 4일과 다음 달, 4월 3일을 이어야 한다."
+    },
+    {
+      "id": "p2",
+      "kind": "choose",
+      "nameKo": "가리키는 말 알기",
+      "demand": "relation",
+      "askEn": "\"I was the first person there.\" Where is \"there\"?",
+      "askKo": "\"I was the first person there\"에서 there 는 어디인가요?",
+      "options": [
+        "at the school",
+        "at Ben's house",
+        "in England",
+        "at the writer's house"
+      ],
+      "answer": "at Ben's house",
+      "answerLines": ["s6", "s14"],
+      "answerKey": "where-there",
+      "tells": [],
+      "cuesKo": ["벤의 집", "벤네 집"],
+      "whenKo": "오늘 글의 더 풀기에 쓴다. 바로 앞의 문장들에는 영국이 나오므로, 처음에 어디로 갔는지까지 거슬러 이어야 한다.",
+      "revealsKo": [
+        "there 는 벤",
+        "그곳은 벤",
+        "거기는 벤",
+        "벤의 집에 맨 먼저",
+        "벤네 집에 맨 먼저"
+      ]
+    },
+    {
+      "id": "p3",
+      "kind": "choose",
+      "nameKo": "미루어 알기",
+      "demand": "relation",
+      "askEn": "Ben laughed, \"You are early again!\" When was the first time?",
+      "askKo": "벤이 \"너 또 일찍 왔네!\"라고 했어요. 처음 일찍 간 날은 언제였나요?",
+      "options": ["on March 4", "on April 3", "in January", "in February"],
+      "answer": "on March 4",
+      "answerLines": ["s6", "s14", "s15"],
+      "answerKey": "first-early",
+      "tells": [],
+      "cuesKo": ["3월 4일"],
+      "revealsKo": [
+        "3월 4일에도",
+        "3월 4일에 일찍",
+        "3월에도 일찍",
+        "처음은 3월",
+        "한 달 일찍"
+      ],
+      "whenKo": "오늘 글의 더 풀기에 쓴다. again 이 두 번째라는 말임을 알고, 앞에서 일찍 간 날을 찾아 잇는다."
+    },
+    {
+      "id": "p4",
+      "kind": "find",
+      "nameKo": "정보 찾기",
+      "demand": "info",
+      "askEn": "Ben's mom looked at the card. Why? Find the sentence.",
+      "askKo": "벤의 엄마가 카드를 보았어요. 왜 보게 되었나요? 알려 주는 문장을 찾아요.",
+      "answerLines": ["s11"],
+      "answerKey": "mom-card",
+      "tells": [],
+      "cuesKo": ["카드를 보여", "보여 주었", "보여 줬"],
+      "whenKo": "오늘 글의 더 풀기에 쓴다. 엄마가 카드를 보았다는 말은 글에 바로 없고, 글을 쓴 아이가 보여 주었다고 적혀 있다."
+    }
+  ],
+  "newStories": [
+    {
+      "id": "n1",
+      "genreKo": "이야기",
+      "aboutKo": "운동회 날 오래달리기에서 생긴 일",
+      "story": {
+        "title": "The Long Race",
+        "icon": "🏁",
+        "paragraphs": [
+          ["s1", "s2", "s3"],
+          ["s4", "s5", "s6"],
+          ["s7", "s8", "s9"]
+        ],
+        "sentences": [
+          {
+            "id": "s1",
+            "en": "In October, there was a sports event at our school.",
+            "ko": "10월에 우리 학교에서 운동회가 열렸어요.",
+            "chunks": [
+              ["In October,", "10월에"],
+              ["there was a sports event", "운동회가 열렸어요"],
+              ["at our school.", "우리 학교에서"]
+            ],
+            "teachKo": [
+              "October 는 '10월'이에요. 달만 말해서 앞에 in 을 썼어요.",
+              "event 는 '행사'예요. a sports event 는 '운동 행사'니까, 운동회 같은 날이에요."
+            ]
+          },
+          {
+            "id": "s2",
+            "en": "My friend Ann joined the long race.",
+            "ko": "내 친구 앤은 오래달리기에 나갔어요.",
+            "teachKo": [
+              "join 은 '참가하다, 함께하다'예요. 지난 일이라서 ed 가 붙어 joined 가 됐어요.",
+              "race 는 '경주'예요. the long race 는 '긴 경주'니까, 오래달리기예요."
+            ]
+          },
+          {
+            "id": "s3",
+            "en": "She was fast, and soon she was first.",
+            "ko": "앤은 빨랐고, 곧 일 등이 되었어요.",
+            "chunks": [
+              ["She was fast,", "앤은 빨랐어요"],
+              ["and soon she was first.", "그리고 곧 일 등이 되었어요"]
+            ],
+            "teachKo": [
+              "She 는 앤이에요. first 는 '첫 번째'라서, 달리기에서는 '일 등'이라는 뜻이에요."
+            ]
+          },
+          {
+            "id": "s4",
+            "en": "But a small boy behind her was on the ground.",
+            "ko": "그런데 앤 뒤에 있던 작은 남자아이가 땅에 넘어져 있었어요.",
+            "chunks": [
+              [
+                "But a small boy behind her",
+                "그런데 앤 뒤에 있던 작은 남자아이가"
+              ],
+              ["was on the ground.", "땅에 넘어져 있었어요"]
+            ],
+            "teachKo": [
+              "behind her 는 '앤 뒤에'예요. 어느 남자아이인지 알려 주는 말이에요.",
+              "on the ground 는 '땅바닥에'예요. 달리다가 넘어져 있었다는 말이에요."
+            ]
+          },
+          {
+            "id": "s5",
+            "en": "Ann stopped, turned around, and helped him.",
+            "ko": "앤은 멈추고, 뒤로 돌아서서, 그 아이를 도와주었어요.",
+            "chunks": [
+              ["Ann stopped,", "앤은 멈췄어요"],
+              ["turned around,", "뒤로 돌아섰어요"],
+              ["and helped him.", "그리고 그 아이를 도와주었어요"]
+            ],
+            "teachKo": [
+              "한 문장에 한 일이 셋이에요. stop 은 끝의 알파벳 p 를 한 번 더 쓰고 ed 를 붙여 stopped 가 됐어요.",
+              "turned around 는 '뒤로 돌아섰어요'예요. him 은 그 작은 남자아이고요."
+            ]
+          },
+          {
+            "id": "s6",
+            "en": "They walked to the flag together, and they were last.",
+            "ko": "두 사람은 깃발까지 함께 걸어갔고, 맨 마지막으로 들어왔어요.",
+            "chunks": [
+              [
+                "They walked to the flag together,",
+                "두 사람은 깃발까지 함께 걸어갔어요"
+              ],
+              ["and they were last.", "그리고 맨 마지막이었어요"]
+            ],
+            "teachKo": [
+              "flag 는 '깃발'이에요. 여기서는 달리기가 끝나는 곳에 있는 깃발이에요.",
+              "last 는 '지난'이라는 뜻도 있지만, 여기서는 '맨 마지막인'이에요. 앞에 나온 first 와 반대되는 말이에요."
+            ]
+          },
+          {
+            "id": "s7",
+            "en": "Everyone shouted Ann's name because she was our hero.",
+            "ko": "모두가 앤의 이름을 외쳤어요. 앤은 우리의 영웅이었거든요.",
+            "chunks": [
+              ["Everyone shouted Ann's name", "모두가 앤의 이름을 외쳤어요"],
+              [
+                "because she was our hero.",
+                "왜냐하면 앤은 우리의 영웅이었거든요"
+              ]
+            ],
+            "teachKo": [
+              "Everyone 은 '모두'예요. because 뒤가 이름을 외친 까닭이에요.",
+              "hero 는 '영웅'이에요. 일 등도 아닌데 왜 영웅이라고 했는지 생각해 봐요."
+            ]
+          },
+          {
+            "id": "s8",
+            "en": "\"Are you sad?\" I asked her.",
+            "ko": "\"속상해?\" 내가 앤에게 물었어요.",
+            "teachKo": ["sad 는 '슬픈, 속상한'이에요. her 는 앤을 가리켜요."]
+          },
+          {
+            "id": "s9",
+            "en": "\"No! I have a new friend!\" she answered.",
+            "ko": "\"아니! 나 새 친구가 생겼어!\" 앤이 대답했어요.",
+            "chunks": [
+              [
+                "\"No! I have a new friend!\"",
+                "\"아니! 나 새 친구가 생겼어!\""
+              ],
+              ["she answered.", "앤이 대답했어요"]
+            ],
+            "teachKo": [
+              "have a new friend 는 '새 친구가 있다'예요. 여기서는 새 친구가 생겼다는 말이에요.",
+              "앤이 말한 새 친구가 누구인지는 앞의 문장들에서 찾아봐요."
+            ]
+          }
+        ],
+        "glossary": [
+          {
+            "en": "October",
+            "ko": "10월"
+          },
+          {
+            "en": "there was",
+            "ko": "~이 있었다"
+          },
+          {
+            "en": "sport",
+            "ko": "운동",
+            "forms": ["sports"]
+          },
+          {
+            "en": "event",
+            "ko": "행사"
+          },
+          {
+            "en": "school",
+            "ko": "학교"
+          },
+          {
+            "en": "friend",
+            "ko": "친구"
+          },
+          {
+            "en": "Ann",
+            "ko": "앤(친구 이름)",
+            "forms": ["Ann's"]
+          },
+          {
+            "en": "join",
+            "ko": "참가하다, 함께하다",
+            "forms": ["joined"]
+          },
+          {
+            "en": "long",
+            "ko": "긴"
+          },
+          {
+            "en": "race",
+            "ko": "경주, 달리기"
+          },
+          {
+            "en": "fast",
+            "ko": "빠른"
+          },
+          {
+            "en": "soon",
+            "ko": "곧"
+          },
+          {
+            "en": "first",
+            "ko": "첫 번째, 일 등"
+          },
+          {
+            "en": "but",
+            "ko": "그런데, 하지만"
+          },
+          {
+            "en": "small",
+            "ko": "작은"
+          },
+          {
+            "en": "boy",
+            "ko": "남자아이"
+          },
+          {
+            "en": "behind",
+            "ko": "~ 뒤에"
+          },
+          {
+            "en": "ground",
+            "ko": "땅"
+          },
+          {
+            "en": "stop",
+            "ko": "멈추다",
+            "forms": ["stopped"]
+          },
+          {
+            "en": "turn around",
+            "ko": "뒤로 돌아서다",
+            "forms": ["turned around"]
+          },
+          {
+            "en": "help",
+            "ko": "돕다",
+            "forms": ["helped"]
+          },
+          {
+            "en": "him",
+            "ko": "그를"
+          },
+          {
+            "en": "walk",
+            "ko": "걷다",
+            "forms": ["walked"]
+          },
+          {
+            "en": "flag",
+            "ko": "깃발"
+          },
+          {
+            "en": "together",
+            "ko": "함께"
+          },
+          {
+            "en": "was",
+            "ko": "~였다, 있었다"
+          },
+          {
+            "en": "were",
+            "ko": "~였다, 있었다(여럿일 때)"
+          },
+          {
+            "en": "last",
+            "ko": "맨 마지막인"
+          },
+          {
+            "en": "everyone",
+            "ko": "모두"
+          },
+          {
+            "en": "shout",
+            "ko": "외치다, 소리치다",
+            "forms": ["shouted"]
+          },
+          {
+            "en": "name",
+            "ko": "이름"
+          },
+          {
+            "en": "because",
+            "ko": "왜냐하면"
+          },
+          {
+            "en": "hero",
+            "ko": "영웅"
+          },
+          {
+            "en": "sad",
+            "ko": "슬픈, 속상한"
+          },
+          {
+            "en": "ask",
+            "ko": "묻다",
+            "forms": ["asked"]
+          },
+          {
+            "en": "have",
+            "ko": "있다, 가지고 있다"
+          },
+          {
+            "en": "new",
+            "ko": "새, 새로운"
+          },
+          {
+            "en": "answer",
+            "ko": "대답하다",
+            "forms": ["answered"]
+          }
+        ]
+      },
+      "items": [
+        {
+          "id": "n1a",
+          "kind": "find",
+          "nameKo": "정보 찾기",
+          "demand": "info",
+          "askEn": "When was the sports day? Find the sentence.",
+          "askKo": "운동회는 언제였나요? 알려 주는 문장을 찾아요.",
+          "answerLines": ["s1"],
+          "answerKey": "n1-when",
+          "tells": [],
+          "cuesKo": ["10월"],
+          "whenKo": "새 글의 정보 찾기. sports day 는 글에 sports event 로 적혀 있다."
+        },
+        {
+          "id": "n1b",
+          "kind": "choose",
+          "nameKo": "미루어 알기",
+          "demand": "relation",
+          "askEn": "Ann answered, \"I have a new friend!\" Who is the friend?",
+          "askKo": "앤이 \"나 새 친구가 생겼어!\"라고 대답했어요. 그 친구는 누구인가요?",
+          "options": [
+            "the writer",
+            "another fast girl",
+            "the small boy",
+            "a sports teacher"
+          ],
+          "answer": "the small boy",
+          "answerLines": ["s4", "s5", "s9"],
+          "answerKey": "n1-new-friend",
+          "tells": [],
+          "cuesKo": [
+            "작은 남자아이",
+            "남자아이예요",
+            "도와준 아이",
+            "넘어진 아이",
+            "넘어졌던 아이"
+          ],
+          "whenKo": "새 글의 미루어 알기. 새 친구가 누구인지 적혀 있지 않아서, 앤이 도와주고 함께 걸은 아이와 이어야 한다."
+        },
+        {
+          "id": "n1c",
+          "kind": "choose",
+          "nameKo": "까닭 알기",
+          "demand": "relation",
+          "askEn": "Why was Ann last?",
+          "askKo": "앤은 왜 맨 마지막이었나요?",
+          "options": [
+            "She was very tired.",
+            "She stopped at the flag.",
+            "She wasn't very fast.",
+            "She helped a boy."
+          ],
+          "answer": "She helped a boy.",
+          "answerLines": ["s4", "s5", "s6"],
+          "answerKey": "n1-why-last",
+          "tells": ["n1-new-friend"],
+          "cuesKo": ["도와", "도왔", "도운"],
+          "whenKo": "새 글의 까닭 알기. 멈춰서 도와준 문장과 맨 마지막이었다는 문장을 이어야 한다."
+        },
+        {
+          "id": "n1d",
+          "kind": "choose",
+          "nameKo": "전체 이야기 알기",
+          "demand": "relation",
+          "askEn": "What is the story about?",
+          "askKo": "무엇에 대한 이야기인가요?",
+          "options": [
+            "a kind girl in a race",
+            "a fast boy and his flag",
+            "a sad day after a race",
+            "a long walk to school"
+          ],
+          "answer": "a kind girl in a race",
+          "answerLines": [],
+          "answerKey": "n1-main",
+          "tells": ["n1-why-last"],
+          "cuesKo": ["친절한", "착한", "마음이 따뜻한"],
+          "whenKo": "새 글 전체를 묻는다. 앤은 마지막이었지만 속상해하지 않았다."
+        }
+      ]
+    },
+    {
+      "id": "n2",
+      "genreKo": "비문학",
+      "aboutKo": "나무의 나이 이야기",
+      "story": {
+        "title": "How Old Is a Tree?",
+        "icon": "🌳",
+        "paragraphs": [
+          ["s1", "s2", "s3", "s4", "s5"],
+          ["s6", "s7", "s8", "s9"]
+        ],
+        "sentences": [
+          {
+            "id": "s1",
+            "en": "Trees don't have birthday parties, but they have rings.",
+            "ko": "나무는 생일 파티를 하지 않지만, 나이테가 있어요.",
+            "chunks": [
+              [
+                "Trees don't have birthday parties,",
+                "나무는 생일 파티를 하지 않아요"
+              ],
+              ["but they have rings.", "그렇지만 나이테가 있어요"]
+            ],
+            "teachKo": [
+              "have a party 는 '파티를 하다'예요. 뒤의 have 는 '있다, 가지고 있다'라는 뜻이고요.",
+              "ring 은 '고리'나 '반지'인데, 나무의 ring 은 '나이테'예요."
+            ]
+          },
+          {
+            "id": "s2",
+            "en": "Every year, a tree grows and adds a new ring.",
+            "ko": "해마다 나무는 자라면서 새 나이테를 하나 더해요.",
+            "chunks": [
+              ["Every year,", "해마다"],
+              ["a tree grows", "나무는 자라요"],
+              ["and adds a new ring.", "그리고 새 나이테를 하나 더해요"]
+            ],
+            "teachKo": [
+              "Every year 는 '해마다'예요.",
+              "grow 는 '자라다', add 는 '더하다'예요. 나무 한 그루의 이야기라서 둘 다 s 가 붙었어요."
+            ]
+          },
+          {
+            "id": "s3",
+            "en": "The rings look like circles inside the wood.",
+            "ko": "나이테는 나무 속에 있는 동그라미들처럼 보여요.",
+            "chunks": [
+              ["The rings look like circles", "나이테는 동그라미들처럼 보여요"],
+              ["inside the wood.", "나무 속에 있는"]
+            ],
+            "teachKo": [
+              "look like 는 '~처럼 보이다'예요. circle 은 '동그라미'고요.",
+              "wood 는 살아 있는 나무 한 그루가 아니라, 나무의 단단한 속 부분이에요."
+            ]
+          },
+          {
+            "id": "s4",
+            "en": "One ring is usually one year.",
+            "ko": "나이테 하나는 보통 한 해예요.",
+            "teachKo": [
+              "usually 는 '보통'이에요. 나이테가 하나 늘면 한 해가 지났다는 말이에요."
+            ]
+          },
+          {
+            "id": "s5",
+            "en": "You can count the rings and learn the tree's age.",
+            "ko": "나이테를 세면 나무의 나이를 알 수 있어요.",
+            "chunks": [
+              ["You can count the rings", "나이테를 셀 수 있어요"],
+              ["and learn the tree's age.", "그리고 나무의 나이를 알 수 있어요"]
+            ],
+            "teachKo": [
+              "count 는 '세다'예요. 여기 You 는 누구나를 말해요.",
+              "learn 은 '배우다'인데, 여기서는 '알게 되다'라는 뜻이에요. age 는 '나이'고요."
+            ]
+          },
+          {
+            "id": "s6",
+            "en": "Some rings are thick because those years were rainy.",
+            "ko": "어떤 나이테는 두꺼워요. 그해들은 비가 많이 왔거든요.",
+            "chunks": [
+              ["Some rings are thick", "어떤 나이테는 두꺼워요"],
+              [
+                "because those years were rainy.",
+                "왜냐하면 그해들은 비가 많이 왔거든요"
+              ]
+            ],
+            "teachKo": [
+              "thick 은 '두꺼운'이에요. because 뒤가 그 까닭이에요.",
+              "those years 는 '그해들', 그 나이테가 생긴 해들이에요. rainy 는 '비가 많이 오는'이고요."
+            ]
+          },
+          {
+            "id": "s7",
+            "en": "Some rings are thin because those years were dry.",
+            "ko": "어떤 나이테는 얇아요. 그해들은 메말랐거든요.",
+            "chunks": [
+              ["Some rings are thin", "어떤 나이테는 얇아요"],
+              [
+                "because those years were dry.",
+                "왜냐하면 그해들은 메말랐거든요"
+              ]
+            ],
+            "teachKo": [
+              "thin 은 '얇은'이에요. 앞 문장의 thick 과 반대되는 말이에요.",
+              "dry 는 '마른, 메마른'이에요. 이것도 앞 문장의 rainy 와 반대되는 말이에요."
+            ]
+          },
+          {
+            "id": "s8",
+            "en": "Scientists study old rings and learn about weather long ago.",
+            "ko": "과학자들은 오래된 나이테를 연구해서 먼 옛날의 날씨를 알아내요.",
+            "chunks": [
+              [
+                "Scientists study old rings",
+                "과학자들은 오래된 나이테를 연구해요"
+              ],
+              [
+                "and learn about weather long ago.",
+                "그리고 먼 옛날의 날씨를 알아내요"
+              ]
+            ],
+            "teachKo": [
+              "scientist 는 '과학자'예요. study 는 '공부하다'인데, 여기서는 '연구하다'예요.",
+              "long ago 는 '먼 옛날'이에요. 나이테로 날씨를 어떻게 아는지는 앞의 두 문장과 이어서 읽어요."
+            ]
+          },
+          {
+            "id": "s9",
+            "en": "A tree is like a calendar of its life.",
+            "ko": "나무는 자기가 살아온 날을 담은 달력 같아요.",
+            "chunks": [
+              ["A tree is like a calendar", "나무는 달력 같아요"],
+              ["of its life.", "자기가 살아온 날의"]
+            ],
+            "teachKo": [
+              "여기 like 는 '좋아하다'가 아니라 '~ 같은'이에요. calendar 는 '달력'이고요.",
+              "its life 는 '나무의 삶'이에요. 나이테가 해마다 하나씩 생기는 것을 떠올려 봐요."
+            ]
+          }
+        ],
+        "glossary": [
+          {
+            "en": "tree",
+            "ko": "나무",
+            "forms": ["trees", "tree's"]
+          },
+          {
+            "en": "don't",
+            "ko": "~하지 않다"
+          },
+          {
+            "en": "have",
+            "ko": "있다, 가지고 있다"
+          },
+          {
+            "en": "birthday",
+            "ko": "생일"
+          },
+          {
+            "en": "party",
+            "ko": "파티",
+            "forms": ["parties"]
+          },
+          {
+            "en": "but",
+            "ko": "그런데, 하지만"
+          },
+          {
+            "en": "ring",
+            "ko": "나이테, 고리",
+            "forms": ["rings"]
+          },
+          {
+            "en": "every",
+            "ko": "~마다, 모든"
+          },
+          {
+            "en": "year",
+            "ko": "해, 년",
+            "forms": ["years"]
+          },
+          {
+            "en": "grow",
+            "ko": "자라다",
+            "forms": ["grows"]
+          },
+          {
+            "en": "add",
+            "ko": "더하다",
+            "forms": ["adds"]
+          },
+          {
+            "en": "new",
+            "ko": "새, 새로운"
+          },
+          {
+            "en": "look like",
+            "ko": "~처럼 보이다"
+          },
+          {
+            "en": "circle",
+            "ko": "동그라미, 원",
+            "forms": ["circles"]
+          },
+          {
+            "en": "inside",
+            "ko": "~ 속에, 안에"
+          },
+          {
+            "en": "wood",
+            "ko": "나무의 단단한 부분, 목재"
+          },
+          {
+            "en": "one",
+            "ko": "하나의"
+          },
+          {
+            "en": "usually",
+            "ko": "보통"
+          },
+          {
+            "en": "can",
+            "ko": "~할 수 있다"
+          },
+          {
+            "en": "count",
+            "ko": "세다"
+          },
+          {
+            "en": "learn",
+            "ko": "알게 되다, 배우다"
+          },
+          {
+            "en": "age",
+            "ko": "나이"
+          },
+          {
+            "en": "some",
+            "ko": "어떤, 몇몇의"
+          },
+          {
+            "en": "thick",
+            "ko": "두꺼운"
+          },
+          {
+            "en": "thin",
+            "ko": "얇은"
+          },
+          {
+            "en": "because",
+            "ko": "왜냐하면"
+          },
+          {
+            "en": "rainy",
+            "ko": "비가 많이 오는"
+          },
+          {
+            "en": "those",
+            "ko": "그, 저(여럿일 때)"
+          },
+          {
+            "en": "were",
+            "ko": "~였다, 있었다(여럿일 때)"
+          },
+          {
+            "en": "dry",
+            "ko": "메마른, 비가 적은"
+          },
+          {
+            "en": "scientist",
+            "ko": "과학자",
+            "forms": ["scientists"]
+          },
+          {
+            "en": "study",
+            "ko": "연구하다, 공부하다"
+          },
+          {
+            "en": "old",
+            "ko": "오래된, 옛날의"
+          },
+          {
+            "en": "about",
+            "ko": "~에 대해"
+          },
+          {
+            "en": "weather",
+            "ko": "날씨"
+          },
+          {
+            "en": "long ago",
+            "ko": "먼 옛날"
+          },
+          {
+            "en": "like",
+            "ko": "~ 같은"
+          },
+          {
+            "en": "calendar",
+            "ko": "달력"
+          },
+          {
+            "en": "life",
+            "ko": "삶"
+          }
+        ]
+      },
+      "items": [
+        {
+          "id": "n2a",
+          "kind": "find",
+          "nameKo": "정보 찾기",
+          "demand": "info",
+          "askEn": "What do scientists learn from trees? Find the sentence.",
+          "askKo": "과학자들은 나무에서 무엇을 알아내나요? 알려 주는 문장을 찾아요.",
+          "answerLines": ["s8"],
+          "answerKey": "n2-scientists",
+          "tells": [],
+          "cuesKo": ["옛날 날씨", "옛날의 날씨"],
+          "whenKo": "새 글의 정보 찾기."
+        },
+        {
+          "id": "n2b",
+          "kind": "choose",
+          "nameKo": "미루어 알기",
+          "demand": "relation",
+          "askEn": "A tree has fifty rings. What do we know?",
+          "askKo": "나이테가 쉰 개인 나무가 있어요. 무엇을 알 수 있나요?",
+          "options": [
+            "It needs fifty days of rain.",
+            "It grows fifty rings every year.",
+            "It is about fifty months old.",
+            "It is about fifty years old."
+          ],
+          "answer": "It is about fifty years old.",
+          "answerLines": ["s2", "s4", "s5"],
+          "answerKey": "n2-fifty",
+          "tells": [],
+          "cuesKo": [
+            "쉰 살",
+            "50살",
+            "50 살",
+            "오십 살",
+            "쉰 해",
+            "50년",
+            "오십 년"
+          ],
+          "whenKo": "새 글의 미루어 알기. 나이테 하나가 한 해라는 것과 나이테를 세면 나이를 안다는 것을 이어야 한다."
+        },
+        {
+          "id": "n2c",
+          "kind": "choose",
+          "nameKo": "까닭 알기",
+          "demand": "relation",
+          "askEn": "Why are some rings thin?",
+          "askKo": "어떤 나이테는 왜 얇은가요?",
+          "options": [
+            "There was a lot of rain.",
+            "Scientists studied the tree.",
+            "There wasn't much rain.",
+            "People counted the rings."
+          ],
+          "answer": "There wasn't much rain.",
+          "answerLines": ["s7"],
+          "answerKey": "n2-thin",
+          "tells": [],
+          "cuesKo": [
+            "비가 적",
+            "비가 많이 오지",
+            "비가 조금",
+            "비가 별로",
+            "가물",
+            "메마"
+          ],
+          "whenKo": "새 글의 까닭 알기. 그해들이 dry 했다는 말이 비가 적었다는 뜻임을 알아야 한다. 비가 많이 온 것은 두꺼운 나이테의 까닭이다."
+        },
+        {
+          "id": "n2d",
+          "kind": "choose",
+          "nameKo": "전체 이야기 알기",
+          "demand": "relation",
+          "askEn": "What is this about?",
+          "askKo": "무엇에 대한 글인가요?",
+          "options": [
+            "the birthday party of a tree",
+            "the story in a tree's rings",
+            "the leaves of an old tree",
+            "the weather in a big forest"
+          ],
+          "answer": "the story in a tree's rings",
+          "answerLines": [],
+          "answerKey": "n2-main",
+          "tells": [],
+          "cuesKo": [
+            "나이테가 알려",
+            "나이테에 담긴",
+            "나이테 이야기",
+            "나이테의 이야기"
+          ],
+          "whenKo": "새 글 전체를 묻는다."
+        }
+      ]
+    }
+  ],
+  "askCardsKo": [
+    "invite는 무슨 뜻이에요?",
+    "마지막 문장을 다시 읽어 주세요.",
+    "When은 언제 쓰는 말이에요?",
+    "오늘 읽은 이야기를 더 쉽게 설명해 주세요.",
+    "in과 on은 어떻게 달라요?",
+    "새 낱말이 들어간 다른 문장도 보여 주세요.",
+    "hurried에는 왜 ed가 붙어요?",
+    "긴 문장은 어디에서 끊어 읽어요?"
+  ],
+  "askIn": "en",
+  "revision": 1,
+  "correction": 0
+}

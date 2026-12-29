@@ -12,6 +12,7 @@ import { readLessonList } from "@/server/lesson-list";
 import { closeTutorLessonsIn, tutorCellOf } from "@/server/lesson-list/tutor";
 import { aiRestingToday } from "@/server/session/ai-gate";
 import type { StartOutcome } from "@/server/session/start-outcome";
+import { readLessonVoice } from "@/server/tts/choice";
 import {
   insertTutorLesson,
   prepareTutorLesson,
@@ -69,6 +70,7 @@ export async function startTutorLesson(
   if (!row) return { ok: false, reason: "unknown" };
   const start = await prepareTutorLesson(db, { profileId, lesson: row });
   const day = await readTutorDay({ profileId, db });
+  const voice = await readLessonVoice({ db, profileId });
 
   return db.transaction(async (tx): Promise<StartOutcome> => {
     const [track] = await tx
@@ -113,6 +115,7 @@ export async function startTutorLesson(
         startedAt: at,
         seedRevision: row.revision,
         seedCorrection: row.correction,
+        voice,
       })
       .returning({ id: sessions.id });
     if (!created) throw new Error("세션을 넣지 못했다");

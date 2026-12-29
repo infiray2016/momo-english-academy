@@ -1,0 +1,1573 @@
+{
+  "id": "six-trip",
+  "level": 6,
+  "unit": 2,
+  "genreKo": "이야기",
+  "titleKo": "산에서 들린 목소리",
+  "goalKo": "지난 주말 이야기를 읽고, 왜 그랬는지 까닭을 찾아봐요.",
+  "learnKo": "지난 일을 말하는 -ed 꼴로 이어지는 이야기 읽기, 일어난 일과 그 까닭을 because 로 이은 문장 읽기",
+  "topicKo": "지난 토요일에 산골 마을에서 생긴 일",
+  "openKo": [
+    "오늘은 지난 토요일에 산골 마을에서 생긴 일을 같이 읽어요.",
+    "할아버지를 만나러 갔는데, 할아버지가 집에 없었대요. 어떻게 됐을까요?",
+    "먼저 혼자 훑어봐도 되고, '계속해요'를 누르면 제가 한 문장씩 읽고 설명하면서 끝까지 같이 갈게요."
+  ],
+  "afterReadKo": "글을 끝까지 같이 읽었어요. 궁금한 것이 있으면 '질문하기'를 누르고, '계속해요'를 누르면 문제를 낼게요.",
+  "childKo": "초등 고학년쯤의 학습자. 100단어쯤의 영어 글을 혼자 읽어 본 적이 있고, 긴 문장을 뜻 덩이로 끊어 읽는 연습을 하고 있다. 쉬운 문장은 풀어 주지 않아도 된다. 그 밖에 미리 아는 것은 없으니, 아이가 하는 것을 보고 맞춘다.",
+  "newWords": [
+    {
+      "en": "visit",
+      "ko": "찾아가다"
+    },
+    {
+      "en": "hit",
+      "ko": "부딪히다, 치다"
+    },
+    {
+      "en": "twice",
+      "ko": "두 번"
+    },
+    {
+      "en": "noon",
+      "ko": "낮 열두 시"
+    },
+    {
+      "en": "hurry",
+      "ko": "서두르다"
+    },
+    {
+      "en": "stay",
+      "ko": "머무르다"
+    }
+  ],
+  "elementKo": [
+    "visited, looked, answered 는 visit, look, answer 끝에 ed 가 붙어서 지난 일을 말하는 꼴이에요. hurry 는 y 를 i 로 바꿔서 hurried 가 돼요.",
+    "smile 처럼 e 로 끝나는 말에는 d 만 붙어서 smiled 가 돼요. surprised 도 ed 로 끝나지만, 이 글에서는 '놀란'이라는 마음을 나타내는 말이에요.",
+    "이 글의 hits, returns 와 never invite 는 지난 일이 아니라 늘 그런 일을 말하는 꼴이에요.",
+    "because 바로 뒤에는 까닭이 와요. 이 글의 because 문장 셋은 모두 앞이 일어난 일이고, 뒤가 그 까닭이에요.",
+    "was 와 were 는 '~였어요'나 '있었어요'라는 뜻이고, 지난 일을 말할 때 써요.",
+    "Don't hurry 처럼 Don't 로 시작하면 '~하지 마'라는 뜻이에요."
+  ],
+  "callKo": ["농장 문장은", "점심 문장은"],
+  "story": {
+    "title": "Hello, Mountain!",
+    "icon": "⛰️",
+    "paragraphs": [
+      ["s1", "s2", "s3", "s4"],
+      ["s5", "s6", "s7", "s8"],
+      ["s9", "s10", "s11", "s12", "s13", "s14"]
+    ],
+    "sentences": [
+      {
+        "id": "s1",
+        "en": "Last Saturday, we visited Grandfather in a mountain town.",
+        "ko": "지난 토요일에 우리는 산골 마을로 할아버지를 찾아갔어요.",
+        "chunks": [
+          ["Last Saturday,", "지난 토요일에"],
+          ["we visited Grandfather", "우리는 할아버지를 찾아갔어요"],
+          ["in a mountain town.", "산골 마을로"]
+        ],
+        "teachKo": [
+          "visit 는 '찾아가다'예요. 지난 일이라서 ed 가 붙어 visited 가 됐어요.",
+          "a mountain town 은 '산에 있는 마을', 그러니까 산골 마을이에요."
+        ]
+      },
+      {
+        "id": "s2",
+        "en": "He wasn't home because he was at his new farm.",
+        "ko": "할아버지는 집에 없었어요. 새 농장에 있었거든요.",
+        "chunks": [
+          ["He wasn't home", "할아버지는 집에 없었어요"],
+          ["because he was at his new farm.", "왜냐하면 새 농장에 있었거든요"]
+        ],
+        "teachKo": [
+          "He 는 할아버지예요. wasn't 는 was not 을 줄인 말이고, wasn't home 은 '집에 없었어요'라는 뜻이에요.",
+          "because 앞에서 한 번 끊어 읽어요. 뒤에는 집에 없었던 까닭이 와요."
+        ]
+      },
+      {
+        "id": "s3",
+        "en": "We walked up a hill and looked for the farm.",
+        "ko": "우리는 언덕을 걸어 올라가 농장을 찾아보았어요.",
+        "chunks": [
+          ["We walked up a hill", "우리는 언덕을 걸어 올라갔어요"],
+          ["and looked for the farm.", "그리고 농장을 찾아보았어요"]
+        ],
+        "teachKo": [
+          "walked up 은 '걸어 올라갔어요'예요. up 이 '위로'라는 뜻을 더해 줘요.",
+          "looked for 는 묶어서 '~을 찾아보았어요'예요. look at 은 '~을 보다'라서 뜻이 달라요."
+        ]
+      },
+      {
+        "id": "s4",
+        "en": "My brother was sad because there were only big rocks.",
+        "ko": "동생은 속상했어요. 커다란 바위만 있었거든요.",
+        "chunks": [
+          ["My brother was sad", "동생은 속상했어요"],
+          [
+            "because there were only big rocks.",
+            "왜냐하면 커다란 바위만 있었거든요"
+          ]
+        ],
+        "teachKo": [
+          "My brother 는 여기서 '내 남동생'이에요. sad 는 '슬픈, 속상한'이고요.",
+          "there were only 는 '~만 있었어요'예요. 바위가 여럿이라서 was 가 아니라 were 를 썼어요."
+        ]
+      },
+      {
+        "id": "s5",
+        "en": "\"Hello!\" he shouted, and a voice answered, \"Hello!\"",
+        "ko": "\"안녕!\" 동생이 소리치자, 어떤 목소리가 \"안녕!\" 하고 대답했어요.",
+        "chunks": [
+          ["\"Hello!\" he shouted,", "\"안녕!\" 동생이 소리쳤어요"],
+          [
+            "and a voice answered, \"Hello!\"",
+            "그러자 어떤 목소리가 \"안녕!\" 하고 대답했어요"
+          ]
+        ],
+        "teachKo": [
+          "shout 는 '소리치다', answer 는 '대답하다'예요. 둘 다 ed 가 붙어서 지난 일이 됐어요.",
+          "a voice 는 '어떤 목소리'예요. 누구의 목소리인지는 아직 몰라요."
+        ]
+      },
+      {
+        "id": "s6",
+        "en": "\"Who is it?\" he asked Dad.",
+        "ko": "\"누구예요?\" 동생이 아빠에게 물었어요.",
+        "teachKo": [
+          "Who is it? 은 누구인지 보이지 않을 때 쓰는 물음이에요. '누구예요?'라는 뜻이에요.",
+          "he 는 동생이에요. ask 는 '묻다'고, 여기에 ed 가 붙어서 asked 가 됐어요."
+        ]
+      },
+      {
+        "id": "s7",
+        "en": "\"Your voice hits the mountain and returns,\" Dad answered.",
+        "ko": "\"네 목소리가 산에 부딪혀서 되돌아오는 거야.\" 아빠가 대답했어요.",
+        "chunks": [
+          ["\"Your voice hits the mountain", "\"네 목소리가 산에 부딪혀"],
+          ["and returns,\"", "그리고 되돌아와\""],
+          ["Dad answered.", "아빠가 대답했어요"]
+        ],
+        "teachKo": [
+          "hit 은 '부딪히다', return 은 '되돌아오다'예요. 목소리 하나의 이야기라서 둘 다 s 가 붙었어요.",
+          "늘 일어나는 일이라서, 따옴표 안에는 지난 일을 말하는 꼴을 쓰지 않았어요."
+        ]
+      },
+      {
+        "id": "s8",
+        "en": "My brother shouted twice, and the voice answered twice.",
+        "ko": "동생이 두 번 소리치자, 그 목소리도 두 번 대답했어요.",
+        "chunks": [
+          ["My brother shouted twice,", "동생은 두 번 소리쳤어요"],
+          [
+            "and the voice answered twice.",
+            "그러자 그 목소리도 두 번 대답했어요"
+          ]
+        ],
+        "teachKo": [
+          "twice 는 '두 번'이에요.",
+          "앞에서는 a voice 였는데 이번에는 the voice 예요. 앞에 나온 '그 목소리'라는 말이에요."
+        ]
+      },
+      {
+        "id": "s9",
+        "en": "At noon, he shouted, \"Goodbye, mountain! I'm hungry!\"",
+        "ko": "낮 열두 시에 동생이 소리쳤어요. \"잘 있어, 산아! 나 배고파!\"",
+        "chunks": [
+          ["At noon, he shouted,", "낮 열두 시에 동생이 소리쳤어요"],
+          ["\"Goodbye, mountain!", "\"잘 있어, 산아!"],
+          ["I'm hungry!\"", "나 배고파!\""]
+        ],
+        "teachKo": [
+          "noon 은 '낮 열두 시'예요. 시각을 말할 때는 앞에 at 을 써요.",
+          "Goodbye 는 헤어질 때 하는 인사예요. 동생이 산에게 인사하고 있어요."
+        ]
+      },
+      {
+        "id": "s10",
+        "en": "\"Don't hurry home! Stay for lunch!\" the voice answered.",
+        "ko": "\"서둘러 집에 가지 마! 점심 먹고 가!\" 그 목소리가 대답했어요.",
+        "chunks": [
+          ["\"Don't hurry home!", "\"서둘러 집에 가지 마!"],
+          ["Stay for lunch!\"", "점심 먹고 가!\""],
+          ["the voice answered.", "그 목소리가 대답했어요"]
+        ],
+        "teachKo": [
+          "Don't 로 시작하면 '~하지 마'라는 말이에요. hurry home 은 '서둘러 집에 가다'예요.",
+          "stay 는 '머무르다', for lunch 는 '점심을 먹으러'예요. 가지 말고 남아서 점심을 먹으라는 말이에요."
+        ]
+      },
+      {
+        "id": "s11",
+        "en": "Dad was surprised because mountains never invite people to lunch.",
+        "ko": "아빠는 놀랐어요. 산은 절대 사람을 점심에 초대하지 않거든요.",
+        "chunks": [
+          ["Dad was surprised", "아빠는 놀랐어요"],
+          [
+            "because mountains never invite people",
+            "왜냐하면 산은 절대 사람을 초대하지 않거든요"
+          ],
+          ["to lunch.", "점심에"]
+        ],
+        "teachKo": [
+          "surprised 는 '놀란'이라는 마음이에요. because 뒤에 그 까닭이 나와요.",
+          "never 는 '절대 ~하지 않는'이고, invite 는 '초대하다'예요."
+        ]
+      },
+      {
+        "id": "s12",
+        "en": "We hurried around the rocks, and there was Grandfather's farm!",
+        "ko": "우리가 서둘러 바위를 돌아가자, 할아버지의 농장이 있었어요!",
+        "chunks": [
+          ["We hurried around the rocks,", "우리는 서둘러 바위를 돌아갔어요"],
+          [
+            "and there was Grandfather's farm!",
+            "그러자 할아버지의 농장이 있었어요!"
+          ]
+        ],
+        "teachKo": [
+          "hurry 는 '서두르다'예요. 지난 일이라서 끝의 y 를 알파벳 i 로 바꾸고 ed 를 붙여 hurried 가 됐어요.",
+          "around the rocks 는 '바위를 돌아서'예요. Grandfather's 는 '할아버지의'라는 뜻이고요."
+        ]
+      },
+      {
+        "id": "s13",
+        "en": "Grandfather smiled and pointed at a pot of soup.",
+        "ko": "할아버지는 빙그레 웃으며 수프 냄비를 가리켰어요.",
+        "chunks": [
+          ["Grandfather smiled", "할아버지는 빙그레 웃었어요"],
+          ["and pointed at a pot of soup.", "그리고 수프 냄비를 가리켰어요"]
+        ],
+        "teachKo": [
+          "smile 은 e 로 끝나는 말이라서 d 만 붙여 smiled 가 됐어요. and 가 두 가지 일을 이어 줘요.",
+          "pointed at 은 '~을 가리켰어요', a pot of soup 은 '수프 한 냄비'예요."
+        ]
+      },
+      {
+        "id": "s14",
+        "en": "\"This mountain can cook, too!\" he laughed.",
+        "ko": "\"이 산은 요리도 할 수 있어!\" 할아버지가 웃었어요.",
+        "chunks": [
+          [
+            "\"This mountain can cook, too!\"",
+            "\"이 산은 요리도 할 수 있어!\""
+          ],
+          ["he laughed.", "할아버지가 웃었어요"]
+        ],
+        "teachKo": [
+          "can cook 은 '요리할 수 있어'예요. too 는 '~도'라는 뜻이고요.",
+          "he 는 앞 문장의 할아버지예요. 할아버지는 왜 '이 산'이라고 했을까요?"
+        ]
+      }
+    ],
+    "glossary": [
+      {
+        "en": "last",
+        "ko": "지난"
+      },
+      {
+        "en": "Saturday",
+        "ko": "토요일"
+      },
+      {
+        "en": "visit",
+        "ko": "찾아가다",
+        "forms": ["visited"]
+      },
+      {
+        "en": "grandfather",
+        "ko": "할아버지",
+        "forms": ["Grandfather's"]
+      },
+      {
+        "en": "mountain",
+        "ko": "산",
+        "forms": ["mountains"]
+      },
+      {
+        "en": "town",
+        "ko": "마을"
+      },
+      {
+        "en": "was",
+        "ko": "~였다, 있었다"
+      },
+      {
+        "en": "wasn't",
+        "ko": "~이 아니었다, 없었다"
+      },
+      {
+        "en": "home",
+        "ko": "집, 집에"
+      },
+      {
+        "en": "because",
+        "ko": "왜냐하면"
+      },
+      {
+        "en": "new",
+        "ko": "새, 새로운"
+      },
+      {
+        "en": "farm",
+        "ko": "농장"
+      },
+      {
+        "en": "walk up",
+        "ko": "걸어 올라가다",
+        "forms": ["walked up"]
+      },
+      {
+        "en": "hill",
+        "ko": "언덕"
+      },
+      {
+        "en": "look for",
+        "ko": "~을 찾아보다",
+        "forms": ["looked for"]
+      },
+      {
+        "en": "brother",
+        "ko": "남동생, 남자 형제"
+      },
+      {
+        "en": "sad",
+        "ko": "슬픈, 속상한"
+      },
+      {
+        "en": "there were",
+        "ko": "~들이 있었다"
+      },
+      {
+        "en": "there was",
+        "ko": "~이 있었다"
+      },
+      {
+        "en": "only",
+        "ko": "~만, 오직"
+      },
+      {
+        "en": "big",
+        "ko": "큰"
+      },
+      {
+        "en": "rock",
+        "ko": "바위",
+        "forms": ["rocks"]
+      },
+      {
+        "en": "hello",
+        "ko": "안녕(만났을 때의 인사)"
+      },
+      {
+        "en": "shout",
+        "ko": "소리치다",
+        "forms": ["shouted"]
+      },
+      {
+        "en": "voice",
+        "ko": "목소리"
+      },
+      {
+        "en": "answer",
+        "ko": "대답하다",
+        "forms": ["answered"]
+      },
+      {
+        "en": "who",
+        "ko": "누구"
+      },
+      {
+        "en": "ask",
+        "ko": "묻다",
+        "forms": ["asked"]
+      },
+      {
+        "en": "Dad",
+        "ko": "아빠"
+      },
+      {
+        "en": "your",
+        "ko": "너의"
+      },
+      {
+        "en": "hit",
+        "ko": "부딪히다, 치다",
+        "forms": ["hits"]
+      },
+      {
+        "en": "return",
+        "ko": "되돌아오다",
+        "forms": ["returns"]
+      },
+      {
+        "en": "twice",
+        "ko": "두 번"
+      },
+      {
+        "en": "noon",
+        "ko": "낮 열두 시"
+      },
+      {
+        "en": "goodbye",
+        "ko": "잘 있어, 잘 가(헤어질 때의 인사)"
+      },
+      {
+        "en": "I'm",
+        "ko": "I am 을 줄인 말, 나는 ~이다"
+      },
+      {
+        "en": "hungry",
+        "ko": "배고픈"
+      },
+      {
+        "en": "don't",
+        "ko": "~하지 마"
+      },
+      {
+        "en": "hurry",
+        "ko": "서두르다",
+        "forms": ["hurried"]
+      },
+      {
+        "en": "stay",
+        "ko": "머무르다"
+      },
+      {
+        "en": "lunch",
+        "ko": "점심"
+      },
+      {
+        "en": "surprised",
+        "ko": "놀란"
+      },
+      {
+        "en": "never",
+        "ko": "절대 ~하지 않는"
+      },
+      {
+        "en": "invite",
+        "ko": "초대하다"
+      },
+      {
+        "en": "people",
+        "ko": "사람들"
+      },
+      {
+        "en": "around",
+        "ko": "~을 돌아서"
+      },
+      {
+        "en": "smile",
+        "ko": "빙그레 웃다",
+        "forms": ["smiled"]
+      },
+      {
+        "en": "point at",
+        "ko": "~을 가리키다",
+        "forms": ["pointed at"]
+      },
+      {
+        "en": "pot",
+        "ko": "냄비"
+      },
+      {
+        "en": "soup",
+        "ko": "수프"
+      },
+      {
+        "en": "can",
+        "ko": "~할 수 있다"
+      },
+      {
+        "en": "cook",
+        "ko": "요리하다"
+      },
+      {
+        "en": "too",
+        "ko": "~도"
+      },
+      {
+        "en": "laugh",
+        "ko": "웃다",
+        "forms": ["laughed"]
+      }
+    ]
+  },
+  "notes": [
+    {
+      "id": "g1",
+      "nameKo": "지난 일을 말하는 꼴",
+      "whenKo": "아이가 visited 나 hurried 의 꼴을 물었거나, 지난 일을 지금 일로 읽었을 때",
+      "linesKo": [
+        "visit 는 '찾아가다', visited 는 '찾아갔다'예요. 끝에 ed 가 붙어서 지난 일이 됐어요.",
+        "hurry 는 끝의 y 를 i 로 바꾸고 ed 를 붙여서 hurried, '서둘렀다'가 돼요."
+      ],
+      "examples": [
+        {
+          "en": "Last Saturday, we visited Grandfather in a mountain town.",
+          "ko": "지난 토요일에 우리는 산골 마을로 할아버지를 찾아갔어요."
+        },
+        {
+          "en": "My brother shouted twice, and the voice answered twice.",
+          "ko": "동생이 두 번 소리치자, 그 목소리도 두 번 대답했어요."
+        },
+        {
+          "en": "We hurried around the rocks, and there was Grandfather's farm!",
+          "ko": "우리가 서둘러 바위를 돌아가자, 할아버지의 농장이 있었어요!"
+        }
+      ]
+    },
+    {
+      "id": "g2",
+      "nameKo": "까닭을 알려 주는 because",
+      "whenKo": "아이가 because 를 물었거나, because 로 이어진 긴 문장에서 무엇이 까닭인지 헷갈려할 때. 오늘 글의 두 문장으로 보여 준다",
+      "linesKo": [
+        "because 앞까지 먼저 읽으면 무슨 일이 있었는지 알 수 있어요.",
+        "because 뒤에는 '왜?'의 답이 있어요. '왜냐하면 ~거든요'라고 읽으면 돼요."
+      ],
+      "examples": [
+        {
+          "en": "He wasn't home because he was at his new farm.",
+          "ko": "할아버지는 집에 없었어요. 새 농장에 있었거든요."
+        },
+        {
+          "en": "My brother was sad because there were only big rocks.",
+          "ko": "동생은 속상했어요. 커다란 바위만 있었거든요."
+        }
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "id": "c1",
+      "kind": "find",
+      "nameKo": "정보 찾기",
+      "demand": "info",
+      "askEn": "What was the family's plan on the hill? Find the sentence.",
+      "askKo": "가족은 언덕에서 무엇을 하려고 했나요? 알려 주는 문장을 찾아요.",
+      "answerLines": ["s3"],
+      "answerKey": "hill-plan",
+      "tells": [],
+      "cuesKo": ["농장을 찾"],
+      "whenKo": "읽기 확인의 정보 찾기로 쓸 수 있다. plan 이라는 말은 글에 없고 looked for 로 적혀 있다."
+    },
+    {
+      "id": "c2",
+      "kind": "find",
+      "nameKo": "정보 찾기",
+      "demand": "info",
+      "askEn": "What was Dad's idea about the voice? Find the sentence.",
+      "askKo": "아빠는 그 목소리가 어떻게 들려온다고 생각했나요? 알려 주는 문장을 찾아요.",
+      "answerLines": ["s7"],
+      "answerKey": "dad-idea",
+      "tells": [],
+      "cuesKo": ["산에 부딪", "되돌아", "메아리", "네 목소리", "동생의 목소리"],
+      "whenKo": "읽기 확인의 정보 찾기로 쓸 수 있다. 아빠가 한 말에서 아빠의 생각을 알아야 찾을 수 있다. 아빠가 놀란 문장은 생각을 말한 문장이 아니다."
+    },
+    {
+      "id": "c3",
+      "kind": "choose",
+      "nameKo": "내용 이해하기",
+      "demand": "content",
+      "askEn": "Why was the brother sad?",
+      "askKo": "동생은 왜 속상했나요?",
+      "options": [
+        "He wanted to climb the rocks, not walk.",
+        "He wanted to see the farm, not rocks.",
+        "He wanted to stay at home, not travel.",
+        "He wanted to eat lunch, not play."
+      ],
+      "answer": "He wanted to see the farm, not rocks.",
+      "answerLines": ["s3", "s4"],
+      "answerKey": "why-sad",
+      "tells": ["hill-plan"],
+      "cuesKo": [
+        "농장이 안 보",
+        "농장이 없",
+        "농장이 보이지",
+        "농장을 찾",
+        "바위밖에",
+        "바위만"
+      ],
+      "revealsKo": [
+        "농장이 안 보",
+        "농장이 없",
+        "농장이 보이지",
+        "농장을 못 찾",
+        "농장을 찾지 못",
+        "바위밖에"
+      ],
+      "whenKo": "읽기 확인의 내용 이해로 쓸 수 있다. 농장을 찾아보았다는 문장과 바위만 있었다는 문장을 이어야 한다. 보기에 농장을 찾는 일이 나오므로 c1 도 쓰려면 c1 을 먼저 쓴다."
+    },
+    {
+      "id": "c4",
+      "kind": "choose",
+      "nameKo": "내용 이해하기",
+      "demand": "content",
+      "askEn": "Where was the new farm?",
+      "askKo": "새 농장은 어디에 있었나요?",
+      "options": [
+        "at the bottom of the hill",
+        "next to Grandfather's house",
+        "behind the big rocks",
+        "far from the big rocks"
+      ],
+      "answer": "behind the big rocks",
+      "answerLines": ["s2", "s12"],
+      "answerKey": "farm-place",
+      "tells": [],
+      "cuesKo": ["바위 뒤", "바위를 돌", "바위 너머", "바위 반대"],
+      "whenKo": "읽기 확인의 내용 이해로 쓸 수 있다. 할아버지의 새 농장이 있다는 문장과 바위를 돌아간 문장을 이어야 한다."
+    },
+    {
+      "id": "c5",
+      "kind": "choose",
+      "nameKo": "내용 이해하기",
+      "demand": "content",
+      "askEn": "What was the brother's problem at noon?",
+      "askKo": "낮 열두 시에 동생에게는 무엇이 문제였나요?",
+      "options": [
+        "He needed a new friend.",
+        "He needed his dad's help.",
+        "He needed some sleep.",
+        "He needed some food."
+      ],
+      "answer": "He needed some food.",
+      "answerLines": ["s9"],
+      "answerKey": "noon-problem",
+      "tells": [],
+      "cuesKo": ["배가 고", "배고", "먹을 것", "먹고 싶"],
+      "whenKo": "읽기 확인의 내용 이해로 쓸 수 있다. food 라는 말은 글에 없고 hungry 로 적혀 있다. he 가 동생이라는 것도 알아야 한다."
+    },
+    {
+      "id": "c6",
+      "kind": "choose",
+      "nameKo": "까닭 알기",
+      "demand": "relation",
+      "askEn": "Why was Dad surprised?",
+      "askKo": "아빠는 왜 놀랐나요?",
+      "options": [
+        "The voice invited them to lunch.",
+        "The voice answered only twice.",
+        "The brother wanted to go home.",
+        "The mountain was very quiet."
+      ],
+      "answer": "The voice invited them to lunch.",
+      "answerLines": ["s10", "s11"],
+      "answerKey": "why-surprised",
+      "tells": ["farm-lunch"],
+      "cuesKo": ["점심"],
+      "revealsKo": [
+        "점심을 먹고 가",
+        "점심 먹고 가라",
+        "점심에 초대했",
+        "점심을 먹자",
+        "점심 먹자"
+      ],
+      "whenKo": "읽기 확인의 관계와 추론으로 쓸 수 있다. 목소리가 한 말과, 산은 사람을 초대하지 않는다는 까닭을 이어야 한다."
+    },
+    {
+      "id": "c7",
+      "kind": "choose",
+      "nameKo": "일의 차례 알기",
+      "demand": "relation",
+      "askEn": "What happened first?",
+      "askKo": "보기 가운데 가장 먼저 일어난 일은 무엇인가요?",
+      "options": [
+        "Dad answered the brother's question.",
+        "They looked for the farm.",
+        "The brother shouted goodbye.",
+        "The voice answered twice."
+      ],
+      "answer": "They looked for the farm.",
+      "answerLines": ["s3"],
+      "answerKey": "first",
+      "tells": ["hill-plan"],
+      "cuesKo": [
+        "가장 먼저 농장",
+        "제일 먼저 농장",
+        "맨 처음 농장",
+        "가장 먼저 일어난 일은 농장",
+        "찾은 게 가장 먼저",
+        "찾은 게 제일 먼저",
+        "찾아본 게 가장 먼저",
+        "찾아본 게 제일 먼저",
+        "농장을 먼저"
+      ],
+      "whenKo": "읽기 확인의 관계와 추론으로 쓸 수 있다. 보기 넷이 모두 글에 나온 일이고, 그 가운데 가장 먼저 일어난 일을 묻는다. 보기에 농장을 찾는 일이 나오므로 c1 도 쓰려면 c1 을 먼저 쓴다."
+    },
+    {
+      "id": "c8",
+      "kind": "choose",
+      "nameKo": "미루어 알기",
+      "demand": "relation",
+      "askEn": "Who answered the brother at noon?",
+      "askKo": "낮 열두 시에 동생에게 대답한 것은 누구인가요?",
+      "options": ["the mountain", "Dad", "the writer", "Grandfather"],
+      "answer": "Grandfather",
+      "answerLines": ["s10", "s13", "s14"],
+      "answerKey": "who-voice",
+      "tells": [],
+      "cuesKo": [
+        "할아버지 목소리",
+        "할아버지의 목소리",
+        "목소리는 할아버지",
+        "목소리가 할아버지",
+        "할아버지였",
+        "할아버지가 초대",
+        "할아버지가 대답"
+      ],
+      "whenKo": "읽기 확인의 관계와 추론으로 쓸 수 있다. 글에 바로 적혀 있지 않아서, 수프를 끓여 둔 것과 '이 산은 요리도 할 수 있어'라는 말을 이어 미루어 안다. 아빠가 대답한 것은 그보다 앞선 물음이다. 낮 열두 시의 목소리는 할아버지다. 그 앞의 목소리도 할아버지였는지는 글에 없으니, 아이가 물으면 함께 짐작해 본다."
+    },
+    {
+      "id": "c9",
+      "kind": "choose",
+      "nameKo": "전체 이야기 알기",
+      "demand": "relation",
+      "askEn": "What is the story about?",
+      "askKo": "무엇에 대한 이야기인가요?",
+      "options": [
+        "a family trip to a new farm",
+        "a singer's voice on a mountain",
+        "a school trip to a big mountain",
+        "a family lunch in a restaurant"
+      ],
+      "answer": "a family trip to a new farm",
+      "answerLines": [],
+      "answerKey": "main-idea",
+      "tells": ["hill-plan"],
+      "cuesKo": [
+        "새 농장에 간",
+        "새 농장으로 간",
+        "농장에 찾아간",
+        "농장을 찾아간",
+        "농장을 찾아가",
+        "가족 여행",
+        "가족 나들이",
+        "가족의 나들이"
+      ],
+      "whenKo": "읽기 확인의 관계와 추론으로 쓸 수 있다. 글 전체를 묻는다. 목소리는 수업 이름에 나오지만 가수의 목소리가 아니고, 학교에서 간 것이 아니라 가족이 할아버지의 새 농장을 찾아갔다. 보기에 농장에 가는 일이 나오므로 c1 도 쓰려면 c1 을 먼저 쓴다."
+    }
+  ],
+  "more": [
+    {
+      "id": "p1",
+      "kind": "choose",
+      "nameKo": "내용 이해하기",
+      "demand": "content",
+      "askEn": "What was ready at the farm?",
+      "askKo": "농장에는 무엇이 준비되어 있었나요?",
+      "options": [
+        "a game for the brother",
+        "a room for the night",
+        "lunch for the family",
+        "a gift for Dad"
+      ],
+      "answer": "lunch for the family",
+      "answerLines": ["s10", "s13"],
+      "answerKey": "farm-lunch",
+      "tells": ["why-surprised", "who-voice"],
+      "cuesKo": ["점심", "수프"],
+      "revealsKo": [
+        "점심이 준비",
+        "점심을 준비",
+        "점심을 차",
+        "수프가 준비",
+        "수프를 끓",
+        "수프를 준비"
+      ],
+      "whenKo": "오늘 글의 더 풀기에 쓴다. 점심을 먹고 가라는 말과 수프 냄비를 이어야 한다."
+    },
+    {
+      "id": "p2",
+      "kind": "choose",
+      "nameKo": "가리키는 말 알기",
+      "demand": "relation",
+      "askEn": "Dad answered, \"Your voice hits the mountain.\" Who is Dad talking to?",
+      "askKo": "아빠가 \"네 목소리가 산에 부딪혀\"라고 대답했어요. 아빠는 누구에게 말하고 있나요?",
+      "options": ["the writer", "the brother", "Grandfather", "the mountain"],
+      "answer": "the brother",
+      "answerLines": ["s6", "s7"],
+      "answerKey": "dad-talks-to",
+      "tells": ["dad-idea"],
+      "cuesKo": [
+        "동생에게",
+        "동생한테",
+        "동생이에요",
+        "동생의 목소리",
+        "동생 목소리"
+      ],
+      "whenKo": "오늘 글의 더 풀기에 쓴다. 바로 앞 문장에서 누가 아빠에게 물었는지 보아야 your 가 누구인지 알 수 있다."
+    },
+    {
+      "id": "p3",
+      "kind": "choose",
+      "nameKo": "일의 차례 알기",
+      "demand": "relation",
+      "askEn": "What happened last?",
+      "askKo": "보기 가운데 가장 나중에 일어난 일은 무엇인가요?",
+      "options": [
+        "They hurried around the rocks.",
+        "The brother was hungry.",
+        "Dad was surprised.",
+        "Grandfather smiled at them."
+      ],
+      "answer": "Grandfather smiled at them.",
+      "answerLines": ["s13"],
+      "answerKey": "last",
+      "tells": ["farm-place", "noon-problem"],
+      "cuesKo": [
+        "할아버지가 웃",
+        "할아버지가 빙그레",
+        "할아버지는 웃",
+        "할아버지가 미소"
+      ],
+      "whenKo": "오늘 글의 더 풀기에 쓴다. 보기 넷이 모두 글의 셋째 문단에 나온 일이다."
+    },
+    {
+      "id": "p4",
+      "kind": "find",
+      "nameKo": "정보 찾기",
+      "demand": "info",
+      "askEn": "Do mountains ask people to lunch? Find the sentence.",
+      "askKo": "산이 사람에게 점심을 먹자고 하나요? 알려 주는 문장을 찾아요.",
+      "answerLines": ["s11"],
+      "answerKey": "mountains-never",
+      "tells": ["why-surprised"],
+      "cuesKo": ["초대하지 않", "초대하는 법이 없", "초대할 수 없"],
+      "whenKo": "오늘 글의 더 풀기에 쓴다. ask people to lunch 는 글에 invite 로 적혀 있다. s10 은 그날의 목소리가 한 말이고, 산이 늘 어떤지는 s11 에 있다."
+    }
+  ],
+  "newStories": [
+    {
+      "id": "n1",
+      "genreKo": "이야기",
+      "aboutKo": "어제 눈밭에서 생긴 일",
+      "story": {
+        "title": "The Snowman's Nose",
+        "icon": "⛄",
+        "paragraphs": [
+          ["s1", "s2", "s3", "s4", "s5"],
+          ["s6", "s7", "s8", "s9"]
+        ],
+        "sentences": [
+          {
+            "id": "s1",
+            "en": "Yesterday, my cousin and I played in the snow.",
+            "ko": "어제 사촌과 나는 눈밭에서 놀았어요.",
+            "chunks": [
+              ["Yesterday,", "어제"],
+              ["my cousin and I played", "사촌과 나는 놀았어요"],
+              ["in the snow.", "눈밭에서"]
+            ],
+            "teachKo": [
+              "yesterday 는 '어제'예요. 지난 일이라서 play 에 ed 가 붙어 played 가 됐어요."
+            ]
+          },
+          {
+            "id": "s2",
+            "en": "We finished a snowman with a carrot nose.",
+            "ko": "우리는 당근 코가 달린 눈사람을 다 만들었어요.",
+            "chunks": [
+              ["We finished a snowman", "우리는 눈사람을 다 만들었어요"],
+              ["with a carrot nose.", "당근 코가 달린"]
+            ],
+            "teachKo": [
+              "finish 는 '끝내다'예요. 여기서는 눈사람을 다 만들었다는 말이에요.",
+              "with a carrot nose 는 '당근 코가 달린'이에요. 눈사람이 어떤 모습인지 알려 줘요."
+            ]
+          },
+          {
+            "id": "s3",
+            "en": "At noon, there wasn't a nose on his face.",
+            "ko": "낮 열두 시에 보니, 눈사람의 얼굴에 코가 없었어요.",
+            "chunks": [
+              ["At noon,", "낮 열두 시에"],
+              ["there wasn't a nose", "코가 없었어요"],
+              ["on his face.", "눈사람의 얼굴에"]
+            ],
+            "teachKo": [
+              "there wasn't 는 '~이 없었어요'예요.",
+              "his 는 '눈사람의'라는 뜻이에요. 눈사람을 사람처럼 he, his 라고 불렀어요."
+            ]
+          },
+          {
+            "id": "s4",
+            "en": "We added a second carrot, but soon it was gone.",
+            "ko": "우리는 두 번째 당근을 붙였지만, 곧 사라졌어요.",
+            "chunks": [
+              ["We added a second carrot,", "우리는 두 번째 당근을 붙였어요"],
+              ["but soon it was gone.", "그런데 곧 사라졌어요"]
+            ],
+            "teachKo": [
+              "add 는 '더하다'예요. 여기서는 당근을 하나 더 붙였다는 말이에요. second 는 '두 번째'고요.",
+              "but 뒤의 it 은 그 당근이에요. was gone 은 '사라지고 없었어요'라는 뜻이에요."
+            ]
+          },
+          {
+            "id": "s5",
+            "en": "\"Is he hungry?\" my cousin asked.",
+            "ko": "\"눈사람이 배고픈가?\" 사촌이 물었어요.",
+            "teachKo": [
+              "he 는 눈사람이에요. Is he 로 시작해서 '그가 ~한가?' 하고 묻는 말이에요."
+            ]
+          },
+          {
+            "id": "s6",
+            "en": "We added a third carrot and stayed at the window.",
+            "ko": "우리는 세 번째 당근을 붙이고 창가에 있었어요.",
+            "chunks": [
+              ["We added a third carrot", "우리는 세 번째 당근을 붙였어요"],
+              ["and stayed at the window.", "그리고 창가에 있었어요"]
+            ],
+            "teachKo": [
+              "third 는 '세 번째'예요. second 다음 차례예요.",
+              "stay 는 '머무르다'예요. stayed at the window 는 창가에 그대로 있었다는 말이에요."
+            ]
+          },
+          {
+            "id": "s7",
+            "en": "Soon, a small rabbit hurried to the snowman.",
+            "ko": "곧 작은 토끼 한 마리가 서둘러 눈사람에게 왔어요.",
+            "chunks": [
+              ["Soon,", "곧"],
+              ["a small rabbit hurried", "작은 토끼 한 마리가 서둘러 왔어요"],
+              ["to the snowman.", "눈사람에게"]
+            ],
+            "teachKo": [
+              "hurried 는 '서둘렀어요'예요. 뒤에 to 가 오면 어디로 서둘러 갔는지 알려 줘요."
+            ]
+          },
+          {
+            "id": "s8",
+            "en": "It jumped twice and pulled the carrot off!",
+            "ko": "토끼는 두 번 뛰어올라 당근을 잡아 뺐어요!",
+            "chunks": [
+              ["It jumped twice", "토끼는 두 번 뛰어올랐어요"],
+              ["and pulled the carrot off!", "그리고 당근을 잡아 뺐어요!"]
+            ],
+            "teachKo": [
+              "It 은 앞 문장의 토끼예요. twice 는 '두 번'이고요.",
+              "pull off 는 '잡아당겨 빼다'예요. 그 사이에 무엇을 뺐는지 알려 주는 the carrot 이 들어갔어요."
+            ]
+          },
+          {
+            "id": "s9",
+            "en": "We laughed because the snowman wasn't hungry.",
+            "ko": "우리는 웃었어요. 눈사람은 배고프지 않았거든요.",
+            "chunks": [
+              ["We laughed", "우리는 웃었어요"],
+              [
+                "because the snowman wasn't hungry.",
+                "왜냐하면 눈사람은 배고프지 않았거든요"
+              ]
+            ],
+            "teachKo": [
+              "because 뒤가 웃은 까닭이에요. wasn't hungry 는 '배고프지 않았어요'라는 뜻이에요.",
+              "사촌이 앞에서 물은 말을 떠올려 봐요. 그럼 누가 배고팠던 걸까요?"
+            ]
+          }
+        ],
+        "glossary": [
+          {
+            "en": "yesterday",
+            "ko": "어제"
+          },
+          {
+            "en": "cousin",
+            "ko": "사촌"
+          },
+          {
+            "en": "play",
+            "ko": "놀다",
+            "forms": ["played"]
+          },
+          {
+            "en": "snow",
+            "ko": "눈"
+          },
+          {
+            "en": "finish",
+            "ko": "끝내다, 다 만들다",
+            "forms": ["finished"]
+          },
+          {
+            "en": "snowman",
+            "ko": "눈사람"
+          },
+          {
+            "en": "carrot",
+            "ko": "당근"
+          },
+          {
+            "en": "nose",
+            "ko": "코"
+          },
+          {
+            "en": "noon",
+            "ko": "낮 열두 시"
+          },
+          {
+            "en": "there wasn't",
+            "ko": "~이 없었다"
+          },
+          {
+            "en": "face",
+            "ko": "얼굴"
+          },
+          {
+            "en": "add",
+            "ko": "더하다, 붙이다",
+            "forms": ["added"]
+          },
+          {
+            "en": "second",
+            "ko": "두 번째"
+          },
+          {
+            "en": "third",
+            "ko": "세 번째"
+          },
+          {
+            "en": "but",
+            "ko": "그런데, 하지만"
+          },
+          {
+            "en": "soon",
+            "ko": "곧"
+          },
+          {
+            "en": "gone",
+            "ko": "사라진"
+          },
+          {
+            "en": "hungry",
+            "ko": "배고픈"
+          },
+          {
+            "en": "ask",
+            "ko": "묻다",
+            "forms": ["asked"]
+          },
+          {
+            "en": "stay",
+            "ko": "머무르다",
+            "forms": ["stayed"]
+          },
+          {
+            "en": "window",
+            "ko": "창문"
+          },
+          {
+            "en": "small",
+            "ko": "작은"
+          },
+          {
+            "en": "rabbit",
+            "ko": "토끼"
+          },
+          {
+            "en": "hurry",
+            "ko": "서두르다",
+            "forms": ["hurried"]
+          },
+          {
+            "en": "jump",
+            "ko": "뛰어오르다",
+            "forms": ["jumped"]
+          },
+          {
+            "en": "twice",
+            "ko": "두 번"
+          },
+          {
+            "en": "pull",
+            "ko": "잡아당기다",
+            "forms": ["pulled"]
+          },
+          {
+            "en": "off",
+            "ko": "떼어 내어, 떨어져"
+          },
+          {
+            "en": "laugh",
+            "ko": "웃다",
+            "forms": ["laughed"]
+          },
+          {
+            "en": "because",
+            "ko": "왜냐하면"
+          },
+          {
+            "en": "was",
+            "ko": "~였다, 있었다"
+          },
+          {
+            "en": "wasn't",
+            "ko": "~이 아니었다"
+          }
+        ]
+      },
+      "items": [
+        {
+          "id": "n1a",
+          "kind": "find",
+          "nameKo": "정보 찾기",
+          "demand": "info",
+          "askEn": "What was the snowman's first problem? Find the sentence.",
+          "askKo": "눈사람에게 처음 생긴 문제는 무엇이었나요? 알려 주는 문장을 찾아요.",
+          "answerLines": ["s3"],
+          "answerKey": "n1-first-problem",
+          "tells": [],
+          "cuesKo": ["코가 없", "코가 사라"],
+          "whenKo": "새 글의 정보 찾기. problem 이라는 말은 글에 없다. 두 번째 당근이 사라진 s4 는 그다음에 생긴 문제다."
+        },
+        {
+          "id": "n1b",
+          "kind": "choose",
+          "nameKo": "내용 이해하기",
+          "demand": "content",
+          "askEn": "How many carrots are in the story?",
+          "askKo": "이야기에는 당근이 모두 몇 개 나오나요?",
+          "options": ["one", "two", "three", "four"],
+          "answer": "three",
+          "answerLines": ["s2", "s4", "s6"],
+          "answerKey": "n1-carrots",
+          "tells": [],
+          "cuesKo": ["세 개", "3개", "셋"],
+          "whenKo": "새 글의 내용 이해. 처음 붙인 당근과 두 번째, 세 번째 당근을 모두 세어야 한다."
+        },
+        {
+          "id": "n1c",
+          "kind": "choose",
+          "nameKo": "미루어 알기",
+          "demand": "relation",
+          "askEn": "Who was hungry?",
+          "askKo": "배고팠던 것은 누구인가요?",
+          "options": ["the snowman", "the rabbit", "the cousin", "the writer"],
+          "answer": "the rabbit",
+          "answerLines": ["s7", "s8", "s9"],
+          "answerKey": "n1-who-hungry",
+          "tells": [],
+          "cuesKo": ["토끼"],
+          "revealsKo": [
+            "토끼가 배",
+            "토끼는 배",
+            "배고픈 건 토끼",
+            "배고팠던 건 토끼",
+            "토끼였",
+            "토끼가 먹"
+          ],
+          "whenKo": "새 글의 미루어 알기. 토끼가 당근을 뺀 것과 눈사람은 배고프지 않았다는 말을 이어야 한다."
+        },
+        {
+          "id": "n1d",
+          "kind": "choose",
+          "nameKo": "까닭 알기",
+          "demand": "relation",
+          "askEn": "Why were the writer and the cousin at the window?",
+          "askKo": "글을 쓴 아이와 사촌은 왜 창가에 있었나요?",
+          "options": [
+            "They wanted to watch the carrot.",
+            "They wanted to finish the snowman.",
+            "They wanted to play with the rabbit.",
+            "They wanted to clean the window."
+          ],
+          "answer": "They wanted to watch the carrot.",
+          "answerLines": ["s4", "s5", "s6"],
+          "answerKey": "n1-why-window",
+          "tells": [],
+          "cuesKo": [
+            "당근을 지켜",
+            "당근이 왜",
+            "당근이 어떻게",
+            "지켜보",
+            "누가 가져"
+          ],
+          "whenKo": "새 글의 까닭 알기. 창가에 있었던 까닭은 글에 적혀 있지 않아서, 당근이 두 번 사라진 것과 이어야 한다. 토끼는 그 뒤에 왔다."
+        }
+      ]
+    },
+    {
+      "id": "n2",
+      "genreKo": "비문학",
+      "aboutKo": "다람쥐의 가을 이야기",
+      "story": {
+        "title": "Squirrels in Autumn",
+        "icon": "🐿️",
+        "paragraphs": [
+          ["s1", "s2", "s3", "s4"],
+          ["s5", "s6", "s7", "s8", "s9"]
+        ],
+        "sentences": [
+          {
+            "id": "s1",
+            "en": "Autumn is a busy season for squirrels.",
+            "ko": "가을은 다람쥐에게 바쁜 계절이에요.",
+            "teachKo": [
+              "season 은 '계절'이에요. a busy season 은 '바쁜 계절'이고요.",
+              "for squirrels 는 '다람쥐에게'라는 뜻이에요."
+            ]
+          },
+          {
+            "id": "s2",
+            "en": "They collect nuts, but they don't eat all of them.",
+            "ko": "다람쥐들은 나무 열매를 모으지만, 다 먹지는 않아요.",
+            "chunks": [
+              ["They collect nuts,", "다람쥐들은 나무 열매를 모아요"],
+              ["but they don't eat all of them.", "그런데 다 먹지는 않아요"]
+            ],
+            "teachKo": [
+              "collect 는 '모으다'예요. nuts 는 도토리처럼 껍데기가 단단한 나무 열매예요.",
+              "all of them 은 '그것들 모두'예요. them 은 그 열매들을 가리켜요."
+            ]
+          },
+          {
+            "id": "s3",
+            "en": "They put the nuts in the ground in many places.",
+            "ko": "다람쥐들은 그 열매를 땅속 여러 곳에 넣어 둬요.",
+            "chunks": [
+              ["They put the nuts", "다람쥐들은 그 열매를 넣어 둬요"],
+              ["in the ground", "땅속에"],
+              ["in many places.", "여러 곳에"]
+            ],
+            "teachKo": [
+              "ground 는 '땅'이에요. in the ground 는 '땅 위'가 아니라 '땅속에'라는 뜻이에요.",
+              "in many places 는 '여러 곳에'예요. 한곳에 다 넣지 않는다는 말이에요."
+            ]
+          },
+          {
+            "id": "s4",
+            "en": "They cover them because other animals are hungry, too.",
+            "ko": "다람쥐들은 그 열매를 덮어 둬요. 다른 동물들도 배가 고프거든요.",
+            "chunks": [
+              ["They cover them", "다람쥐들은 그 열매를 덮어 둬요"],
+              [
+                "because other animals are hungry, too.",
+                "왜냐하면 다른 동물들도 배가 고프거든요"
+              ]
+            ],
+            "teachKo": [
+              "cover 는 '덮다', them 은 그 열매들이에요. because 앞에서 한 번 끊어요.",
+              "other animals 는 '다른 동물들', too 는 '~도'예요. 뒤가 열매를 덮어 두는 까닭이에요."
+            ]
+          },
+          {
+            "id": "s5",
+            "en": "In winter, there isn't much food in the forest.",
+            "ko": "겨울에는 숲에 먹이가 많지 않아요.",
+            "chunks": [
+              ["In winter,", "겨울에는"],
+              ["there isn't much food", "먹이가 많지 않아요"],
+              ["in the forest.", "숲에"]
+            ],
+            "teachKo": [
+              "there isn't much 는 '~이 많지 않아요'라는 뜻이에요. forest 는 '숲'이고요."
+            ]
+          },
+          {
+            "id": "s6",
+            "en": "Squirrels look for the nuts with their memory and noses.",
+            "ko": "다람쥐들은 기억과 코로 그 열매를 찾아다녀요.",
+            "chunks": [
+              [
+                "Squirrels look for the nuts",
+                "다람쥐들은 그 열매를 찾아다녀요"
+              ],
+              ["with their memory and noses.", "기억과 코로"]
+            ],
+            "teachKo": [
+              "look for 는 묶어서 '~을 찾아다니다'예요. 무엇으로 찾는지는 with 뒤에 나와요.",
+              "memory 는 '기억'이고, noses 는 '코들'이에요. 코로 찾는다는 것이 무슨 말인지 생각해 봐요."
+            ]
+          },
+          {
+            "id": "s7",
+            "en": "But they can't find all of them.",
+            "ko": "하지만 열매를 다 찾지는 못해요.",
+            "teachKo": [
+              "can't find 는 '찾을 수 없어요'예요. 뒤에 all of them 이 와서 '그것들을 다 찾지는 못해요'라는 뜻이 돼요. them 은 이번에도 그 열매들이에요."
+            ]
+          },
+          {
+            "id": "s8",
+            "en": "In spring, some of the nuts become small trees.",
+            "ko": "봄이 되면 그 열매 가운데 몇 개는 작은 나무가 돼요.",
+            "chunks": [
+              ["In spring,", "봄에"],
+              ["some of the nuts", "그 열매 가운데 몇 개는"],
+              ["become small trees.", "작은 나무가 돼요"]
+            ],
+            "teachKo": [
+              "some of the nuts 는 '그 열매 가운데 몇 개'예요. 모두가 아니라 몇 개만 그렇다는 말이에요.",
+              "become 은 '~이 되다'예요."
+            ]
+          },
+          {
+            "id": "s9",
+            "en": "Squirrels are good farmers, but they don't know it!",
+            "ko": "다람쥐는 훌륭한 농부예요. 그런데 자기는 그것을 몰라요!",
+            "chunks": [
+              ["Squirrels are good farmers,", "다람쥐는 훌륭한 농부예요"],
+              ["but they don't know it!", "그런데 자기는 그것을 몰라요!"]
+            ],
+            "teachKo": [
+              "farmer 는 '농부'예요. 왜 농부라고 했는지 앞 문장과 이어서 생각해 봐요.",
+              "마지막의 it 은 앞에서 말한 일, 그러니까 자기가 훌륭한 농부라는 것이에요."
+            ]
+          }
+        ],
+        "glossary": [
+          {
+            "en": "autumn",
+            "ko": "가을"
+          },
+          {
+            "en": "busy",
+            "ko": "바쁜"
+          },
+          {
+            "en": "season",
+            "ko": "계절"
+          },
+          {
+            "en": "squirrel",
+            "ko": "다람쥐, 청설모",
+            "forms": ["squirrels"]
+          },
+          {
+            "en": "collect",
+            "ko": "모으다"
+          },
+          {
+            "en": "nut",
+            "ko": "(도토리 같은) 나무 열매",
+            "forms": ["nuts"]
+          },
+          {
+            "en": "but",
+            "ko": "그런데, 하지만"
+          },
+          {
+            "en": "don't",
+            "ko": "~하지 않다"
+          },
+          {
+            "en": "eat",
+            "ko": "먹다"
+          },
+          {
+            "en": "all of",
+            "ko": "~ 모두"
+          },
+          {
+            "en": "them",
+            "ko": "그것들을"
+          },
+          {
+            "en": "put",
+            "ko": "넣다, 놓다"
+          },
+          {
+            "en": "ground",
+            "ko": "땅"
+          },
+          {
+            "en": "many",
+            "ko": "많은, 여러"
+          },
+          {
+            "en": "place",
+            "ko": "곳",
+            "forms": ["places"]
+          },
+          {
+            "en": "cover",
+            "ko": "덮다"
+          },
+          {
+            "en": "because",
+            "ko": "왜냐하면"
+          },
+          {
+            "en": "other",
+            "ko": "다른"
+          },
+          {
+            "en": "animal",
+            "ko": "동물",
+            "forms": ["animals"]
+          },
+          {
+            "en": "hungry",
+            "ko": "배고픈"
+          },
+          {
+            "en": "too",
+            "ko": "~도"
+          },
+          {
+            "en": "winter",
+            "ko": "겨울"
+          },
+          {
+            "en": "there isn't much",
+            "ko": "~이 많지 않다"
+          },
+          {
+            "en": "food",
+            "ko": "먹이, 음식"
+          },
+          {
+            "en": "forest",
+            "ko": "숲"
+          },
+          {
+            "en": "look for",
+            "ko": "~을 찾아다니다"
+          },
+          {
+            "en": "memory",
+            "ko": "기억"
+          },
+          {
+            "en": "nose",
+            "ko": "코",
+            "forms": ["noses"]
+          },
+          {
+            "en": "can't",
+            "ko": "~할 수 없다"
+          },
+          {
+            "en": "find",
+            "ko": "찾다"
+          },
+          {
+            "en": "spring",
+            "ko": "봄"
+          },
+          {
+            "en": "some of",
+            "ko": "~ 가운데 몇 개"
+          },
+          {
+            "en": "become",
+            "ko": "~이 되다"
+          },
+          {
+            "en": "small",
+            "ko": "작은"
+          },
+          {
+            "en": "tree",
+            "ko": "나무",
+            "forms": ["trees"]
+          },
+          {
+            "en": "good",
+            "ko": "좋은, 훌륭한"
+          },
+          {
+            "en": "farmer",
+            "ko": "농부",
+            "forms": ["farmers"]
+          },
+          {
+            "en": "know",
+            "ko": "알다"
+          }
+        ]
+      },
+      "items": [
+        {
+          "id": "n2a",
+          "kind": "find",
+          "nameKo": "정보 찾기",
+          "demand": "info",
+          "askEn": "Where do some new trees come from? Find the sentence.",
+          "askKo": "새 나무 가운데 어떤 것은 무엇에서 생겨나나요? 알려 주는 문장을 찾아요.",
+          "answerLines": ["s8"],
+          "answerKey": "n2-new-trees",
+          "tells": [],
+          "cuesKo": ["열매가 나무", "작은 나무가", "나무가 돼", "나무가 되"],
+          "whenKo": "새 글의 정보 찾기. come from 이라는 말은 글에 없고 become 으로 적혀 있다."
+        },
+        {
+          "id": "n2b",
+          "kind": "choose",
+          "nameKo": "까닭 알기",
+          "demand": "relation",
+          "askEn": "Why do squirrels cover the nuts?",
+          "askKo": "다람쥐는 왜 열매를 덮어 두나요?",
+          "options": [
+            "There isn't much food in autumn.",
+            "They can't eat cold nuts.",
+            "They don't remember the places.",
+            "Other animals want them, too."
+          ],
+          "answer": "Other animals want them, too.",
+          "answerLines": ["s4"],
+          "answerKey": "n2-why-cover",
+          "tells": [],
+          "cuesKo": ["다른 동물"],
+          "whenKo": "새 글의 까닭 알기. 다른 동물들도 배가 고프다는 말에서, 그 동물들이 열매를 먹고 싶어 한다는 것을 알아야 한다."
+        },
+        {
+          "id": "n2c",
+          "kind": "choose",
+          "nameKo": "내용 이해하기",
+          "demand": "content",
+          "askEn": "How do squirrels find the nuts in winter?",
+          "askKo": "다람쥐는 겨울에 열매를 어떻게 찾나요?",
+          "options": [
+            "They remember and smell.",
+            "They listen and look.",
+            "They wait and sleep.",
+            "They ask and answer."
+          ],
+          "answer": "They remember and smell.",
+          "answerLines": ["s5", "s6"],
+          "answerKey": "n2-find-nuts",
+          "tells": [],
+          "cuesKo": ["기억", "냄새"],
+          "whenKo": "새 글의 내용 이해. remember 와 smell 은 글에 없고 memory 와 noses 로 적혀 있다."
+        },
+        {
+          "id": "n2d",
+          "kind": "choose",
+          "nameKo": "미루어 알기",
+          "demand": "relation",
+          "askEn": "Why are squirrels good farmers?",
+          "askKo": "다람쥐를 왜 훌륭한 농부라고 했나요?",
+          "options": [
+            "They work in people's gardens.",
+            "They eat a lot of food.",
+            "They help new trees grow.",
+            "They live in a big forest."
+          ],
+          "answer": "They help new trees grow.",
+          "answerLines": ["s7", "s8", "s9"],
+          "answerKey": "n2-farmers",
+          "tells": ["n2-new-trees"],
+          "cuesKo": ["나무가 자라", "나무를 심", "나무를 자라", "새 나무"],
+          "whenKo": "새 글의 미루어 알기. 찾지 못한 열매가 나무가 된다는 것과 농부라는 말을 이어야 한다."
+        }
+      ]
+    }
+  ],
+  "askCardsKo": [
+    "hurried는 무슨 뜻이에요?",
+    "마지막 문장을 다시 읽어 주세요.",
+    "visited에는 왜 ed가 붙어요?",
+    "오늘 읽은 이야기를 더 쉽게 설명해 주세요.",
+    "Stay for lunch는 무슨 뜻이에요?",
+    "새 낱말이 들어간 다른 문장도 보여 주세요.",
+    "looked for와 looked at은 어떻게 달라요?",
+    "긴 문장은 어디에서 끊어 읽어요?"
+  ],
+  "askIn": "en",
+  "revision": 1,
+  "correction": 0
+}

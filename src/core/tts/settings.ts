@@ -2,6 +2,8 @@
 // 모든 영역이 읽는 음성 설정 목록(SPEECH_SETTING_KEYS)에는 넣지 않는다(회화 밖 화면이 새 키 때문에 던질 일을 만들지 않는다).
 // 키가 하나라도 없거나 꼴이 틀리면 던진다(조용한 기본값 없음, AC-28n). DB · 브라우저 없는 순수 모듈.
 import { z } from "zod";
+import { type SpeedFactors, speedFactorOf, type VoiceSpeed } from "./choice";
+import { spedFactorsOf } from "./rate";
 
 /** tts.mode 의 값: off(끔 — 되돌림 스위치) · non_ios(iOS · iPadOS WebKit 밖 기기만) · all(모든 기기, 켜는 판 2). */
 export const TTS_MODES = ["off", "non_ios", "all"] as const;
@@ -31,6 +33,11 @@ const AUDIO_ENCODING_KEY = "tts.audio_encoding";
 const REGION_KEY = "tts.region";
 const RATE_FACTOR_KEY = "tts.rate_factor";
 const RATE_FACTOR_KO_KEY = "tts.rate_factor_ko";
+/** 말 빠르기 '느리게' · '빠르게'의 배수(13절 C362). */
+export const SPEED_FACTOR_KEYS = {
+  slow: "tts.speed_factor.slow",
+  fast: "tts.speed_factor.fast",
+} as const;
 const FETCH_TIMEOUT_KEY = "tts.fetch_timeout_ms";
 const TIMEOUT_KEY = "tts.timeout_ms";
 const TIMEOUT_PER_CHAR_KEY = "tts.timeout_ms_per_char";
@@ -71,8 +78,9 @@ export function ttsFamilySettingKeys(family: string): readonly string[] {
 const FIRST_FAMILY_KEY = "chirp3_hd";
 
 /**
- * ttsSettingsFrom 이 꼭 읽는 12절 키 스물넷(첫 판 열여덟 — spec 설계 10 · plan '새 설정 키' 표, iPad 키 셋 — iPad Google 음성 plan
- * '설정 키 셋', 끝까지 AI 음성 키 셋 — 13절 C363). 하나라도 없으면 던진다. 합성 끝점도 이 목록을 읽으므로 키가 없으면 함께 던진다(그 plan 어긋남 8).
+ * ttsSettingsFrom 이 꼭 읽는 12절 키 스물여섯(첫 판 열여덟 — spec 설계 10 · plan '새 설정 키' 표, iPad 키 셋 — iPad Google 음성 plan
+ * '설정 키 셋', 말 빠르기 둘 — 13절 C362, 끝까지 AI 음성 키 셋 — 13절 C363). 하나라도 없으면 던진다. 합성 끝점도 이 목록을 읽으므로 키가 없으면
+ * 함께 던진다(그 plan 어긋남 8).
  */
 export const TTS_SETTING_KEYS: readonly string[] = [
   TTS_MODE_KEY,
@@ -81,6 +89,8 @@ export const TTS_SETTING_KEYS: readonly string[] = [
   REGION_KEY,
   RATE_FACTOR_KEY,
   RATE_FACTOR_KO_KEY,
+  SPEED_FACTOR_KEYS.slow,
+  SPEED_FACTOR_KEYS.fast,
   FETCH_TIMEOUT_KEY,
   TIMEOUT_KEY,
   TIMEOUT_PER_CHAR_KEY,
@@ -115,6 +125,8 @@ export type TtsSettings = {
   rateFactor: number;
   /** tts.rate_factor_ko — speech.rate_ko 에 곱하는 값. */
   rateFactorKo: number;
+  /** tts.speed_factor.* — 말 빠르기를 고른 때 위 두 값에 곱하는 값. */
+  speedFactors: SpeedFactors;
   /** tts.fetch_timeout_ms — 읽을 차례가 온 때부터 소리를 기다리는 상한. */
   fetchTimeoutMs: number;
   /** tts.timeout_ms — 서버가 Google 합성 하나를 기다리는 상한의 바탕. */
@@ -273,6 +285,10 @@ export function ttsSettingsFrom(read: (key: string) => unknown): TtsSettings {
     region: readSetting(read, REGION_KEY, z.string().min(1)),
     rateFactor: readSetting(read, RATE_FACTOR_KEY, z.number().positive()),
     rateFactorKo: readSetting(read, RATE_FACTOR_KO_KEY, z.number().positive()),
+    speedFactors: {
+      slow: readSetting(read, SPEED_FACTOR_KEYS.slow, z.number().positive()),
+      fast: readSetting(read, SPEED_FACTOR_KEYS.fast, z.number().positive()),
+    },
     fetchTimeoutMs,
     timeoutMs: readSetting(read, TIMEOUT_KEY, positiveMs),
     timeoutMsPerChar: readSetting(
@@ -306,8 +322,11 @@ export function ttsSettingsFrom(read: (key: string) => unknown): TtsSettings {
   };
 }
 
-/** 화면에 내려 줄 값만 고른다(접점 가). */
-export function ttsClientSettingsOf(settings: TtsSettings): TtsClientSettings {
+/** 화면에 내려 줄 값만 고른다(접점 가). 그 수업의 말 빠르기는 두 배수에 곱해 준다. */
+export function ttsClientSettingsOf(
+  settings: TtsSettings,
+  speed: VoiceSpeed = "normal",
+): TtsClientSettings {
   return {
     mode: settings.mode,
     fetchTimeoutMs: settings.fetchTimeoutMs,
@@ -316,8 +335,7 @@ export function ttsClientSettingsOf(settings: TtsSettings): TtsClientSettings {
     prefetchConcurrency: settings.prefetchConcurrency,
     fallbackStreakMax: settings.fallbackStreakMax,
     iosFallbackScope: settings.iosFallbackScope,
-    rateFactor: settings.rateFactor,
-    rateFactorKo: settings.rateFactorKo,
+    ...spedFactorsOf(settings, speedFactorOf(speed, settings.speedFactors)),
     iosDeafAfter: settings.iosDeafAfter,
     iosSwitchAfter: settings.iosSwitchAfter,
     iosOpenWaitMs: settings.iosOpenWaitMs,

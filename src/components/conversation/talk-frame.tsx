@@ -2151,13 +2151,14 @@ function TalkLessonFrameBody({
    */
   const listenCut = useRef(false);
   /**
-   * 읽기 · 미리 받기 줄의 열쇠 재료(감싸개와 같은 값 — 틀의 선생님 키 · tts.rate_factor · speech.lang). 이 틀 동안 바뀌지 않는다(선생님이 바뀌거나
+   * 읽기 · 미리 받기 줄의 열쇠 재료(감싸개와 같은 값 — 틀의 선생님 키 · 고른 목소리 · tts.rate_factor · speech.lang). 이 틀 동안 바뀌지 않는다(선생님이 바뀌거나
    * 판이 바뀌면 틀을 새로 그린다).
    */
   const ttsLineContext = useRef(
     ttsData.current
       ? {
           teacherKey: view.teacher?.key,
+          voices: ttsData.current.voices,
           settings: ttsData.current.settings,
           speech: view.settings.speech,
         }
@@ -2512,7 +2513,12 @@ function TalkLessonFrameBody({
       const ae = event.ae ?? iosAudioStateOf(doc?.output.state());
       noter?.note({ ...event, ...(ae === undefined ? {} : { ae }) });
     };
-    if (doc) noteVoice({ did: "open_ai" });
+    // 새로 불러온 쪽이면 그 까닭(sw)도 남긴다: 새로 불러오기 직전에 보낸 기록은 쪽이 바뀌며 끊길 수 있다
+    if (doc)
+      noteVoice({
+        did: "open_ai",
+        ...(voiceStart.sw === null ? {} : { why: voiceStart.sw }),
+      });
     else if (ttsViewRef.current && (voiceStart.start.ttsDoc || path !== null)) {
       // 떠나는 문서(곧 새로 불러옴)는 남기지 않는다
       const why = talkOpenWhyOf({
@@ -2618,6 +2624,7 @@ function TalkLessonFrameBody({
             document: doc,
             settings: ttsOn.settings,
             teacherKey: teacherKeyRef.current,
+            voices: ttsOn.voices,
             verdict: created.device(),
             speech: speechSettings.current,
             sessionId: sessionIdRef.current,
@@ -2631,6 +2638,7 @@ function TalkLessonFrameBody({
       // 범위 안은 두 자리 목록 전부, talkShortPrefetchOf)
       const context = ttsLineContext.current ?? {
         teacherKey: teacherKeyRef.current,
+        voices: ttsOn.voices,
         settings: ttsOn.settings,
         speech: speechSettings.current,
       };

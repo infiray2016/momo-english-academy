@@ -4,7 +4,9 @@ import "server-only";
 import { z } from "zod";
 import { bandOf } from "@/core/level-band";
 import { CHECK_COUNTS } from "@/core/parent/settings";
-import { ttsRateOf } from "@/core/tts/rate";
+import { type LessonVoice, speedFactorOf } from "@/core/tts/choice";
+import { spedFactorsOf, ttsRateOf } from "@/core/tts/rate";
+import { SPEED_FACTOR_KEYS } from "@/core/tts/settings";
 import type { LiveView } from "@/core/tutor/reading/contract";
 import type { TutorRules } from "@/core/tutor/reading/shape";
 import type { DbOrTx } from "@/server/db";
@@ -59,10 +61,11 @@ export async function readTutorRules(
 }
 
 const MS_PER_SECOND = 1000;
-/** 화면 자료를 만들 때 쓰는 값. 소리는 인증 값이 있는지만 보고, 단계의 빠르기를 함께 준다. */
+/** 화면 자료를 만들 때 쓰는 값. 소리는 인증 값이 있는지만 보고, 단계의 빠르기와 그 수업에 적힌 목소리(chosen)를 함께 준다. */
 export async function readTutorScreen(
   level: number,
   at: At,
+  chosen: LessonVoice | null,
 ): Promise<{ slowAfterMs: number; voice: NonNullable<LiveView["voice"]> }> {
   const bandKey = `speech.rate.${bandOf(level)}`;
   const s = await getSettings(
@@ -72,18 +75,34 @@ export async function readTutorScreen(
       "speech.rate_ko": rate,
       "tts.rate_factor": rate,
       "tts.rate_factor_ko": rate,
+      [SPEED_FACTOR_KEYS.slow]: rate,
+      [SPEED_FACTOR_KEYS.fast]: rate,
     } as Record<string, typeof rate>,
     at,
   );
+  const speedFactor = speedFactorOf(chosen?.speed ?? "normal", {
+    slow: s[SPEED_FACTOR_KEYS.slow],
+    fast: s[SPEED_FACTOR_KEYS.fast],
+  });
+  const { rateFactor, rateFactorKo } = spedFactorsOf(
+    {
+      rateFactor: s["tts.rate_factor"],
+      rateFactorKo: s["tts.rate_factor_ko"],
+    },
+    speedFactor,
+  );
+  const voices = chosen?.voices ?? {};
   return {
     slowAfterMs: s["lesson.tutor_slow_seconds"] * MS_PER_SECOND,
     voice: {
       mode: "real",
       isReady: readTtsCredentials(process.env) !== null,
       rates: {
-        en: ttsRateOf(s[bandKey], s["tts.rate_factor"]),
-        ko: ttsRateOf(s["speech.rate_ko"], s["tts.rate_factor_ko"]),
+        en: ttsRateOf(s[bandKey], rateFactor),
+        ko: ttsRateOf(s["speech.rate_ko"], rateFactorKo),
       },
+      ...(Object.keys(voices).length === 0 ? {} : { voices }),
+      ...(speedFactor === 1 ? {} : { speedFactor }),
     },
   };
 }

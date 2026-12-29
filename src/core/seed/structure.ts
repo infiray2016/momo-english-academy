@@ -487,6 +487,8 @@ export const TEACHER_LABEL_CONTRAST_MIN = 4.5;
 export const TEACHER_LABEL_TEXT = "#fffffb";
 /** 6.4 명단 자료 '목소리 높이(0~2)'(Web Speech pitch 범위). */
 export const TEACHER_PITCH = { min: 0, max: 2 } as const;
+/** 명단 voice.aiChoices 의 계열마다 있어야 하는 후보 수(13절 C362). */
+export const TEACHER_VOICE_CHOICES = 6;
 /** WCAG 2 상대 휘도 · 대비 식의 상수(설계 숫자 아님, 이름표 대비 검사가 쓴다). */
 export const WCAG = {
   channelMax: 255,

@@ -111,6 +111,7 @@ import {
   rosterOf,
   teacherChoicesOf,
 } from "@/server/teacher";
+import { readLessonVoice } from "@/server/tts/choice";
 import { type RewriteSource, rewriteSourceOf } from "@/server/writing/status";
 
 type LessonArea = Exclude<Area, "talk">;
@@ -592,6 +593,10 @@ async function startUnsafe(
     });
   const resting =
     aiNeeded && (await aiRestingToday({ profileId: profile.id, at }, { db }));
+  const voice =
+    area === "talk"
+      ? await readLessonVoice({ db, profileId: profile.id })
+      : null;
 
   return db.transaction(async (tx) => {
     // 같은 영역 시작을 줄 세운다(위험 4)
@@ -739,7 +744,7 @@ async function startUnsafe(
         // 쓰기 6단계부터 첫 세션(초고)
         ...(draftPart ? { writingPart: "draft" as const } : {}),
         // 회화는 인사 토막으로 연다(회화 수업 모델 5)
-        ...(area === "talk" ? { talkSegment: "greeting" as const } : {}),
+        ...(area === "talk" ? { talkSegment: "greeting" as const, voice } : {}),
       })
       .returning({ id: sessions.id });
     if (!created) throw new Error("세션을 넣지 못했다");

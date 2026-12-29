@@ -24,6 +24,7 @@ import {
   TEACHER_LABEL_TEXT,
   TEACHER_PERSONA_MAX_SENTENCES,
   TEACHER_TRAITS,
+  TEACHER_VOICE_CHOICES,
   type TextFragment,
   VRM_REQUIRED_BONES,
   VRM_REQUIRED_EXPRESSIONS,
@@ -373,7 +374,8 @@ export function checkTeacherRoster(
       }
     }
   });
-  for (const issue of aiVoiceIssues(file)) report(issue.path, issue.message);
+  for (const issue of [...aiVoiceIssues(file), ...voiceChoiceIssues(file)])
+    report(issue.path, issue.message);
   return out;
 }
 
@@ -421,6 +423,49 @@ function aiVoiceIssues(
           });
         }
       }
+    }
+  });
+  return out;
+}
+
+/**
+ * 부모가 고르는 후보(13절 C362)를 적은 선생님은 ai 의 계열마다 후보가 여섯이고, key 가 겹치지 않고, 첫째가 ai 의 목소리이고, 이름의 언어가 칸과 같다.
+ */
+function voiceChoiceIssues(
+  file: TeachersFile,
+): { path: string; message: string }[] {
+  const out: { path: string; message: string }[] = [];
+  file.teachers.forEach(({ voice: { ai = {}, aiChoices } }, i) => {
+    if (!aiChoices) return;
+    const families = new Set([...Object.keys(ai), ...Object.keys(aiChoices)]);
+    for (const family of families) {
+      const path = `teachers.${i}.voice.aiChoices.${family}`;
+      const choices = aiChoices[family] ?? [];
+      if (choices.length !== TEACHER_VOICE_CHOICES)
+        out.push({
+          path,
+          message: `목소리 후보가 ${choices.length}개다(${TEACHER_VOICE_CHOICES}개여야 한다)`,
+        });
+      const [first] = choices;
+      const now = ai[family];
+      if (first && (first.en !== now?.en || first.ko !== now.ko))
+        out.push({
+          path: `${path}.0`,
+          message: "첫 후보가 지금 목소리(voice.ai)와 다르다",
+        });
+      choices.forEach((choice, n) => {
+        if (choices.findIndex(({ key }) => key === choice.key) !== n)
+          out.push({
+            path: `${path}.${n}.key`,
+            message: `목소리 후보의 키 ${choice.key} 가 겹친다`,
+          });
+        for (const lang of AI_VOICE_LANGS)
+          if (voiceLangOf(choice[lang]) !== lang)
+            out.push({
+              path: `${path}.${n}.${lang}`,
+              message: `목소리 후보 ${choice[lang]} 의 언어가 ${lang} 칸과 다르다`,
+            });
+      });
     }
   });
   return out;

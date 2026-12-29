@@ -158,6 +158,8 @@ export const sessions = pgTable(
     learningDay: day("learning_day"),
     seedRevision: integer("seed_revision"),
     seedCorrection: integer("seed_correction"),
+    // 수업을 열 때 고른 선생님 목소리와 말 빠르기(13절 C362, core/tts/choice 의 LessonVoice). 회화와 AI 읽기 수업만 적는다. 비면 후보 1번 · 보통
+    voice: jsonb("voice"),
   },
   (t) => [
     // 프로필 × 영역마다 진행 중 세션은 하나다(5절)

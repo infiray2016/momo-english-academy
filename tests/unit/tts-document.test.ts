@@ -984,3 +984,82 @@ describe("끝까지 AI 음성: 다시 받기 · 소리 출력 새로 만들기(1
     expect(endpoint.bodies).toHaveLength(3);
   });
 });
+
+describe("고른 목소리(13절 C362)", () => {
+  const LEDA = { mina: "leda" };
+  const leda = (text: string) => line(text, { voice: "leda" });
+
+  it("고른 후보는 요청 본문에 실리고, 같은 글이라도 후보가 다르면 새로 청한다. 고르지 않은 줄의 본문에는 칸이 없다", async () => {
+    const { doc, endpoint } = openDocument();
+    for (const one of [
+      line("Good job!"),
+      leda("Good job!"),
+      line("Good job!", { voice: "aoede" }),
+      leda("Good job!"),
+    ])
+      doc.prefetch(one);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(endpoint.bodies.map((body) => body.voice)).toEqual([
+      undefined,
+      "leda",
+      "aoede",
+    ]);
+    expect(Object.keys(endpoint.bodies[0] ?? {})).not.toContain("voice");
+    expect(doc.peekReady(line("Good job!", { voice: "zephyr" }))).toBe(false);
+  });
+
+  it("소리를 다시 청할 때도 고른 후보로 청한다: 실패 뒤의 다시 청하기와 다시 받기(C363)", async () => {
+    const endpoint = fakeEndpoint([{ after: 100, result: "error" }]);
+    const doc = makeDocument(endpoint);
+    doc.beginLesson(
+      lessonContext({ settings: ttsKeepClient, unit: "keep", voices: LEDA }),
+    );
+    const ready = doc.whenReady(leda("Good job!"), {
+      deadline: performance.now() + ttsKeepClient.keepWaitMs,
+      keep: { retryWaitsMs: ttsKeepClient.keepRetryWaitsMs },
+    });
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(await ready).toMatchObject({ ok: true });
+    const again = doc.renew("Good job!", {
+      drop: true,
+      timeoutMs: ttsKeepClient.fetchTimeoutMs,
+    });
+    await vi.advanceTimersByTimeAsync(200);
+    expect(await again).toBe(true);
+    expect(endpoint.bodies.map((body) => body.voice)).toEqual([
+      "leda",
+      "leda",
+      "leda",
+    ]);
+  });
+
+  const slower = {
+    ...ttsClient,
+    rateFactor: ttsClient.rateFactor * 0.85,
+  };
+  it.each([
+    ["목소리만 바뀌면", { voices: { mina: "aoede" } }, false],
+    ["고른 것을 처음으로 되돌리면", {}, false],
+    ["말 빠르기만 바뀌면", { voices: LEDA, settings: slower }, false],
+    ["둘 다 같으면", { voices: LEDA }, true],
+  ])(
+    "다음 수업에서 글만 보고 찾는 소리: %s 앞 수업의 소리를 찾는가",
+    async (_, next, found) => {
+      const endpoint = fakeEndpoint();
+      const doc = makeDocument(endpoint);
+      doc.beginLesson(lessonContext({ voices: LEDA }));
+      doc.prefetch(leda("Good job!"));
+      await vi.advanceTimersByTimeAsync(200);
+      doc.wake();
+      expect(doc.claim("Good job!")).toMatchObject({ path: "ai" });
+
+      doc.endLesson();
+      doc.beginLesson(lessonContext(next));
+      doc.wake();
+      expect(doc.claim("Good job!")?.path).toBe(found ? "ai" : undefined);
+      const again = { drop: false, timeoutMs: ttsClient.fetchTimeoutMs };
+      expect(await doc.renew("Good job!", again)).toBe(found);
+      expect(endpoint.bodies).toHaveLength(1);
+    },
+  );
+});

@@ -9,6 +9,7 @@ import {
   TEACHER_KINDS,
   TEACHER_PITCH,
 } from "@/core/seed/structure";
+import { VoiceChoiceKey } from "@/core/tts/choice";
 
 /** 창 바탕 · 이름표 색(`#rrggbb`). */
 const HexColor = z
@@ -40,6 +41,8 @@ const TtsVoiceName = z.string().regex(/^[A-Za-z0-9-]+$/, {
   message: "목소리 이름은 Google 전체 이름(영문자 · 숫자 · '-')이다",
 });
 const TtsVoicePair = z.strictObject({ en: TtsVoiceName, ko: TtsVoiceName });
+/** 부모가 고르는 후보 하나(13절 C362). */
+const TtsVoiceChoice = TtsVoicePair.extend({ key: VoiceChoiceKey });
 
 export const TeacherSourceSchema = z.strictObject({
   /** 원 제작자. */
@@ -103,11 +106,13 @@ export const TeacherSchema = z.strictObject({
    * 목소리(높이 0~2 · 목소리 이름 조각 순서 · AI 목소리 묶음). prefer 는 기기 실측 뒤(빈 목록 허용). 높이와 순서는 대신 음성(기기 음성)이 그대로 쓴다.
    * ai 는 선택 칸이다: 계열 키(tts.voice_family 의 값과 같은 이름)마다 영어 · 한국어 목소리의 Google 전체 이름(읽어 주기 AI 음성 spec 설계 7 ·
    * 5절 · C227 · C229 (1)). 계열마다 두 언어가 다 있는지 · 모든 선생님에 같은 계열이 있는지 · 이름의 언어는 check-teacher 가 본다. 화면에 보내지 않는다.
+   * aiChoices 는 부모가 고르는 후보다(선택 칸, 13절 C362). 첫째는 ai 의 목소리이고, 수 · 겹침 · 이름의 언어는 check-teacher 가 본다.
    */
   voice: z.strictObject({
     pitch: z.number().min(TEACHER_PITCH.min).max(TEACHER_PITCH.max),
     prefer: z.array(Text),
     ai: z.record(TtsFamilyKey, TtsVoicePair).optional(),
+    aiChoices: z.record(TtsFamilyKey, z.array(TtsVoiceChoice)).optional(),
   }),
   /** 출처(빈칸 없음). 화면에 보내지 않는다. */
   source: TeacherSourceSchema,

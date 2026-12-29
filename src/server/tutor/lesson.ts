@@ -6,6 +6,7 @@ import { and, eq } from "drizzle-orm";
 import { fillNameDeep } from "@/core/ai/mask";
 import { learningDayOf } from "@/core/learning-day";
 import { TUTOR_KIND } from "@/core/seed/structure";
+import { lessonVoiceOf } from "@/core/tts/choice";
 import type {
   LiveView,
   SlimView,
@@ -219,10 +220,11 @@ export async function withTutorLesson<T>(
   // 닫힌 수업은 다시 열리지 않으므로, 아래에서 source 와 screen 이 null 인 채 이어지는 일은 없다
   const isShut = found.row.closedAt !== null;
   const source = isShut ? null : await sourceOrNull(db, found.row, kit);
-  const screen = await (isShut ? screenOrNull : readTutorScreen)(level, {
-    profileId,
-    db,
-  });
+  const screen = await (isShut ? screenOrNull : readTutorScreen)(
+    level,
+    { profileId, db },
+    lessonVoiceOf(found.session.voice),
+  );
   const day = await readTutorDay({ profileId, db });
 
   return db.transaction(async (tx) => {
