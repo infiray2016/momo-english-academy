@@ -460,7 +460,7 @@
       "lessonNo": 2,
       "variant": 1,
       "revision": 11,
-      "correction": 0,
+      "correction": 1,
       "generation": {
         "method": "generated",
         "model": "claude-opus-5-6",
@@ -491,7 +491,7 @@
           "It is big and brown.",
           "A tall guy was next to it.",
           "The voice on the phone was very kind.",
-          "What is the weight of the bear?"
+          "What is the weight of the bag?"
         ],
         "goals": [
           "talk-6-1-1",
@@ -638,8 +638,8 @@
           },
           {
             "no": 5,
-            "en": "There is another toy bear, and it is so big! What do you want to ask about it?",
-            "ko": "분실물 센터에 곰 인형이 하나 더 있는데 엄청 커! 뭘 물어보고 싶어?",
+            "en": "Good news, your bear is safe in a big bag! What do you want to ask about the bag?",
+            "ko": "좋은 소식이야, 네 곰 인형은 큰 가방 안에 무사히 있어! 가방에 대해 뭘 물어보고 싶어?",
             "targets": [
               "weight"
             ],
@@ -647,12 +647,12 @@
               "talk-6-1-3"
             ],
             "ask": "first",
-            "hintKo": "그 곰 인형은 무게가 얼마나 돼?",
+            "hintKo": "그 가방은 무게가 얼마나 돼?",
             "hints": [
-              "What is the ___ of the bear?",
-              "What is the weight of the bear?"
+              "What is the ___ of the bag?",
+              "What is the weight of the bag?"
             ],
-            "answerExample": "What is the weight of the bear?",
+            "answerExample": "What is the weight of the bag?",
             "easyQuestion": {
               "en": "Can you ask me a number question?",
               "ko": "숫자로 답하는 질문을 해 볼래?"
@@ -797,9 +797,9 @@
         ],
         "flow": [
           "After the first question, the teacher follows the child's answer.",
-          "The scene is one phone call about a toy bear on the subway: what the bear is like, who was next to it, the person on the phone, and another big toy bear and a toy robot at the lost and found.",
+          "The scene is one phone call about a toy bear on the subway: what the bear is like, who was next to it, the person on the phone, and the lost and found with the bear in a big bag and a toy robot.",
           "The teacher or the child can be the person on the phone, and they can change.",
-          "The teacher brings in cotton when the child says the bear is soft or cute, guy when the talk reaches the people on the subway, voice when it reaches the phone call, and weight when it reaches a big toy bear.",
+          "The teacher brings in cotton when the child says the bear is soft or cute, guy when the talk reaches the people on the subway, voice when it reaches the phone call, and weight when it reaches the big bag with the bear in it.",
           "The teacher says a new word once in a clear sentence before the child uses it.",
           "When the child talks about a toy or a thing they lost, that story comes first and the phone call can wait.",
           "The scene is something to play with, not a list of questions to finish."
@@ -862,8 +862,8 @@
             ]
           },
           {
-            "ko": "커다란 곰 인형에 대해 선생님에게 물어봐요.",
-            "en": "Ask about the big bear.",
+            "ko": "곰 인형이 든 큰 가방에 대해 선생님에게 물어봐요.",
+            "en": "Ask about the big bag.",
             "goals": [
               "talk-6-1-3"
             ]
@@ -890,7 +890,7 @@
       "lessonNo": 9,
       "variant": 1,
       "revision": 11,
-      "correction": 0,
+      "correction": 1,
       "generation": {
         "method": "generated",
         "model": "claude-opus-5-6",
@@ -988,7 +988,7 @@
           },
           {
             "no": 3,
-            "en": "What was it like in the big whale room?",
+            "en": "What was the big whale room like for you?",
             "ko": "커다란 고래 방에 들어가니까 어땠어?",
             "targets": [
               "voice"
@@ -1040,8 +1040,8 @@
           },
           {
             "no": 5,
-            "en": "What was so cute in the whale room?",
-            "ko": "고래 방에서 뭐가 그렇게 귀여웠어?",
+            "en": "Were you alone in the big whale room?",
+            "ko": "커다란 고래 방에 너 혼자 있었어?",
             "targets": [
               "mouse"
             ],
@@ -1049,19 +1049,19 @@
               "talk-6-1-2"
             ],
             "ask": "re_ask",
-            "hintKo": "작은 쥐가 거기 있었어.",
+            "hintKo": "아니, 작은 쥐가 거기 있었어.",
             "hints": [
-              "A little ___ was there.",
-              "A little mouse was there."
+              "No, a little ___ was there.",
+              "No, a little mouse was there."
             ],
-            "answerExample": "A little mouse was there. It was so sleepy.",
+            "answerExample": "No, a little mouse was there. It was so sleepy.",
             "easyQuestion": {
-              "en": "Was it a small animal?",
-              "ko": "작은 동물이었어?"
+              "en": "Was a small animal there?",
+              "ko": "작은 동물이 거기 있었어?"
             },
             "usablePhrases": [
               "It was so sleepy.",
-              "I was very happy."
+              "It was so cute."
             ]
           },
           {
@@ -1146,8 +1146,8 @@
           },
           {
             "no": 3,
-            "en": "Were you cold in the big museum?",
-            "ko": "커다란 박물관에서 추웠어?",
+            "en": "Were you warm or cold in the big museum?",
+            "ko": "커다란 박물관에서 따뜻했어, 아니면 추웠어?",
             "targets": [
               "wool"
             ],
@@ -1155,12 +1155,12 @@
               "talk-6-1-2"
             ],
             "ask": "re_ask",
-            "hintKo": "아니, 내 털 코트가 아주 따뜻했어.",
+            "hintKo": "내 털 코트가 아주 따뜻했어.",
             "hints": [
-              "No, my ___ coat was so warm.",
-              "No, my wool coat was so warm."
+              "My ___ coat was so warm.",
+              "My wool coat was so warm."
             ],
-            "answerExample": "No, my wool coat was so warm.",
+            "answerExample": "My wool coat was so warm.",
             "easyQuestion": {
               "en": "Was your coat warm?",
               "ko": "네 코트는 따뜻했어?"
@@ -1198,8 +1198,8 @@
           },
           {
             "no": 5,
-            "en": "Think about a lost bag or toy! Who was kind to you that day?",
-            "ko": "잃어버렸던 가방이나 장난감을 떠올려 봐! 그날 누가 너한테 친절하게 해 줬어?",
+            "en": "Who was kind to you at the museum?",
+            "ko": "박물관에서 누가 너한테 친절하게 해 줬어?",
             "targets": [
               "guy"
             ],
@@ -1207,19 +1207,19 @@
               "talk-6-1-2"
             ],
             "ask": "re_ask",
-            "hintKo": "우리 반 남자애가 친절하게 해 줬어.",
+            "hintKo": "가게에 있던 남자가 친절하게 해 줬어.",
             "hints": [
-              "A ___ in my class was kind to me.",
-              "A guy in my class was kind to me."
+              "A ___ at the shop was kind to me.",
+              "A guy at the shop was kind to me."
             ],
-            "answerExample": "A guy in my class was kind to me. I was not sad.",
+            "answerExample": "A guy at the shop was kind to me. I was so glad.",
             "easyQuestion": {
               "en": "Was it a friend?",
               "ko": "친구였어?"
             },
             "usablePhrases": [
               "My friend was there.",
-              "I was not sad."
+              "I was so glad."
             ]
           }
         ],
