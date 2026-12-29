@@ -4,6 +4,7 @@ import { usdToMicros } from "@/core/ai/cost";
 import {
   AI_ALERT_KINDS,
   type CostAlertSettings,
+  costAlertKeyOf,
   dueCostAlerts,
   monthKeyOf,
   talkSafetyOf,
@@ -23,6 +24,9 @@ const alertSettings: CostAlertSettings = {
 const micros = (usd: number) => usdToMicros(usd);
 const DAY = "2026-10-20";
 const MONTH = "2026-10";
+const CALLS_KEY = `ai.daily_call_alert:${alertSettings.dailyCallAlert}`;
+const monthlyKey = (usd: number) =>
+  `ai.monthly_cost_alert_usd:${micros(usd)}:${MONTH}`;
 
 function usage(over: Partial<Parameters<typeof dueCostAlerts>[0]> = {}) {
   return {
@@ -51,9 +55,9 @@ describe("AC-8a 판정", () => {
     });
     const alerts = dueCostAlerts(reached, alertSettings);
     expect(alerts.map((a) => a.thresholdKey)).toEqual([
-      "ai.daily_call_alert",
+      CALLS_KEY,
       "ai.daily_cost_alert_usd",
-      `ai.monthly_cost_alert_usd:x1:${MONTH}`,
+      monthlyKey(alertSettings.monthlyCostAlertUsd),
     ]);
     expect(alerts.every((a) => a.kind === "cost")).toBe(true);
     expect(alerts.map((a) => a.once)).toEqual(["day", "day", "key"]);
@@ -74,15 +78,58 @@ describe("AC-8a 판정", () => {
       number,
     ];
     expect(monthly(base * m2 - 1)).toEqual([
-      `ai.monthly_cost_alert_usd:x${m1}:${MONTH}`,
+      monthlyKey(alertSettings.monthlyCostAlertUsd * m1),
     ]);
     expect(monthly(base * m2)).toEqual([
-      `ai.monthly_cost_alert_usd:x${m1}:${MONTH}`,
-      `ai.monthly_cost_alert_usd:x${m2}:${MONTH}`,
+      monthlyKey(alertSettings.monthlyCostAlertUsd * m1),
+      monthlyKey(alertSettings.monthlyCostAlertUsd * m2),
     ]);
     expect(monthly(base * m4)).toHaveLength(
       alertSettings.monthlyAlertMultiples.length,
     );
+  });
+
+  it("기준을 바꾸면 호출 수와 달 비용의 표식이 달라지고, 배수가 달라도 금액이 같으면 표식이 같다. 하루 비용의 표식은 그대로다", () => {
+    const keys = (over: Partial<CostAlertSettings>) =>
+      dueCostAlerts(
+        usage({
+          profileCallsToday: 300,
+          householdCostTodayMicros: micros(10),
+          householdCostMonthMicros: micros(50),
+        }),
+        { ...alertSettings, monthlyAlertMultiples: [1, 2], ...over },
+      ).map((a) => a.thresholdKey);
+    const before = keys({ dailyCallAlert: 150, monthlyCostAlertUsd: 25 });
+    const after = keys({ dailyCallAlert: 200, monthlyCostAlertUsd: 50 });
+    expect(before).toEqual([
+      "ai.daily_call_alert:150",
+      "ai.daily_cost_alert_usd",
+      monthlyKey(25),
+      monthlyKey(50),
+    ]);
+    expect(after).toEqual([
+      "ai.daily_call_alert:200",
+      "ai.daily_cost_alert_usd",
+      monthlyKey(50),
+    ]);
+  });
+
+  it("앞 버전의 표식은 함께 적힌 기준 값으로 지금 꼴이 되고, 지금 꼴과 다른 알림의 표식은 그대로다", () => {
+    const value = (threshold: number) => ({ threshold, actual: threshold });
+    const old = `ai.monthly_cost_alert_usd:x2:${MONTH}`;
+    expect(costAlertKeyOf(old, value(micros(50)))).toBe(monthlyKey(50));
+    expect(costAlertKeyOf("ai.daily_call_alert", value(150))).toBe(
+      "ai.daily_call_alert:150",
+    );
+    for (const key of [
+      monthlyKey(50),
+      "ai.daily_call_alert:150",
+      "ai.daily_cost_alert_usd",
+      `ai.console_alert_ratio:${MONTH}`,
+      null,
+    ])
+      expect(costAlertKeyOf(key, value(7))).toBe(key);
+    expect(costAlertKeyOf(old, null)).toBe(old);
   });
 
   it("AC-8a 대화가 80턴에 닿으면 닫고 같은 학습일 둘째에만 알린다", () => {
@@ -134,12 +181,12 @@ describe("AC-8a 판정", () => {
     expect(at(4.99, 24.99)).toEqual([]);
     expect(at(5, 25).map((a) => a.thresholdKey)).toEqual([
       "ai.daily_cost_alert_usd",
-      `ai.monthly_cost_alert_usd:x1:${MONTH}`,
+      monthlyKey(alertSettings.monthlyCostAlertUsd),
     ]);
     const over = at(0, 57);
     expect(over.map((a) => a.thresholdKey)).toEqual([
-      `ai.monthly_cost_alert_usd:x1:${MONTH}`,
-      `ai.monthly_cost_alert_usd:x2:${MONTH}`,
+      monthlyKey(alertSettings.monthlyCostAlertUsd),
+      monthlyKey(alertSettings.monthlyCostAlertUsd * 2),
     ]);
     expect(over.every((a) => a.kind === "cost")).toBe(true);
     // 지난 알림 행의 이름은 남아 있다

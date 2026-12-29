@@ -195,7 +195,8 @@ function measured(
 }
 function costBody(thresholdKey: string | null, value: Fields): Body {
   const go = ALERT_TEXT.lessonsGoOn;
-  if (thresholdKey === "ai.daily_call_alert")
+  // 호출 수 알림의 키 끝에는 기준 수가 붙는다. 앞 버전의 행에는 없다
+  if (thresholdKey?.split(":")[0] === "ai.daily_call_alert")
     return measured("하루 AI 호출", value, times, go);
   if (thresholdKey === "ai.daily_cost_alert_usd")
     return measured("하루 AI 비용", value, dollars, go);

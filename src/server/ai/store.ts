@@ -24,6 +24,7 @@ import {
   priceBookOf,
   sumToMicros,
 } from "@/core/ai/cost";
+import { costAlertKeyOf } from "@/core/ai/cost-alert";
 import {
   LEAD_NARROW_RECORD_TAG,
   LEAD_RECORD_TAG,
@@ -262,6 +263,8 @@ export type AlertOnce = {
   /** 집 전체 알림이면 null. */
   profileId: string | null;
   thresholdKey: string | null;
+  /** 같은 알림이 앞 버전에서 가졌을 수 있는 기준 키(alertsNotMade 만 본다). */
+  formerKeys?: readonly string[];
   learningDay: string;
   /** 없거나 null 이면 SQL NULL 로 둔다(JSON null 을 뜻으로 쓰지 않는다, P3a 메모). */
   value?: unknown;
@@ -272,19 +275,24 @@ export type AlertOnce = {
 
 /**
  * 아직 만들지 않은 알림만 남긴다(createAlertOnce 와 같은 '같은 행' 판정을 읽기 한 번으로 한다). 부르는 일이 잦은 곳이 이미 있는 알림마다 잠금
- * 거래를 열지 않게 먼저 거른다. 겹쳐 만들지 않는 일은 여전히 createAlertOnce 가 지킨다.
+ * 거래를 열지 않게 먼저 거른다. 겹쳐 만들지 않는 일은 여전히 createAlertOnce 가 지킨다. 앞 버전의 기준 키로 남은 행은 지금 꼴로 읽어 견준다(행은 고치지
+ * 않는다).
  */
 export async function alertsNotMade(
   db: Db,
   alerts: readonly AlertOnce[],
 ): Promise<AlertOnce[]> {
   if (alerts.length === 0) return [];
-  const keys = alerts.flatMap((a) => a.thresholdKey ?? []);
-  const made = await db
+  const keys = alerts.flatMap((a) => [
+    ...(a.thresholdKey === null ? [] : [a.thresholdKey]),
+    ...(a.formerKeys ?? []),
+  ]);
+  const rows = await db
     .select({
       kind: parentAlerts.kind,
       profileId: parentAlerts.profileId,
       thresholdKey: parentAlerts.thresholdKey,
+      value: parentAlerts.value,
       learningDay: parentAlerts.learningDay,
     })
     .from(parentAlerts)
@@ -297,6 +305,10 @@ export async function alertsNotMade(
         ),
       ),
     );
+  const made = rows.map((row) => ({
+    ...row,
+    thresholdKey: costAlertKeyOf(row.thresholdKey, row.value),
+  }));
   return alerts.filter(
     (a) =>
       !made.some(

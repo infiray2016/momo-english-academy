@@ -57,6 +57,9 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/server/actions/parent-alerts", () => ({
   acknowledgeParentAlert: async () => ({ ok: false, reason: "unavailable" }),
 }));
+vi.mock("@/server/actions/parent-settings", () => ({
+  changeParentAlertLimit: async () => ({ ok: false, reason: "unavailable" }),
+}));
 vi.mock("@/server/actions/first-run", () => ({ completeFirstRun: () => {} }));
 
 const html = renderToStaticMarkup;
@@ -266,6 +269,23 @@ describe("알림의 글", () => {
         value: { reason: "daily_cap", until: "x", clearedAt: "y" },
       }),
     ).not.toThrow();
+  });
+});
+
+describe("앞 버전이 남긴 비용 알림", () => {
+  it("기준 값이 들지 않은 표식의 줄도 이름 · 달 · 기준이 그대로 보인다", () => {
+    const shown = (thresholdKey: string, threshold: number) =>
+      textOf(
+        view({
+          kind: "cost",
+          thresholdKey,
+          value: { threshold, actual: threshold },
+        }),
+      );
+    expect(shown("ai.daily_call_alert", 150)).toContain("하루 AI 호출 150번");
+    expect(shown("ai.monthly_cost_alert_usd:x2:2026-12", 50_000_000)).toContain(
+      "12월 AI 비용 50.00달러",
+    );
   });
 });
 
@@ -554,6 +574,7 @@ describe("기기 칸의 AI 와 선생님 목소리", () => {
           voice: { state: "ok" },
           ...over,
         },
+        limits: { monthlyCost: 25, dailyCalls: 150 },
       }),
     );
   const partOf = (out: string, name: string) =>
@@ -561,6 +582,20 @@ describe("기기 칸의 AI 와 선생님 목소리", () => {
 
   it("알림의 '해결 방법'이 가리키는 자리가 있다", () => {
     expect(devices()).toContain('id="devices"');
+  });
+
+  it("비용 알림 기준과 일일 호출 알림이 지금 값과 '변경' 단추로 보이고, 수업을 멈추지 않는다고 적는다", () => {
+    const out = devices();
+    expect(partOf(out, "monthlyCost")).toContain(">월 25달러<");
+    expect(partOf(out, "monthlyCost")).toContain(
+      'aria-label="비용 알림 기준 변경"',
+    );
+    expect(partOf(out, "dailyCalls")).toContain(">150회<");
+    expect(partOf(out, "dailyCalls")).toContain(
+      'aria-label="일일 호출 알림 변경"',
+    );
+    expect(out).toContain("수업은 멈추지 않습니다.");
+    expect(out).not.toContain("<input");
   });
 
   it("쉬지 않으면 '정상'이고, AI 음성을 쓰지 않으면 기기 음성이라고 적는다", () => {
