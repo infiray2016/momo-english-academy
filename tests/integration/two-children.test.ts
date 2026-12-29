@@ -1185,8 +1185,13 @@ async function restoreChildSettings() {
   await dropChildSettings(db);
   await seedSettings(
     db,
-    (["profile.max_count", "profile.ask_daily", "profile.order"] as const).map(
-      (key) => ({ key, ...TEST_SETTINGS[key] }),
-    ),
+    (
+      [
+        "profile.max_count",
+        "profile.ask_daily",
+        "profile.order",
+        "profile.former_names",
+      ] as const
+    ).map((key) => ({ key, ...TEST_SETTINGS[key] })),
   );
 }

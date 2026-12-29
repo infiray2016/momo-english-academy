@@ -237,9 +237,14 @@ export async function addAttempt(
   return clientAttemptId;
 }
 
-/** 새 설정 키 셋의 모든 행을 지운다(설정을 아직 넣지 않은 DB). */
+/** 여러 자녀의 설정 키 넷의 모든 행을 지운다(설정을 아직 넣지 않은 DB). */
 export async function dropChildSettings(db: Db): Promise<void> {
-  for (const key of ["profile.max_count", "profile.ask_daily", "profile.order"])
+  for (const key of [
+    "profile.max_count",
+    "profile.ask_daily",
+    "profile.order",
+    "profile.former_names",
+  ])
     await db.delete(settings).where(eq(settings.key, key));
 }
 

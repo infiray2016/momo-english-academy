@@ -236,6 +236,7 @@ describe("보는 아이(AC-K8)", () => {
       "profile.max_count",
       "profile.ask_daily",
       "profile.order",
+      "profile.former_names",
     ]);
     const kept = await db.select().from(settings).where(where);
     await db.delete(settings).where(where);

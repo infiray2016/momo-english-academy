@@ -48,6 +48,7 @@
     {"key": "profile.max_count", "scope": "household", "value": 3, "changeVia": "advanced"},
     {"key": "profile.ask_daily", "scope": "household", "value": true, "changeVia": "advanced"},
     {"key": "profile.order", "scope": "profile", "value": 0, "changeVia": "advanced"},
+    {"key": "profile.former_names", "scope": "profile", "value": [], "changeVia": "seed"},
     {"key": "writing.rule_check_until_level", "scope": "household", "value": 3, "changeVia": "decision-first"},
     {"key": "writing.light_check_until_level", "scope": "household", "value": 5, "changeVia": "decision-first"},
     {"key": "writing.max_corrections", "scope": "household", "value": {"6": 2, "7": 2, "8": 2, "9": 2, "10": 3, "11": 3, "12": 3}, "changeVia": "decision-first"},

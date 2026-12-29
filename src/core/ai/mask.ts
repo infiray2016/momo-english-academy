@@ -56,6 +56,8 @@ export type NameSource = {
   englishName: string;
   /** 선생님이 부를 닉네임(profiles.tori_nickname — 있으면 호칭, AI 음성 spec 설계 6). */
   nickname?: string | null;
+  /** 고치기 전의 이름(13절 C361). 한글이 든 것은 한글 이름, 아니면 영어 이름의 규칙으로 가린다. */
+  former?: readonly string[];
 };
 
 /**
@@ -103,6 +105,17 @@ function englishVariants(names: readonly string[]): string[] {
   return out;
 }
 
+/** 영어 이름의 규칙으로 볼 이름들: 영어 이름 · 닉네임 · 한글이 없는 앞 이름. */
+const englishNamesOf = ({
+  englishName,
+  nickname,
+  former = [],
+}: NameSource): string[] => [
+  englishName,
+  nickname ?? "",
+  ...former.filter((name) => !HANGUL.test(name)),
+];
+
 /**
  * 이름 변형 목록(긴 것부터). 한글: 이름 그대로 · 세 글자면 뒤 두 글자 · 넉 자이고 앞 두 글자가 두 글자 성이면 뒤 두 글자.
  * 영어: 영어 이름 · 별명 그대로와 띄어쓰기 · 하이픈으로 나눈 조각. 두 글자 미만과 isVocabWord 가 참인 변형은 뺀다(6.1 끝 문장).
@@ -113,8 +126,11 @@ export function nameVariantsOf(
   isVocabWord: (variant: string) => boolean,
 ): string[] {
   const candidates = [
-    ...koreanVariants(source.displayName),
-    ...englishVariants([source.englishName, source.nickname ?? ""]),
+    ...[
+      source.displayName,
+      ...(source.former ?? []).filter((name) => HANGUL.test(name)),
+    ].flatMap(koreanVariants),
+    ...englishVariants(englishNamesOf(source)),
   ];
   const seen = new Set<string>();
   const out: string[] = [];
@@ -138,7 +154,7 @@ export function nameVariantsOf(
 }
 
 /**
- * 이름 문맥에서만 가릴 낱말(AI 음성 spec 설계 6 '거는 낱말'): 호칭(닉네임)과 영어 이름의 변형(이름 전체와 빈칸 · 붙임표 조각, 두 글자 이상)
+ * 이름 문맥에서만 가릴 낱말(AI 음성 spec 설계 6 '거는 낱말'): 호칭(닉네임)과 영어 이름(고치기 전의 것도)의 변형(이름 전체와 빈칸 · 붙임표 조각, 두 글자 이상)
  * 가운데 isVocabWord 가 참인 것(긴 것부터, 대소문자 없이 겹침을 뺀다). 한글 변형은 들지 않는다. vocab 낱말이 아닌 변형은
  * nameVariantsOf 가 맡아 어디서나 가린다.
  */
@@ -148,10 +164,7 @@ export function nameContextWordsOf(
 ): string[] {
   const seen = new Set<string>();
   const out: string[] = [];
-  for (const variant of englishVariants([
-    source.englishName,
-    source.nickname ?? "",
-  ])) {
+  for (const variant of englishVariants(englishNamesOf(source))) {
     const key = variant.toLowerCase();
     if (seen.has(key)) continue;
     seen.add(key);
