@@ -42,6 +42,8 @@ function chain(
     wake?: FakeWake;
     /** 참이면 tts.keep_ai 를 켠 설정(13절 C363). */
     keep?: boolean;
+    /** 선생님별 고른 목소리(13절 C362). */
+    voices?: Record<string, string>;
   } = {},
 ) {
   const settings = options.keep === true ? ttsKeepClient : ttsClient;
@@ -68,6 +70,7 @@ function chain(
     document: doc,
     settings,
     teacherKey: "mina",
+    ...(options.voices ? { voices: options.voices } : {}),
     verdict: { name: "macOS Chrome 146" },
     speech,
     sessionId: "s-1",
@@ -138,6 +141,54 @@ describe("읽기 줄과 빠르기(AC-28c)", () => {
         ctx,
       )?.teacher,
     ).toBe("rio");
+  });
+});
+
+describe("고른 목소리(13절 C362)", () => {
+  const voices = { mina: "leda", leo: "fenrir" };
+
+  it("읽는 선생님의 후보를 싣고('인사 듣기'는 그 후보의 선생님), 고르지 않은 선생님의 줄에는 칸이 없다", () => {
+    const ctx = { teacherKey: "mina", settings: { rateFactor: 1 }, speech };
+    const greet = (teacher: string): SpeakOptions => ({
+      rate: 1,
+      tts: { kind: "fixed", named: false, teacher },
+    });
+    const picked = { ...ctx, voices };
+    expect(ttsLineFor("Hi.", MADE, picked)?.voice).toBe("leda");
+    expect(ttsLineFor("Hi.", greet("leo"), picked)?.voice).toBe("fenrir");
+    for (const [options, context] of [
+      [greet("rio"), picked],
+      [MADE, ctx],
+      [MADE, { ...ctx, voices: { leo: "fenrir" } }],
+    ] as const) {
+      const line = ttsLineFor("Hi.", options, context);
+      expect(line).toBeDefined();
+      expect(line).not.toHaveProperty("voice");
+    }
+  });
+
+  it("감싸개로 읽으면 고른 후보로 청한다", async () => {
+    const picked = chain({ voices });
+    expect(await picked.read("Good morning!")).toEqual(PLAYED);
+    expect(picked.endpoint.bodies).toEqual([
+      expect.objectContaining({ teacher: "mina", voice: "leda" }),
+    ]);
+  });
+
+  it("고르지 않은 수업의 요청 본문은 지금과 같다", async () => {
+    const plain = chain();
+    expect(await plain.read("Good morning!")).toEqual(PLAYED);
+    expect(plain.endpoint.bodies).toEqual([
+      {
+        text: "Good morning!",
+        use: "teacher_en",
+        lang: speech.lang,
+        teacher: "mina",
+        rate: ttsRateOf(1, ttsClient.rateFactor),
+        kind: "made",
+        sessionId: "s-1",
+      },
+    ]);
   });
 });
 

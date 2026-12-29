@@ -4,7 +4,10 @@
 // 사용자 에이전트를 데스크톱으로 바꾼다(e2e 기본 기기는 iPad 꼴 — 그대로면 iOS 판정이라 켜지지 않는다, 그것이 AC-28h (가) 시험이다).
 // 이 Mac 은 e2e DB 가 뜨지 않아 CI 에서 돈다(로컬에서 돌려 보지 않은 시험 — 묶음 마 보고에 기대값이 서는 코드 경로를 적음).
 import type { Page } from "@playwright/test";
+import type { LessonVoice } from "../../src/core/tts/choice";
+import { ttsRateOf } from "../../src/core/tts/rate";
 import { type FakeRule, messageBody } from "../fixtures/ai/fake-anthropic";
+import { TEST_SETTINGS } from "../fixtures/settings";
 import { closeE2eDb, resetHousehold, withHouseholdSetting } from "./db";
 import { pushFakeAi, resetFakeAi } from "./fake-ai";
 import { expect, speechPage, test } from "./fixtures";
@@ -125,6 +128,7 @@ async function openChatLesson(page: Page, sessionId: string): Promise<void> {
 
 async function chatLessonSession(
   teacherKey: string | null = "mina",
+  voice: LessonVoice | null = null,
 ): Promise<string> {
   const profileId = await talkHousehold(LEVEL, { teacherKey });
   await skipStartPrep(profileId, LEVEL);
@@ -132,7 +136,7 @@ async function chatLessonSession(
     level: LEVEL,
     lesson: talkLessonCard(LEVEL),
   });
-  return openTalkSession(profileId, row);
+  return openTalkSession(profileId, row, { voice });
 }
 
 const requestTexts = (seen: readonly TtsRequestSeen[]) =>
@@ -242,6 +246,49 @@ test.describe("회화 AI 음성 — 켬(iOS 밖 기기, 이야기 방식)", () =
       // 받은 소리를 기기 저장소에 두지 않는다
       expect(await cacheStorageNames(page)).toEqual([]);
     });
+  });
+
+  test("수업에 적힌 목소리와 말 빠르기로 선생님의 모든 문장을 청하고, 다른 선생님의 후보는 싣지 않는다(13절 C362)", async ({
+    context,
+  }) => {
+    test.setTimeout(LONG);
+    const sessionId = await chatLessonSession("mina", {
+      voices: { mina: "leda", leo: "fenrir" },
+      speed: "slow",
+    });
+    const page = await speechPage(
+      context,
+      talkScript([saidRun("I play with jimin"), saidRun("Yes")]),
+    );
+    const seen = await installTts(page);
+    await pushFakeAi([
+      chatReply(SHOWN.opening.join(" "), "안녕 모모! 나는 오늘 호수에 갔어."),
+      chatReply(SHOWN.friend.join(" "), "지민이랑 노는구나! 재밌겠다."),
+    ]);
+    await withHouseholdSetting(TTS_MODE_KEY, "non_ios", async () => {
+      await openChatLesson(page, sessionId);
+      await expectLines(page, SHOWN.opening);
+      await untilChildTurn(page);
+      await page.locator("[data-child-turn] [data-speak]").click();
+      await expectLines(page, SHOWN.friend);
+      await untilChildTurn(page);
+    });
+    const rate = ttsRateOf(
+      TEST_SETTINGS["speech.rate.1-3"].value,
+      TEST_SETTINGS["tts.rate_factor"].value *
+        TEST_SETTINGS["tts.speed_factor.slow"].value,
+    );
+    for (const text of [...SHOWN.opening, ...SHOWN.friend])
+      expect(seen.find((r) => r.text === text)).toMatchObject({
+        teacher: "mina",
+        voice: "leda",
+        rate,
+      });
+    // 미리 받는 맞장구와 짧은 말도 같은 목소리다
+    expect(new Set(seen.map((r) => `${r.teacher} ${r.voice}`))).toEqual(
+      new Set(["mina leda"]),
+    );
+    expect((await speechRecord(page)).spoken).not.toContain(SHOWN.friend[1]);
   });
 
   test("AC-28e 글이 온 뒤에도 그 차례의 첫 소리까지 말풍선 글 끝의 점 셋이 남고, 소리가 시작하면 사라진다('생각하고 있어요' 줄 없음)", async ({

@@ -35,6 +35,8 @@ export type TtsGateOptions = {
   settings: TtsClientSettings;
   /** 틀의 선생님 키(읽기 선택 칸 tts.teacher 가 없을 때 — '인사 듣기'는 후보마다 tts.teacher 로 넘긴다). */
   teacherKey: string | undefined;
+  /** 선생님별 고른 목소리의 후보 key(그 수업에 적힌 값, 13절 C362). 고르지 않았으면 칸이 없다. */
+  voices?: Readonly<Record<string, string>> | undefined;
   verdict: Pick<DeviceVerdict, "name">;
   /** speech.lang — 읽기 선택 칸에 lang 이 없을 때의 요청 언어. */
   speech: Pick<SpeechSettings, "lang">;
@@ -58,10 +60,12 @@ export function ttsLineFor(
   options: SpeakOptions | undefined,
   {
     teacherKey,
+    voices,
     settings,
     speech,
   }: {
     teacherKey: string | undefined;
+    voices?: Readonly<Record<string, string>> | undefined;
     settings: Pick<TtsClientSettings, "rateFactor">;
     speech: Pick<SpeechSettings, "lang">;
   },
@@ -76,11 +80,13 @@ export function ttsLineFor(
   const use: VoiceUse = "teacher_en";
   const teacher = options?.tts?.teacher ?? teacherKey;
   if (teacher === undefined || options?.rate === undefined) return undefined;
+  const voice = voices?.[teacher];
   return {
     text,
     use,
     lang,
     teacher,
+    ...(voice === undefined ? {} : { voice }),
     rate: ttsRateOf(options.rate, settings.rateFactor),
     kind: ttsTextKindOf({
       kind: options.tts?.kind ?? "fixed",
@@ -96,6 +102,7 @@ export function ttsGate(
   const { document: doc, settings } = options;
   const lineContext = {
     teacherKey: options.teacherKey,
+    voices: options.voices,
     settings,
     speech: options.speech,
   };
@@ -108,6 +115,7 @@ export function ttsGate(
       settings.keepAi,
     ),
     sessionId: options.sessionId,
+    voices: options.voices,
   });
 
   let disposed = false;

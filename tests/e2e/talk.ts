@@ -15,6 +15,7 @@ import type {
   RecognitionRun,
   SpeechScript,
 } from "../../src/core/speech/script";
+import type { LessonVoice } from "../../src/core/tts/choice";
 import { lessons, vocab } from "../../src/db/schema/content";
 import { talkTurns, vocabProgress } from "../../src/db/schema/learning";
 import { aiStatus, settings } from "../../src/db/schema/operations";
@@ -202,7 +203,10 @@ export async function skipStartPrep(
 export async function openTalkSession(
   profileId: string,
   lesson: LessonRow,
-  { kind = "regular" }: { kind?: "regular" | "retry" } = {},
+  {
+    kind = "regular",
+    voice = null,
+  }: { kind?: "regular" | "retry"; voice?: LessonVoice | null } = {},
 ): Promise<string> {
   const [sessionId] = await insertSessions([
     {
@@ -217,6 +221,7 @@ export async function openTalkSession(
       startedAt: new Date(),
       seedRevision: lesson.revision,
       seedCorrection: lesson.correction,
+      voice,
     },
   ]);
   if (!sessionId) throw new Error("회화 세션 없음");

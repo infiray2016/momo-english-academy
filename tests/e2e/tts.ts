@@ -37,6 +37,7 @@ export type TtsRequestSeen = {
   use: string;
   lang: string;
   teacher?: string;
+  voice?: string;
   rate: number;
   kind: "fixed" | "named" | "made";
   sessionId?: string;
