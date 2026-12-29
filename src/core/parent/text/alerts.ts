@@ -40,6 +40,8 @@ export const DEVICE_TEXT = {
   // 마이크
   thisDevice: "이 기기",
   lastAlert: "최근 알림",
+  /** 아이가 둘 이상인 집(제안). */
+  childLastAlert: "이 아이의 최근 알림",
   blocked: "사용 불가",
   /** 막힌 기록이 없다는 것은 마이크가 된다는 확인이 아니다. */
   noTrouble: "사용 불가 기록 없음",

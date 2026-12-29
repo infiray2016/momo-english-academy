@@ -13,35 +13,35 @@
 // 저장도 같은 거부 검사를 다시 한다).
 // 같은 묶음의 안내 문구 단계(spec 설계 6 문구 표 · 13절 C228): 음성 인식 안내에 선생님 목소리 문구를 tts.mode 가 off 가 아닐 때만 더한다
 // (firstRunVoiceNoticeOf). off 이면 화면이 이 단계 전과 같다.
+// 여러 자녀(그 spec 설계 5 · 13절 C356): 이름 ~ 시작 단계의 다섯 화면은 아이 더하기와 함께 쓰는 조각(components/family)이다.
 import { ChevronRight, Mic, Settings, ToggleRight } from "lucide-react";
 import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 import {
   AREA_LABEL,
-  AvatarCircle,
   BigButton,
   ChildScreen,
-  ChoiceButton,
-  FOCUS_RING,
   ICON_STROKE,
   PaperBand,
-  PostIt,
-  SELECTED_RING,
-  SelectedMark,
   SmallButton,
   StatusLine,
 } from "@/components/board/board";
-import { FamilyBoard } from "@/components/session/family-board";
-import { firstRunNameStateOf } from "@/core/profile/name-check";
-import { romanizeGivenName } from "@/core/profile/romanize";
+import { AlphabetStep } from "@/components/family/alphabet-step";
+import { AvatarStep } from "@/components/family/avatar-step";
+import { LevelStep } from "@/components/family/level-step";
+import { FIELD_CLASS, NameStep } from "@/components/family/name-step";
+import { StepTitle } from "@/components/family/step-title";
+import { CHILD_STEP_TEXT } from "@/components/family/text";
+import { TopicStep } from "@/components/family/topic-step";
 import {
-  AVATARS,
-  type AvatarId,
+  ALPHABET_AREAS,
+  useChildForm,
+} from "@/components/family/use-child-form";
+import { FamilyBoard } from "@/components/session/family-board";
+import {
   type FirstRunInput,
   isPin,
   type MicResult,
-  NAME_MAX_LENGTH,
   PIN_LENGTH,
-  type TopicBundleId,
 } from "@/core/profile/start";
 import { AREAS, type Area } from "@/core/seed/structure";
 import type { DeviceVerdict } from "@/core/speech/device";
@@ -62,38 +62,20 @@ import {
   MIC_CHECK_INTERRUPTED_PREFIX,
 } from "@/lib/speech/browser";
 import type { SpeechPort } from "@/lib/speech/types";
-import { cn } from "@/lib/utils";
 import { completeFirstRun } from "@/server/actions/first-run";
 import type { FirstRunView } from "@/server/profile";
 
-/** 시작 단계 줄: 단추 열 너비(화면 꼴 값 — '고르지 않음' + 체크 표가 22px 글자로 들어가는 너비) · 예시 줄. */
-const LEVEL_ROW = "grid grid-cols-[14rem_1fr] items-center gap-4";
-const LEVEL_BUTTON = "w-full justify-start";
 const APP_NAME = "모모 잉글리시 아카데미";
 const HOME_PATH = "/";
 
 /** 화면 문구(4절 · 3.1 · 7절 · C72 정본 밖 문구 표 그대로). '(제안)' 은 표에 없어 보고에 올린 문구다. */
 /** 첫 실행 글(4절 첫 실행 행 · 정본 밖 문구 C72 · C166 — U1-1 · U1-3). */
 export const FIRST_RUN_TEXT = {
-  next: "다음",
-  back: "이전",
+  ...CHILD_STEP_TEXT,
   pinTitle: `부모님 PIN ${PIN_LENGTH}자리를 정해 주세요`,
   pinLabel: "PIN",
   pinAgain: "한 번 더 넣어 주세요",
   pinMismatch: "PIN 이 서로 달라요. 다시 정해 주세요",
-  /** (제안) 이름 화면 제목 — 표에는 이름표 둘만 있다. */
-  nameTitle: "아이 이름을 알려 주세요",
-  displayNameLabel: "홈에 보일 이름(한글)",
-  avatarTitle: "아이 그림을 골라 주세요",
-  alphabetTitle: "아이가 알파벳 26자의 이름과 소리를 알아요?",
-  alphabetKnown: "알아요",
-  alphabetUnknown: "알파벳을 아직 몰라요",
-  topicTitle: "아이가 좋아하는 주제 묶음을 골라 주세요",
-  levelTitle: "영역마다 시작 단계를 고를 수 있어요",
-  levelGuide: "고르지 않은 영역은 단계 찾기로 정해요",
-  levelNone: "고르지 않음",
-  levelTalkNote: "고르지 않으면 말하기 단계를 따라가요",
-  levelAlphabet: "알파벳 · 소리 단원에서 시작해요",
   micTitle: "말하기 · 회화는 마이크가 있어야 해요",
   micBody:
     "말소리는 브라우저가 글자로 바꿔요. Chrome 은 소리를 Google 서버로 보내고, 다른 브라우저도 어디에서 바꾸는지 앱이 정할 수 없어요. 앱은 소리를 저장하지 않아요",
@@ -132,10 +114,6 @@ export const FIRST_RUN_TEXT = {
     `${areas}는 짧은 문제로 단계를 찾아요`,
   handoffTalkFollows: "회화는 말하기 단계를 따라 시작해요",
   handoffTalkWaits: "회화는 말하기 단계를 찾은 뒤에 시작해요",
-  /** 끊김은 7절 네트워크 행 문구. */
-  offline: "인터넷이 끊겼어요. 연결되면 다시 해요",
-  /** (제안) 저장이 안 될 때 — C57 '지금은 들어갈 수 없어요 …' 꼴. */
-  saveFailed: "지금은 저장할 수 없어요. 잠시 뒤에 다시 해 주세요",
 } as const;
 const TEXT = FIRST_RUN_TEXT;
 
@@ -180,8 +158,6 @@ export function firstRunVoiceNoticeOf(
     : TEACHER_TEXT.voiceNotice;
 }
 
-/** 알파벳을 모르면 시작 단계를 고를 수 없는 영역(3.1). */
-const ALPHABET_AREAS: readonly Area[] = ["reading", "writing"];
 /** 배치 평가를 보는 영역(회화는 말하기를 따른다). */
 const PLACEMENT_AREAS: readonly Area[] = ["reading", "writing", "speaking"];
 
@@ -221,44 +197,6 @@ export function handoffLinesOf({
   return lines;
 }
 
-const inputClass =
-  "min-h-14 w-full max-w-md rounded-xl border-2 border-ink bg-paper px-4 text-2xl text-ink focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-ink";
-
-/** 묶음 대표 그림 하나. 그림이 없거나 읽지 못하면 그리지 않는다(제목이 이미 이름을 보인다, 화면 검토 I-2 · 정할 것 파). */
-function TopicPicture({ label, src }: { label: string; src?: string }) {
-  const [broken, setBroken] = useState(false);
-  if (!src || broken) return null;
-  return (
-    <span data-topic-picture="" className="flex flex-col items-center gap-1">
-      {/* biome-ignore lint/performance/noImgElement: 파일이 없을 수 있는 그림의 읽기 실패를 받으려면 img 의 onError 가 필요하다 */}
-      <img
-        src={src}
-        alt=""
-        width={88}
-        height={88}
-        onError={() => setBroken(true)}
-        className="size-22 object-contain"
-      />
-      <span className="rounded-lg bg-paper px-3 py-1">{label}</span>
-    </span>
-  );
-}
-
-/** 묶음 제목: 항목마다 줄을 끊지 않는다(가운뎃점이 줄 끝에 남지 않게, 화면 검토 M-8). */
-function BundleTitle({ label }: { label: string }) {
-  const items = label.split(" · ");
-  return (
-    <span className="font-heading text-2xl">
-      {items.map((item, i) => (
-        <span key={item} className="whitespace-nowrap">
-          {item}
-          {i < items.length - 1 ? " · " : ""}
-        </span>
-      ))}
-    </span>
-  );
-}
-
 /** iPad 설정 길 한 줄(단순 도식 — 아이콘과 메뉴 이름, 정할 것 저 · 화면 검토 M-4). */
 function SettingsPath({ steps }: { steps: readonly string[] }) {
   return (
@@ -295,37 +233,16 @@ function SettingsPath({ steps }: { steps: readonly string[] }) {
   );
 }
 
-/**
- * 이름 칸 아래 상태 줄(거부한 값일 때 문구 — spec 설계 6 문구 표). 칸의 aria-describedby 가 가리키는 id 는 감싸개에 둔다: 상태 줄 안에
- * 요소를 넣으면 빈 줄에도 경고 그림이 보이기 때문이다.
- */
-function NameStatus({ id, children }: { id: string; children: string }) {
-  return (
-    <div id={id} className="-mt-2">
-      <StatusLine tone="error">{children}</StatusLine>
-    </div>
-  );
-}
-
 export function FirstRunFlow({ view }: { view: FirstRunView }) {
   const [step, setStep] = useState<Step>("pin");
   const [pin, setPin] = useState("");
   const [pinAgain, setPinAgain] = useState("");
   const [pinError, setPinError] = useState(false);
-  const [displayName, setDisplayName] = useState("");
-  const [englishName, setEnglishName] = useState("");
-  const [englishEdited, setEnglishEdited] = useState(false);
-  const [nickname, setNickname] = useState("");
+  const form = useChildForm(view.nameForbidden);
+  const { alphabetUnknown, startLevels } = form;
   const [busy, setBusy] = useState(false);
-  const [avatar, setAvatar] = useState<AvatarId | undefined>();
-  const [alphabetUnknown, setAlphabetUnknown] = useState<boolean | undefined>();
-  const [topic, setTopic] = useState<TopicBundleId | undefined>();
-  const [startLevels, setStartLevels] = useState<Partial<Record<Area, number>>>(
-    {},
-  );
   const [mic, setMic] = useState<MicResult>({ result: "not_checked" });
   const [micStatus, setMicStatus] = useState<MicStatus>("idle");
-  const [levelArea, setLevelArea] = useState<Area>("reading");
   const [verdict, setVerdict] = useState<DeviceVerdict | undefined>();
   const [port, setPort] = useState<SpeechPort | undefined>();
   const [saveMessage, setSaveMessage] = useState("");
@@ -363,18 +280,7 @@ export function FirstRunFlow({ view }: { view: FirstRunView }) {
     if (previous) go(previous);
   };
 
-  const englishShown = englishEdited
-    ? englishName
-    : romanizeGivenName(displayName);
-
   // ── 화면마다 '다음' 조건과 누름 ──
-
-  const nameState = firstRunNameStateOf({
-    displayName,
-    englishName: englishShown,
-    nickname,
-    forbidden: view.nameForbidden,
-  });
 
   function submitPin() {
     if (pin !== pinAgain) {
@@ -416,20 +322,11 @@ export function FirstRunFlow({ view }: { view: FirstRunView }) {
   }
 
   async function save() {
-    if (!avatar || alphabetUnknown === undefined || !topic) return;
+    const answers = form.answers();
+    if (!answers) return;
     setBusy(true);
     setSaveMessage("");
-    const payload: FirstRunInput = {
-      pin,
-      displayName: displayName.trim(),
-      englishName: englishShown.trim(),
-      ...(nickname.trim() !== "" ? { toriNickname: nickname.trim() } : {}),
-      avatar,
-      topicBundle: topic,
-      alphabetUnknown,
-      startLevels,
-      mic,
-    };
+    const payload: FirstRunInput = { pin, ...answers, mic };
     try {
       const outcome = await completeFirstRun(payload);
       if (outcome.ok || outcome.reason === "already_done") {
@@ -457,14 +354,9 @@ export function FirstRunFlow({ view }: { view: FirstRunView }) {
 
   const micChecked = micStatus === "ok" || micStatus === "failed";
   const heading = (text: string) => (
-    <h1
-      ref={headingRef}
-      tabIndex={-1}
-      className="font-heading text-[32px] leading-tight outline-none"
-    >
-      {text}
-    </h1>
+    <StepTitle ref={headingRef}>{text}</StepTitle>
   );
+  const stepProps = { form, titleRef: headingRef };
 
   let body: ReactNode;
   let canNext = true;
@@ -492,7 +384,7 @@ export function FirstRunFlow({ view }: { view: FirstRunView }) {
                 setPin(e.target.value.replace(/\D/g, ""));
                 setPinError(false);
               }}
-              className={inputClass}
+              className={FIELD_CLASS}
             />
           </label>
           <label className="flex flex-col gap-2">
@@ -507,7 +399,7 @@ export function FirstRunFlow({ view }: { view: FirstRunView }) {
                 setPinAgain(e.target.value.replace(/\D/g, ""));
                 setPinError(false);
               }}
-              className={inputClass}
+              className={FIELD_CLASS}
             />
           </label>
           <StatusLine tone="error">
@@ -517,261 +409,24 @@ export function FirstRunFlow({ view }: { view: FirstRunView }) {
       );
       break;
     case "name":
-      canNext = nameState.ready;
-      body = (
-        <>
-          {heading(TEXT.nameTitle)}
-          <label className="flex flex-col gap-2">
-            <span>{TEXT.displayNameLabel}</span>
-            <input
-              type="text"
-              autoComplete="off"
-              maxLength={NAME_MAX_LENGTH}
-              // 한글 조합(IME) 중 React 가 값을 되돌려 쓰면 글자가 완성되지 않는 브라우저가 있어 비제어로 둔다(컨트롤러 핫픽스 2026-10-17 23:4x, 요청자 재현)
-              defaultValue={displayName}
-              onChange={(e) => setDisplayName(e.target.value)}
-              className={inputClass}
-            />
-          </label>
-          <div className="flex flex-col gap-2">
-            <label className="flex flex-col gap-2">
-              <span>{TEACHER_TEXT.firstRunEnglishName}</span>
-              <input
-                type="text"
-                lang="en"
-                autoComplete="off"
-                autoCapitalize="words"
-                autoCorrect="off"
-                spellCheck={false}
-                maxLength={NAME_MAX_LENGTH}
-                value={englishShown}
-                aria-invalid={nameState.englishRejected || undefined}
-                aria-describedby="english-name-note english-name-status"
-                onChange={(e) => {
-                  setEnglishName(e.target.value);
-                  // 다 지우면 한글 이름에서 다시 채운다
-                  setEnglishEdited(e.target.value !== "");
-                }}
-                className={cn(
-                  inputClass,
-                  // 점선은 키보드 초점에만 — 거절된 칸은 굵은 실선 테(화면 검토 N-3)
-                  "font-en aria-[invalid=true]:border-4",
-                )}
-              />
-            </label>
-            <p id="english-name-note">{TEACHER_TEXT.firstRunEnglishNameNote}</p>
-            <NameStatus id="english-name-status">
-              {nameState.englishRejected
-                ? TEACHER_TEXT.firstRunNameRejected
-                : ""}
-            </NameStatus>
-          </div>
-          <div className="flex flex-col gap-2">
-            <label className="flex flex-col gap-2">
-              <span>{TEACHER_TEXT.firstRunNickname}</span>
-              <input
-                type="text"
-                lang="en"
-                autoComplete="off"
-                autoCapitalize="words"
-                autoCorrect="off"
-                spellCheck={false}
-                maxLength={NAME_MAX_LENGTH}
-                value={nickname}
-                aria-invalid={nameState.nicknameRejected || undefined}
-                aria-describedby="nickname-note nickname-status"
-                onChange={(e) => setNickname(e.target.value)}
-                className={cn(
-                  inputClass,
-                  "font-en aria-[invalid=true]:border-4",
-                )}
-              />
-            </label>
-            <p id="nickname-note">{TEACHER_TEXT.firstRunNicknameNote}</p>
-            <NameStatus id="nickname-status">
-              {nameState.nicknameRejected
-                ? TEACHER_TEXT.firstRunNameRejected
-                : ""}
-            </NameStatus>
-          </div>
-        </>
-      );
+      canNext = form.nameState.ready;
+      body = <NameStep {...stepProps} />;
       break;
     case "avatar":
-      canNext = avatar !== undefined;
-      body = (
-        <>
-          {heading(TEXT.avatarTitle)}
-          <div className="flex flex-wrap gap-6">
-            {AVATARS.map((a) => (
-              <button
-                key={a.id}
-                type="button"
-                data-touch=""
-                aria-pressed={avatar === a.id}
-                aria-label={a.label}
-                onClick={() => setAvatar(a.id)}
-                className={cn(
-                  "relative rounded-full p-1",
-                  FOCUS_RING,
-                  avatar === a.id && SELECTED_RING,
-                )}
-              >
-                {avatar === a.id ? (
-                  <SelectedMark className="top-0 right-0" />
-                ) : null}
-                <AvatarCircle avatar={a.id} name={displayName} size={112} />
-              </button>
-            ))}
-          </div>
-        </>
-      );
+      canNext = form.avatar !== undefined;
+      body = <AvatarStep {...stepProps} />;
       break;
     case "alphabet":
       canNext = alphabetUnknown !== undefined;
-      body = (
-        <>
-          {heading(TEXT.alphabetTitle)}
-          <div className="flex flex-wrap gap-4">
-            <ChoiceButton
-              selected={alphabetUnknown === false}
-              onClick={() => setAlphabetUnknown(false)}
-            >
-              {TEXT.alphabetKnown}
-            </ChoiceButton>
-            <ChoiceButton
-              selected={alphabetUnknown === true}
-              onClick={() => {
-                setAlphabetUnknown(true);
-                // 알파벳 · 소리 단원에서 시작하므로 읽기 · 쓰기 칸은 고를 수 없다(정할 것 처)
-                setStartLevels((s) => {
-                  const { reading: _r, writing: _w, ...rest } = s;
-                  return rest;
-                });
-              }}
-            >
-              {TEXT.alphabetUnknown}
-            </ChoiceButton>
-          </div>
-        </>
-      );
+      body = <AlphabetStep {...stepProps} />;
       break;
     case "topic":
-      canNext = topic !== undefined;
-      body = (
-        <>
-          {heading(TEXT.topicTitle)}
-          <div className="grid gap-8 sm:grid-cols-2">
-            {view.bundles.map((b, i) => (
-              // 묶음은 영역이 아니라 영역 색을 쓰지 않는다(종이 · 테, 화면 검토 M-5)
-              <PostIt
-                key={b.id}
-                tone="paper"
-                tilt={i === 0 ? "left" : "right"}
-                pressed={topic === b.id}
-                label={b.label}
-                onClick={() => setTopic(b.id)}
-                className="border-2 border-ink/30"
-              >
-                <BundleTitle label={b.label} />
-                <span className="flex flex-wrap gap-3">
-                  {b.pictures.map((p) => (
-                    <TopicPicture key={p.label} label={p.label} src={p.src} />
-                  ))}
-                </span>
-              </PostIt>
-            ))}
-          </div>
-        </>
-      );
+      canNext = form.topic !== undefined;
+      body = <TopicStep {...stepProps} bundles={view.bundles} />;
       break;
-    case "level": {
-      // 영역마다 한 칸씩(영역 이름 단추로 고름) — 단계 선택지마다 예시 한 줄(4절, 컨트롤러 확정 · 화면 검토 M-1)
-      const area = levelArea;
-      const locked = alphabetUnknown === true && ALPHABET_AREAS.includes(area);
-      const chosen = startLevels[area];
-      const pick = (level: number | undefined) =>
-        setStartLevels((s) => {
-          const { [area]: _drop, ...rest } = s;
-          return level === undefined ? rest : { ...rest, [area]: level };
-        });
-      body = (
-        <>
-          {heading(TEXT.levelTitle)}
-          <p>{TEXT.levelGuide}</p>
-          <div role="tablist" className="flex flex-wrap gap-2">
-            {AREAS.map((a) => {
-              const level = startLevels[a];
-              const viewing = levelArea === a;
-              // '보는 중' 표시는 아래 굵은 줄 — 체크는 '고름'에만 쓴다(화면 검토 review-p10-3-design N-1)
-              return (
-                <button
-                  key={a}
-                  type="button"
-                  role="tab"
-                  data-touch=""
-                  aria-selected={viewing}
-                  aria-controls={`level-panel-${a}`}
-                  id={`level-tab-${a}`}
-                  onClick={() => setLevelArea(a)}
-                  className={cn(
-                    FOCUS_RING,
-                    "inline-flex min-h-14 min-w-14 items-center justify-center rounded-xl border-2 border-ink bg-paper px-5 font-heading text-[22px] text-ink",
-                    viewing && "border-b-8",
-                  )}
-                >
-                  {level === undefined
-                    ? AREA_LABEL[a]
-                    : `${AREA_LABEL[a]} · ${level}단계`}
-                </button>
-              );
-            })}
-          </div>
-          <section
-            role="tabpanel"
-            id={`level-panel-${area}`}
-            aria-labelledby={`level-tab-${area}`}
-            data-level-area={area}
-            // 가로 화면은 두 열 — 열 우선(왼쪽 고르지 않음 · 1 · 2 · 3, 오른쪽 4 · 5 · 6, 화면 검토 N-2). 세로는 한 열
-            className="grid gap-2 landscape:grid-flow-col landscape:grid-cols-2 landscape:gap-x-6"
-            style={{
-              gridTemplateRows: `repeat(${Math.ceil((view.levels[area].length + 1) / 2)}, auto)`,
-            }}
-          >
-            {locked ? (
-              <p className="min-h-14 content-center">{TEXT.levelAlphabet}</p>
-            ) : (
-              <>
-                {/* 단추 열은 같은 너비 — 예시 줄이 같은 자리에서 시작한다(화면 검토 review-p10-fix2-design N-4) */}
-                <div className={LEVEL_ROW}>
-                  <ChoiceButton
-                    className={LEVEL_BUTTON}
-                    selected={chosen === undefined}
-                    onClick={() => pick(undefined)}
-                  >
-                    {TEXT.levelNone}
-                  </ChoiceButton>
-                  <p>{area === "talk" ? TEXT.levelTalkNote : ""}</p>
-                </div>
-                {view.levels[area].map((l) => (
-                  <div key={l.level} className={LEVEL_ROW}>
-                    <ChoiceButton
-                      className={LEVEL_BUTTON}
-                      selected={chosen === l.level}
-                      onClick={() => pick(l.level)}
-                    >
-                      {`${l.level}단계`}
-                    </ChoiceButton>
-                    <p>{l.example}</p>
-                  </div>
-                ))}
-              </>
-            )}
-          </section>
-        </>
-      );
+    case "level":
+      body = <LevelStep {...stepProps} levels={view.levels} />;
       break;
-    }
     case "mic": {
       const discardLine = firstRunDiscardLineOf(view.discardMode, verdict);
       const voiceNotice = firstRunVoiceNoticeOf(view.ttsMode);

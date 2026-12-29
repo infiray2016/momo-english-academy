@@ -292,7 +292,7 @@ describe("알림 내역 칸", () => {
   });
 
   it("확인을 저장하지 못하면 누른 줄에 알리고, 그 줄의 단추가 그 글을 가리킨다", () => {
-    const row = (failed: boolean) =>
+    const row = (failed: string | null) =>
       html(
         createElement(AlertRow, {
           alert: view({ id: "a7" }),
@@ -301,11 +301,13 @@ describe("알림 내역 칸", () => {
           onAcknowledge: () => {},
         }),
       );
-    expect(row(true)).toContain(ALERT_TEXT.failed);
-    expect(row(true)).toMatch(/<button[^>]*aria-describedby="alert-failed-a7"/);
-    expect(row(true)).toContain('id="alert-failed-a7"');
-    expect(row(false)).not.toContain(ALERT_TEXT.failed);
-    expect(row(false)).not.toContain("aria-describedby");
+    expect(row(ALERT_TEXT.failed)).toContain(ALERT_TEXT.failed);
+    expect(row(ALERT_TEXT.failed)).toMatch(
+      /<button[^>]*aria-describedby="alert-failed-a7"/,
+    );
+    expect(row(ALERT_TEXT.failed)).toContain('id="alert-failed-a7"');
+    expect(row(null)).not.toContain(ALERT_TEXT.failed);
+    expect(row(null)).not.toContain("aria-describedby");
   });
 
   it("알림이 없으면 '알림 없음'이고, 모두 확인했으면 수를 적지 않는다", () => {

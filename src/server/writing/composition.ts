@@ -255,6 +255,9 @@ export async function thinkoutStep(
       englishName: profile.englishName,
       nickname: profile.toriNickname,
     });
+    // 다른 아이의 세션이면 저장한 답도 돌려주지 않는다(여러 자녀 spec 설계 4)
+    const found = await compositionOf(db, profile.id, sessionId);
+    if (!found) return { ok: false, reason: "not_found" };
     const [same] = await db
       .select()
       .from(attempts)
@@ -265,9 +268,8 @@ export async function thinkoutStep(
         return { ok: false, reason: "invalid" };
       return thinkoutOutcomeOf(input, name) ?? { ok: false, reason: "invalid" };
     }
-    const found = await compositionOf(db, profile.id, sessionId);
     if (
-      found?.session.status !== "in_progress" ||
+      found.session.status !== "in_progress" ||
       found.activities[activityNo - 1]?.kind !== "thinkout"
     )
       return { ok: false, reason: "not_found" };

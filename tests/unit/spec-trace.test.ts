@@ -155,6 +155,38 @@ describe("spec 추적", () => {
     expect(result.counts["unknown-ac"]).toBe(1);
   });
 
+  it("spec 추적: 여러 자녀의 꼴(AC-K1 · AC-K12)도 뽑고, 15절에 없는 번호는 그대로 걸린다", () => {
+    const acs = parseSpecAcs(
+      [
+        "## 15. 수용 기준",
+        "",
+        "| AC | 기준 | 증명 |",
+        "|---|---|---|",
+        "| AC-K1 | 번호만 | 통합 |",
+        "| AC-K12 | 두 자리 | 단위 |",
+        "| AC-K | 번호가 없으면 꼴이 아니다 | 통합 |",
+        "| AC-1 | 글자가 없는 옛 꼴은 받지 않는다 | 통합 |",
+        "",
+        "## 16. 다음 절",
+      ].join("\n"),
+    );
+    expect(acs.map((a) => a.ac)).toEqual(["AC-K1", "AC-K12"]);
+    const result = trace({
+      specAcs: acs,
+      planAcs: [],
+      testAcs: extractTestAcs(
+        "tests/unit/x.test.ts",
+        `${call("it", "AC-K1 있는 번호")}\n${call("it", "AC-K13 없는 번호")}`,
+      ),
+      planPath: "plan.md",
+    });
+    expect(result.violations.map((v) => [v.rule, v.ac])).toContainEqual([
+      "unknown-ac",
+      "AC-K13",
+    ]);
+    expect(result.counts["unknown-ac"]).toBe(1);
+  });
+
   it("spec 추적: 증명 표에서 AC 행만 뽑고 '공통' 행은 뺀다", () => {
     const acs = parsePlanProofAcs(PLAN);
     expect(acs).toEqual([

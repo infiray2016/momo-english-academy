@@ -77,6 +77,7 @@ import {
   resetPinWithCode,
 } from "@/server/parent/pin";
 import {
+  PARENT_CHILD_COOKIE_NAME,
   PARENT_COOKIE_NAME,
   parentSessionOf,
   requireParent,
@@ -431,6 +432,7 @@ describe("문 서버 액션", () => {
     await expect(closeParentDoor()).rejects.toThrow("/");
     expect(request.deleted).toEqual([
       { name: PARENT_COOKIE_NAME, path: "/parent" },
+      { name: PARENT_CHILD_COOKIE_NAME, path: "/parent" },
     ]);
     await expect(requireParent()).rejects.toThrow("/parent");
   });

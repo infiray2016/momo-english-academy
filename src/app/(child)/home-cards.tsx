@@ -451,7 +451,8 @@ function GateBody({
       {action ? (
         <span
           data-find-level=""
-          className="mt-auto flex min-h-14 items-center justify-center rounded-button bg-ink font-heading text-2xl text-paper shadow-button"
+          // 휴대폰 너비에서는 카드가 좁아 두 줄이 된다. 단추가 글에 맞춰 늘고 글은 가운데에 둔다(태블릿은 한 줄 그대로)
+          className="mt-auto flex min-h-14 items-center justify-center rounded-button bg-ink font-heading text-2xl text-paper shadow-button max-sm:px-2 max-sm:py-2.5 max-sm:text-center max-sm:text-[22px] max-sm:leading-tight max-sm:break-keep"
         >
           {card.gate === "needs_speaking"
             ? TEXT.findSpeakingLevel

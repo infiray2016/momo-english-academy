@@ -4,7 +4,9 @@
 import { unstable_rethrow, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { FOCUS_RING, StatusLine } from "@/components/board/board";
+import { useScreenChild } from "@/components/child/screen-child";
 import { changeUnitOf, type LevelPlace } from "@/core/parent/level-reason";
+import { CHILD_TEXT } from "@/core/parent/text/child";
 import { areaName, levelText } from "@/core/parent/text/home";
 import {
   areaChangeName,
@@ -66,6 +68,7 @@ export function LevelChangeForm({
   areas: readonly ChangeableArea[];
 }) {
   const router = useRouter();
+  const childId = useScreenChild()?.id;
   const [pending, startTransition] = useTransition();
   const [picked, setPicked] = useState<Area | null>(null);
   const [level, setLevel] = useState<number | null>(null);
@@ -87,15 +90,20 @@ export function LevelChangeForm({
     if (pending) return;
     setStatus(NO_STATUS);
     startTransition(async () => {
-      const outcome = await changeParentLevel({ area, level: to }).catch(
-        (error: unknown) => {
-          // 부모 세션이 끝나 PIN 화면으로 가는 신호는 실패가 아니다. 그 밖(끊김 등)은 아래 안내로 둔다
-          unstable_rethrow(error);
-          return null;
-        },
-      );
+      const outcome = await changeParentLevel(
+        { area, level: to },
+        childId,
+      ).catch((error: unknown) => {
+        // 부모 세션이 끝나 PIN 화면으로 가는 신호는 실패가 아니다. 그 밖(끊김 등)은 아래 안내로 둔다
+        unstable_rethrow(error);
+        return null;
+      });
       if (!outcome?.ok) {
-        setStatus({ tone: "error", text: TEXT.failed });
+        const text =
+          outcome?.reason === "other_child"
+            ? CHILD_TEXT.otherChild
+            : TEXT.failed;
+        setStatus({ tone: "error", text });
         return;
       }
       close();

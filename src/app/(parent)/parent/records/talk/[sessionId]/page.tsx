@@ -3,6 +3,7 @@
 import { notFound, redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { SmallLink } from "@/components/board/board";
+import { ScreenChildProvider } from "@/components/child/screen-child";
 import { ParentCard } from "@/components/parent/card";
 import { Dotted } from "@/components/parent/dotted";
 import type { TalkLogEntry } from "@/core/conversation/log";
@@ -11,7 +12,7 @@ import { dateText, titleText } from "@/core/parent/text/home";
 import { eraseBlockText, TALK_TEXT } from "@/core/parent/text/talk";
 import { recordResultText } from "@/core/parent/text/usage-learning";
 import { requireAccess } from "@/server/access/guard";
-import { readParentContext } from "@/server/parent/context";
+import { readParentContext, screenChildOf } from "@/server/parent/context";
 import { requireParent } from "@/server/parent/session";
 import { readTalkRecord, type TalkRecord } from "@/server/parent/talk-log";
 import { AreaChip } from "../../../panels/today";
@@ -38,7 +39,9 @@ export default async function ParentTalkRecordPage({
         </h1>
         <SmallLink href="/parent/records">{TALK_TEXT.back}</SmallLink>
       </header>
-      <TalkRecordView record={record} />
+      <ScreenChildProvider value={screenChildOf(ctx)}>
+        <TalkRecordView record={record} />
+      </ScreenChildProvider>
     </>
   );
 }

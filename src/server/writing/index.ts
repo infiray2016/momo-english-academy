@@ -208,7 +208,7 @@ async function spareItemsOf(
 }
 
 /**
- * 쓰기 4~5 확인(plan-p11b 값 3 checkGuided). 그 프로필의 진행 중 쓰기 세션 · 그 활동 차례가 쓰기 문장 활동 · 문장 수가 수업 문장
+ * 쓰기 4~5 확인(plan-p11b 값 3 checkGuided). 다른 아이의 세션이면 저장한 결과도 돌려주지 않는다(여러 자녀 spec 설계 4). 그 프로필의 진행 중 쓰기 세션 · 그 활동 차례가 쓰기 문장 활동 · 문장 수가 수업 문장
  * 수인지 본 뒤 checkWriting(가변부 재료는 levelContextOf). 성공은 시도 { ai_feedback ok, score = 맞음 문장 수 ÷ 문장 수 }, 실패
  * (설정 · 거절 · 검증 · 출력 막힘 · 시간 · 연결 · 서버 · 한도 · 서버에서 던짐)는 시도 { ai_feedback failed, score 없음 } 와 skipped,
  * 안전 상한은 시도 없이 ai_resting. 단어 상자로 쓰는 틀(4단계)은 앱이 판정해(boxedCheckOf) 실패 · 상한에도 성공 꼴로 끝까지 한다(13절 C273).
@@ -233,7 +233,16 @@ export async function checkGuided(
       nickname: profile.toriNickname,
     });
 
-    // 같은 시도 id 는 저장한 결과 그대로(AI 를 다시 부르지 않음)
+    const [row] = await db
+      .select({ session: sessions, lesson: lessons })
+      .from(sessions)
+      .innerJoin(lessons, eq(lessons.id, sessions.lessonId))
+      .where(
+        and(eq(sessions.id, sessionId), eq(sessions.profileId, profile.id)),
+      );
+    if (!row) return { ok: false, reason: "not_found" };
+
+    // 같은 시도 id 는 저장한 결과 그대로(AI 를 다시 부르지 않음, 끝난 세션이어도)
     const [same] = await db
       .select({
         clientAttemptId: attempts.clientAttemptId,
@@ -255,19 +264,11 @@ export async function checkGuided(
       );
     }
 
-    const [row] = await db
-      .select({ session: sessions, lesson: lessons })
-      .from(sessions)
-      .innerJoin(lessons, eq(lessons.id, sessions.lessonId))
-      .where(
-        and(
-          eq(sessions.id, sessionId),
-          eq(sessions.profileId, profile.id),
-          eq(sessions.status, "in_progress"),
-          eq(sessions.area, "writing"),
-        ),
-      );
-    if (!row || row.session.unit === null)
+    if (
+      row.session.status !== "in_progress" ||
+      row.session.area !== "writing" ||
+      row.session.unit === null
+    )
       return { ok: false, reason: "not_found" };
     const lesson = LESSON_SCHEMAS.writing.parse(row.lesson.content);
     const content = lesson.content;

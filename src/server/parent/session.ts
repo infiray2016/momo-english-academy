@@ -4,7 +4,7 @@ import "server-only";
 // 기기에 열린 부모 세션도 무효가 된다. 세션 시간은 연 때부터 세고 쓰는 동안 늘어나지 않는다(토큰 안의 만료 시각).
 // 부모 쪽과 부모 서버 액션은 첫 문장 requireAccess(), 둘째 문장 requireParent() 다(tests/unit/access-gate.test.ts 가 훑는다).
 import { eq } from "drizzle-orm";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import {
   accessKeyMaterial,
@@ -17,9 +17,12 @@ import { now as clockNow } from "@/server/clock";
 import { type DbOrTx, getDb } from "@/server/db";
 
 export const PARENT_COOKIE_NAME = "momo_parent";
+/** 부모 화면에서 골라 보는 아이의 id(여러 자녀 spec 설계 6, 13절 C356). 아이 화면의 지금 아이(momo_child)와 따로다. 이름은 넣지 않는다. */
+export const PARENT_CHILD_COOKIE_NAME = "momo_parent_child";
 /** 부모 화면의 첫 주소. PIN 화면도 이곳이고 부모 쿠키의 경로다. */
 export const PARENT_PATH = "/parent";
 
+const HTTP_ORIGIN = "http://";
 const SECONDS_PER_MINUTE = 60;
 /** 토큰 난수 바이트 수(기술 값, 접근 쿠키와 같음). */
 const NONCE_BYTES = 16;
@@ -108,4 +111,42 @@ export function parentCookieOptions({ secure }: { secure: boolean }) {
     path: PARENT_PATH,
     secure,
   };
+}
+
+/** http 로 연 때(로컬 · 시험)만 Secure 를 끈다. 서버 액션 요청에는 늘 Origin 이 있다. */
+async function isSecureRequest(): Promise<boolean> {
+  return !(await headers()).get("origin")?.startsWith(HTTP_ORIGIN);
+}
+
+async function giveCookie(name: string, value: string): Promise<void> {
+  (await cookies()).set(
+    name,
+    value,
+    parentCookieOptions({ secure: await isSecureRequest() }),
+  );
+}
+
+export const giveParentCookie = (token: string) =>
+  giveCookie(PARENT_COOKIE_NAME, token);
+
+/** 부모 화면에서 볼 아이를 적는다. 부르는 쪽이 집의 아이인지 먼저 확인한다. */
+export const giveParentChildCookie = (childId: string) =>
+  giveCookie(PARENT_CHILD_COOKIE_NAME, childId);
+
+export async function readParentChildId(): Promise<string | undefined> {
+  return (await cookies()).get(PARENT_CHILD_COOKIE_NAME)?.value;
+}
+
+/** 골라 보던 아이를 잊는다(PIN 을 새로 넣은 때 — 처음에는 이 기기의 지금 아이가 보인다). */
+export async function forgetParentChild(): Promise<void> {
+  const store = await cookies();
+  if (store.get(PARENT_CHILD_COOKIE_NAME))
+    store.delete({ name: PARENT_CHILD_COOKIE_NAME, path: PARENT_PATH });
+}
+
+/** 부모 화면을 닫는다: 부모 세션을 지우고 골라 보던 아이를 잊는다. */
+export async function closeParentSession(): Promise<void> {
+  const store = await cookies();
+  for (const name of [PARENT_COOKIE_NAME, PARENT_CHILD_COOKIE_NAME])
+    store.delete({ name, path: PARENT_PATH });
 }

@@ -1,6 +1,6 @@
 import "server-only";
 // 가정 프로필 읽기 · 첫 실행 저장 · 첫 실행 화면 값(4절 첫 실행 행 · 10절 PIN · C61 (2) · C72, plan-p10a 파일별 값 8).
-// 1-가는 프로필 하나다(프로필 2~3개는 3차). 첫 실행은 마지막 한 번 저장이고(정할 것 커), 한 트랜잭션 안에서
+// 집의 아이는 여기서만 읽는다(여러 자녀 spec 설계 1 · 9, 13절 C356 — tests/unit/no-first-profile.test.ts 가 막는다). 첫 실행은 마지막 한 번 저장이고(정할 것 커), 한 트랜잭션 안에서
 // '프로필 있음'을 확인한 뒤 넣는다. 두 기기가 함께 끝내면 PIN 부분 유일 색인이 둘째를 막아 already_done 이다.
 // PIN 은 argon2id 해시(@node-rs/argon2 기본값 — P3b 접근 코드와 같은 방식)로만 남기고 로그에 내지 않는다.
 // 시각은 한 시계(now)에서 읽어 순수 함수에 넘긴다. 질의 SQL 안에 now() 를 쓰지 않는다.
@@ -8,6 +8,15 @@ import { randomUUID } from "node:crypto";
 import { hash } from "@node-rs/argon2";
 import { inArray, max } from "drizzle-orm";
 import { z } from "zod";
+import { learningDayOf } from "@/core/learning-day";
+import {
+  type ChildChoice,
+  type ChildCookie,
+  childChoiceOf,
+  currentChildOf,
+  orderedChildren,
+  type ScreenChild,
+} from "@/core/profile/current-child";
 import { nameRejectionOf } from "@/core/profile/name-check";
 import {
   canDoExample,
@@ -42,20 +51,161 @@ import { type Db, type DbOrTx, getDb } from "@/server/db";
 import { dbErrorTag, isUniqueViolation } from "@/server/db/safe-error";
 import { currentSeedRevision, readLevelSpec } from "@/server/seed/read";
 import { loadSeedList } from "@/server/seed-lists";
-import { getSettings, SettingMissingError } from "@/server/settings";
+import {
+  appDayStartHourSchema,
+  appTimezoneSchema,
+  getSettings,
+  SettingMissingError,
+} from "@/server/settings";
+import { giveChildCookie, readChildCookie } from "./child-cookie";
 
 const THROUGH_KEY = "seed.complete_through_level";
 const TARGET_MINUTES_KEY = "placement.target_minutes";
+const ORDER_KEY = "profile.order";
 
 export type HouseholdProfile = typeof profiles.$inferSelect;
 export type ProfileReadOptions = { db?: DbOrTx };
 
-/** 가정의 프로필(1-가는 하나). 없으면 undefined — 화면은 첫 실행으로 보낸다. */
+/** 집의 모든 아이. 다른 가족을 받게 되면 이 질의에만 조건을 더한다(여러 자녀 spec 설계 9). */
+function householdRows(db: DbOrTx): Promise<HouseholdProfile[]> {
+  return db.select().from(profiles);
+}
+
+/**
+ * 지금 공부하는 아이. 한 명이면 쿠키를 읽지 않고 그 아이이고, 둘 이상이면 이 기기의 쿠키가 가리키는 아이다. 없으면 undefined — 화면은 첫 실행으로
+ * 보내고, 첫 실행과 홈이 고르는 화면으로 잇는다. 아이가 둘 이상일 때 요청 밖에서 부르면 던진다.
+ */
 export async function readHouseholdProfile({
   db = getDb(),
 }: ProfileReadOptions = {}): Promise<HouseholdProfile | undefined> {
-  const [row] = await db.select().from(profiles).limit(1);
-  return row;
+  const children = await householdRows(db);
+  return currentChildOf(
+    children,
+    children.length > 1 ? await readChildCookie() : undefined,
+  );
+}
+
+/** 집에 아이가 있는가. 이 기기에서 골랐는지는 보지 않는다. */
+export async function hasHouseholdProfile({
+  db = getDb(),
+}: ProfileReadOptions = {}): Promise<boolean> {
+  return (await householdRows(db)).length > 0;
+}
+
+/** 집의 아이들(고르는 화면의 차례). 차례 설정은 둘 이상일 때만 읽고, 행이 없으면 0 이다. */
+export async function readHouseholdChildren({
+  db = getDb(),
+}: ProfileReadOptions = {}): Promise<HouseholdProfile[]> {
+  const children = await householdRows(db);
+  if (children.length < 2) return children;
+  return orderedChildren(
+    await Promise.all(
+      children.map(async (child) => {
+        const settings = await getSettings(
+          { [ORDER_KEY]: z.number().optional() },
+          { db, profileId: child.id },
+        );
+        return { child, order: settings[ORDER_KEY] ?? 0 };
+      }),
+    ),
+  );
+}
+
+/** 홈을 열 때의 갈래(첫 실행 · 고르는 화면 · 이 아이). 쿠키와 설정은 아이가 둘 이상일 때만 읽는다. */
+export async function readChildChoice({
+  db = getDb(),
+  now,
+}: ProfileReadOptions & { now: Date }): Promise<ChildChoice<HouseholdProfile>> {
+  const children = await householdRows(db);
+  if (children.length < 2) return childChoiceOf(children);
+  const cookie = await readChildCookie();
+  const settings = await getSettings(
+    {
+      "profile.ask_daily": z.boolean(),
+      "app.timezone": appTimezoneSchema,
+      "app.day_start_hour": appDayStartHourSchema,
+    },
+    { db },
+  );
+  return childChoiceOf(children, {
+    cookie,
+    today: learningDayOf(
+      now,
+      settings["app.timezone"],
+      settings["app.day_start_hour"],
+    ),
+    askDaily: settings["profile.ask_daily"],
+  });
+}
+
+/** 지금 아이와 집에 아이가 둘 이상인지(화면에 넘길 값). 정할 수 없으면 없다. */
+function screenChildOf(
+  children: readonly HouseholdProfile[],
+  cookie: ChildCookie | undefined,
+): ScreenChild | undefined {
+  const child = currentChildOf(children, cookie);
+  return child && { id: child.id, several: children.length > 1 };
+}
+
+/** 이 쪽이 그려질 아이. readHouseholdProfile 과 같은 아이다. */
+export async function readScreenChild({
+  db = getDb(),
+}: ProfileReadOptions = {}): Promise<ScreenChild | undefined> {
+  const children = await householdRows(db);
+  return screenChildOf(
+    children,
+    children.length > 1 ? await readChildCookie() : undefined,
+  );
+}
+
+/**
+ * 화면이 그려진 아이(요청이 함께 보낸 id)가 지금 아이와 다른가. 다른 창에서 아이를 바꾼 뒤 낡은 창에서 누른 것이므로 부르는 쪽은 아무것도 하지 않고
+ * 거절한다. id 가 없으면 견주지 않고, 지금 아이가 없으면 부르는 쪽의 '프로필 없음'에 맡긴다.
+ */
+export async function isOtherChild(
+  screenChildId: unknown,
+  options: ProfileReadOptions = {},
+): Promise<boolean> {
+  if (typeof screenChildId !== "string") return false;
+  const child = await readHouseholdProfile(options);
+  return child !== undefined && child.id !== screenChildId;
+}
+
+/** 아이 화면의 틀이 쓸 값: 화면이 그려진 아이와, 이 기기에 그 아이를 적으라고 알릴지. 읽지 못하면 둘 다 없다(화면을 막지 않는다). */
+export async function readChildFrame({ db }: ProfileReadOptions = {}): Promise<{
+  remember: boolean;
+  child?: ScreenChild;
+}> {
+  const cookie = await readChildCookie();
+  try {
+    const child = screenChildOf(await householdRows(db ?? getDb()), cookie);
+    return child
+      ? { remember: child.id !== cookie?.childId, child }
+      : { remember: false };
+  } catch (error) {
+    console.error(`지금 아이 확인 실패(${dbErrorTag(error)})`);
+    return { remember: false };
+  }
+}
+
+/**
+ * 이 기기에 지금 아이를 적어 둔다. 아이가 한 명인 집에서 수업하는 동안 다른 기기에서 둘째를 더해도 답이 저장되게 한다. 이미 적혀 있으면 다시 적지
+ * 않는다(고른 학습일도 그대로라 홈이 묻는 때가 바뀌지 않는다). 적지 못해도 던지지 않는다. Route Handler 에서만 부른다 — 서버 액션에서 쿠키를 쓰면
+ * Next 가 쪽을 다시 그려 음성 접점이 새로 만들어지고, 소리와 듣기가 끊긴다.
+ */
+export async function rememberCurrentChild({
+  db: given,
+  now = clockNow,
+}: ProfileReadOptions & { now?: () => Date } = {}): Promise<void> {
+  const cookie = await readChildCookie();
+  try {
+    const db = given ?? getDb();
+    const child = currentChildOf(await householdRows(db), cookie);
+    if (child && child.id !== cookie?.childId)
+      await giveChildCookie(child.id, { db, now });
+  } catch (error) {
+    console.error(`지금 아이 적기 실패(${dbErrorTag(error)})`);
+  }
 }
 
 /**
@@ -142,11 +292,8 @@ async function saveFirstRunUnsafe(
   const seedRevision = await currentSeedRevision({ db });
   const at = now();
   return db.transaction(async (tx) => {
-    const [existing] = await tx
-      .select({ id: profiles.id })
-      .from(profiles)
-      .limit(1);
-    if (existing) return { ok: false, reason: "already_done" } as const;
+    if ((await householdRows(tx)).length > 0)
+      return { ok: false, reason: "already_done" } as const;
     const [version] = await tx
       .select({ v: max(settings.version) })
       .from(settings);

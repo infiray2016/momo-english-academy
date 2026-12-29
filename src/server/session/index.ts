@@ -89,7 +89,7 @@ import { type Db, getDb, type Tx } from "@/server/db";
 import { dbErrorTag, isUniqueViolation } from "@/server/db/safe-error";
 import { readLessonList } from "@/server/lesson-list";
 import { closeTutorLessonsIn } from "@/server/lesson-list/tutor";
-import { readHouseholdProfile } from "@/server/profile";
+import { readHouseholdChildren, readHouseholdProfile } from "@/server/profile";
 import {
   readLessonsOfRound,
   readLessonsOfUnit,
@@ -843,15 +843,17 @@ async function restoreDraftInto(
   if (copies.length > 0) await tx.insert(attempts).values(copies);
 }
 
+/** notMine: 지금 아이가 아닌 이 집 다른 아이의 세션에 낸 시도 id(여러 자녀 spec 설계 4). 저장하지 않았고 대기열도 지우지 않는다. 있을 때만 싣는다. */
 export type SaveOutcome =
-  | { ok: true; accepted: string[]; rejected: string[] }
+  | { ok: true; accepted: string[]; rejected: string[]; notMine?: string[] }
   | { ok: false; reason: "invalid" | "no_profile" | "unavailable" };
 
 /**
  * 시도 저장(8절 — 같은 시도 id 는 한 번만, plan-p11a 값 5). 묶음을 통째로 거부하지 않고 시도마다 겉꼴 · 입력 꼴(값 2) · 활동 종류를 본다.
  * 꼴이 틀린 시도 id 는 rejected 로 돌려준다(기기 대기열이 지운다 — 장부 M-2). 받은 시도는 그 세션의 수업 내용으로 다시 채점해
- * score · word_results · word_count 를 쓴다(서버 값이 정본, 화면이 보낸 점수 칸은 꼴이 틀림). 끝나거나 닫힌 세션 · 남의 세션의
- * 늦은 시도는 받은 것으로 치고 버린다(기기 대기열이 비도록, 위험 10).
+ * score · word_results · word_count 를 쓴다(서버 값이 정본, 화면이 보낸 점수 칸은 꼴이 틀림). 끝나거나 닫힌 세션 · 없는 세션의
+ * 늦은 시도는 받은 것으로 치고 버린다(기기 대기열이 비도록, 위험 10). 이 집 다른 아이의 세션에 낸 시도는 받은 것으로 치지 않고 notMine 으로
+ * 돌려준다(그 아이로 바꾸면 다시 보내 저장된다).
  */
 export async function saveSessionAttempts(
   raw: unknown,
@@ -861,6 +863,7 @@ export async function saveSessionAttempts(
   if (!batch.success) return { ok: false, reason: "invalid" };
   const accepted: string[] = [];
   const rejected: string[] = [];
+  const notMine: string[] = [];
   const valid: {
     attempt: z.infer<typeof AttemptSchema>;
     input: AttemptInput;
@@ -898,6 +901,29 @@ export async function saveSessionAttempts(
               ),
             )
         : [];
+    const openIds = new Set(open.map(({ session }) => session.id));
+    const unknownIds = ids.filter((id) => !openIds.has(id));
+    const siblings =
+      unknownIds.length > 0
+        ? (await readHouseholdChildren({ db }))
+            .map(({ id }) => id)
+            .filter((id) => id !== profile.id)
+        : [];
+    const siblingIds = new Set(
+      siblings.length > 0
+        ? (
+            await db
+              .select({ id: sessions.id })
+              .from(sessions)
+              .where(
+                and(
+                  inArray(sessions.id, unknownIds),
+                  inArray(sessions.profileId, siblings),
+                ),
+              )
+          ).map(({ id }) => id)
+        : [],
+    );
     const contexts = new Map<
       string,
       {
@@ -926,6 +952,10 @@ export async function saveSessionAttempts(
     const at = now();
     const rows: (typeof attempts.$inferInsert)[] = [];
     for (const { attempt, input } of valid) {
+      if (siblingIds.has(attempt.sessionId)) {
+        notMine.push(attempt.clientAttemptId);
+        continue;
+      }
       const found = contexts.get(attempt.sessionId);
       // 중단 · 보관된 세션은 쓰기 첫 세션의 초고 진행 시도만 남긴다(다른 수업을 골라 중단된 뒤 대기열이 늦게 닿아도 글이 남게 — 값 9)
       const late =
@@ -1004,7 +1034,12 @@ export async function saveSessionAttempts(
       });
     if (rejected.length > 0)
       console.warn(`시도 ${rejected.length}개를 꼴이 틀려 받지 않았습니다`);
-    return { ok: true, accepted, rejected };
+    return {
+      ok: true,
+      accepted,
+      rejected,
+      ...(notMine.length > 0 ? { notMine } : {}),
+    };
   } catch (error) {
     logFailure("시도 저장", error);
     return { ok: false, reason: "unavailable" };

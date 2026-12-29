@@ -15,6 +15,7 @@ import { TEST_SETTINGS } from "../fixtures/settings";
 import { addAccessCookie } from "./access-cookie";
 import {
   CHILD_VIEWPORTS,
+  childSizeProblems,
   type LayoutBox,
   layoutBoxesOf,
   spreadOf,
@@ -654,4 +655,38 @@ test("홈 화면 꼴: 배치 전 홈의 영역 카드 넷은 두 방향 모두 �
   }
   await page.setViewportSize(CHILD_VIEWPORTS.portrait);
   await photo(page, "home-find-level");
+});
+
+/** 휴대폰 너비에서 단추 글과 단추 가장자리 사이의 가장 작은 틈(px, 시험 값). */
+const PILL_GAP_PX = 6;
+test("홈 화면 꼴: 휴대폰 너비에서도 '내 단계 찾기' 글이 단추 안에 있고 읽는 크기는 그대로다", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await insertHousehold();
+  await page.goto("/");
+  await expect(page.locator("[data-home-cards][data-hydrated]")).toHaveCount(1);
+  const pills = page.locator("[data-find-level]");
+  await expect(pills).toHaveCount(4);
+  // 카드의 기울기를 끄고, 글자 줄마다 단추의 가장자리까지 남은 틈의 가장 작은 값을 잰다
+  await page.addStyleTag({
+    content: "[data-home-cards] * { rotate: none !important }",
+  });
+  const gaps = await pills.evaluateAll((all) =>
+    all.map((pill) => {
+      const box = pill.getBoundingClientRect();
+      const range = document.createRange();
+      range.selectNodeContents(pill);
+      return Math.min(
+        ...[...range.getClientRects()].flatMap((line) => [
+          line.left - box.left,
+          box.right - line.right,
+          line.top - box.top,
+          box.bottom - line.bottom,
+        ]),
+      );
+    }),
+  );
+  for (const gap of gaps) expect(gap).toBeGreaterThanOrEqual(PILL_GAP_PX);
+  expect(await childSizeProblems(page)).toEqual([]);
 });

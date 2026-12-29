@@ -3,7 +3,10 @@
 // ATTEMPTS_PER_BATCH_MAX 개씩 차례로 나눠 보내고, 한 묶음이 실패하면 남은 묶음은 다음에 처음부터 다시 보낸다(다시 연결(online) ·
 // 다음 넣기 · flush). 서버가 받았다고 돌려준 id 와 꼴이 틀려 거부한 id 를 둘 다 지운다(꼴이 틀린 시도가 영영 남지 않게).
 // 버린 수만 console.warn 에 남기고 입력 글은 내지 않는다. localStorage 를 못 쓰면 메모리로만 쌓는다. 대기열 키는 기기 하나에 하나다.
+// 여러 자녀(그 spec 설계 4 · FR-6, 13절 C356): 아이가 둘 이상이면 답에 아이 id 를 표시로 붙이고, 지금 아이의 표시가 있는 것과 표시가 없는 옛것만
+// 보낸다. 표시는 보내기 전에 뗀다. 서버가 다른 아이의 것(notMine)이라고 한 답은 지우지 않는다. 한 명이면 표시를 붙이지 않고 모두 보낸다.
 // 'use client' 를 두지 않는다 — 브라우저 API 는 부르는 쪽이 넘긴다(storage · onlineTarget).
+import type { ScreenChild } from "@/core/profile/current-child";
 import {
   ATTEMPTS_PER_BATCH_MAX,
   parseAttemptInput,
@@ -18,12 +21,14 @@ export type QueuedAttempt = {
   activityNo: number;
   input: unknown;
 };
-export type QueueState = { items: QueuedAttempt[] };
+/** 기기에 쌓인 답. child 는 낸 아이의 id 이고, 아이가 한 명일 때 낸 답에는 없다. */
+type StoredAttempt = QueuedAttempt & { child?: string };
+export type QueueState = { items: StoredAttempt[] };
 
 /** 쌓기(같은 시도 id 는 한 번만). */
 export function queueAdd(
   state: QueueState,
-  attempt: QueuedAttempt,
+  attempt: StoredAttempt,
 ): QueueState {
   if (state.items.some((a) => a.clientAttemptId === attempt.clientAttemptId))
     return state;
@@ -42,8 +47,20 @@ export function queueAccept(
 }
 
 /** 아직 보내지 못한(받았다는 답이 없는) 시도. */
-export function queuePending(state: QueueState): QueuedAttempt[] {
+export function queuePending(state: QueueState): StoredAttempt[] {
   return [...state.items];
+}
+
+/** 지금 보낼 시도(표시를 뗀 꼴). 아이가 둘 이상이면 다른 아이의 표시가 있는 것을 뺀다. */
+function queueToSend(
+  state: QueueState,
+  child: ScreenChild | undefined,
+): QueuedAttempt[] {
+  return state.items
+    .filter(
+      (a) => !child?.several || a.child === undefined || a.child === child.id,
+    )
+    .map(({ child: _owner, ...attempt }) => attempt);
 }
 
 /** 보낼 묶음(차례대로 size 개씩, 서버 상한과 같은 수). */
@@ -69,10 +86,11 @@ export function queueFinals(state: QueueState, sessionId: string): number[] {
   return [...nos].sort((a, b) => a - b);
 }
 
-/** 서버의 답: 받은 id(이미 있던 것 · 늦은 시도 포함) · 꼴이 틀려 거부한 id. */
+/** 서버의 답: 받은 id(이미 있던 것 · 늦은 시도 포함) · 꼴이 틀려 거부한 id · 다른 아이의 것이라 저장하지 않은 id(기기에 남긴다). */
 export type SendResult = {
   accepted: readonly string[];
   rejected: readonly string[];
+  notMine?: readonly string[];
 };
 
 function load(storage: Storage | undefined): QueueState {
@@ -83,7 +101,7 @@ function load(storage: Storage | undefined): QueueState {
     if (!Array.isArray(parsed.items)) return { items: [] };
     return {
       items: parsed.items.filter(
-        (a): a is QueuedAttempt =>
+        (a): a is StoredAttempt =>
           typeof a === "object" &&
           a !== null &&
           typeof (a as QueuedAttempt).clientAttemptId === "string" &&
@@ -123,10 +141,13 @@ export type AttemptQueue = {
  */
 export function createAttemptQueue({
   storage,
+  child,
   send,
   onlineTarget,
 }: {
   storage: Storage | undefined;
+  /** 이 답을 내는 아이. 없으면 표시를 붙이지 않고 모두 보낸다. */
+  child?: ScreenChild;
   send: (batch: QueuedAttempt[]) => Promise<SendResult>;
   onlineTarget?: EventTarget;
 }): AttemptQueue {
@@ -135,7 +156,7 @@ export function createAttemptQueue({
   let again = false;
 
   async function sendOnce(): Promise<void> {
-    for (const batch of queueBatches(queuePending(state))) {
+    for (const batch of queueBatches(queueToSend(state, child))) {
       let result: SendResult;
       try {
         result = await send(batch);
@@ -180,7 +201,10 @@ export function createAttemptQueue({
   return {
     async add(attempt) {
       // 저장 전에 저장소와 합친다 — 같은 기기의 다른 탭이 끊긴 채 쌓은 답을 덮어쓰지 않게(Codex 지적 2, 2026-10-22)
-      state = queueAdd(mergeStates(load(storage), state), attempt);
+      state = queueAdd(
+        mergeStates(load(storage), state),
+        child?.several ? { ...attempt, child: child.id } : attempt,
+      );
       save(storage, state);
       await flush();
     },

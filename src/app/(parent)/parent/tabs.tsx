@@ -6,6 +6,7 @@ import { redirect, unstable_rethrow } from "next/navigation";
 import { after } from "next/server";
 import { type ReactNode, Suspense } from "react";
 import { FOCUS_RING, SmallButton } from "@/components/board/board";
+import { ScreenChildProvider } from "@/components/child/screen-child";
 import { DOOR_TEXT, TAB_TEXT, TROUBLE_TEXT } from "@/core/parent/text/door";
 import { cn } from "@/lib/utils";
 import { closeParentDoor } from "@/server/actions/parent-door";
@@ -13,8 +14,10 @@ import {
   logPanelFailure,
   type ParentContext,
   readParentContext,
+  screenChildOf,
 } from "@/server/parent/context";
 import { runEntryWork } from "@/server/parent/entry";
+import { childRow } from "./child-row";
 import { AlertsPanel } from "./panels/alerts";
 import { ChildPanel } from "./panels/child";
 import { ConditionsPanel } from "./panels/conditions";
@@ -26,6 +29,7 @@ import { LevelGuidePanel } from "./panels/level-guide";
 import { LevelHistoryPanel } from "./panels/level-history";
 import { MistakesPanel } from "./panels/mistakes";
 import { NeedPanel } from "./panels/need";
+import { PinPanel } from "./panels/pin";
 import { PositionPanel } from "./panels/position";
 import { ProgressCellsPanel } from "./panels/progress-cells";
 import { RecentPanel } from "./panels/recent";
@@ -130,6 +134,7 @@ export const PARENT_TABS: readonly ParentTab[] = [
       ["teacher", TeacherPanel],
       ["voice", VoicePanel],
       ["child", ChildPanel],
+      ["pin", PinPanel],
       ["devices", DevicesPanel],
     ],
   },
@@ -223,14 +228,18 @@ export async function ParentTabView({ tab }: { tab: ParentTabId }) {
           <SmallButton type="submit">{DOOR_TEXT.toChild}</SmallButton>
         </form>
       </header>
+      {childRow(ctx)}
       {tabNav(tab, ctx)}
-      <div data-parent-tab={tab} className="flex flex-col gap-6">
-        {panels.map(([id, panel]) => (
-          <Suspense key={id} fallback={null}>
-            {renderPanel(id, panel, ctx, <PanelTrouble id={id} />)}
-          </Suspense>
-        ))}
-      </div>
+      {/* 보는 아이가 바뀌면 칸을 새로 만든다. 고르던 단계나 적던 이름이 다른 아이의 칸에 남지 않는다 */}
+      <ScreenChildProvider key={ctx.profileId} value={screenChildOf(ctx)}>
+        <div data-parent-tab={tab} className="flex flex-col gap-6">
+          {panels.map(([id, panel]) => (
+            <Suspense key={id} fallback={null}>
+              {renderPanel(id, panel, ctx, <PanelTrouble id={id} />)}
+            </Suspense>
+          ))}
+        </div>
+      </ScreenChildProvider>
     </>
   );
 }

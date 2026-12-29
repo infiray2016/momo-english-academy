@@ -98,10 +98,13 @@ describe("수업 고르기의 잠금 풀기(정한 것 11 · AC-3i)", () => {
     const start = startOf();
     await start("lesson-2", true);
     expect(calls.unlock).toHaveBeenCalledTimes(1);
-    expect(calls.startLesson).toHaveBeenCalledWith({
-      lessonId: "lesson-2",
-      confirmAbort: true,
-    });
+    expect(calls.startLesson).toHaveBeenCalledWith(
+      {
+        lessonId: "lesson-2",
+        confirmAbort: true,
+      },
+      undefined,
+    );
     expect(calls.refresh).toHaveBeenCalledTimes(1);
   });
 });
