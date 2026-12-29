@@ -28,6 +28,7 @@ import {
   lessonContext,
   makeDocument,
   ttsClient,
+  ttsKeepClient,
 } from "./tts-device-harness";
 
 const line = (text: string, extra: Partial<TtsLine> = {}): TtsLine => ({
@@ -740,5 +741,246 @@ describe("가짜 소리 출력의 재우기 · 닫기 셈(묶음 라)", () => {
     expect(ctx.state).toBe("closed");
     expect(fakeAudio().suspends).toBe(1);
     expect(fakeAudio().closes).toBe(1);
+  });
+});
+
+describe("끝까지 AI 음성: 다시 받기 · 소리 출력 새로 만들기(13절 C363)", () => {
+  const REBUILD_MS = ttsKeepClient.startTimeoutMs;
+  const keepContext = () =>
+    lessonContext({ settings: ttsKeepClient, unit: "keep" });
+  const renewOptions = { drop: false, timeoutMs: ttsKeepClient.fetchTimeoutMs };
+
+  /** 만들 때마다 따로 도는 소리 출력. 깨우기 결과를 하나씩 시험이 정한다. */
+  function contexts() {
+    const made: {
+      state: string;
+      closed: number;
+      resumes: number;
+      finish(state: string): void;
+    }[] = [];
+    let refuse = false;
+    const create = (): AudioContextLike | undefined => {
+      if (refuse) return undefined;
+      const pending: (() => void)[] = [];
+      const record = {
+        state: "suspended",
+        closed: 0,
+        resumes: 0,
+        finish(state: string) {
+          record.state = state;
+          for (const run of pending.splice(0)) run();
+        },
+      };
+      made.push(record);
+      return {
+        get state() {
+          return record.state;
+        },
+        currentTime: 0,
+        destination: {},
+        resume: () => {
+          record.resumes += 1;
+          return new Promise<void>((resolve) => {
+            pending.push(resolve);
+          });
+        },
+        close: () => {
+          record.closed += 1;
+          return Promise.resolve();
+        },
+        decodeAudioData: () => Promise.reject(new Error("unused")),
+        createBufferSource: () => {
+          throw new Error("unused");
+        },
+      };
+    };
+    return {
+      made,
+      create,
+      refuse: () => {
+        refuse = true;
+      },
+    };
+  }
+
+  it("AC-31l 시계가 상한보다 0.5ms 이른 때 타이머가 울려도 그 문장이 끝난다(기다림이 멈춘 채 남지 않음)", async () => {
+    const endpoint = fakeEndpoint([], {
+      after: ttsKeepClient.keepWaitMs * 10,
+      result: "ok",
+    });
+    // 타이머보다 늦게 가는 시계: 첫 타이머가 울리는 때 상한까지 0.5ms 가 남는다
+    const startedAt = performance.now();
+    let behind = 0;
+    const doc = createTtsDocument({
+      openWake: false,
+      request: endpoint.request,
+      output: createTtsAudioOutput(),
+      now: () => performance.now() - behind,
+    });
+    doc.beginLesson(keepContext());
+    const deadline = startedAt + ttsKeepClient.keepWaitMs;
+    let ready: unknown;
+    void doc
+      .whenReady(line("Here we go."), {
+        deadline,
+        keep: { retryWaitsMs: ttsKeepClient.keepRetryWaitsMs },
+      })
+      .then((r) => {
+        ready = r;
+      });
+    behind = 0.5;
+    await vi.advanceTimersByTimeAsync(ttsKeepClient.keepWaitMs);
+    expect(ready).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(ready).toEqual({ ok: false, none: true, why: "timeout" });
+  });
+
+  it("AC-31m 첫 누름은 깨우기만 하고, 깨지 않은 채 tts.start_timeout_ms 가 지난 뒤의 누름에서만 새로 만들고 옛것을 닫는다", async () => {
+    const c = contexts();
+    const output = createTtsAudioOutput({ createContext: c.create });
+    const press = () => output.wake("gesture", { rebuildAfterMs: REBUILD_MS });
+    press();
+    await vi.advanceTimersByTimeAsync(REBUILD_MS - 1);
+    press();
+    expect(c.made).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(1);
+    press();
+    expect(c.made).toHaveLength(2);
+    expect(c.made.map((m) => m.closed)).toEqual([1, 0]);
+    expect(c.made[1]?.resumes).toBe(1);
+  });
+
+  it("AC-31m 누름 밖 깨우기는 새로 만들지 않고, 한 번 돈 소리 출력이 다시 멈추면 첫 누름은 깨우기부터 한다", async () => {
+    const c = contexts();
+    const output = createTtsAudioOutput({ createContext: c.create });
+    const press = () => output.wake("gesture", { rebuildAfterMs: REBUILD_MS });
+    press();
+    await vi.advanceTimersByTimeAsync(REBUILD_MS * 2);
+    output.wake("resume", { rebuildAfterMs: REBUILD_MS });
+    expect(c.made).toHaveLength(1);
+    c.made[0]?.finish("running");
+    await vi.advanceTimersByTimeAsync(0);
+    c.made[0]?.finish("interrupted");
+    await vi.advanceTimersByTimeAsync(REBUILD_MS * 2);
+    press();
+    expect(c.made).toHaveLength(1);
+  });
+
+  it("AC-31m 옛 소리 출력의 끝나지 않은 깨우기는 새 셈에 남지 않고, 뒤늦게 끝나도 새 셈을 줄이지 않는다", async () => {
+    const c = contexts();
+    const output = createTtsAudioOutput({ createContext: c.create });
+    output.wake("gesture", { rebuildAfterMs: REBUILD_MS });
+    await vi.advanceTimersByTimeAsync(REBUILD_MS);
+    output.wake("gesture", { rebuildAfterMs: REBUILD_MS });
+    expect(output.waking()).toBe(true);
+    c.made[0]?.finish("closed");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(output.waking()).toBe(true);
+    let awake: boolean | undefined;
+    void output.whenAwake(REBUILD_MS).then((v) => {
+      awake = v;
+    });
+    c.made[1]?.finish("running");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(awake).toBe(true);
+    expect(output.waking()).toBe(false);
+  });
+
+  it("AC-31m 새로 만들지 못하면 옛것을 닫지 않고 그대로 깨운다", async () => {
+    const c = contexts();
+    const output = createTtsAudioOutput({ createContext: c.create });
+    output.wake("gesture", { rebuildAfterMs: REBUILD_MS });
+    await vi.advanceTimersByTimeAsync(REBUILD_MS);
+    c.refuse();
+    output.wake("gesture", { rebuildAfterMs: REBUILD_MS });
+    expect(c.made).toHaveLength(1);
+    expect(c.made[0]?.closed).toBe(0);
+    expect(c.made[0]?.resumes).toBe(2);
+  });
+
+  it("AC-31m 재생이 거듭 시작되지 않았다고 표시하면 도는 상태여도 다음 누름에서 새로 만든다", async () => {
+    const c = contexts();
+    const output = createTtsAudioOutput({ createContext: c.create });
+    output.wake("gesture", { rebuildAfterMs: REBUILD_MS });
+    c.made[0]?.finish("running");
+    await vi.advanceTimersByTimeAsync(0);
+    output.wake("gesture", { rebuildAfterMs: REBUILD_MS });
+    expect(c.made).toHaveLength(1);
+    output.markStuck();
+    output.wake("gesture", { rebuildAfterMs: REBUILD_MS });
+    output.wake("gesture", { rebuildAfterMs: REBUILD_MS });
+    expect(c.made).toHaveLength(2);
+    expect(c.made[0]?.closed).toBe(1);
+  });
+
+  it("AC-31m · AC-31r 문서 단위 객체의 누름 깨우기는 keep 인 수업에서만 소리 출력을 새로 만든다", async () => {
+    for (const keep of [true, false]) {
+      const c = contexts();
+      const doc = createTtsDocument({
+        output: createTtsAudioOutput({ createContext: c.create }),
+        request: fakeEndpoint().request,
+        openWake: false,
+      });
+      doc.beginLesson(keep ? keepContext() : lessonContext());
+      doc.wake();
+      await vi.advanceTimersByTimeAsync(REBUILD_MS);
+      doc.output.markStuck();
+      doc.wake();
+      expect(c.made).toHaveLength(keep ? 2 : 1);
+      expect(c.made[0]?.closed).toBe(keep ? 1 : 0);
+    }
+  });
+
+  it("AC-31k 다시 받기(renew): 받아 둔 소리를 버리고 요청 하나로 새로 받는다. 글로 찾으면 가장 나중에 쓴 줄이다", async () => {
+    const endpoint = fakeEndpoint();
+    const doc = makeDocument(endpoint);
+    doc.beginLesson(keepContext());
+    doc.prefetch(line("Good job!"));
+    doc.prefetch(line("Good job!", { teacher: "rio" }));
+    await vi.advanceTimersByTimeAsync(200);
+    const old = doc.bytesOf(line("Good job!"));
+    expect(old).toBeDefined();
+    expect(await doc.renew(line("Good job!"), renewOptions)).toBe(true);
+    expect(endpoint.bodies).toHaveLength(2);
+    const p = doc.renew(line("Good job!"), { ...renewOptions, drop: true });
+    expect(doc.peekReady(line("Good job!"))).toBe(false);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(await p).toBe(true);
+    expect(endpoint.bodies).toHaveLength(3);
+    expect(doc.bytesOf(line("Good job!"))).not.toBe(old);
+    // 방금 쓴 줄(mina)이 가장 나중이다
+    void doc.renew("Good job!", { ...renewOptions, drop: true });
+    expect(endpoint.bodies.at(-1)?.teacher).toBe("mina");
+  });
+
+  it("AC-31k 다시 받기는 모르는 줄 · 멈춘 수업 · 닫은 수업이면 요청 없이 거짓이고, 실패 · 시간 넘김 · 끊김도 거짓이다", async () => {
+    const endpoint = fakeEndpoint([
+      { after: 100, result: "error" },
+      { after: 100, result: "error" },
+      { after: 60_000, result: "ok" },
+    ]);
+    const doc = makeDocument(endpoint);
+    doc.beginLesson(keepContext());
+    expect(await doc.renew("Unknown.", renewOptions)).toBe(false);
+    expect(endpoint.bodies).toEqual([]);
+    doc.prefetch(line("Known."));
+    await vi.advanceTimersByTimeAsync(200);
+    const failed = doc.renew("Known.", renewOptions);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(await failed).toBe(false);
+    const late = doc.renew("Known.", renewOptions);
+    await vi.advanceTimersByTimeAsync(ttsKeepClient.fetchTimeoutMs);
+    expect(await late).toBe(false);
+    // 이미 나가 있는 요청에 붙어 기다린다(새 요청 없음)
+    const cut = new AbortController();
+    const joined = doc.renew("Known.", { ...renewOptions, signal: cut.signal });
+    expect(endpoint.bodies).toHaveLength(3);
+    cut.abort();
+    expect(await joined).toBe(false);
+    doc.afterLine({ path: "device", why: "resting" });
+    expect(await doc.renew("Known.", renewOptions)).toBe(false);
+    doc.endLesson();
+    expect(await doc.renew("Known.", renewOptions)).toBe(false);
+    expect(endpoint.bodies).toHaveLength(3);
   });
 });

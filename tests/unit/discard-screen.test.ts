@@ -330,6 +330,7 @@ describe("버림 화면 안내 한 줄(spec 설계 3)", () => {
     ["deaf", "recover"],
     ["not-heard", "again"],
     ["deaf-over", "none"],
+    ["press", "none"],
     ["heard", "none"],
     ["nospeech-move", "none"],
     ["offline", "none"],
@@ -351,6 +352,7 @@ describe("버림 화면 안내 한 줄(spec 설계 3)", () => {
     ["skip", "none"],
     ["deaf-skip", "none"],
     ["none", "none"],
+    ["press", "none"],
   ] as const)(
     "버림 화면 따라 말하기 한 번의 끝 %s 뒤에 층에 알릴 것은 %s 다",
     (kind, next) => {

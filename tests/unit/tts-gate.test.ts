@@ -29,6 +29,7 @@ import {
   makeDocument,
   speech,
   ttsClient,
+  ttsKeepClient,
 } from "./tts-device-harness";
 
 const MADE: SpeakOptions = { rate: 1, tts: { kind: "made", named: false } };
@@ -39,8 +40,12 @@ function chain(
     plan?: EndpointReply[];
     fallback?: EndpointReply;
     wake?: FakeWake;
+    /** 참이면 tts.keep_ai 를 켠 설정(13절 C363). */
+    keep?: boolean;
   } = {},
 ) {
+  const settings = options.keep === true ? ttsKeepClient : ttsClient;
+  const missed: string[] = [];
   installDevice({
     ...(options.audio ? { audio: options.audio } : {}),
     recognitions: [{ events: [{ at: 5, type: "start" }] }],
@@ -55,10 +60,13 @@ function chain(
     settings: speech,
     onTrace: (entry) => trace.push(entry),
     tts: doc,
+    ...(options.keep === true
+      ? { keepAi: true, onVoice: ({ why }) => missed.push(why) }
+      : {}),
   });
   const gate = ttsGate(browser, {
     document: doc,
-    settings: ttsClient,
+    settings,
     teacherKey: "mina",
     verdict: { name: "macOS Chrome 146" },
     speech,
@@ -77,7 +85,7 @@ function chain(
         ? [[e.text, e.path, e.why]]
         : [],
     );
-  return { endpoint, doc, gate, trace, read, paths };
+  return { endpoint, doc, gate, trace, read, paths, missed };
 }
 
 const PLAYED: SpeakOutcome = { kind: "ended", heard: "played" };
@@ -492,5 +500,158 @@ describe("누름이 소리 출력을 깨우는 중(C255 보완 4)", () => {
     expect(await p).toEqual(PLAYED);
     expect(c.paths()).toEqual([[long, "device", "length"]]);
     expect(c.endpoint.bodies).toEqual([]);
+  });
+});
+
+describe("끝까지 AI 음성(tts.keep_ai 참 — 13절 C363)", () => {
+  const NOT_PLAYED: SpeakOutcome = { kind: "ended", heard: "not_played" };
+  const [firstWait = 0, secondWait = 0] = ttsKeepClient.keepRetryWaitsMs;
+  const ERROR: EndpointReply = { after: 100, result: "error" };
+  const deviceSpoken = () => fakeSpeech().spoken.filter((t) => t.trim() !== "");
+
+  /** 읽기 하나를 끝날 때까지 돌리고 걸린 시간을 함께 준다. */
+  async function readTimed(c: ReturnType<typeof chain>, text: string) {
+    const from = performance.now();
+    let at: number | undefined;
+    const p = c.gate.speak(text, MADE).then((o) => {
+      at = performance.now() - from;
+      return o;
+    });
+    await vi.advanceTimersByTimeAsync(ttsKeepClient.keepWaitMs + 6000);
+    return { outcome: await p, took: at };
+  }
+
+  it("AC-31k · AC-31l 요청이 두 번 실패하고 셋째에 오면 쉼을 두고 다시 청한 소리로 읽는다(요청 셋 · 기기 음성 0)", async () => {
+    const c = chain({ keep: true, plan: [ERROR, ERROR] });
+    const at: number[] = [];
+    const push = c.endpoint.bodies.push.bind(c.endpoint.bodies);
+    vi.spyOn(c.endpoint.bodies, "push").mockImplementation((...b) => {
+      at.push(performance.now());
+      return push(...b);
+    });
+    expect((await readTimed(c, "Three tries.")).outcome).toEqual(PLAYED);
+    expect(c.endpoint.bodies).toHaveLength(3);
+    expect(at.map((t) => t - (at[0] ?? 0))).toEqual([
+      0,
+      100 + firstWait,
+      200 + firstWait + secondWait,
+    ]);
+    expect(c.paths()).toEqual([["Three tries.", "ai", undefined]]);
+    expect(deviceSpoken()).toEqual([]);
+    expect(c.missed).toEqual([]);
+  });
+
+  it("AC-31k · AC-31l 세 번 모두 실패하면 그 문장만 소리 없음이고 다음 문장은 AI 음성이다", async () => {
+    const c = chain({ keep: true, plan: [ERROR, ERROR, ERROR] });
+    expect((await readTimed(c, "All failed.")).outcome).toEqual(NOT_PLAYED);
+    expect(c.endpoint.bodies).toHaveLength(3);
+    expect(c.missed).toEqual(["error"]);
+    expect((await readTimed(c, "Next one.")).outcome).toEqual(PLAYED);
+    expect(c.paths()).toEqual([["Next one.", "ai", undefined]]);
+    expect(deviceSpoken()).toEqual([]);
+  });
+
+  it("AC-31l 기다림의 상한은 tts.keep_wait_ms 이고, 앞 문장이 실패했으면 tts.fetch_timeout_ms 이며, 소리가 나면 되돌아온다", async () => {
+    const late: EndpointReply = { after: 60_000, result: "ok" };
+    const c = chain({
+      keep: true,
+      plan: [late, late, { after: 100, result: "ok" }, late],
+    });
+    expect(await readTimed(c, "One.")).toEqual({
+      outcome: NOT_PLAYED,
+      took: ttsKeepClient.keepWaitMs,
+    });
+    expect(await readTimed(c, "Two.")).toEqual({
+      outcome: NOT_PLAYED,
+      took: ttsKeepClient.fetchTimeoutMs,
+    });
+    expect((await readTimed(c, "Three.")).outcome).toEqual(PLAYED);
+    expect((await readTimed(c, "Four.")).took).toBe(ttsKeepClient.keepWaitMs);
+    expect(c.missed).toEqual(["timeout", "timeout", "timeout"]);
+    expect(deviceSpoken()).toEqual([]);
+  });
+
+  it("AC-31l 상한 뒤에 늦게 온 소리는 다시 듣기에서 새 요청 없이 난다", async () => {
+    const c = chain({
+      keep: true,
+      plan: [{ after: ttsKeepClient.keepWaitMs + 500, result: "ok" }],
+    });
+    expect((await readTimed(c, "Late one.")).outcome).toEqual(NOT_PLAYED);
+    expect(c.endpoint.aborted).toEqual([]);
+    expect((await readTimed(c, "Late one.")).outcome).toEqual(PLAYED);
+    expect(c.endpoint.bodies).toHaveLength(1);
+  });
+
+  it("AC-31k · AC-31p 실패가 tts.fallback_streak_max 보다 많이 이어져도 다음 문장은 AI 음성을 청한다", async () => {
+    const count = ttsClient.fallbackStreakMax + 1;
+    const c = chain({
+      keep: true,
+      plan: Array.from({ length: count * 3 }, () => ERROR),
+    });
+    for (let i = 0; i < count; i += 1)
+      expect((await readTimed(c, `Miss ${i}.`)).outcome).toEqual(NOT_PLAYED);
+    expect((await readTimed(c, "Back again.")).outcome).toEqual(PLAYED);
+    expect(deviceSpoken()).toEqual([]);
+  });
+
+  it("AC-31k 글 길이 상한을 넘는 글은 요청 없이 그 문장만 소리 없음이다", async () => {
+    const c = chain({ keep: true });
+    const long = "a".repeat(TTS_TEXT_MAX_CHARS + 1);
+    expect((await readTimed(c, long)).outcome).toEqual(NOT_PLAYED);
+    expect(c.endpoint.bodies).toEqual([]);
+    expect(c.missed).toEqual(["length"]);
+    expect((await readTimed(c, "Short.")).outcome).toEqual(PLAYED);
+  });
+
+  it("AC-31k 읽을 때 소리 출력이 자고 있으면 누름 밖에서 깨워 기다린 뒤 읽는다", async () => {
+    const c = chain({
+      keep: true,
+      audio: { initial: "suspended" },
+      // 수업을 열 때의 깨워 보기는 듣지 않는다
+      wake: { afterMs: 300, ignoreFirst: 1 },
+    });
+    expect((await readTimed(c, "Wake up first.")).outcome).toEqual(PLAYED);
+    expect(c.missed).toEqual([]);
+    expect(deviceSpoken()).toEqual([]);
+  });
+
+  it("AC-31k 끝내 깨지 않으면 tts.start_timeout_ms 뒤 그 문장만 소리 없음(요청 0)이고, 기다리는 동안 끊으면 fetching 으로 끝난다", async () => {
+    const c = chain({
+      keep: true,
+      audio: { initial: "suspended" },
+      wake: "pending",
+    });
+    expect(await readTimed(c, "Still asleep.")).toEqual({
+      outcome: NOT_PLAYED,
+      took: ttsKeepClient.startTimeoutMs,
+    });
+    expect(c.missed).toEqual(["locked"]);
+    expect(c.endpoint.bodies).toEqual([]);
+    const cut = c.gate.speak("Cut me.", MADE);
+    c.gate.cancelSpeaking();
+    expect(await cut).toEqual({ kind: "cancelled", fetching: true });
+    expect(deviceSpoken()).toEqual([]);
+  });
+
+  it("AC-31l 다시 청하기 전의 쉼 동안 끊으면 새 요청이 나가지 않는다", async () => {
+    const c = chain({ keep: true, plan: [ERROR] });
+    const p = c.gate.speak("Cut in the pause.", MADE);
+    await vi.advanceTimersByTimeAsync(100 + Math.floor(firstWait / 2));
+    c.gate.cancelSpeaking();
+    expect(await p).toEqual({ kind: "cancelled", fetching: true });
+    await vi.advanceTimersByTimeAsync(ttsKeepClient.keepWaitMs);
+    expect(c.endpoint.bodies).toHaveLength(1);
+  });
+
+  it("AC-31p '쉬는 중' 답 뒤에는 기기 음성이고 소리 요청이 없다", async () => {
+    const c = chain({ keep: true, plan: [{ after: 100, result: "resting" }] });
+    expect((await readTimed(c, "Resting now.")).outcome).toEqual(PLAYED);
+    expect((await readTimed(c, "Still resting.")).outcome).toEqual(PLAYED);
+    expect(c.endpoint.bodies).toHaveLength(1);
+    expect(c.paths()).toEqual([
+      ["Resting now.", "device", "resting"],
+      ["Still resting.", "device", "resting"],
+    ]);
+    expect(c.missed).toEqual([]);
   });
 });

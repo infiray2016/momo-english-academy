@@ -283,6 +283,10 @@ export const TEST_SETTINGS = {
   "tts.ios_deaf_after": { scope: "household", value: 2 },
   "tts.ios_switch_after": { scope: "household", value: 3 },
   "tts.ios_open_wait_ms": { scope: "household", value: 3000 },
+  // 회화를 끝까지 AI 음성으로(13절 C363) — 켜고 끄는 값 · 기다림의 상한 · 다시 청하기 전의 쉼
+  "tts.keep_ai": { scope: "household", value: true },
+  "tts.keep_wait_ms": { scope: "household", value: 8000 },
+  "tts.keep_retry_waits_ms": { scope: "household", value: [200, 800] },
   // 가르치고 배우는 수업 spec 설계 4 · 10 · 12 — 선생님 한국어 줄(읽기 켬 · 한국어 감시 글자 수 · 한국어 빠르기)
   "speech.read_ko": { scope: "household", value: true },
   "speech.speak_chars_per_second_ko": { scope: "household", value: 6 },

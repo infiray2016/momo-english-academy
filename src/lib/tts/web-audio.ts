@@ -11,6 +11,7 @@ export type AudioContextLike = {
   readonly currentTime: number;
   readonly destination: unknown;
   resume(): Promise<void>;
+  close?(): Promise<void>;
   decodeAudioData(data: ArrayBuffer): Promise<AudioBufferLike>;
   createBufferSource(): BufferSourceLike;
 };
@@ -55,13 +56,21 @@ export type TtsPlayback = {
  */
 export type TtsWakeFrom = "gesture" | "open" | "resume";
 
+/**
+ * 깨우기의 선택 값. rebuildAfterMs(tts.keep_ai 참인 수업만 — 13절 C363)를 받은 gesture 깨우기는, 소리 출력이 멈춘 것으로 표시됐거나(markStuck)
+ * 앞 누름의 깨우기를 부른 지 rebuildAfterMs 가 지나도록 돌지 않으면 소리 출력을 새로 만들고 옛것을 닫는다. 받지 않으면 새로 만들지 않는다.
+ */
+export type TtsWakeOptions = { rebuildAfterMs?: number | undefined };
+
 export interface TtsAudioOutput {
   /**
    * 소리 출력을 깨운다(실패는 삼킨다, 자리는 TtsWakeFrom). gesture 는 누름 처리 안에서 동기로 부른다: 소리 출력이 없거나 닫혔으면 만들고,
    * 깨어 있지 않으면 resume 하며 끝날 때까지 '깨우는 중'으로 센다. open 은 같은 일을 하되 세지 않는다. resume 은 누름 밖에서 부르고,
    * 이미 있는 소리 출력만 깨우며 끝날 때까지 센다. 소리 출력이 없거나 닫혔으면 만들지 않고 아무 일도 하지 않는다.
    */
-  wake(from?: TtsWakeFrom): void;
+  wake(from?: TtsWakeFrom, options?: TtsWakeOptions): void;
+  /** 재생이 거듭 시작되지 않았다고 표시한다: 다음 누름의 깨우기(rebuildAfterMs 를 받은 것)가 소리 출력을 새로 만든다. 소리가 나면 풀린다. */
+  markStuck(): void;
   /** 소리 출력의 상태(running · suspended · interrupted · closed 등 — 소리 출력이 없으면 없음). 기록 · 확인용 보기다. */
   state(): string | undefined;
   /** 소리 출력의 시계(currentTime 초 — 소리 출력이 없으면 없음). 시계가 나아갔는지 기록할 때 쓴다(spec 설계 9 ck). */
@@ -113,15 +122,23 @@ export function createTtsAudioOutput(
   deps: {
     createContext?: () => AudioContextLike | undefined;
     frame?: FrameScheduler;
+    now?: () => number;
   } = {},
 ): TtsAudioOutput {
   const createContext = deps.createContext ?? nativeContext;
   const frame = deps.frame ?? nativeFrame;
+  const now = deps.now ?? (() => performance.now());
   let context: AudioContextLike | undefined;
   let playingCount = 0;
   let preparingCount = 0;
-  /** 누름 · resume 에서 부른 resume 중 아직 끝나지 않은 수. */
+  /** 누름 · resume 에서 부른 resume 중 아직 끝나지 않은 수(지금 소리 출력의 것만). */
   let pendingWakes = 0;
+  /** 소리 출력을 새로 만든 수. 옛 소리 출력의 resume 약속이 뒤늦게 끝나도 지금 셈을 줄이지 않게 가른다. */
+  let generation = 0;
+  /** 누름에서 깨우기를 부른 뒤 아직 도는 것을 보지 못한 때(처음 부른 때). */
+  let gestureAskedAt: number | undefined;
+  /** 돌고 있다는데 재생이 거듭 시작되지 않은 소리 출력인가(markStuck). */
+  let stuck = false;
   /** 센 깨우기가 하나 끝날 때마다 부른다(깨어남 기다림). */
   const wakeListeners = new Set<() => void>();
 
@@ -146,8 +163,11 @@ export function createTtsAudioOutput(
         return;
       }
       pendingWakes += 1;
+      const mine = generation;
       const settled = () => {
+        if (mine !== generation) return;
         pendingWakes -= 1;
+        noteRunning();
         for (const listener of [...wakeListeners]) listener();
       };
       resumed.then(settled, settled);
@@ -156,18 +176,72 @@ export function createTtsAudioOutput(
     }
   }
 
-  function wake(from: TtsWakeFrom = "gesture") {
+  /** 도는 것을 봤으면 누름의 깨우기를 기다리던 때를 지운다. */
+  function noteRunning() {
+    if (context?.state === RUNNING) gestureAskedAt = undefined;
+  }
+
+  /**
+   * 누름 안에서 소리 출력을 새로 만든다(C363). 새것을 먼저 만들어 깨우고, 만들어졌을 때만 옛것을 닫는다. 만들지 못하면 거짓(옛것을 그대로 쓴다).
+   * 옛것의 resume 약속은 끝나지 않을 수 있어 '깨우는 중' 셈을 0 에서 다시 시작한다.
+   */
+  function rebuild(old: AudioContextLike): boolean {
+    let next: AudioContextLike | undefined;
+    try {
+      next = createContext();
+    } catch {
+      next = undefined;
+    }
+    if (next === undefined) return false;
+    context = next;
+    generation += 1;
+    pendingWakes = 0;
+    stuck = false;
+    gestureAskedAt = undefined;
+    resume(next, true);
+    try {
+      old.close?.().catch(() => {});
+    } catch {
+      // 이미 닫힘
+    }
+    // 옛 소리 출력이 깨기를 기다리던 읽기가 새것을 보게 한다
+    for (const listener of [...wakeListeners]) listener();
+    return true;
+  }
+
+  function wake(
+    from: TtsWakeFrom = "gesture",
+    { rebuildAfterMs }: TtsWakeOptions = {},
+  ) {
     if (from === "resume") {
       // 누름 밖: 이미 있는 소리 출력만 깨운다(닫힌 것을 누름 밖에서 다시 만들지 않는다)
       if (context !== undefined && context.state !== CLOSED)
         resume(context, true);
       return;
     }
-    const ctx = ensure();
-    if (ctx !== undefined) resume(ctx, from === "gesture");
+    noteRunning();
+    const old = context;
+    const rebuilt =
+      from === "gesture" &&
+      rebuildAfterMs !== undefined &&
+      old !== undefined &&
+      old.state !== CLOSED &&
+      (stuck ||
+        (gestureAskedAt !== undefined &&
+          now() - gestureAskedAt >= rebuildAfterMs)) &&
+      rebuild(old);
+    if (!rebuilt) {
+      const ctx = ensure();
+      if (ctx !== undefined) resume(ctx, from === "gesture");
+    }
+    if (from === "gesture" && context !== undefined && !isAwake())
+      gestureAskedAt ??= now();
   }
 
-  const isAwake = () => context !== undefined && context.state === RUNNING;
+  const isAwake = () => {
+    noteRunning();
+    return context !== undefined && context.state === RUNNING;
+  };
 
   function whenAwake(timeoutMs: number, signal?: AbortSignal) {
     return new Promise<boolean>((resolve) => {
@@ -244,6 +318,7 @@ export function createTtsAudioOutput(
     const begin = (durationSeconds: number) => {
       if (done || started) return;
       started = true;
+      if (ctx === context) stuck = false;
       preparingCount -= 1;
       playingCount += 1;
       if (startTimer !== undefined) window.clearTimeout(startTimer);
@@ -329,6 +404,9 @@ export function createTtsAudioOutput(
 
   return {
     wake,
+    markStuck: () => {
+      stuck = true;
+    },
     state: () => context?.state,
     clock: () => context?.currentTime,
     isAwake,

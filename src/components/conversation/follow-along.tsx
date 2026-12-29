@@ -273,6 +273,8 @@ export type FollowListen =
   | { kind: "unheard" }
   /** 되살림 차례의 끝 — 틀이 '이 탭을 닫고 새로 열기' 안내를 보인다. */
   | { kind: "stuck" }
+  /** 소리 출력이 깨지 않아 열지 못한 듣기(13절 C363) — '한 번 더 눌러 주세요'만 보이고 다음 누름을 기다린다. */
+  | { kind: "press" }
   /** 멈춘 듣기(셈의 일이 없음). */
   | { kind: "none" };
 
@@ -283,6 +285,7 @@ export type FollowListen =
 export function followListenOf(outcome: ListenOutcome): FollowListen {
   const unheard = iosUnheardOf(outcome);
   if (unheard?.stage === "guide") return { kind: "stuck" };
+  if (unheard?.stage === "press") return { kind: "press" };
   if (deafListenOf(outcome)) return { kind: "deaf" };
   const event = speechEventOf(outcome);
   if (!event) return { kind: "none" };
@@ -302,6 +305,7 @@ export function followDiscardAfterOf(
     | "skip"
     | "deaf-skip"
     | "recover"
+    | "press"
     | "none",
 ): "again" | "recover" | "none" {
   if (kind === "retry" || kind === "unheard" || kind === "offline")
@@ -551,12 +555,18 @@ function useFollowTry(env: FollowEnv) {
     | { kind: "recover" }
     /** 버리는 듣기: 끊긴 연결 — 다시 누를 수 있게 들려줄 말을 다시 읽힌다. */
     | { kind: "offline" }
+    /** 소리 출력이 깨지 않아 열지 못함 — 안내만 보이고 단추를 남긴다(셈 없음, 13절 C363). */
+    | { kind: "press" }
     | undefined
   > {
     const heard = await listen(auto);
     // 되살림 차례의 끝이면 틀의 안내가 화면을 덮는다 — 회복 · 건너뜀 저장 없이 멈춘다(13절 C292 (3))
     if (!heard || heard.kind === "none" || heard.kind === "stuck")
       return undefined;
+    if (heard.kind === "press") {
+      setMessage(FOLLOW_TEXT.micDeaf);
+      return { kind: "press" };
+    }
     const deaf = deafStreakOf(
       deafStreak.current,
       heard.kind === "deaf",
@@ -629,7 +639,8 @@ function useFollowTry(env: FollowEnv) {
       if (
         out?.kind === "recover" ||
         out?.kind === "offline" ||
-        out?.kind === "unheard"
+        out?.kind === "unheard" ||
+        out?.kind === "press"
       )
         return undefined;
       return out;

@@ -19,6 +19,8 @@ import {
 
 /** 회화 틀이 읽는 켜고 끄는 키(core/tts/settings TTS_MODE_KEY 와 같은 글). */
 export const TTS_MODE_KEY = "tts.mode";
+/** 회화를 끝까지 AI 음성으로 읽는 스위치(core/tts/settings, 13절 C363). */
+export const TTS_KEEP_KEY = "tts.keep_ai";
 /** 합성 끝점 길(lib/tts/request — 서버 src/app/api/tts/speak/route.ts). */
 export const TTS_SPEAK_PATH = "/api/tts/speak";
 /** iOS 밖 기기 판정(Windows Chrome — core/speech/device platformOf, talk-discard.spec 의 데스크톱 판정과 같은 글). */
@@ -94,6 +96,50 @@ export async function installTts(
 export async function fakeAudioRecord(page: Page): Promise<FakeAudioRecord> {
   return page.evaluate(
     () => (window as unknown as { __fakeAudio: FakeAudioRecord }).__fakeAudio,
+  );
+}
+
+/** 가짜 소리 출력의 동작을 도중에 바꾼다(다음 동작부터 따른다 — 깨지 않음 · 다시 깸). */
+export async function setFakeAudio(
+  page: Page,
+  config: Partial<FakeAudioConfig>,
+): Promise<void> {
+  await page.evaluate((next) => {
+    const w = window as unknown as { __fakeAudio: FakeAudioRecord };
+    Object.assign(w.__fakeAudio.config, next);
+  }, config);
+}
+
+/**
+ * 다음 재생 n 번은 시계가 멈춰 소리가 나지 않고(출력이 죽음), 그 뒤 재생부터 다시 돈다. 재생 시작 기록(starts)에 한 번만 끼어들고, 남은 횟수는 기록
+ * 객체에 두어 다시 부르면 횟수만 바꾼다.
+ */
+export async function failNextStarts(page: Page, n: number): Promise<void> {
+  await page.evaluate((times) => {
+    const record = (
+      window as unknown as {
+        __fakeAudio: FakeAudioRecord & { failLeft?: number };
+      }
+    ).__fakeAudio;
+    const hooked = record.failLeft !== undefined;
+    record.failLeft = times;
+    if (hooked) return;
+    const push = record.starts.push.bind(record.starts);
+    record.starts.push = (...at: number[]) => {
+      const left = record.failLeft ?? 0;
+      record.config.clock = left > 0 ? "stuck" : "runs";
+      record.failLeft = Math.max(0, left - 1);
+      return push(...at);
+    };
+  }, n);
+}
+
+/** 기기 음성이 실제로 읽은 글(소리 없는 잠금 풀기 글은 뺀다). */
+export async function deviceSpoken(page: Page): Promise<string[]> {
+  return page.evaluate(() =>
+    (
+      window as unknown as { __fakeSpeech: { spoken: string[] } }
+    ).__fakeSpeech.spoken.filter((text) => text.trim() !== ""),
   );
 }
 
