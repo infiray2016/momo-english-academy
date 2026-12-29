@@ -18,7 +18,11 @@ import { readHome } from "@/server/home";
 import { readLessonList } from "@/server/lesson-list";
 import { addChild } from "@/server/parent/children";
 import { type ParentContext, readParentContext } from "@/server/parent/context";
-import { changeLevel, readLevelChoices } from "@/server/parent/level";
+import {
+  changeLevel,
+  readLevelChoices,
+  readLevels,
+} from "@/server/parent/level";
 import { readProgressCells } from "@/server/parent/progress-cells";
 import { readFirstRunView, saveFirstRun } from "@/server/profile";
 import { readOpenLevels } from "@/server/seed/open-levels";
@@ -247,6 +251,39 @@ describe("수업 목록과 부모의 수업 수", () => {
     );
     expect(cell?.at?.lessons).toMatchObject({ done: 0, available: 1 });
     expect(cell?.at?.lessons.min).toBeGreaterThan(1);
+  });
+
+  it("AI 읽기 수업만 있는 단계의 조건은 학습일뿐이고, 스위치를 끄거나 고정 수업이 있으면 수업 줄이 있다", async () => {
+    // 부모 화면은 요청마다 문맥을 새로 읽는다
+    const conditions = async (area: Area) => {
+      const ctx = await readParentContext({ db, now: NOW });
+      if (!ctx) throw new Error("문맥 없음");
+      const at = (await readLevels(ctx)).find((a) => a.area === area)?.at;
+      return at?.conditions.map((c) => c.id);
+    };
+    await enter({ reading: TUTOR_LEVEL, writing: 4 });
+    expect(await conditions("reading")).toEqual(["days"]);
+    expect(await conditions("writing")).toEqual(["lessons", "days"]);
+    await setTutor("off");
+    expect(await conditions("reading")).toEqual(["lessons", "days"]);
+    await setTutor("on");
+    // 고정 수업이 다른 단원에만 있어도 그 단계에 고정 수업이 있는 것이다
+    const close = await openLevels(db, "reading", [TUTOR_LEVEL]);
+    await db
+      .update(lessons)
+      .set({ unit: 2 })
+      .where(
+        and(
+          eq(lessons.area, "reading"),
+          eq(lessons.level, TUTOR_LEVEL),
+          eq(lessons.kind, "assigned"),
+        ),
+      );
+    try {
+      expect(await conditions("reading")).toEqual(["lessons", "days"]);
+    } finally {
+      await close();
+    }
   });
 });
 

@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import { LessonBoard } from "@/app/(child)/[area]/lessons/lesson-board";
 import { AreaConditions } from "@/app/(parent)/parent/panels/conditions";
 import { LevelChangeView } from "@/app/(parent)/parent/panels/level-change";
+import { ProgressCellsView } from "@/app/(parent)/parent/panels/progress-cells";
 import {
   type LessonCellView,
   type ListInput,
@@ -357,6 +358,33 @@ describe("부모 화면", () => {
     expect(line("talk", 3)).toBe("완료한 대화 1회 · 지금 있는 수업 3개");
     expect(line("reading", 8)).toBe("정규 수업 1 / 8회");
     expect(line("reading", 10)).toBe("정규 수업 1 / 8회");
+  });
+
+  it("AI 읽기 수업만 있는 단계에는 정규 수업 줄이 없고 학습일 줄은 그대로이며, 수업이 하나도 없는 단계의 글은 전과 같다", () => {
+    const none = { done: 0, min: 8, available: 0 };
+    const tutorOnly = { ...none, tutorOnly: true as const };
+    const ids = (lessons: typeof none) =>
+      conditionsOf({
+        area: "reading",
+        lessons,
+        days: { done: 0, min: 5 },
+      }).map((c) => c.id);
+    expect(ids(tutorOnly)).toEqual(["days"]);
+    expect(ids(none)).toEqual(["lessons", "days"]);
+    const home = (lessons: typeof none) =>
+      renderToStaticMarkup(
+        createElement(ProgressCellsView, {
+          areas: [
+            {
+              area: "reading",
+              at: { level: 6, unit: 1, topic: null, cells: [], lessons },
+            },
+          ],
+        }),
+      );
+    expect(home(tutorOnly)).toContain("6단계");
+    expect(home(tutorOnly)).not.toContain("정규 수업");
+    expect(home(none)).toContain("정규 수업 0회 · 지금 있는 수업 0개");
   });
 
   it("채울 수 없는 조건에는 막대를 그리지 않는다", () => {

@@ -7,8 +7,10 @@ import {
   levelPreparingName,
   PROGRESS_TEXT,
 } from "../../src/core/parent/text/progress";
+import { lessons } from "../../src/db/schema/content";
 import {
   closeE2eDb,
+  e2eDb,
   levelsWithLessons,
   resetHousehold,
   withHouseholdSetting,
@@ -17,6 +19,7 @@ import {
 import { expect, test } from "./fixtures";
 import { insertHousehold } from "./household";
 import { photo } from "./photos";
+import { dropTutorLessons } from "./tutor-kit";
 
 const OPEN = 3;
 const CLOSED = 2;
@@ -24,6 +27,9 @@ const EMPTY_LIST = "이 단계 수업을 준비하고 있어요";
 const EMPTY_NEXT = "다음 단원을 준비하고 있어요";
 
 test.beforeEach(resetHousehold);
+test.afterEach(async () => {
+  await dropTutorLessons();
+});
 test.afterAll(closeE2eDb);
 
 const withTalkOpen = (fn: () => Promise<void>) =>
@@ -69,11 +75,30 @@ test("AC-O4 수업이 없는 단계의 목록은 빈 채로 두지 않고 준비
   });
 });
 
-test("AC-O3 부모 화면의 단계 바꾸기에서 수업이 없는 단계는 '수업 준비 중'으로 흐리게 보이고 눌리지 않는다", async ({
+test("AC-O3 부모 화면의 단계 바꾸기에서 수업이 없는 단계는 '수업 준비 중'으로 흐리게 보이고 눌리지 않으며, AI 읽기 수업만 있는 단계에는 정규 수업 줄이 없다", async ({
   page,
 }) => {
-  await withTalkOpen(async () => {
-    const { pin } = await insertHousehold({ startLevels: { talk: 1 } });
+  const withTutorOn = (fn: () => Promise<void>) =>
+    withHouseholdSetting("lesson.tutor_mode", "on", () => withTalkOpen(fn));
+  await withTutorOn(async () => {
+    expect(await levelsWithLessons("reading")).not.toContain(CLOSED);
+    await e2eDb().insert(lessons).values({
+      area: "reading",
+      level: CLOSED,
+      unit: 1,
+      kind: "tutor",
+      lessonNo: 1,
+      listTitle: "이야기",
+      content: {},
+      newWords: [],
+      unitWords: [],
+      generation: {},
+      revision: 1,
+      correction: 0,
+    });
+    const { pin } = await insertHousehold({
+      startLevels: { talk: 1, reading: CLOSED, writing: 1 },
+    });
     await page.goto("/parent");
     await expect(page.locator("[data-pin-form][data-hydrated]")).toHaveCount(1);
     await page.getByLabel(DOOR_TEXT.pin, { exact: true }).fill(pin);
@@ -84,6 +109,10 @@ test("AC-O3 부모 화면의 단계 바꾸기에서 수업이 없는 단계는 '
       .getByRole("navigation", { name: TAB_TEXT.nav })
       .getByRole("link", { name: TAB_TEXT.tabs.progress, exact: true })
       .click();
+    const conditions = (area: string) =>
+      page.locator(`[data-position-area="${area}"] [data-condition]`);
+    await expect(conditions("reading")).toHaveCount(1);
+    await expect(conditions("writing")).toHaveCount(2);
     const form = page.locator("[data-level-change][data-hydrated]");
     await expect(form).toHaveCount(1);
     await page

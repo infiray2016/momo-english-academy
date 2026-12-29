@@ -12,6 +12,7 @@ import {
   shownLessonCount,
 } from "@/server/lesson-list/listable";
 import { readMinLessons } from "@/server/lesson-list/min-lessons";
+import { readTutorList } from "@/server/lesson-list/tutor";
 import { readLessonsOfRound, readUnitSpec } from "@/server/seed/read";
 import { countUnitLessons } from "./activity";
 import type { ParentContext } from "./context";
@@ -29,20 +30,22 @@ export type AreaProgress = {
   } | null;
 };
 
-/** 최소 수업 수(수업 목록의 잠긴 다음 단원 줄과 같은 함수)와 지금 목록에 보이는 수업 수. */
+/** 최소 수업 수(수업 목록의 잠긴 다음 단원 줄과 같은 함수)와 지금 목록에 보이는 수업 수, 그 단계에 AI 읽기 수업만 있는가. */
 async function lessonCountsAt(
-  { db }: ParentContext,
+  { db, profileId }: ParentContext,
   round: typeof unitProgress.$inferSelect,
-): Promise<Pick<UnitLessons, "min" | "available">> {
+): Promise<Omit<UnitLessons, "done">> {
   const { area, level, unit, startRevision } = round;
   const rows = await readLessonsOfRound(
     { area, level, unit, startRevision },
     { db },
   );
   const cells = listableLessonsOf(area, rows);
+  const tutor = await readTutorList(db, { profileId, area, level });
   return {
     min: await readMinLessons({ db, round, cells }),
     available: shownLessonCount(area, rows),
+    ...(tutor && !tutor.hasFixed ? { tutorOnly: true } : {}),
   };
 }
 
@@ -78,7 +81,7 @@ export async function readProgressCells(
       .sort((a, b) => b.round - a.round)[0];
     if (!current)
       throw new Error(`지금 단원 회차가 없다: ${area} ${level} ${unit}`);
-    const { min, available } = await lessonCountsAt(ctx, current);
+    const counts = await lessonCountsAt(ctx, current);
     const facts = await readBandFacts({
       db,
       profileId,
@@ -87,7 +90,7 @@ export async function readProgressCells(
       unit,
       rounds,
       current,
-      minLessons: min,
+      minLessons: counts.min,
     });
     const spec = await readUnitSpec(
       { area, level, unit, startRevision: current.startRevision },
@@ -106,8 +109,7 @@ export async function readProgressCells(
         }),
         lessons: {
           done: await countUnitLessons(ctx, current),
-          min,
-          available,
+          ...counts,
         },
       },
     });

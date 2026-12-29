@@ -69,9 +69,9 @@ export function conditionText({
   return met ? `${count} · ${PROGRESS_TEXT.met}` : count;
 }
 
-/** 학습 현황의 한 줄: '정규 수업 1 / 2회' · '완료한 대화 1 / 2회'. */
-export const conditionLine = (condition: Condition) =>
-  `${conditionName(condition.id)} ${conditionText(condition)}`;
+/** 학습 현황의 한 줄: '정규 수업 1 / 2회' · '완료한 대화 1 / 2회'. 보일 조건이 없으면 null. */
+export const conditionLine = (condition: Condition | null) =>
+  condition && `${conditionName(condition.id)} ${conditionText(condition)}`;
 
 /** 단계 줄(AC-21a). */
 export const ownLevelText = (level: number) =>

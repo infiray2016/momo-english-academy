@@ -13,23 +13,33 @@ export type Condition = {
 };
 
 /** 이 단원에서 끝낸 수업 수 · 최소 수업 수 · 지금 있는 수업 수. */
-export type UnitLessons = { done: number; min: number; available: number };
+export type UnitLessons = {
+  done: number;
+  min: number;
+  available: number;
+  /** 그 단계에 고정 수업이 하나도 없고 AI 읽기 수업만 있다. */
+  tutorOnly?: true;
+};
 
 const row = (
   id: Condition["id"],
   { done, min }: { done: number; min: number },
 ): Condition => ({ id, now: done, min, met: done >= min });
 
-/** 이 단원에서 끝낸 수업 수의 조건(회화는 끝낸 대화). 최소 수업 수는 그보다 빨리 통과할 수 없다는 수다(3.2). */
+/** 이 단원에서 끝낸 수업 수의 조건(회화는 끝낸 대화). 최소 수업 수는 그보다 빨리 통과할 수 없다는 수다(3.2).
+ * AI 읽기 수업만 있는 단계에서는 셀 정규 수업이 없으므로 null 이고, 줄을 보이지 않는다. */
 export const lessonCondition = (
   area: Area,
   lessons: UnitLessons,
-): Condition => ({
-  ...row(area === "talk" ? "talks" : "lessons", lessons),
-  ...(lessons.available < lessons.min
-    ? { onlyLessons: lessons.available }
-    : {}),
-});
+): Condition | null =>
+  lessons.tutorOnly
+    ? null
+    : {
+        ...row(area === "talk" ? "talks" : "lessons", lessons),
+        ...(lessons.available < lessons.min
+          ? { onlyLessons: lessons.available }
+          : {}),
+      };
 
 export function conditionsOf({
   area,
@@ -40,7 +50,8 @@ export function conditionsOf({
   lessons: UnitLessons;
   days: { done: number; min: number };
 }): Condition[] {
-  return [lessonCondition(area, lessons), row("days", days)];
+  const lesson = lessonCondition(area, lessons);
+  return [...(lesson ? [lesson] : []), row("days", days)];
 }
 
 /** 단원 학습일로 세는 세션(12절 unit.min_days). 수업 목록의 잠긴 다음 단원(core/lesson-list unitGateOf)과 같은 목록이고, 단위 시험이 둘을 견준다. */
