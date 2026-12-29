@@ -1008,6 +1008,31 @@ describe("고른 목소리(13절 C362)", () => {
     expect(doc.peekReady(line("Good job!", { voice: "zephyr" }))).toBe(false);
   });
 
+  it("소리를 다시 청할 때도 고른 후보로 청한다: 실패 뒤의 다시 청하기와 다시 받기(C363)", async () => {
+    const endpoint = fakeEndpoint([{ after: 100, result: "error" }]);
+    const doc = makeDocument(endpoint);
+    doc.beginLesson(
+      lessonContext({ settings: ttsKeepClient, unit: "keep", voices: LEDA }),
+    );
+    const ready = doc.whenReady(leda("Good job!"), {
+      deadline: performance.now() + ttsKeepClient.keepWaitMs,
+      keep: { retryWaitsMs: ttsKeepClient.keepRetryWaitsMs },
+    });
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(await ready).toMatchObject({ ok: true });
+    const again = doc.renew("Good job!", {
+      drop: true,
+      timeoutMs: ttsKeepClient.fetchTimeoutMs,
+    });
+    await vi.advanceTimersByTimeAsync(200);
+    expect(await again).toBe(true);
+    expect(endpoint.bodies.map((body) => body.voice)).toEqual([
+      "leda",
+      "leda",
+      "leda",
+    ]);
+  });
+
   const slower = {
     ...ttsClient,
     rateFactor: ttsClient.rateFactor * 0.85,
