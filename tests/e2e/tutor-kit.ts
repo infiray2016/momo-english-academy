@@ -48,8 +48,8 @@ export function viewOf(width: number, height: number) {
 
 /** 단추가 바뀐 직후의 누름을 화면이 받지 않는 시간보다 길게(close-slip.tsx 의 SWAP_GUARD_MS). */
 export const SWAP_WAIT_MS = 500;
-/** 가짜 소리 하나의 길이(ms). */
-export const SOUND_MS = 60;
+/** 가짜 소리 하나의 길이(ms). 말풍선의 줄은 0.7초마다 하나씩 나오므로, 토막이 적은 문장(s7)에서도 마지막 줄이 나올 틈이 남게 한다. */
+export const SOUND_MS = 160;
 /** 선생님에게 보낸 글에서 아이가 한 일이 시작되는 표시. 다른 쓰임의 AI 호출에는 없다. */
 const DID = "[앱] 방금 아이가 한 것";
 
