@@ -45,7 +45,7 @@ export function restMarkOf(teacherName: string | null | undefined): string {
 
 /** 쉬는 수업 카드의 표지 꼴: 같은 자리 · 같은 크기의 종이색 표지(먹색 표지는 '여기부터 해요' · '안 해 본 수업'). */
 export const LESSON_REST_BADGE =
-  "inset-x-0 whitespace-normal px-1 tracking-tighter border-(length:--paper-edge) border-ink bg-paper text-ink";
+  "inset-x-0 px-1 tracking-tighter border-(length:--paper-edge) border-ink bg-paper text-ink";
 
 /** 기다림 · 안내 · 오류 한 줄 칸(격자 한 줄 전체 — 누른 카드 줄 바로 뒤). */
 export const LESSON_ROW = "col-span-full flex flex-col items-center gap-1";
