@@ -56,19 +56,47 @@ const KIND_ORDER: readonly string[] = [
 
 export type LessonRow = typeof lessons.$inferSelect;
 
-// 아래 셋은 readLessonsOfUnit · readLessonsOfRound 가 함께 쓴다(조회 조건 · 칸 · 차례가 한쪽만 바뀌지 않게).
-/** 그 단원의 고정 수업 행(토리 이야기 · AI 읽기 수업 · 변형 없는 행은 빼고, 판은 거르지 않음). AI 읽기 수업은 read-tutor.ts 가 읽는다. */
-const unitLessonsWhere = (input: { area: Area; level: number; unit: number }) =>
+// 아래는 readLessonsOfUnit · readLessonsOfRound 와 열린 단계 세기(open-levels.ts)가 함께 쓴다(조회 조건 · 칸 · 판 고르기가 한쪽만 바뀌지 않게).
+/** 목록에 놓는 고정 수업 행(토리 이야기 · AI 읽기 수업 · 변형 없는 행은 뺀다). */
+export const fixedLessonWhere = and(
+  notInArray(lessons.kind, [TORI_STORY_KIND, TUTOR_KIND]),
+  isNotNull(lessons.topicVariant),
+);
+/** 그 단원의 고정 수업 행(판은 거르지 않음). AI 읽기 수업은 read-tutor.ts 가 읽는다. */
+export const unitLessonsWhere = (input: {
+  area: Area;
+  level: number;
+  unit: number;
+}) =>
   and(
     eq(lessons.area, input.area),
     eq(lessons.level, input.level),
     eq(lessons.unit, input.unit),
-    notInArray(lessons.kind, [TORI_STORY_KIND, TUTOR_KIND]),
-    isNotNull(lessons.topicVariant),
+    fixedLessonWhere,
   );
+type LessonCellRow = Pick<
+  LessonRow,
+  "kind" | "lessonNo" | "topicVariant" | "revision" | "correction"
+>;
 /** 수업 칸(종류 · 번호 · 변형). */
-const lessonCellOf = (r: LessonRow) =>
+const lessonCellOf = (r: LessonCellRow) =>
   `${r.kind}:${r.lessonNo}:${r.topicVariant}`;
+/** 한 단원의 행에서 시작 개정으로 고른 판. */
+export const pickUnitRows = <T extends LessonCellRow>(
+  rows: readonly T[],
+  startRevision: number,
+): T[] => [...pickByCell(rows, lessonCellOf, startRevision).values()];
+/** 한 단원의 행에서 그 회차가 여는 판(시작한 뒤에 더한 수업까지). */
+export const pickRoundRows = <T extends LessonCellRow>(
+  rows: readonly T[],
+  startRevision: number,
+): T[] => [
+  ...pickByCellForRound(
+    rows,
+    { slotOf: (r) => `${r.kind}:${r.lessonNo}`, cellOf: lessonCellOf },
+    startRevision,
+  ).values(),
+];
 /** 종류 차례, 그다음 수업 번호 · 변형. */
 const byLessonOrder = (a: LessonRow, b: LessonRow) =>
   KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) ||
@@ -86,8 +114,7 @@ export async function readLessonsOfUnit(
     .where(
       and(unitLessonsWhere(input), lte(lessons.revision, input.startRevision)),
     );
-  const picked = pickByCell(rows, lessonCellOf, input.startRevision);
-  return [...picked.values()].sort(byLessonOrder);
+  return pickUnitRows(rows, input.startRevision).sort(byLessonOrder);
 }
 
 /**
@@ -99,15 +126,7 @@ export async function readLessonsOfRound(
   { db = getDb() }: SeedReadOptions = {},
 ): Promise<LessonRow[]> {
   const rows = await db.select().from(lessons).where(unitLessonsWhere(input));
-  const picked = pickByCellForRound(
-    rows,
-    {
-      slotOf: (r) => `${r.kind}:${r.lessonNo}`,
-      cellOf: lessonCellOf,
-    },
-    input.startRevision,
-  );
-  return [...picked.values()].sort(byLessonOrder);
+  return pickRoundRows(rows, input.startRevision).sort(byLessonOrder);
 }
 
 export type LevelSpecRow = typeof levelSpecs.$inferSelect;

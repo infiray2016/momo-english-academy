@@ -31,9 +31,10 @@ import {
 } from "@/db/schema/learning";
 import { parentAlerts } from "@/db/schema/operations";
 import { type Db, getDb } from "@/server/db";
-import { readTodayStoryTitle } from "@/server/lesson-list";
+import { hasNewLessonLeft, readTodayStoryTitle } from "@/server/lesson-list";
 import { readFirstTutorFinishes } from "@/server/lesson-list/tutor";
 import { readHouseholdProfile } from "@/server/profile";
+import { readEmptyAreas } from "@/server/seed/open-levels";
 import { aiRestingToday } from "@/server/session/ai-gate";
 import {
   appDayStartHourSchema,
@@ -53,6 +54,8 @@ export type HomeCard = {
   firstLesson: boolean;
   /** 회화: 오늘 이야기 제목(수업 목록 '여기부터 해요' 회화 수업, 없으면 비움). */
   storyTitle?: string;
+  /** 지금 단계 · 단원에 보일 수업이 하나도 없다(운영 열기 spec 설계 3). */
+  empty?: true;
   /** 'AI 쉬는 중'이라 이 영역의 새 수업을 열 수 없다(4절 홈 'AI 쉬는 중' 행). */
   aiRest?: true;
 };
@@ -158,6 +161,22 @@ export async function readHome({
     settings["reward.star_complete"],
   );
 
+  /** 영역마다 지금 단원의 가장 늦은 회차. */
+  const currentOf = (area: Area) => {
+    const track = tracks.find((t) => t.area === area);
+    return progressRows
+      .filter(
+        (p) =>
+          p.area === area && p.level === track?.level && p.unit === track.unit,
+      )
+      .sort((a, b) => b.round - a.round)[0];
+  };
+  const emptyAreas = await emptyAreasOf(
+    db,
+    profile.id,
+    AREAS.flatMap((area) => currentOf(area) ?? []),
+  );
+
   const cards: HomeCard[] = [];
   for (const area of AREAS) {
     const firstLesson = !triedAreas.has(area);
@@ -191,16 +210,26 @@ export async function readHome({
       });
       continue;
     }
-    // 지금 단원의 가장 늦은 회차(부모 확인 대기)
-    const current = progressRows
-      .filter((p) => p.area === area && p.level === level && p.unit === unit)
-      .sort((a, b) => b.round - a.round)[0];
-    const noNewLessonPossible =
-      current?.parentCheck === PARENT_CHECK_PENDING ||
+    const paused =
+      currentOf(area)?.parentCheck === PARENT_CHECK_PENDING ||
       track?.nextLevelPending === true ||
       track?.graduated === true;
+    const todayInput = {
+      today,
+      sessions: areaSessions,
+      // 복습은 P12 — 그 전에는 복습할 카드가 없다
+      reviewDue: false,
+      reviewDoneToday: false,
+      noNewLessonPossible: paused,
+    };
+    // 새 수업이 남았는지는 다시 하기만 한 날에만 결과를 바꾼다. 그때만 목록을 읽는다
+    const askLeft =
+      !todayDone(todayInput).done &&
+      todayDone({ ...todayInput, noNewLessonPossible: true }).done;
+    const noNewLessonPossible =
+      paused || (askLeft && !(await newLessonLeftOf(db, profile, area)));
     const storyTitle =
-      area === "talk" && !firstLesson
+      area === "talk" && !firstLesson && !emptyAreas.has(area)
         ? await storyTitleOf(db, profile, now)
         : null;
     cards.push({
@@ -209,22 +238,16 @@ export async function readHome({
       level,
       unit,
       thisWeek,
-      today: todayDone({
-        today,
-        sessions: areaSessions,
-        // 복습은 P12 — 그 전에는 복습할 카드가 없다
-        reviewDue: false,
-        reviewDoneToday: false,
-        noNewLessonPossible,
-      }),
+      today: todayDone({ ...todayInput, noNewLessonPossible }),
       firstLesson,
       ...(storyTitle ? { storyTitle } : {}),
+      ...(emptyAreas.has(area) ? { empty: true as const } : {}),
     });
   }
 
-  // AI 가 필요한 카드가 있을 때만 쉬는지 읽는다
+  // AI 가 필요한 카드가 있을 때만 쉬는지 읽는다. 보일 수업이 없는 카드는 AI 와 관계없이 목록으로 간다
   const aiCards = cards.filter(
-    (c) => c.level !== undefined && areaNeedsAi(c.area, c.level),
+    (c) => c.level !== undefined && !c.empty && areaNeedsAi(c.area, c.level),
   );
   if (
     aiCards.length > 0 &&
@@ -249,6 +272,38 @@ export async function readHome({
         ? null
         : await feedbackReadyOf(db, profile.id, writingLevel),
   };
+}
+
+/** 할 수 있는 새 수업이 남았는가. 읽지 못하면 남은 것으로 보고(오늘 완료를 켜지 않음) 오류 이름만 남긴다 — 홈을 막지 않는다. */
+async function newLessonLeftOf(
+  db: Db,
+  profile: { id: string; topicBundle: string },
+  area: Area,
+): Promise<boolean> {
+  try {
+    return await hasNewLessonLeft({ db, profile, area });
+  } catch (error) {
+    console.error(
+      `남은 새 수업 읽기 실패(${error instanceof Error ? error.name : "unknown"})`,
+    );
+    return true;
+  }
+}
+
+/** 보일 수업이 없는 영역. 읽지 못하면 없는 것으로 보고(보통 카드) 오류 이름만 남긴다 — 홈을 막지 않는다. */
+async function emptyAreasOf(
+  db: Db,
+  profileId: string,
+  rounds: Parameters<typeof readEmptyAreas>[0],
+): Promise<ReadonlySet<Area>> {
+  try {
+    return await readEmptyAreas(rounds, { db, profileId });
+  } catch (error) {
+    console.error(
+      `보일 수업 읽기 실패(${error instanceof Error ? error.name : "unknown"})`,
+    );
+    return new Set();
+  }
 }
 
 /** 오늘 이야기 제목. 읽지 못하면(목록 자료 오류) 제목 없이 카드를 그리고 오류 이름만 남긴다 — 홈을 막지 않는다. */

@@ -3,11 +3,13 @@ import "server-only";
 // 최근 성적 · 끝낸 대화, plan-p10b 파일별 값 4)을 옮겼고 친한 정도 · '끝낸 세션 있음'을 더했다. 판정 기준(unit.recent_window ·
 // unit.recent_score)은 그 단원 회차의 복사본에서, 친한 정도 칸 수는 talk.friendship_max 에서 읽는다. 칸 · 막대 규칙은 순수 함수
 // (core/lesson-list/state — recentCellsOf · bandBarsOf · unitCellsOf)이고 이 파일은 DB 에서 재료만 모은다.
-// 아는 단어는 P12 가 단어장 상태를 쓰면 채워진다(그 전에는 0). 끝낸 대화의 분모는 목록의 잠긴 단원 수와 같은 최소 수업 수(minLessonsOf)다.
+// 아는 단어는 P12 가 단어장 상태를 쓰면 채워진다(그 전에는 0). 끝낸 대화의 분모는 목록의 잠긴 단원 수와 같은 최소 수업 수(minLessonsOf)이고,
+// 지금 단원의 수업이 그보다 적으면 분모가 없다.
 import { and, desc, eq, gte, inArray, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import {
   type BandFacts,
+  lessonsShort,
   type RecentCell,
   recentCellsOf,
 } from "@/core/lesson-list/state";
@@ -74,6 +76,7 @@ export async function readBandFacts({
   rounds,
   current,
   minLessons,
+  available,
 }: {
   db: DbOrTx;
   profileId: string;
@@ -86,6 +89,8 @@ export async function readBandFacts({
   current: Round;
   /** 최소 수업 수(목록의 잠긴 단원 수와 같은 값 — minLessonsOf). */
   minLessons: number;
+  /** 지금 단원에 있는 수업 수(lessonSlotCount). */
+  available: number;
 }): Promise<BandFacts> {
   const passedUnits = [
     ...new Set(rounds.filter((r) => r.passedAt !== null).map((r) => r.unit)),
@@ -159,7 +164,12 @@ export async function readBandFacts({
   );
   return {
     ...base,
-    talks: { done: regular.length, min: minLessons },
+    talks: {
+      done: regular.length,
+      ...(lessonsShort({ available, min: minLessons })
+        ? {}
+        : { min: minLessons }),
+    },
     friendship: {
       n: track?.friendship ?? 0,
       max,

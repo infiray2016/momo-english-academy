@@ -29,6 +29,7 @@ import {
   settings,
 } from "@/db/schema/operations";
 import type { Db } from "@/server/db";
+import { readOpenLevels } from "@/server/seed/open-levels";
 import { getSettings } from "@/server/settings";
 import {
   defaultSettings,
@@ -148,6 +149,7 @@ export async function addChild(
     {
       profileId,
       values,
+      open: await readOpenLevels({ db }),
       seedRevision: (await lessonOf(db, "talk")).revision,
       settingsVersion: Number(version?.v ?? 0),
       now: SAVED_AT,

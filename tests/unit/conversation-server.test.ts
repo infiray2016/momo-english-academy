@@ -23,7 +23,7 @@ import {
   toriLinesOf,
   toriTextOf,
 } from "@/server/conversation/state";
-import { listableLessonsOf } from "@/server/lesson-list";
+import { listableLessonsOf } from "@/server/lesson-list/listable";
 
 let rowSeq = 0;
 function row(over: Partial<TalkTurnRow>): TalkTurnRow {

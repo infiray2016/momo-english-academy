@@ -53,6 +53,9 @@ const FALLBACK_KINDS: ReadonlySet<DoneSession["kind"]> = new Set([
   "retry",
   "review",
 ]);
+/** 다시 하기 · 복습으로 세는 세션인가. AI 읽기 수업은 다시 해도 종류가 같아, 처음 끝낸 때가 아니면 다시 하기다. */
+const isFallback = (s: DoneSession): boolean =>
+  FALLBACK_KINDS.has(s.kind) || (s.kind === "tutor" && !isNewLesson(s));
 
 export type TodayDoneInput = {
   today: string;
@@ -61,7 +64,7 @@ export type TodayDoneInput = {
   reviewDue: boolean;
   /** 그날 복습을 끝냈는가(P12 전에는 거짓). */
   reviewDoneToday: boolean;
-  /** 그날 할 수 있는 새 수업이 없는가(부모 확인 대기 · 다음 단계 준비 중 · 졸업, 'AI 쉬는 중'은 1-나). */
+  /** 그날 할 수 있는 새 수업이 없는가(부모 확인 대기 · 다음 단계 준비 중 · 졸업 · 새 수업을 모두 끝냄, 'AI 쉬는 중'은 1-나). */
   noNewLessonPossible: boolean;
 };
 
@@ -81,7 +84,7 @@ export function todayDone(input: TodayDoneInput): {
   const levelTestDone = today.some((s) => s.kind === "level_test");
   const fallbackDone =
     input.noNewLessonPossible &&
-    (input.reviewDoneToday || today.some((s) => FALLBACK_KINDS.has(s.kind)));
+    (input.reviewDoneToday || today.some(isFallback));
   const lessonDayDone =
     newLessonDone && (!input.reviewDue || input.reviewDoneToday);
   return {

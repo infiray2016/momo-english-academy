@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { AREA_TONE } from "@/components/activities/common";
 import { FOCUS_RING } from "@/components/board/board";
 import { ParentCard } from "@/components/parent/card";
-import { lessonCondition } from "@/core/parent/conditions";
+import { lessonCondition, type UnitLessons } from "@/core/parent/conditions";
 import {
   levelText,
   HOME_TEXT as TEXT,
@@ -12,6 +12,7 @@ import {
   unitText,
 } from "@/core/parent/text/home";
 import { conditionLine } from "@/core/parent/text/progress";
+import type { Area } from "@/core/seed/structure";
 import { cn } from "@/lib/utils";
 import type { ParentContext } from "@/server/parent/context";
 import {
@@ -90,14 +91,20 @@ export function ProgressCellsView({
                     />
                   ))}
                 </div>
-                <p className="text-ink-soft tabular-nums">
-                  {conditionLine(lessonCondition(area, at.lessons))}
-                </p>
+                <LessonLine area={area} lessons={at.lessons} />
               </>
             )}
           </li>
         ))}
       </ul>
     </ParentCard>
+  );
+}
+
+/** 이 단원에서 끝낸 수업 수. AI 읽기 수업만 있는 단계에는 줄이 없다. */
+function LessonLine({ area, lessons }: { area: Area; lessons: UnitLessons }) {
+  const line = conditionLine(lessonCondition(area, lessons));
+  return line === null ? null : (
+    <p className="text-ink-soft tabular-nums">{line}</p>
   );
 }

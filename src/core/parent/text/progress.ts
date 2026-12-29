@@ -16,6 +16,8 @@ export const PROGRESS_TEXT = {
   history: "단계 이력",
   notPlaced: "배치 평가 전",
   met: "충족",
+  /** 수업이 아직 없어 고를 수 없는 단계(운영 열기 spec 설계 3 바꿈 4). */
+  preparing: "수업 준비 중",
   gateOff:
     "아직은 단원과 단계가 저절로 올라가지 않습니다. 단계는 이 화면에서만 바꿀 수 있습니다.",
   area: "영역",
@@ -53,15 +55,23 @@ export const reasonName = (reason: LevelReason | null) =>
   reason === null ? "" : REASON_NAME[reason];
 export const conditionName = (id: Condition["id"]) => CONDITION[id].name;
 
-/** '4 / 8회', 채웠으면 '9 / 6회 · 충족'. */
-export function conditionText({ id, now, min, met }: Condition): string {
+/** '4 / 8회', 채웠으면 '9 / 6회 · 충족'. 수업이 모자라 채울 수 없으면 '1회 · 지금 있는 수업 4개'. */
+export function conditionText({
+  id,
+  now,
+  min,
+  met,
+  onlyLessons,
+}: Condition): string {
+  if (onlyLessons !== undefined)
+    return `${now}${CONDITION[id].unit} · 지금 있는 수업 ${onlyLessons}개`;
   const count = `${now} / ${min}${CONDITION[id].unit}`;
   return met ? `${count} · ${PROGRESS_TEXT.met}` : count;
 }
 
-/** 학습 현황의 한 줄: '정규 수업 1 / 2회' · '완료한 대화 1 / 2회'. */
-export const conditionLine = (condition: Condition) =>
-  `${conditionName(condition.id)} ${conditionText(condition)}`;
+/** 학습 현황의 한 줄: '정규 수업 1 / 2회' · '완료한 대화 1 / 2회'. 보일 조건이 없으면 null. */
+export const conditionLine = (condition: Condition | null) =>
+  condition && `${conditionName(condition.id)} ${conditionText(condition)}`;
 
 /** 단계 줄(AC-21a). */
 export const ownLevelText = (level: number) =>
@@ -72,6 +82,8 @@ export const placeText = ({ level, unit }: LevelPlace) =>
 export const nowPlaceText = (at: LevelPlace) => `지금 ${placeText(at)}`;
 export const areaChangeName = (area: Area) =>
   `${areaName(area)} ${PROGRESS_TEXT.change}`;
+export const levelPreparingName = (level: number) =>
+  `${levelText(level)} ${PROGRESS_TEXT.preparing}`;
 export const areaLevelsName = (area: Area) => `${areaName(area)} 단계`;
 
 /** 학습일 → '12월 12일'. 올해가 아니면 해를 붙인다. */

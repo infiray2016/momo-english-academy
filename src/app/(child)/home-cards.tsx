@@ -88,6 +88,8 @@ export const HOME_TEXT = {
   findSpeakingLevel: "말하기 단계 찾기",
   /** 수업을 하나도 안 한 영역(U2-1 · C166 R7). */
   firstLesson: "첫 수업을 해 봐요",
+  /** 지금 단계에 보일 수업이 없는 영역(수업 목록의 안내와 같은 글, 운영 열기 spec 설계 3). */
+  empty: "이 단계 수업을 준비하고 있어요",
   /** 오늘 할 것이 남은 앞 영역 하나(U2-2 — 수업 목록의 표지와 같은 글). */
   startHere: "여기부터 해요",
   /** '내 단계 찾기' 아래 안내(C72 — 요청자가 잠긴 것으로 봄, 2026-10-18). */
@@ -158,6 +160,8 @@ export function HomeBandChips({
 export type HomeToday =
   | { kind: "first" }
   | { kind: "gate"; week: number | null }
+  /** 보일 수업이 없는 단계. 지난 수업을 다시 해서 오늘을 마쳤으면 표지는 남는다. */
+  | { kind: "empty"; done: boolean; week: number | null }
   | {
       kind: "progress";
       /** '오늘 다 했어요' 표지 · '오늘 아직이에요' · 없음(새 수업은 했지만 복습이 남은 날). */
@@ -174,6 +178,12 @@ export type HomeToday =
 export function homeTodayOf(card: HomeCard): HomeToday {
   if (card.gate !== null)
     return { kind: "gate", week: card.firstLesson ? null : card.thisWeek };
+  if (card.empty)
+    return {
+      kind: "empty",
+      done: card.today.done,
+      week: card.firstLesson ? null : card.thisWeek,
+    };
   if (card.firstLesson) return { kind: "first" };
   const talk = card.area === "talk";
   const mark = card.today.done
@@ -197,7 +207,8 @@ export function homeCardLookOf(card: HomeCard): "gate" | "first" | "progress" {
 
 /**
  * '여기부터 해요' 표지를 붙일 영역(U2-2): 판 차례(읽기 → 쓰기 → 말하기 → 회화)에서 오늘 할 것이 남은 앞 영역 하나.
- * 마이크가 있어야 하는 영역은 판정이 끝나 쓸 수 있을 때만, 말하기 배치를 기다리는 회화(말하기 배치로 감)와 'AI 쉬는 중' 카드는 고르지 않는다.
+ * 마이크가 있어야 하는 영역은 판정이 끝나 쓸 수 있을 때만, 말하기 배치를 기다리는 회화(말하기 배치로 감)와 'AI 쉬는 중' 카드, 보일 수업이 없는 카드는
+ * 고르지 않는다.
  */
 export function startHereAreaOf(
   cards: readonly HomeCard[],
@@ -205,7 +216,8 @@ export function startHereAreaOf(
 ): Area | undefined {
   return cards.find((card) => {
     if (MIC_AREAS.includes(card.area) && micOk !== true) return false;
-    if (card.gate === "needs_speaking" || card.aiRest) return false;
+    if (card.gate === "needs_speaking" || card.aiRest || card.empty)
+      return false;
     if (card.gate === "placement") return true;
     return !card.today.done;
   })?.area;
@@ -256,7 +268,7 @@ function CardHead({
   );
 }
 
-/** 카드 아래 끝 행동 자리('시작!' · '이야기 고르기'). action 이 거짓이면 자리만 비운다(마이크 판정 전, 화면 검토 H-M2). */
+/** 카드 아래 끝 행동 자리('시작!' · '이야기 고르기'). action 이 거짓이면 자리만 비운다(마이크 판정 전, 화면 검토 H-M2 · 보일 수업이 없는 카드). */
 function ActionPill({ card, action }: { card: HomeCard; action: boolean }) {
   return action ? (
     <span
@@ -306,6 +318,19 @@ function TodayLines({ today }: { today: HomeToday }) {
       </span>
     );
   if (today.kind === "gate") return week;
+  if (today.kind === "empty")
+    return (
+      <span className="flex flex-col gap-2">
+        {today.done ? <DoneMark /> : null}
+        <span
+          data-empty-level=""
+          className="font-heading text-[26px] leading-snug"
+        >
+          {TEXT.empty}
+        </span>
+        {week}
+      </span>
+    );
   return (
     <span className="flex flex-col gap-2">
       {today.mark === "done" ? <DoneMark /> : null}
@@ -352,7 +377,7 @@ function CardBody({
       <TodayLines today={homeTodayOf(card)} />
       {card.aiRest ? <RestMark /> : null}
       <span className="mt-auto flex flex-col gap-2">
-        <ActionPill card={card} action={action} />
+        <ActionPill card={card} action={action && !card.empty} />
       </span>
     </>
   );

@@ -54,6 +54,7 @@ import {
   writingFeedbackSample,
 } from "../fixtures/ai/sample-inputs";
 import { TEST_SETTINGS } from "../fixtures/settings";
+import { openLevels } from "./open-lessons";
 import { chatSayBody } from "./talk-chat-requests";
 import {
   harnessOf,
@@ -90,6 +91,8 @@ let profileId: string;
 beforeAll(async () => {
   talk = await setupTalkDb();
   db = talk.db;
+  // 회화 3단계에서 시작하는 집에 준비 범위 알림이 섞이지 않게 위 단계를 연다
+  await openLevels(db, "talk", [6]);
 });
 afterAll(async () => {
   await talk?.testDb.drop();

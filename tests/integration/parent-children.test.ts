@@ -41,6 +41,7 @@ import {
   TODAY,
 } from "./children-fixture";
 import { jar } from "./cookie-jar";
+import { openLevels } from "./open-lessons";
 import { NOW, type TalkDb } from "./talk-fixture";
 
 const stage = vi.hoisted(() => ({ db: undefined as unknown }));
@@ -170,6 +171,7 @@ beforeAll(async () => {
   talk = await setupChildrenDb();
   db = talk.db;
   stage.db = db;
+  await openLevels(db, "reading", [2]);
   pinHash = await hash(PIN);
 });
 afterAll(async () => {

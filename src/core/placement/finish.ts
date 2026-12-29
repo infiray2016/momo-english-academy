@@ -1,14 +1,16 @@
 // 배치 평가 결과 행(plan-p10a 파일별 값 12 '끝이면'): 트랙 단계 · 단원(알파벳이면 0) · placement_level, 단원 들기(첫 실행과 같은
-// unitEntryOf — 단원 회차 · 사건 · 범위 끝 알림), 말하기면 배치 대기인 회화를 min(시작, talk.placement_cap) 단원 1로,
+// unitEntryOf — 단원 회차 · 사건 · 범위 끝 알림), 말하기면 배치 대기인 회화를 말하기를 따른 단계(talkStartLevelOf) 단원 1로,
 // 알파벳 알림(alphabet_sound) · 예비 문항 알림(speaking_placement_listening). DB · 시계 없는 순수 함수.
 import { learningDayOf } from "@/core/learning-day";
 import type { PlacementResult } from "@/core/placement/adaptive";
 import {
   type AlertRow,
   type SettingRead,
+  talkStartLevelOf,
   type UnitEntry,
   unitEntryOf,
 } from "@/core/profile/start";
+import { type OpenLevels, placementStartOf } from "@/core/seed/open-levels";
 import type { PlacementArea } from "@/core/seed/structure";
 
 const PLACEMENT_CAP_KEY = "talk.placement_cap";
@@ -43,16 +45,20 @@ export function placementFinishOf(input: {
   /** 회화 트랙이 아직 배치 대기인가(부모가 회화를 골랐으면 거짓). */
   talkPending: boolean;
   read: SettingRead;
+  open: OpenLevels;
   seedRevision: number;
   settingsVersion: number;
   now: Date;
 }): PlacementFinish {
-  const { profileId, area, result, read, now } = input;
+  const { profileId, area, result, read, open, now } = input;
+  // 수업이 없는 단계에서 시작하지 않게 맞춘 단계
+  const level = placementStartOf({ ...result, open: open[area] });
   const alphabet = result.alphabet && ALPHABET_AREAS.includes(area);
   const unit = alphabet ? ALPHABET_UNIT_NO : FIRST_UNIT;
   const common = {
     profileId,
     read,
+    open,
     seedRevision: input.seedRevision,
     settingsVersion: input.settingsVersion,
     now,
@@ -61,7 +67,7 @@ export function placementFinishOf(input: {
     unitEntryOf({
       ...common,
       area,
-      level: result.start,
+      level,
       unit,
       source: "placement",
     }),
@@ -69,7 +75,11 @@ export function placementFinishOf(input: {
   let talkTrack: PlacementFinish["talkTrack"];
   if (area === "speaking" && input.talkPending) {
     talkTrack = {
-      level: Math.min(result.start, settingNumber(read, PLACEMENT_CAP_KEY)),
+      level: talkStartLevelOf({
+        speaking: level,
+        placementCap: settingNumber(read, PLACEMENT_CAP_KEY),
+        open: open.talk,
+      }),
       unit: FIRST_UNIT,
     };
     entries.push(
@@ -111,7 +121,7 @@ export function placementFinishOf(input: {
     });
   }
   return {
-    track: { level: result.start, unit, placementLevel: result.start },
+    track: { level, unit, placementLevel: level },
     entries,
     ...(talkTrack ? { talkTrack } : {}),
     alerts,

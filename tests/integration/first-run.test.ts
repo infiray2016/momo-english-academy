@@ -61,6 +61,7 @@ import {
   devSeedTree,
 } from "../fixtures/seed/dev-tree";
 import { filesOf, loadableSettings } from "../fixtures/seed/loadable";
+import { openLevels } from "./open-lessons";
 import { createTestDatabase, type TestDatabase } from "./test-db";
 
 const NOW = new Date("2026-10-17T10:00:00+09:00");
@@ -123,6 +124,7 @@ beforeAll(async () => {
     now: NOW,
   });
   if (report.outcome !== "loaded") throw new Error("시험 시드 적재 실패");
+  for (const area of AREAS) await openLevels(db, area, [2, 3, 4, 5, 6]);
 });
 afterAll(async () => {
   await testDb.drop();
@@ -337,7 +339,7 @@ describe("첫 실행 저장", () => {
         ],
         [
           "seed_range_end_near",
-          "seed.range_end_alert_margin:reading",
+          `seed.range_end_alert_margin:reading:${DEV_SEED_THROUGH}`,
           { level: 1, through: DEV_SEED_THROUGH },
         ],
       ].sort(),

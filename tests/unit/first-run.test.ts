@@ -31,6 +31,7 @@ import {
 } from "@/core/profile/start";
 import { AREAS } from "@/core/seed/structure";
 import { TEACHER_TEXT } from "@/core/teacher/name";
+import { allOpenTo } from "../fixtures/open-levels";
 import { loadableSettings } from "../fixtures/seed/loadable";
 import { TEST_SETTINGS, testSettingValues } from "../fixtures/settings";
 
@@ -43,6 +44,8 @@ const CAP = TEST_SETTINGS["talk.placement_cap"].value;
 const MARGIN = TEST_SETTINGS["seed.range_end_alert_margin"].value;
 /** 시험용 '완전성 끝 단계'(12절 기본값 6, 4절 '1~6단계만 보인다'). 테이블 값과 다른 수로 경계를 본다. */
 const THROUGH = 6;
+/** 수업이 빠진 단계가 없는 집(빠진 단계의 규칙은 open-levels.test 가 본다). */
+const OPEN = allOpenTo(THROUGH);
 const NOW = new Date("2026-10-17T10:00:00+09:00");
 const PIN = "1".repeat(PIN_LENGTH);
 
@@ -117,7 +120,7 @@ describe("트랙 시작값", () => {
     const starts = trackStartsOf({
       chosen: { reading: 3 },
       alphabetUnknown: false,
-      through: THROUGH,
+      open: OPEN,
       placementCap: CAP,
     });
     expect(starts.reading).toEqual({ level: 3, unit: 1, source: "first_run" });
@@ -130,7 +133,7 @@ describe("트랙 시작값", () => {
     const high = trackStartsOf({
       chosen: { speaking: CAP + 1 },
       alphabetUnknown: false,
-      through: THROUGH,
+      open: OPEN,
       placementCap: CAP,
     });
     expect(high.talk).toEqual({
@@ -141,7 +144,7 @@ describe("트랙 시작값", () => {
     const low = trackStartsOf({
       chosen: { speaking: CAP - 1 },
       alphabetUnknown: false,
-      through: THROUGH,
+      open: OPEN,
       placementCap: CAP,
     });
     expect(low.talk).toEqual({
@@ -155,7 +158,7 @@ describe("트랙 시작값", () => {
     const starts = trackStartsOf({
       chosen: { talk: CAP + 1, speaking: 1 },
       alphabetUnknown: false,
-      through: THROUGH,
+      open: OPEN,
       placementCap: CAP,
     });
     expect(starts.talk).toEqual({
@@ -169,7 +172,7 @@ describe("트랙 시작값", () => {
     const starts = trackStartsOf({
       chosen: {},
       alphabetUnknown: true,
-      through: THROUGH,
+      open: OPEN,
       placementCap: CAP,
     });
     expect(starts.reading).toEqual({
@@ -187,7 +190,7 @@ describe("트랙 시작값", () => {
     const chosenToo = trackStartsOf({
       chosen: { reading: 3, writing: 2 },
       alphabetUnknown: true,
-      through: THROUGH,
+      open: OPEN,
       placementCap: CAP,
     });
     for (const area of ["reading", "writing"] as const) {
@@ -202,7 +205,7 @@ describe("트랙 시작값", () => {
         trackStartsOf({
           chosen: { reading: bad },
           alphabetUnknown: false,
-          through: THROUGH,
+          open: OPEN,
           placementCap: CAP,
         }),
       ).toThrow();
@@ -272,7 +275,7 @@ describe("복사본 · 범위 끝", () => {
     });
   });
 
-  it("범위 끝 알림은 단계가 seed.complete_through_level − seed.range_end_alert_margin 이상일 때다", () => {
+  it("범위 끝 알림은 단계가 가장 높은 열린 단계 − seed.range_end_alert_margin 이상일 때다", () => {
     expect(rangeEndAlertDue(THROUGH - MARGIN, THROUGH, MARGIN)).toBe(true);
     expect(rangeEndAlertDue(THROUGH, THROUGH, MARGIN)).toBe(true);
     expect(rangeEndAlertDue(THROUGH - MARGIN - 1, THROUGH, MARGIN)).toBe(false);
@@ -280,8 +283,8 @@ describe("복사본 · 범위 끝", () => {
 });
 
 describe("입력 규칙", () => {
-  it("PIN 은 PIN_LENGTH 자리 숫자만, 이름은 NAME_MAX_LENGTH 까지, 아바타 · 묶음은 목록 안, 시작 단계는 1~through 이다", () => {
-    const ok = checkFirstRunInput(input(), { through: THROUGH });
+  it("PIN 은 PIN_LENGTH 자리 숫자만, 이름은 NAME_MAX_LENGTH 까지, 아바타 · 묶음은 목록 안, 시작 단계는 열린 단계다", () => {
+    const ok = checkFirstRunInput(input(), { open: OPEN });
     expect(ok.ok).toBe(true);
     const bad: unknown[] = [
       input({ pin: "1".repeat(PIN_LENGTH - 1) }),
@@ -301,12 +304,12 @@ describe("입력 규칙", () => {
       null,
     ];
     for (const value of bad) {
-      expect(checkFirstRunInput(value, { through: THROUGH }).ok).toBe(false);
+      expect(checkFirstRunInput(value, { open: OPEN }).ok).toBe(false);
     }
     // 앞뒤 빈칸은 잘라 받는다
     const trimmed = checkFirstRunInput(
       input({ displayName: " 모모 ", englishName: " Momo " }),
-      { through: THROUGH },
+      { open: OPEN },
     );
     expect(trimmed.ok && trimmed.value.displayName).toBe("모모");
     expect(trimmed.ok && trimmed.value.englishName).toBe("Momo");
@@ -315,19 +318,18 @@ describe("입력 규칙", () => {
   it("AC-28q 첫 실행 입력: 닉네임은 영어 이름과 무관하게 늘 받고(수업 낱말과 같은 이름도), 비우면 칸이 없다", () => {
     const withNick = checkFirstRunInput(
       input({ englishName: "Sunny", toriNickname: " Sky " }),
-      { through: THROUGH },
+      { open: OPEN },
     );
     expect(withNick.ok && withNick.value).toMatchObject({
       englishName: "Sunny",
       toriNickname: "Sky",
     });
     const without = checkFirstRunInput(input({ englishName: "Rose" }), {
-      through: THROUGH,
+      open: OPEN,
     });
     expect(without.ok && without.value.toriNickname).toBeUndefined();
     expect(
-      checkFirstRunInput(input({ toriNickname: "Sky2" }), { through: THROUGH })
-        .ok,
+      checkFirstRunInput(input({ toriNickname: "Sky2" }), { open: OPEN }).ok,
     ).toBe(false);
   });
 
@@ -353,13 +355,11 @@ describe("입력 규칙", () => {
 });
 
 describe("집 행 만들기", () => {
-  const values: Record<string, unknown> = {
-    ...loadable,
-    "seed.complete_through_level": THROUGH,
-  };
+  const values: Record<string, unknown> = loadable;
   const ctx = {
     profileId: "00000000-0000-4000-8000-000000000001",
     values,
+    open: OPEN,
     seedRevision: 7,
     settingsVersion: 100,
     now: NOW,
@@ -469,7 +469,7 @@ describe("집 행 만들기", () => {
       ],
       [
         "seed_range_end_near",
-        "seed.range_end_alert_margin:speaking",
+        `seed.range_end_alert_margin:speaking:${THROUGH}`,
         { level: CAP + 1, through: THROUGH },
       ],
     ]);
@@ -536,7 +536,7 @@ describe("마이크 결과 칸", () => {
           browser: "y".repeat(MIC_BROWSER_MAX + 10),
         },
       }),
-      { through: THROUGH },
+      { open: OPEN },
     );
     expect(checked.ok).toBe(true);
     if (!checked.ok || checked.value.mic.result !== "failed") {

@@ -49,6 +49,7 @@ import {
 import { now as clockNow } from "@/server/clock";
 import { type Db, type DbOrTx, getDb } from "@/server/db";
 import { dbErrorTag, isUniqueViolation } from "@/server/db/safe-error";
+import { readOpenLevels } from "@/server/seed/open-levels";
 import { currentSeedRevision, readLevelSpec } from "@/server/seed/read";
 import { loadSeedList } from "@/server/seed-lists";
 import {
@@ -241,7 +242,7 @@ async function settingValues(
 }
 
 /**
- * 첫 실행 저장. 입력 확인(Zod · 시작 단계 1~through · 알파벳 규칙) → 영어 이름 · 닉네임 거부 검사(꼴 · 금지어, 걸리면 name_rejected)
+ * 첫 실행 저장. 입력 확인(Zod · 시작 단계는 열린 단계 · 알파벳 규칙) → 영어 이름 · 닉네임 거부 검사(꼴 · 금지어, 걸리면 name_rejected)
  * → PIN 해시(트랜잭션 밖) → 한 트랜잭션: 프로필이 있으면 already_done, 없으면 행을 모두 넣는다.
  */
 export async function saveFirstRun(
@@ -273,9 +274,8 @@ async function saveFirstRunUnsafe(
   }: { db: Db; now: () => Date; hashPin: (pin: string) => Promise<string> },
 ): Promise<FirstRunOutcome> {
   const values = await settingValues(db, firstRunSettingKeys());
-  const through = values[THROUGH_KEY];
-  if (typeof through !== "number") return { ok: false, reason: "invalid" };
-  const checked = checkFirstRunInput(raw, { through });
+  const open = await readOpenLevels({ db });
+  const checked = checkFirstRunInput(raw, { open });
   if (!checked.ok) return { ok: false, reason: "invalid" };
   const input = checked.value;
 
@@ -300,6 +300,7 @@ async function saveFirstRunUnsafe(
     const rows = householdRowsOf(input, {
       profileId: randomUUID(),
       values,
+      open,
       seedRevision,
       settingsVersion: Number(version?.v ?? 0),
       now: at,
@@ -335,10 +336,11 @@ export type BundleView = {
   pictures: { label: string; src?: string }[];
 };
 export type FirstRunView = {
-  /** seed.complete_through_level — 시작 단계 화면의 마지막 단계. */
+  /** seed.complete_through_level. 고를 수 있는 단계는 levels 다. */
   through: number;
   /** placement.target_minutes — 넘겨주기 화면의 분. */
   targetMinutes: number;
+  /** 영역마다 고를 수 있는 단계(열린 단계). */
   levels: Record<Area, LevelExample[]>;
   bundles: BundleView[];
   speech: SpeechSettings;
@@ -372,10 +374,11 @@ export async function readFirstRunView({
   const ttsMode = ttsModeFrom((key) => values[key]);
 
   const startRevision = await currentSeedRevision({ db });
+  const open = await readOpenLevels({ db });
   const levels = {} as Record<Area, LevelExample[]>;
   for (const area of AREAS) {
     levels[area] = [];
-    for (let level = 1; level <= through; level += 1) {
+    for (const level of open[area]) {
       const spec = await readLevelSpec({ area, level, startRevision }, { db });
       levels[area].push({
         level,

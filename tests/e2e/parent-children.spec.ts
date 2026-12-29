@@ -16,6 +16,7 @@ import {
   e2eDb,
   resetHousehold,
   withHouseholdSetting,
+  withLessonLevels,
 } from "./db";
 import { expect, test } from "./fixtures";
 import { insertHousehold } from "./household";
@@ -140,10 +141,8 @@ test("AC-K8 다른 창에서 아이를 바꾸면, 남은 창에서 누른 단계
   page,
   context,
 }) => {
-  await withHouseholdSetting(
-    "seed.complete_through_level",
-    THROUGH,
-    async () => {
+  await withHouseholdSetting("seed.complete_through_level", THROUGH, () =>
+    withLessonLevels("reading", [2], async () => {
       const { first, second, pin } = await twoChildren();
       await e2eDb()
         .insert(parentAlerts)
@@ -222,7 +221,7 @@ test("AC-K8 다른 창에서 아이를 바꾸면, 남은 창에서 누른 단계
           : track,
       );
       await expect.poll(levels).toEqual(changed);
-    },
+    }),
   );
 });
 

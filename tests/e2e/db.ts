@@ -5,7 +5,7 @@
 // 이 도우미의 시각 당기기는 SQL 안 now() 를 쓰지 않고 기록된 시각에서 뺀다(P3a 메모).
 // insertHousehold(첫 실행을 화면으로 거치지 않는 집 넣기)는 src/core/profile/start.ts 의 행 만들기 함수와 함께 차례 2 에서 더한다.
 import { isDeepStrictEqual } from "node:util";
-import { and, count, eq, isNull, max, type SQL } from "drizzle-orm";
+import { and, count, eq, isNull, max, ne, type SQL } from "drizzle-orm";
 import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
@@ -234,6 +234,84 @@ export async function cloneLessons(opts: {
   }));
   const put = await insertLessonRows(copies);
   return put.filter((p) => p.inserted).length;
+}
+
+/** 그 영역에서 정규 수업이 있는 단계(낮은 단계부터). 앞 파일이 넣고 간 수업도 센다. */
+export async function levelsWithLessons(
+  area: LessonRow["area"],
+): Promise<number[]> {
+  const { lessons } = content;
+  const rows = await e2eDb()
+    .selectDistinct({ level: lessons.level })
+    .from(lessons)
+    .where(and(eq(lessons.area, area), eq(lessons.kind, "assigned")));
+  return rows.map((row) => row.level).sort((a, b) => a - b);
+}
+
+/**
+ * 그 동안만 단계들에 수업을 둔다. 수업이 있는 단계만 고를 수 있으므로(운영 열기 spec 설계 3) 단계를 고르는 시험이 쓴다. 이미 수업이 있는
+ * 단계는 그대로 두고, 없는 단계에는 1단계 단원 1 을 복제했다가 지운다. 되돌림은 withHouseholdSetting 과 같은 꼴이다.
+ */
+export async function withLessonLevels<T>(
+  area: LessonRow["area"],
+  levels: readonly number[],
+  fn: () => Promise<T>,
+): Promise<T> {
+  const { lessons } = content;
+  const had = await levelsWithLessons(area);
+  const added = levels.filter((level) => !had.includes(level));
+  let restored = false;
+  const restore = async () => {
+    if (restored) return;
+    restored = true;
+    const at = pendingRestores.indexOf(restore);
+    if (at >= 0) pendingRestores.splice(at, 1);
+    for (const level of added)
+      await e2eDb()
+        .delete(lessons)
+        .where(
+          and(
+            eq(lessons.area, area),
+            eq(lessons.level, level),
+            ne(lessons.kind, "tutor"),
+          ),
+        );
+  };
+  pendingRestores.push(restore);
+  try {
+    for (const toLevel of added)
+      await cloneLessons({ area, fromLevel: 1, toLevel, unit: 1 });
+    return await fn();
+  } finally {
+    await restore();
+  }
+}
+
+/** 그 동안만 그 단계의 수업을 치운다(빈 단계의 화면). 되돌림은 withHouseholdSetting 과 같은 꼴이고, 같은 id 로 다시 넣는다. */
+export async function withoutLessonLevel<T>(
+  area: LessonRow["area"],
+  level: number,
+  fn: () => Promise<T>,
+): Promise<T> {
+  const { lessons } = content;
+  const rows = await e2eDb()
+    .delete(lessons)
+    .where(and(eq(lessons.area, area), eq(lessons.level, level)))
+    .returning();
+  let restored = false;
+  const restore = async () => {
+    if (restored) return;
+    restored = true;
+    const at = pendingRestores.indexOf(restore);
+    if (at >= 0) pendingRestores.splice(at, 1);
+    if (rows.length > 0) await e2eDb().insert(lessons).values(rows);
+  };
+  pendingRestores.push(restore);
+  try {
+    return await fn();
+  } finally {
+    await restore();
+  }
 }
 
 /** e2e 전용 세션 넣기(P11 전에는 세션을 끝낼 길이 없어 끝낸 세션을 그 학습일로 넣는다). 넣은 id 를 차례대로 돌려준다. */

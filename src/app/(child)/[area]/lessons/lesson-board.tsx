@@ -65,7 +65,8 @@ const TEXT = {
   /** 위 띠 막대 이름(4절 '첫 화면' 행 — 홈 카드에서 옮김). */
   known: (n: number, of: number) => `아는 단어 ${n}/${of}`,
   recent: "최근 성적",
-  talks: (n: number, of: number) => `끝낸 대화 ${n}/${of}`,
+  talks: (n: number, of?: number) =>
+    of === undefined ? `끝낸 대화 ${n}번` : `끝낸 대화 ${n}/${of}`,
   friendship: (name: string | null, n: number, max: number) =>
     `${TEACHER_TEXT.friendship(name)} ${n}/${max}`,
   hereStart: "여기부터 해요",
@@ -84,8 +85,12 @@ const TEXT = {
   parentCheck: "부모님이 다음 길을 고르고 있어요. 그동안 지난 수업을 해 봐요",
   nextLevelPending:
     "다음 단계 수업을 준비하고 있어요. 지난 수업을 다시 해 봐요",
+  /** 수업이 하나도 없는 목록(운영 열기 spec 설계 3 바꿈 5). */
+  empty: "이 단계 수업을 준비하고 있어요",
   lock: (line: LockLine): string => {
     switch (line.kind) {
+      case "preparing":
+        return "다음 단원을 준비하고 있어요";
       case "lessons":
         return `수업 ${line.n}개를 더 하면 열려요`;
       case "days":
@@ -204,13 +209,19 @@ export function ListBandDetail({
             <RecentBar cells={bars.recent} />
           ) : (
             <>
-              <BandBar
-                area={area}
-                name="talks"
-                label={TEXT.talks(bars.talks.done, bars.talks.min)}
-                value={bars.talks.done}
-                max={bars.talks.min}
-              />
+              {bars.talks.min === undefined ? (
+                <span data-bar="talks" data-size-guide="">
+                  {TEXT.talks(bars.talks.done)}
+                </span>
+              ) : (
+                <BandBar
+                  area={area}
+                  name="talks"
+                  label={TEXT.talks(bars.talks.done, bars.talks.min)}
+                  value={bars.talks.done}
+                  max={bars.talks.min}
+                />
+              )}
               <BandBar
                 area={area}
                 name="friendship"
@@ -608,7 +619,11 @@ export function LessonBoard({
             </section>
           ) : null}
           {/* 고정 수업이 없는 단계에서는 빈 묶음을 두지 않는다 */}
-          {view.current && (!view.tutor || hasFixed) ? (
+          {view.empty ? (
+            <PostIt tone="paper" className="p-6 pt-9">
+              <span data-notice="empty">{TEXT.empty}</span>
+            </PostIt>
+          ) : view.current && (!view.tutor || hasFixed) ? (
             <section data-current-unit="" className="flex flex-col gap-4">
               <div className={LESSON_GRID}>
                 {front.map((item) => lessonCard(item))}

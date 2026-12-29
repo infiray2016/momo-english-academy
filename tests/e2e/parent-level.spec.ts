@@ -13,6 +13,7 @@ import {
   insertSessions,
   resetHousehold,
   withHouseholdSetting,
+  withLessonLevels,
 } from "./db";
 import { expect, test } from "./fixtures";
 import { insertHousehold } from "./household";
@@ -23,6 +24,13 @@ const START_LEVEL = 3;
 test.beforeEach(resetHousehold);
 test.afterAll(closeE2eDb);
 
+/** 이 파일이 오가는 읽기 단계에 수업을 두고 시험한다(수업이 없는 단계는 고를 수 없다). */
+const withLevels = (fn: () => Promise<void>) => () =>
+  withLessonLevels(
+    "reading",
+    [START_LEVEL - 1, START_LEVEL, START_LEVEL + 1],
+    fn,
+  );
 const area = (page: Page, name: string) =>
   page.locator(`[data-position-area="${name}"]`);
 const form = (page: Page) => page.locator("[data-level-change]");
@@ -79,7 +87,7 @@ test("AC-12b · AC-12f 부모가 단계를 올리고 내리면 진도와 이력�
   await withHouseholdSetting(
     "seed.complete_through_level",
     THROUGH,
-    async () => {
+    withLevels(async () => {
       const { profileId, pin } = await insertHousehold({
         startLevels: { reading: START_LEVEL, writing: 1 },
       });
@@ -116,7 +124,7 @@ test("AC-12b · AC-12f 부모가 단계를 올리고 내리면 진도와 이력�
       await page.reload();
       await expect(page.locator("[data-parent-menu]")).toBeVisible();
       await expect(notice).toHaveCount(0);
-    },
+    }),
   );
 });
 
@@ -126,7 +134,7 @@ test("AC-12f 단계를 고른 뒤 취소를 누르면 초점이 영역 단추로
   await withHouseholdSetting(
     "seed.complete_through_level",
     THROUGH,
-    async () => {
+    withLevels(async () => {
       const { pin } = await insertHousehold({
         startLevels: { reading: START_LEVEL },
       });
@@ -150,7 +158,7 @@ test("AC-12f 단계를 고른 뒤 취소를 누르면 초점이 영역 단추로
       await toChild(page);
       await expect(page.locator("[data-parent-menu]")).toBeVisible();
       await expect(page.locator("[data-home-notice]")).toHaveCount(0);
-    },
+    }),
   );
 });
 
