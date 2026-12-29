@@ -19,7 +19,7 @@ export async function ConditionsPanel(ctx: ParentContext): Promise<ReactNode> {
 
 /** 조건을 보이는 영역이 하나라도 있을 때 한 번만 둔다. */
 export function GateNote({ areas }: { areas: readonly AreaLevel[] }) {
-  if (areas.every(({ at }) => at === null)) return null;
+  if (areas.every(({ at }) => !at?.conditions.length)) return null;
   return (
     <p data-gate-off="" className="px-1 text-base text-ink">
       {TEXT.gateOff}
@@ -36,6 +36,7 @@ export function AreaConditions({
   area: Area;
   conditions: readonly Condition[];
 }) {
+  if (conditions.length === 0) return null;
   return (
     <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
       {conditions.map((condition) => (

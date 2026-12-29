@@ -412,7 +412,7 @@ describe("수업 목록과 부모의 수업 수", () => {
     expect(cell?.at?.lessons.min).toBeGreaterThan(1);
   });
 
-  it("AI 읽기 수업만 있는 단계의 조건은 학습일뿐이고, 스위치를 끄거나 고정 수업이 있으면 수업 줄이 있다", async () => {
+  it("AI 읽기 수업만 있는 단계에는 조건이 없고, 스위치를 끄거나 고정 수업이 있으면 수업 줄이 있다", async () => {
     // 부모 화면은 요청마다 문맥을 새로 읽는다
     const conditions = async (area: Area) => {
       const ctx = await readParentContext({ db, now: NOW });
@@ -421,7 +421,7 @@ describe("수업 목록과 부모의 수업 수", () => {
       return at?.conditions.map((c) => c.id);
     };
     await enter({ reading: TUTOR_LEVEL, writing: 4 });
-    expect(await conditions("reading")).toEqual(["days"]);
+    expect(await conditions("reading")).toEqual([]);
     expect(await conditions("writing")).toEqual(["lessons", "days"]);
     await setTutor("off");
     expect(await conditions("reading")).toEqual(["lessons", "days"]);

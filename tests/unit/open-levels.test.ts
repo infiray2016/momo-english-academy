@@ -371,7 +371,7 @@ describe("부모 화면", () => {
     expect(line("reading", 10)).toBe("정규 수업 1 / 8회");
   });
 
-  it("AI 읽기 수업만 있는 단계에는 정규 수업 줄이 없고 학습일 줄은 그대로이며, 수업이 하나도 없는 단계의 글은 전과 같다", () => {
+  it("AI 읽기 수업만 있는 단계에는 정규 수업 줄도 학습일 줄도 없고, 수업이 하나도 없는 단계의 글은 전과 같다", () => {
     const none = { done: 0, min: 8, available: 0 };
     const tutorOnly = { ...none, tutorOnly: true as const };
     const ids = (lessons: typeof none) =>
@@ -380,7 +380,7 @@ describe("부모 화면", () => {
         lessons,
         days: { done: 0, min: 5 },
       }).map((c) => c.id);
-    expect(ids(tutorOnly)).toEqual(["days"]);
+    expect(ids(tutorOnly)).toEqual([]);
     expect(ids(none)).toEqual(["lessons", "days"]);
     const home = (lessons: typeof none) =>
       renderToStaticMarkup(

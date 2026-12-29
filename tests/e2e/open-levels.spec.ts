@@ -79,7 +79,7 @@ test("AC-O4 수업이 없는 단계의 목록은 빈 채로 두지 않고 준비
   });
 });
 
-test("AC-O3 부모 화면의 단계 바꾸기에서 수업이 없는 단계는 '수업 준비 중'으로 흐리게 보이고 눌리지 않으며, AI 읽기 수업만 있는 단계에는 정규 수업 줄이 없다", async ({
+test("AC-O3 부모 화면의 단계 바꾸기에서 수업이 없는 단계는 '수업 준비 중'으로 흐리게 보이고 눌리지 않으며, AI 읽기 수업만 있는 단계에는 정규 수업과 학습일 줄이 없다", async ({
   page,
 }) => {
   const withTutorOn = (fn: () => Promise<void>) =>
@@ -115,8 +115,9 @@ test("AC-O3 부모 화면의 단계 바꾸기에서 수업이 없는 단계는 '
       .click();
     const conditions = (area: string) =>
       page.locator(`[data-position-area="${area}"] [data-condition]`);
-    await expect(conditions("reading")).toHaveCount(1);
     await expect(conditions("writing")).toHaveCount(2);
+    await expect(page.locator('[data-position-area="reading"]')).toBeVisible();
+    await expect(conditions("reading")).toHaveCount(0);
     const form = page.locator("[data-level-change][data-hydrated]");
     await expect(form).toHaveCount(1);
     await page

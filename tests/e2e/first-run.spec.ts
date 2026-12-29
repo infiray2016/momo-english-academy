@@ -65,7 +65,7 @@ const T = {
 const THROUGH_KEY = "seed.complete_through_level";
 /** 4절 '1~6단계만 보인다' 를 보려고 올리는 완전성 끝 단계(12절 기본값). */
 const WIDE_THROUGH = 6;
-const TALK_CHOSEN = 5;
+const TALK_CHOSEN = 6;
 /** 시작 단계 화면의 영역 단추(AREA_LABEL). */
 const AREA_TABS = [
   ["reading", "읽기"],
@@ -382,7 +382,7 @@ test("AC-28q 음성 인식 안내의 선생님 목소리 문구: tts.mode off(�
   });
 });
 
-test("AC-1c 시작 단계 화면에는 수업이 있는 단계만 보이고 회화를 5단계로 고르면 회화는 5단계에서 시작한다", async ({
+test("AC-1c 시작 단계 화면에는 수업이 있는 단계만 보이고 회화를 6단계로 고르면 회화는 6단계에서 시작한다", async ({
   page,
 }) => {
   const withTalk = (fn: () => Promise<void>) => () =>

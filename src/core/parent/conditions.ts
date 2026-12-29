@@ -49,7 +49,8 @@ export function conditionsOf({
   days: { done: number; min: number };
 }): Condition[] {
   const lesson = lessonCondition(area, lessons);
-  return [...(lesson ? [lesson] : []), row("days", days)];
+  // 셀 정규 수업이 없으면 학습일도 오르지 않는다(AI 읽기 수업은 단원 통과에 세지 않음)
+  return lesson ? [lesson, row("days", days)] : [];
 }
 
 /** 단원 학습일로 세는 세션(12절 unit.min_days). 수업 목록의 잠긴 다음 단원(core/lesson-list unitGateOf)과 같은 목록이고, 단위 시험이 둘을 견준다. */
