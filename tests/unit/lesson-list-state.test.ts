@@ -3,6 +3,7 @@
 import { describe, expect, it } from "vitest";
 import {
   judgeLessonStart,
+  judgeTutorStart,
   type LessonCellView,
   type LessonRef,
   type ListInput,
@@ -791,5 +792,194 @@ describe("쓰기 두 세션(plan-p11b 값 11 · 정할 것 ㄱ · C79)", () => {
         ctx,
       ),
     ).toMatchObject({ ok: true, resume: "s-rewrite" });
+  });
+});
+
+describe("AI 읽기 수업(읽기 수업을 앱으로 물음 1)", () => {
+  const tutorCell = (no: number, version = 0) => ({
+    cell: `tutor/reading/${LEVEL}/5-${no}`,
+    lessonId: `t-${no}-${version}`,
+    title: `이야기 ${no}`,
+  });
+  const lessons = [tutorCell(1), tutorCell(2)];
+  const tutorSession = (
+    no: number,
+    over: Partial<SessionLite> = {},
+  ): SessionLite => ({
+    id: `ts-${no}`,
+    status: "completed",
+    kind: "tutor",
+    startedAt: AFTER,
+    unit: 5,
+    tutor: { cell: tutorCell(no).cell, title: `이야기 ${no}` },
+    ...over,
+  });
+  /** 6단계처럼 고정 수업이 하나도 없는 단계의 단원 1. */
+  const only = (over: Partial<ListInput> = {}) =>
+    input({
+      unit: 1,
+      unitsPassed: [],
+      lessonsByUnit: { 1: [] },
+      tutor: { lessons, hasFixed: false },
+      ...over,
+    });
+  const beside = (over: Partial<ListInput> = {}) =>
+    input({ tutor: { lessons, hasFixed: true }, ...over });
+
+  it("AC-R1 고정 수업이 없는 단계의 단원 1: 뒤 단원의 수업이 모두 보이고 '여기부터 해요'가 첫 수업에 있으며 잠긴 다음 단원은 없다", () => {
+    const view = lessonListState(only());
+    expect(view.tutor).toEqual([
+      { lessonId: "t-1-0", title: "이야기 1", done: false, inProgress: false },
+      { lessonId: "t-2-0", title: "이야기 2", done: false, inProgress: false },
+    ]);
+    expect(view.hereStart).toEqual({ kind: "tutor", lessonId: "t-1-0" });
+    expect(view.lockedNext).toBeNull();
+    expect(view.top).toEqual([]);
+  });
+
+  it("고정 수업이 없는 단계에서는 끝낸 수업이 있어도 위 띠의 막대를 두지 않는다", () => {
+    const bandFacts = {
+      finished: true,
+      passedUnits: [],
+      known: { n: 0, of: 30 },
+      recent: [],
+    };
+    expect(lessonListState(only({ bandFacts })).band.bars).toBeNull();
+  });
+
+  it("고정 수업이 있는 단계의 막대는 AI 읽기 수업이 없을 때와 같다", () => {
+    const bandFacts = {
+      finished: true,
+      passedUnits: [],
+      known: { n: 3, of: 30 },
+      recent: ["pass" as const],
+    };
+    const { bars } = lessonListState(beside({ bandFacts })).band;
+    expect(bars).not.toBeNull();
+    expect(bars).toEqual(lessonListState(input({ bandFacts })).band.bars);
+  });
+
+  it("AC-R1 끝낸 수업은 끝냄 표시가 붙고 '여기부터 해요'는 남은 첫 수업으로 간다. 모두 끝내면 붙이지 않는다", () => {
+    const one = lessonListState(only({ sessions: [tutorSession(1)] }));
+    expect(one.tutor?.map((t) => t.done)).toEqual([true, false]);
+    expect(one.hereStart).toEqual({ kind: "tutor", lessonId: "t-2-0" });
+    const all = lessonListState(
+      only({ sessions: [tutorSession(1), tutorSession(2)] }),
+    );
+    expect(all.hereStart).toBeNull();
+    // 글을 고친 새 판이 나와도 끝낸 수업이다
+    const fixed = lessonListState(
+      only({
+        sessions: [tutorSession(1)],
+        tutor: { lessons: [tutorCell(1, 1), tutorCell(2)], hasFixed: false },
+      }),
+    );
+    expect(fixed.tutor?.[0]).toMatchObject({ lessonId: "t-1-1", done: true });
+  });
+
+  it("AC-R1 고정 수업이 있는 단계: 새 묶음 하나만 늘고 '여기부터 해요' · 차례 · 잠긴 다음 단원은 없을 때와 같다", () => {
+    for (const over of [
+      {},
+      { sessions: [session({ ref: ref(UNIT, "assigned", 1) })] },
+      { currentPassed: true },
+      { state: "parent_check" as const },
+    ]) {
+      const { tutor, ...rest } = lessonListState(beside(over));
+      expect(tutor).toHaveLength(2);
+      expect(rest).toEqual(lessonListState(input(over)));
+    }
+  });
+
+  it("AC-R10 넘긴 것이 없으면 자료에 새 칸이 생기지 않는다", () => {
+    expect("tutor" in lessonListState(input())).toBe(false);
+  });
+
+  it("하던 AI 읽기 수업은 맨 위 '하던 수업 이어 하기'와 '여기부터 해요'이고 그 카드에 하는 중이 붙는다", () => {
+    const going = tutorSession(2, { id: "going", status: "in_progress" });
+    for (const list of [only, beside]) {
+      const view = lessonListState(list({ sessions: [going] }));
+      expect(view.top).toEqual([
+        {
+          kind: "resume",
+          sessionId: "going",
+          tutor: { cell: tutorCell(2).cell, title: "이야기 2" },
+        },
+      ]);
+      expect(view.hereStart).toEqual({ kind: "resume", sessionId: "going" });
+      expect(view.tutor?.map((t) => t.inProgress)).toEqual([false, true]);
+    }
+  });
+
+  it("AC-R10 스위치를 끈 뒤에 남은 하던 수업은 목록에 보이지 않고, 고정 수업을 시작하면 닫을 것으로 준다", () => {
+    const going = tutorSession(2, { id: "going", status: "in_progress" });
+    const off = input({ sessions: [going] });
+    expect(lessonListState(off)).toEqual(lessonListState(input()));
+    expect(
+      judgeLessonStart(
+        off,
+        { level: LEVEL, ref: ref(UNIT, "assigned", 1) },
+        ctx,
+      ),
+    ).toMatchObject({ ok: true, kind: "regular", abort: "going" });
+  });
+
+  it("시작 판정: 단원이 뒤여도 열리고, 같은 칸을 하던 중이면 이어 하고, 다른 수업을 하던 중이면 닫을 것을 함께 준다", () => {
+    const start = (list: ListInput, no = 1, level = LEVEL) =>
+      judgeTutorStart(list, { level, cell: tutorCell(no).cell });
+    expect(start(only())).toEqual({ ok: true, lessonId: "t-1-0" });
+    // 끝낸 수업도 다시 열린다
+    expect(start(only({ sessions: [tutorSession(1)] }))).toEqual({
+      ok: true,
+      lessonId: "t-1-0",
+    });
+    const going = tutorSession(2, { id: "going", status: "in_progress" });
+    expect(start(only({ sessions: [going] }), 2)).toMatchObject({
+      resume: "going",
+    });
+    expect(start(only({ sessions: [going] }), 1)).toEqual({
+      ok: true,
+      lessonId: "t-1-0",
+      abort: "going",
+    });
+    const fixed = session({
+      id: "fixed",
+      status: "in_progress",
+      ref: ref(UNIT, "assigned", 1),
+    });
+    expect(start(beside({ sessions: [fixed] }))).toMatchObject({
+      abort: "fixed",
+    });
+    // 부모 확인을 기다리는 동안에도 열린다(단원 통과에 들지 않는다)
+    expect(start(beside({ state: "parent_check" }))).toMatchObject({
+      ok: true,
+    });
+  });
+
+  it("AC-R10 시작 판정: 꺼져 있거나 없는 칸이거나 다른 단계이면 거절한다", () => {
+    const cell = tutorCell(1).cell;
+    expect(judgeTutorStart(input(), { level: LEVEL, cell })).toEqual({
+      ok: false,
+      reason: "unknown",
+    });
+    expect(
+      judgeTutorStart(only(), { level: LEVEL, cell: tutorCell(9).cell }),
+    ).toEqual({ ok: false, reason: "unknown" });
+    expect(judgeTutorStart(only(), { level: LEVEL + 1, cell })).toEqual({
+      ok: false,
+      reason: "other_level",
+    });
+  });
+
+  it("AC-R5 끝낸 AI 읽기 수업은 최소 수업 수 · 최소 학습일에 들지 않는다", () => {
+    const gate = (sessions: SessionLite[]) =>
+      unitGateOf({
+        unit: UNIT,
+        roundStartedAt: ROUND_START,
+        minLessons: 6,
+        minDays: 4,
+        sessions,
+      });
+    const mine = tutorSession(1, { unit: UNIT, learningDay: "2026-10-13" });
+    expect(gate([mine])).toEqual(gate([]));
   });
 });

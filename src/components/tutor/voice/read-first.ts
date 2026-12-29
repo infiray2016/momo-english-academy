@@ -7,6 +7,11 @@ import type { LiveAct, LiveSay, LiveView } from "@/core/tutor/reading/contract";
 import type { Paper } from "../parts/player";
 import type { Sentence } from "../parts/types";
 import { isPassage, type PassageStory } from "../passage";
+import {
+  type DeviceStorage,
+  type SessionStore,
+  sessionStoreOf,
+} from "./device-store";
 import { useCanHear, useSpeech } from "./speech";
 import { type Part, splitParts } from "./voice-parts";
 import type { ReadReport } from "./voice-player";
@@ -131,6 +136,45 @@ export const readAllOf = (
     : undefined;
 };
 
+// ── 이 기기에 남기는 것 ──
+/** 듣기마다의 상태(열쇠는 wayKeyOf). */
+type Listened = Readonly<Record<string, Listening>>;
+const isCount = (value: unknown): value is number =>
+  Number.isInteger(value) && (value as number) >= 0;
+const isAfter = (value: unknown): value is After => {
+  const { ko, turn } = (value ?? {}) as Record<keyof After, unknown>;
+  return typeof ko === "string" && isCount(turn);
+};
+function isListening(value: unknown): value is Listening {
+  if (typeof value !== "object" || value === null) return false;
+  const now = value as Record<keyof Listening, unknown>;
+  return (
+    typeof now.isReading === "boolean" &&
+    typeof now.isOver === "boolean" &&
+    [now.at, now.played, now.meant, now.total, now.turn].every(isCount) &&
+    (now.failedAt === null || isCount(now.failedAt)) &&
+    (now.after === null || isAfter(now.after))
+  );
+}
+const isListened = (value: unknown): value is Listened =>
+  typeof value === "object" &&
+  value !== null &&
+  Object.values(value).every(isListening);
+/** 이 수업에서 어디까지 들었는지를 두는 자리. */
+export const listenedStoreOf = (
+  open: () => DeviceStorage,
+  sessionId: string,
+): SessionStore<Listened> =>
+  sessionStoreOf(open, "momo-tutor-listened", sessionId, isListened);
+/** 되살린 듣기. 읽던 것은 그 문장에서 멈춘 것이고, 다 들은 것은 다 들은 채다. */
+export const pausedOf = (saved: Listened | null): Listened =>
+  Object.fromEntries(
+    Object.entries(saved ?? {}).map(([key, now]) => [
+      key,
+      { ...now, isReading: false },
+    ]),
+  );
+
 type Text = Pick<PassageStory, "sentences" | "teach">;
 /** 문장마다 말할 것: 영어, 바로 뒤에 그 뜻, 이어서 낱말과 문법의 설명(teach 를 주었을 때). */
 export const spokenOf = ({ sentences, teach = {} }: Text): Part[][] =>
@@ -146,6 +190,15 @@ export const lineSayOf = (
   { type: "sentence", en, meaningKo: ko, meaningFrom: "material" },
   ...(teach[id] ?? []).map((text): LiveSay => ({ type: "talk", ko: text })),
 ];
+/**
+ * 말풍선에 설명하며 읽는 문장의 말을 보이는가. 멈춘 동안에도 남지만(소리를 꺼도 그렇다),
+ * 다 들었거나 선생님이 새 말을 했거나(isBegun 이 거짓) '글 전체 듣기'로 읽는 동안에는 치운다.
+ */
+export const isToldShown = (
+  told: Pick<Listening, "isReading" | "isOver">,
+  plain: Pick<Listening, "isReading">,
+  isBegun: boolean,
+): boolean => !told.isOver && (told.isReading || (isBegun && !plain.isReading));
 /** 문장마다 말할 것 가운데 영어와 뜻까지의 수(spokenOf). */
 const TO_MEANING = 2;
 /** 끝까지 난 토막의 수로, 다 난 문장을 센다. upTo 를 주면 문장마다 앞의 그만큼만 났으면 난 것으로 본다. 재생기는 우리말 하나를 여러 토막으로 나눌 수 있다. */
@@ -183,7 +236,11 @@ type Way = "teach" | "plain";
 const wayKeyOf = (way: Way, { key }: Paper) => `${way}:${key}`;
 
 export function useReadFirst(
-  { readFirst, trail }: Pick<LiveView, "readFirst" | "trail">,
+  {
+    lessonId,
+    readFirst,
+    trail,
+  }: Pick<LiveView, "lessonId" | "readFirst" | "trail">,
   {
     top,
     old,
@@ -202,8 +259,11 @@ export function useReadFirst(
 ) {
   const { readAll, stop } = useSpeech();
   const canHear = useCanHear();
-  /** 놓인 종이의 듣기마다의 상태. 같은 글이라도 새로 놓이면 처음부터다. */
-  const [all, setAll] = useState<Readonly<Record<string, Listening>>>({});
+  const [store] = useState(() =>
+    listenedStoreOf(() => window.localStorage, lessonId ?? ""),
+  );
+  /** 놓인 종이의 듣기마다의 상태. 같은 글이라도 새로 놓이면 처음부터다. 새로 고치면 듣던 데서 멈춘 채로 되살린다. */
+  const [all, setAll] = useState(() => pausedOf(store.read()));
   /** 소리의 알림은 그려지기 전에도 이어서 온다. 언제나 마지막 값에 더한다. */
   const latest = useRef(all);
   const lastOf = (way: Way, paper: Paper) =>
@@ -214,6 +274,7 @@ export function useReadFirst(
       [wayKeyOf(way, paper)]: heardOn(lastOf(way, paper), event),
     };
     setAll(latest.current);
+    store.write(latest.current);
   };
   const nowOf = (way: Way, paper: Paper | undefined) =>
     (paper && all[wayKeyOf(way, paper)]) ?? NOT_YET;
@@ -277,9 +338,7 @@ export function useReadFirst(
     [text],
   );
   const lineSay = allSay[now.at];
-  // 멈춘 동안에도 듣던 문장의 말이 남는다(소리를 꺼도 그렇다). 선생님이 새 말을 했거나 '글 전체 듣기'로 읽는 동안에는 치운다
   const isBegun = isAtHand && now.total > 0 && now.turn === turn;
-  const isPaused = isBegun && !nowOf("plain", top).isReading;
   const lineId = textOf(top)?.sentences[now.at]?.id;
   const reading = now.isReading ? now : plain.isReading ? plain : null;
   return {
@@ -288,7 +347,7 @@ export function useReadFirst(
     isCut: isCutOf(main, now),
     /** 지금 말풍선에 앞의 말 대신 보일, 설명하며 읽는 문장의 말. key 는 그 말을 읽는 동안의 재생기의 이름이고, 멈춘 동안에는 null 이다. */
     line:
-      top && lineSay && lineId && !now.isOver && (now.isReading || isPaused)
+      top && lineSay && lineId && isToldShown(now, nowOf("plain", top), isBegun)
         ? {
             at: now.at,
             id: lineId,

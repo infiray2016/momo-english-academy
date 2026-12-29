@@ -10,6 +10,7 @@
 // 위 띠(UI · UX 묶음 3 · 4절 '첫 화면' 행 R-13 · [승인 UX2] · AC-2d): 지금 단계 · 단원 줄 · 단원 5칸 · 지금 단원 막대 둘(읽기 · 쓰기 · 말하기는
 // '아는 단어 n/30' · '최근 성적' 칸, 회화는 '아는 단어' · '끝낸 대화' · 친한 정도 n/10). 그 영역에 끝낸 세션이 없으면 막대를 숨긴다
 // (view.band.bars 가 null — 순수 함수 bandBarsOf). 띠 공용 조각(PaperBand)의 둘째 줄 자리에 그린다.
+// AI 읽기 수업 묶음(view.tutor 가 있을 때만): 고정 수업 위에 이름표와 카드를 둔다. 카드의 꼴 · 하던 수업의 확인 · 쉼 글은 고정 수업과 같다.
 import { Check, Lock } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Fragment, useEffect, useRef, useState } from "react";
@@ -34,6 +35,7 @@ import type {
   ListView,
   LockLine,
   TopItem,
+  TutorItem,
 } from "@/core/lesson-list/state";
 import type { Area } from "@/core/seed/structure";
 import { TEACHER_TEXT } from "@/core/teacher/name";
@@ -228,6 +230,7 @@ export function ListBandDetail({
 }
 
 const refKey = (r: LessonRef) => `${r.unit}:${r.kind}:${r.lessonNo}`;
+const tutorKey = (item: TutorItem) => `tutor:${item.lessonId}`;
 const sameRef = (a: LessonRef | undefined, b: LessonRef | undefined) =>
   a !== undefined && b !== undefined && refKey(a) === refKey(b);
 
@@ -257,6 +260,15 @@ function HereBadge({ inCard = true }: { inCard?: boolean }) {
   );
 }
 
+/** 카드 묶음의 이름표(테이프 · 기울기 없는 종이 한 조각 — 글은 종이 위). */
+function GroupLabel(props: React.ComponentProps<"span">) {
+  return (
+    <PostIt tone="paper" tape={false} className="self-start px-4 py-1.5">
+      <span {...props} className="font-heading text-[22px]" />
+    </PostIt>
+  );
+}
+
 /** 누른 카드의 고른 표시를 둘지(순수): 오류 줄이 있거나 쉼 글이 보이면(고르기 실패) 되돌리고, 판정을 기다리는 동안은 둔다. */
 export function selectionKeptOf({
   status,
@@ -273,12 +285,15 @@ export function LessonBoard({
   view,
   titles,
   waitHintSeconds,
+  tutorTeacherName,
 }: {
   area: Area;
   view: LessonListView;
   titles: Record<string, string>;
   /** ui.wait_hint_seconds — '첨삭 보기'로 여는 동안의 기다림 표시. */
   waitHintSeconds: readonly [number, number];
+  /** AI 읽기 수업을 이끄는 선생님의 이름. */
+  tutorTeacherName: string;
 }) {
   const router = useRouter();
   const teacherName = useTeacherName();
@@ -314,23 +329,44 @@ export function LessonBoard({
     void flushAttempts().catch(() => {});
   }, []);
   const going = view.top.find((t) => t.kind === "resume");
-  const goingRef = going?.kind === "resume" ? going.ref : undefined;
+  /** 하던 수업이 있는데 그것이 이 고정 수업이 아닌가. */
+  const isOtherGoing = (ref: LessonRef) =>
+    going !== undefined && !sameRef(going.ref, ref);
+  // AI 읽기 수업의 소리 코드는 그 수업이 있는 목록에서만 받는다. 다 받기 전에 누르면 여는 인사가 글로만 나온다
+  const hasTutor = view.tutor !== undefined;
+  const wakeVoice = useRef(() => {});
+  useEffect(() => {
+    if (!hasTutor) return;
+    import("@/components/tutor/voice/wake")
+      .then((wake) => {
+        wakeVoice.current = wake.wakeTutorVoice;
+      })
+      .catch(() => {});
+  }, [hasTutor]);
+  const startOf = (lessonId: string, confirmAbort = false) =>
+    start(
+      lessonId,
+      confirmAbort,
+      view.tutor?.some((item) => item.lessonId === lessonId)
+        ? { wakeVoice: () => wakeVoice.current() }
+        : {},
+    );
 
   /** 수업을 고름: 하던 수업이 있고 다른 수업이면 한 번 묻는다(4절 '다른 수업 고르기'). 아니면 세션을 연다. */
-  const choose = (item: LessonItem) => {
+  const choose = (key: string, lessonId: string, asksFirst: boolean) => {
     if (busy) return;
     opener.current =
       document.activeElement instanceof HTMLElement
         ? document.activeElement
         : null;
-    if (goingRef && !sameRef(goingRef, item.ref)) {
-      askedAt.current = refKey(item.ref);
-      setAsking(item.lessonId);
+    if (asksFirst) {
+      askedAt.current = key;
+      setAsking(lessonId);
       return;
     }
-    setSelected(refKey(item.ref));
-    setWaitAt(refKey(item.ref));
-    void start(item.lessonId);
+    setSelected(key);
+    setWaitAt(key);
+    void startOf(lessonId);
   };
 
   const waiting = waitingSince !== undefined || stillReading;
@@ -364,10 +400,41 @@ export function LessonBoard({
       </div>
     ) : null;
 
-  const lessonCard = (item: LessonItem) => {
-    const here = isHereLesson(view.hereStart, item.ref);
+  const lessonCard = (item: LessonItem) =>
+    card({
+      ...item,
+      key: refKey(item.ref),
+      mark: `${item.ref.kind}-${item.ref.lessonNo}`,
+      no: item.ref.lessonNo,
+      here: isHereLesson(view.hereStart, item.ref),
+      asksFirst: isOtherGoing(item.ref),
+    });
+  /** AI 읽기 수업의 번호는 묶음 안의 차례다(단원이 달라 수업 번호가 겹칠 수 있다). */
+  const tutorCard = (item: TutorItem, at: number) =>
+    card({
+      ...item,
+      key: tutorKey(item),
+      mark: `tutor-${at + 1}`,
+      no: at + 1,
+      here:
+        view.hereStart?.kind === "tutor" &&
+        view.hereStart.lessonId === item.lessonId,
+      asksFirst: going !== undefined && !item.inProgress,
+    });
+  const card = (
+    item: Pick<LessonItem, "lessonId" | "title" | "done"> &
+      Partial<Pick<LessonItem, "untried" | "remedial">> & {
+        key: string;
+        /** data-lesson 의 값. */
+        mark: string;
+        no: number;
+        here: boolean;
+        /** 하던 다른 수업이 있어 먼저 묻는가. */
+        asksFirst: boolean;
+      },
+  ) => {
+    const { key, here } = item;
     const aiRest = view.aiRestLessonIds.includes(item.lessonId);
-    const key = refKey(item.ref);
     // 이름은 안의 글(여기부터 · 번호 · 보강 · 끝낸 수업 · 제목 · 안 해 본 수업)이다 — 고정 이름을 덮지 않는다(검토 M-4).
     // 카드는 격자 칸 하나(같은 크기 — C114, '여기부터 해요'도 같은 칸), 기다림 · 안내 · 오류는 바로 뒤 한 줄 칸(M-8)
     return (
@@ -378,14 +445,11 @@ export function LessonBoard({
           paperKey={`${area}:${key}`}
           tape={!here}
           pressed={selected === key}
-          onClick={() => choose(item)}
+          onClick={() => choose(key, item.lessonId, item.asksFirst)}
           // '여기부터 해요'도 같은 크기 — 표지 · 테두리 · 테이프 숨김으로만 구별(C114 · 4절 행)
           className={cn(LESSON_CARD, here && "ring-4 ring-ink")}
         >
-          <span
-            data-lesson={`${item.ref.kind}-${item.ref.lessonNo}`}
-            className="contents"
-          >
+          <span data-lesson={item.mark} className="contents">
             {/* 표지는 위 끝 하나 — 'AI 쉬는 중'이 먼저, 그다음 '여기부터 해요'(테두리는 그대로 남는다) */}
             {aiRest ? (
               <span
@@ -403,7 +467,7 @@ export function LessonBoard({
             ) : null}
             <span className="flex items-center gap-2">
               <span data-lesson-no="" className={LESSON_NO}>
-                {item.ref.lessonNo}
+                {item.no}
               </span>
               {item.remedial ? (
                 <span className="rounded-md border-2 border-ink px-2 font-heading text-[22px]">
@@ -441,10 +505,11 @@ export function LessonBoard({
         : item.kind === "feedback"
           ? TEXT.feedback
           : TEXT.levelTest(view.band.level);
+    const tutor = item.kind === "resume" ? item.tutor : undefined;
     const title =
       item.kind !== "level_test" && item.ref
         ? titles[refKey(item.ref)]
-        : undefined;
+        : tutor?.title;
     const key =
       item.kind === "resume"
         ? item.sessionId
@@ -459,11 +524,12 @@ export function LessonBoard({
             // 하던 수업은 그 세션으로, 첨삭 보기는 그 수업의 둘째 세션(plan-p11b 값 11, 단계 평가는 P12)
             if (item.kind === "resume") {
               if (item.ref) setSelected(refKey(item.ref));
+              if (tutor) wakeVoice.current();
               router.push(`/session/${item.sessionId}`);
             }
             if (item.kind === "feedback" && item.lessonId && !busy) {
               setSelected(refKey(item.ref));
-              if (goingRef && !sameRef(goingRef, item.ref)) {
+              if (isOtherGoing(item.ref)) {
                 askedAt.current = key;
                 setAsking(item.lessonId);
                 return;
@@ -490,6 +556,7 @@ export function LessonBoard({
 
   const front = view.current?.front ?? [];
   const back = view.current?.back ?? [];
+  const hasFixed = front.length + back.length > 0;
   return (
     <ChildScreen>
       <PaperBand
@@ -516,7 +583,23 @@ export function LessonBoard({
               {view.top.map(topCard)}
             </section>
           ) : null}
-          {view.current ? (
+          {view.tutor ? (
+            <section
+              data-tutor-lessons=""
+              className={cn(
+                "flex flex-col gap-2",
+                // 이름표가 없는 고정 수업의 줄이 이 묶음에 딸린 것으로 보이지 않게 선으로 가른다
+                hasFixed && "mb-4 border-b-2 border-dashed border-ink/50 pb-6",
+              )}
+            >
+              <GroupLabel>
+                {TEACHER_TEXT.readTogether(tutorTeacherName)}
+              </GroupLabel>
+              <div className={LESSON_GRID}>{view.tutor.map(tutorCard)}</div>
+            </section>
+          ) : null}
+          {/* 고정 수업이 없는 단계에서는 빈 묶음을 두지 않는다 */}
+          {view.current && (!view.tutor || hasFixed) ? (
             <section data-current-unit="" className="flex flex-col gap-4">
               <div className={LESSON_GRID}>
                 {front.map((item) => lessonCard(item))}
@@ -525,18 +608,9 @@ export function LessonBoard({
                 // 뒷줄(다지기) 앞에 이름표 — 실시드 수에서도 앞줄 줄바꿈과 구별되게(화면 검토). 이름표는 종이 쪽지(테이프 · 기울기
                 // 없는 종이 한 조각) 위에 둔다 — 글은 종이 위(NFR-U1 · AC-23e (2), 첫 프리뷰 분류 J-1)
                 <div className="flex flex-col gap-2">
-                  <PostIt
-                    tone="paper"
-                    tape={false}
-                    className="self-start px-4 py-1.5"
-                  >
-                    <span
-                      data-reinforce-label=""
-                      className="font-heading text-[22px]"
-                    >
-                      {TEXT.reinforce}
-                    </span>
-                  </PostIt>
+                  <GroupLabel data-reinforce-label="">
+                    {TEXT.reinforce}
+                  </GroupLabel>
                   <div className={LESSON_GRID}>
                     {back.map((item) => lessonCard(item))}
                   </div>
@@ -596,7 +670,7 @@ export function LessonBoard({
           opener.current = null;
           setAsking(undefined);
           setWaitAt(askedAt.current);
-          if (lessonId) void start(lessonId, true);
+          if (lessonId) void startOf(lessonId, true);
         }}
         onCancel={() => setAsking(undefined)}
       />

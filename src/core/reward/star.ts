@@ -5,9 +5,10 @@
 // 회화 마무리가 이 셈 하나를 쓴다.
 // 잠정 셈 — 장부는 P12: 홈 합은 끝낸 세션 수에 지금 설정값을 곱하므로, reward.star_complete 를 바꾸면 지난 별도 다시 센다(3.5 '줄지 않고
 // 쌓인다'는 P12 별 장부(star_ledger)가 세션마다 그때 값을 적으면서 지킨다).
+// AI 읽기 수업은 다시 해도 종류가 같아, 같은 수업을 처음 끝낸 세션인지(isFirstFinish)를 부르는 쪽이 함께 넘긴다.
 // 안 해 본 수업의 '처음 끝낼 때만'(S6)은 같은 수업을 다시 하면 세션 종류가 다시 하기(retry)라 종류만으로 가른다.
 import type { Area } from "@/core/seed/structure";
-import { type DoneSession, NEW_LESSON_KINDS } from "@/core/today/done";
+import { type DoneSession, isNewLesson } from "@/core/today/done";
 
 export type StarSession = {
   area: Area;
@@ -16,12 +17,13 @@ export type StarSession = {
   status: DoneSession["status"];
   /** 쓰기 6단계 이상의 첫 세션(draft) · 둘째 세션(rewrite), 그 밖 null. */
   writingPart: "draft" | "rewrite" | null;
+  isFirstFinish?: DoneSession["isFirstFinish"];
 };
 
 /** 이 세션이 별을 받는가(끝낸 새 수업 — 쓰기 초고는 아니고 고쳐 쓰기에서). */
 export function earnsStar(session: StarSession): boolean {
   if (session.status !== "completed") return false;
-  if (!NEW_LESSON_KINDS.has(session.kind)) return false;
+  if (!isNewLesson(session)) return false;
   if (session.area === "writing" && session.writingPart === "draft")
     return false;
   return true;

@@ -341,7 +341,12 @@ export function packOf(json: PackJson): LessonPack {
 
 // ── 지금 수업 ──
 
-type Running = { pack: LessonPack; extra?: TutorRules["extra"] | undefined };
+type Running = {
+  pack: LessonPack;
+  extra?: TutorRules["extra"] | undefined;
+  /** 이 부름에서만 쓰는 보관(perRun). */
+  kept: Map<object, unknown>;
+};
 const running = new AsyncLocalStorage<Running>();
 function runningNow(): Running {
   const now = running.getStore();
@@ -360,7 +365,7 @@ export const inPack = <T>(
   pack: LessonPack,
   run: () => T,
   extra: TutorRules["extra"] | undefined = running.getStore()?.extra,
-): T => running.run({ pack, extra }, run);
+): T => running.run({ pack, extra, kept: new Map() }, run);
 /** 꾸러미마다 한 번만 만드는 값. 부를 때마다 지금 수업의 것을 준다. */
 export function perPack<T>(make: (pack: LessonPack) => T): () => T {
   const made = new WeakMap<LessonPack, { value: T }>();
@@ -369,6 +374,14 @@ export function perPack<T>(make: (pack: LessonPack) => T): () => T {
     const known = made.get(pack) ?? { value: make(pack) };
     made.set(pack, known);
     return known.value;
+  };
+}
+/** inPack 을 한 번 부르는 동안만 쓰는 값(셈의 보관). 부를 때마다 새로 만들고 끝나면 버리므로 다른 수업이나 다른 아이의 것과 섞이지 않는다. */
+export function perRun<T>(make: () => T): () => T {
+  return () => {
+    const { kept } = runningNow();
+    if (!kept.has(make)) kept.set(make, make());
+    return kept.get(make) as T;
   };
 }
 export const shelfNow = perPack(

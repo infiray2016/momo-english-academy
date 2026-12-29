@@ -38,6 +38,7 @@ export const USAGE_AI_TEXT = {
   firstSlowest: "회화 첫 문장까지 가장 느림",
   cache: "캐시에서 읽은 비율",
   unpriced: "단가 없는 호출",
+  costUnknown: "비용을 모르는 호출",
   voiceUnpriced: "단가 없는 목소리 종류",
   voiceChars: "목소리 글자 수",
   voiceFailures: "목소리 실패",
@@ -156,6 +157,14 @@ export function dollars(micros: number): string {
   return `${(micros / MICROS_PER_USD).toFixed(2)}달러`;
 }
 export const times = (n: number) => `${n.toLocaleString("en-US")}번`;
+/**
+ * 비용 칸에 적는 줄들. 비용을 모르는 호출이 있으면 그 수를 금액 다음 줄에 적고, 아는 금액이 없으면 그 수만 적는다(0달러로 읽히지 않게).
+ */
+export function costLines(micros: number, costUnknown = 0): string[] {
+  if (costUnknown === 0) return [dollars(micros)];
+  const unknown = `${USAGE_AI_TEXT.costUnknown} ${times(costUnknown)}`;
+  return micros === 0 ? [unknown] : [dollars(micros), unknown];
+}
 /** 오늘 비용 아래의 이름('오늘 · 호출 86번'). */
 export const todayCallsText = (calls: number) =>
   `${USAGE_AI_TEXT.day} · ${USAGE_AI_TEXT.calls} ${times(calls)}`;

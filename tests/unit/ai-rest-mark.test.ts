@@ -155,12 +155,13 @@ describe("수업 목록", () => {
     notice: null,
     aiRestLessonIds,
   });
-  const boardHtml = (ids: string[]) =>
+  const boardHtml = (ids: string[], over: Partial<LessonListView> = {}) =>
     renderToStaticMarkup(
       createElement(LessonBoard, {
         area: "writing",
-        view: view(ids),
+        view: { ...view(ids), ...over },
         titles: {},
+        tutorTeacherName: "미나",
         waitHintSeconds: TEST_SETTINGS["ui.wait_hint_seconds"].value as [
           number,
           number,
@@ -176,5 +177,31 @@ describe("수업 목록", () => {
     const open = boardHtml([]);
     expect(open).not.toContain("data-ai-rest-mark");
     expect(open).toContain("여기부터 해요");
+  });
+
+  it("읽기에서는 AI 읽기 수업 카드에만 표지가 붙고, 묶음은 고정 수업보다 앞에 있다", () => {
+    const tutor = ["가", "나"].map((name) => ({
+      lessonId: `tutor-${name}`,
+      title: `이야기 ${name}`,
+      done: false,
+      inProgress: false,
+    }));
+    const out = boardHtml(["tutor-가", "tutor-나"], { tutor });
+    expect(out.match(/data-ai-rest-mark/g)).toHaveLength(2);
+    expect(out).toContain("여기부터 해요");
+    expect(out.indexOf("이야기 나")).toBeLessThan(out.indexOf("수업 1"));
+    expect(boardHtml([])).not.toContain("data-tutor-lessons");
+  });
+
+  it("고정 수업이 없는 단계에서는 AI 읽기 수업의 묶음만 있고 첫 카드에 '여기부터 해요'가 붙는다", () => {
+    const out = boardHtml([], {
+      current: { front: [], back: [] },
+      hereStart: { kind: "tutor", lessonId: "t" },
+      tutor: [
+        { lessonId: "t", title: "이야기", done: false, inProgress: false },
+      ],
+    });
+    expect(out).not.toContain("data-current-unit");
+    expect(out.match(/여기부터 해요/g)).toHaveLength(1);
   });
 });

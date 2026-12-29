@@ -33,12 +33,18 @@ import {
 import { unitDaysOf } from "@/core/parent/conditions";
 import { RECORD_KINDS } from "@/core/parent/records";
 import { isTopicLesson } from "@/core/parent/topic";
-import type { Area } from "@/core/seed/structure";
+import { type Area, TUTOR_KIND } from "@/core/seed/structure";
 import { parseAttemptInput } from "@/core/session/attempt";
 import { NEW_LESSON_KINDS } from "@/core/today/done";
 import { type FeedbackValue, feedbackStateOf } from "@/core/writing/feedback";
 import { lessons } from "@/db/schema/content";
-import { attempts, sessions, talkTurns } from "@/db/schema/learning";
+import {
+  attempts,
+  sessions,
+  talkTurns,
+  tutorLessons,
+  tutorTurns,
+} from "@/db/schema/learning";
 import {
   appDayStartHourSchema,
   appTimezoneSchema,
@@ -61,6 +67,26 @@ const utcDay = (day: string, shift: number): Date => {
  * (server/conversation closeIdleTalks). 표지는 모두 이 번호를 쓴다(core/conversation/lead-turn-core LEAD_OPEN_ACTIVITY_NO 도 같은 값).
  */
 const notMark = ne(attempts.activityNo, TALK_CLOSING_ACTIVITY_NO);
+
+/**
+ * 아이가 한 AI 읽기 수업의 차례. 수업을 닫으며 적은 차례(답을 받지 못한 까닭이 있고 닫은 때와 시각이 같음)는 뺀다: 하루 지나 저절로 닫힌 수업에서는 아이가 없던
+ * 때이고, 넣으면 하지 않은 날에 '중단'이 뜬다.
+ */
+const childTutorTurns = (db: ParentContext["db"], where: SQL | undefined) =>
+  db
+    .select({ sessionId: tutorTurns.sessionId, at: tutorTurns.createdAt })
+    .from(tutorTurns)
+    .innerJoin(tutorLessons, eq(tutorLessons.sessionId, tutorTurns.sessionId))
+    .where(
+      and(
+        where,
+        or(
+          isNull(tutorLessons.closedAt),
+          ne(tutorTurns.createdAt, tutorLessons.closedAt),
+          isNull(tutorTurns.noReply),
+        ),
+      ),
+    );
 
 /** 조건에 맞는 세션을 기록과 함께 읽어 마지막 기록이 이른 것부터 낸다. */
 async function readSessions(
@@ -109,6 +135,13 @@ async function readSessions(
     })
     .from(talkTurns)
     .where(inArray(talkTurns.sessionId, ids));
+  const tutorIds = rows
+    .filter((r) => r.kind === TUTOR_KIND)
+    .map((r) => r.sessionId);
+  const tutored =
+    tutorIds.length === 0
+      ? []
+      : await childTutorTurns(db, inArray(tutorTurns.sessionId, tutorIds));
   const s = await getSettings(
     {
       "app.timezone": appTimezoneSchema,
@@ -125,12 +158,14 @@ async function readSessions(
   };
   const attemptsOf = Map.groupBy(tried, (t) => t.sessionId);
   const turnsOf = Map.groupBy(turns, (t) => t.sessionId);
+  const tutorTurnsOf = Map.groupBy(tutored, (t) => t.sessionId);
   return rows
     .map(
       (row): SessionRecord => ({
         ...row,
         attempts: attemptsOf.get(row.sessionId) ?? [],
         turns: turnsOf.get(row.sessionId) ?? [],
+        tutorTurns: tutorTurnsOf.get(row.sessionId) ?? [],
       }),
     )
     .sort((a, b) => lastRecordAt(a).getTime() - lastRecordAt(b).getTime())
@@ -182,6 +217,15 @@ export async function readActivity(
                   gte(talkTurns.recordedAt, from),
                 ),
               ),
+          ),
+          exists(
+            childTutorTurns(
+              db,
+              and(
+                eq(tutorTurns.sessionId, sessions.id),
+                gte(tutorTurns.createdAt, from),
+              ),
+            ),
           ),
         ),
       ),

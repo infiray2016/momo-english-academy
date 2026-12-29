@@ -1,11 +1,16 @@
-import { useEffect, useState } from "react";
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
 import "./parts/styles.css";
 import "./live.css";
 import "./waiting.css";
 import "./after.css";
 import "./passage.css";
 import { Classroom } from "./classroom";
+import { LeaveContext } from "./leave";
 import type { Trouble } from "./lesson-state";
+import { TutorNotice } from "./notice";
 import { RecapRoom } from "./recap";
 import { useLesson } from "./use-lesson";
 import { SpeechProvider, useVoiceState } from "./voice/speech";
@@ -14,10 +19,8 @@ import { WordingContext, wordingOf } from "./wording";
 
 const TROUBLE_KO: Record<Trouble["kind"], string> = {
   unsent: "보내지 못했어요. 쓰던 것은 그대로 있어요. 다시 눌러 주세요.",
-  offline: "지금 연결이 안 돼요. 쓰던 것은 그대로 있어요.",
+  offline: "서버에 닿지 않아요. 쓰던 것은 그대로 있어요.",
   moved: "화면을 새로 불러왔어요. 쓰던 것은 그대로 있어요.",
-  switched: "다른 수업이 열려 있어서 그 수업으로 옮겨 왔어요.",
-  gone: "하던 수업을 다시 열지 못했어요. 새로 시작할 수 있어요.",
   refused: "보내지 못했어요. 쓰던 것은 그대로 있어요.",
 };
 /** 소리가 켜져 있는데 나지 않을 때의 알림. */
@@ -83,10 +86,33 @@ function useLateOff(isOn: boolean, ms: number) {
   return isOn || isLate;
 }
 
-export function App() {
-  const lesson = useLesson();
+type TutorLessonProps = {
+  /** AI 읽기 수업의 세션 id. */
+  sessionId: string;
+  /** 이 영역의 수업 목록 주소. 닫힌 수업이거나 '한 번 더 하기'를 누르면 간다. */
+  listHref: string;
+};
+/** AI 읽기 수업의 화면. 세션이 바뀌면 모두 새로 붙인다. */
+export const TutorLesson = (props: TutorLessonProps) => (
+  <LessonApp key={props.sessionId} {...props} />
+);
+
+function LessonApp({ sessionId, listHref }: TutorLessonProps) {
+  const lesson = useLesson(sessionId);
   const { state, refresh } = lesson;
-  const { view, isSending, isBack } = state;
+  const { view, isSending, isBack, exit } = state;
+  const router = useRouter();
+  const leave = useMemo(
+    () => ({
+      home: () => router.push("/"),
+      lessons: () => router.push(listHref),
+    }),
+    [router, listHref],
+  );
+  // 닫힌 수업은 뒤로 가기로도 돌아오지 않게 자리를 바꾼다
+  useEffect(() => {
+    if (exit === "list") router.replace(listHref);
+  }, [exit, router, listHref]);
   const [isSoundOn, setIsSoundOn] = useState(true);
   const visible = useVisible();
   const trouble = state.trouble;
@@ -123,64 +149,69 @@ export function App() {
   const screen =
     !view || view.phase === "idle" ? null : view.phase === "closed" ||
       view.phase === "halted" ? (
-      <RecapRoom
-        view={view}
-        sound={sound}
-        isStripOpen={false}
-        onAgain={() => undefined}
-      />
+      <RecapRoom view={view} sound={sound} onAgain={leave.lessons} />
     ) : (
       <Classroom
         key={view.lessonId}
         view={view}
         lesson={lesson}
         sound={sound}
-        isStripOpen={false}
       />
     );
 
+  if (exit === "version")
+    return <TutorNotice kind="version" listHref={listHref} />;
+  if (!view && trouble)
+    return (
+      <TutorNotice
+        kind={trouble.kind === "offline" ? "offline" : "error"}
+        ko={TROUBLE_KO.offline}
+        onRetry={() => refresh()}
+      />
+    );
   return (
-    <div
-      className="live-shell"
-      data-phase={view?.phase}
-      data-busy={isSending ? "" : undefined}
-      style={
-        visible?.height
-          ? {
-              height: visible.height,
-              transform: visible.top
-                ? `translateY(${visible.top}px)`
-                : undefined,
-            }
-          : undefined
-      }
-    >
-      {trouble ? (
-        <div className="trouble" role="alert">
-          <span>{TROUBLE_KO[trouble.kind]}</span>
-          {trouble.whyKo ? <small>{trouble.whyKo}</small> : null}
-          {trouble.kind === "offline" ? (
-            <button
-              type="button"
-              className="plain-button"
-              onClick={() => refresh()}
-            >
-              다시 해 보기
-            </button>
-          ) : null}
-        </div>
-      ) : isBack ? (
-        <p className="trouble is-back" role="status">
-          하던 수업을 이어서 열었어요.
-        </p>
-      ) : null}
-      <main className="live-stage">
-        <SpeechProvider isOn={isSoundOn} canSound={canHear}>
-          <WordingContext value={wordingOf(view ?? {})}>
-            {screen}
-          </WordingContext>
-        </SpeechProvider>
-      </main>
+    <div className="tutor-app">
+      <div
+        className="live-shell"
+        data-phase={view?.phase}
+        data-busy={isSending ? "" : undefined}
+        style={
+          visible?.height
+            ? {
+                height: visible.height,
+                transform: visible.top
+                  ? `translateY(${visible.top}px)`
+                  : undefined,
+              }
+            : undefined
+        }
+      >
+        {trouble ? (
+          <div className="trouble" role="alert">
+            <span>{TROUBLE_KO[trouble.kind]}</span>
+            {trouble.kind === "offline" ? (
+              <button
+                type="button"
+                className="plain-button"
+                onClick={() => refresh()}
+              >
+                다시 해 보기
+              </button>
+            ) : null}
+          </div>
+        ) : isBack ? (
+          <p className="trouble is-back" role="status">
+            하던 수업을 이어서 열었어요.
+          </p>
+        ) : null}
+        <main className="live-stage">
+          <SpeechProvider isOn={isSoundOn} canSound={canHear}>
+            <WordingContext value={wordingOf(view ?? {})}>
+              <LeaveContext value={leave}>{exit ? null : screen}</LeaveContext>
+            </WordingContext>
+          </SpeechProvider>
+        </main>
+      </div>
     </div>
   );
 }

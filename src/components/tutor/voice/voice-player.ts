@@ -328,6 +328,11 @@ export function createVoicePlayer({
     },
     /** 선생님의 말처럼 나중에 토막이 더 오는 것을 읽는다. */
     begin,
+    /** 다른 수업이 열렸다. 앞 수업에서 받아 둔 소리와 실패했다는 표시를 버린다(수업마다 빠르기가 다를 수 있다). */
+    renew() {
+      shelf.dropReceived();
+      set({ hasFailed: false });
+    },
   };
 }
 export type VoicePlayer = ReturnType<typeof createVoicePlayer>;

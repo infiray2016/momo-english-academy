@@ -9,6 +9,7 @@ import { AREAS, type Area } from "@/core/seed/structure";
 import { requireAccess } from "@/server/access/guard";
 import { now } from "@/server/clock";
 import { readLessonList } from "@/server/lesson-list";
+import { TUTOR_TEACHER_NAME } from "@/server/lesson-list/tutor";
 import { getSettings } from "@/server/settings";
 import { LessonBoard } from "./lesson-board";
 import { placementPathOf } from "./placement-path";
@@ -43,6 +44,7 @@ export default async function LessonsPage(props: PageProps<"/[area]/lessons">) {
       area={area as Area}
       view={view}
       waitHintSeconds={waitHintSeconds}
+      tutorTeacherName={TUTOR_TEACHER_NAME}
       titles={Object.fromEntries(
         Object.values(input.lessonsByUnit)
           .flat()

@@ -1,6 +1,7 @@
 // 영어 소리 하나를 고르게 읽힌 것으로 받는다(13절 C327). 같은 글도 합성할 때마다 다르게 읽혀, 가끔 문장 가운데에서 쉬었다 이어지는 소리가 온다.
 // 문장 부호로 설명되지 않는 긴 쉼이 있으면 같은 목소리로 다시 받아 고른 것을 쓴다. 소리를 잘라 내지 않고, 기기의 목소리로 넘기지 않는다.
 // 첫 소리를 받지 못하면 같은 것을 두 번까지 더 청한다. 고르게 읽힌 것을 다시 받기가 실패하거나 늦으면 이미 받은 것을 낸다(다시 받기 때문에 소리가 안 나는 일은 없다). 값은 모두 실험 값이다.
+import type { TtsFetched } from "@/lib/tts/request";
 import type { FetchSound, Part } from "./voice-parts";
 import {
   type Decode,
@@ -16,8 +17,8 @@ import {
 const ASK_AGAIN_MS = [200, 800];
 /** 이만큼 이어지는 낮은 구간을 쉼으로 본다(ms). 표본 16개에서 요청자가 못하다고 한 둘에만 이만한 구간이 있었다. */
 const PAUSE_MS = 250;
-/** 다시 받는 차례(LiveTtsRequest 의 take). */
-const RETAKES = [2, 3];
+/** 쉼이 낀 소리를 다시 받는 가장 많은 횟수. 끝점은 부를 때마다 새로 합성한다. */
+const RETAKES = 2;
 /** 다시 받기를 모두 합쳐 기다리는 가장 긴 시간(ms). 지난 영어 합성 38번은 길어야 1.1초였다. */
 const RETAKE_LIMIT_MS = 3000;
 
@@ -59,12 +60,11 @@ export function strayPauseMsOf(sound: Decoded, text: string): number | null {
     .reduce((sum, ms) => sum + ms, 0);
 }
 
-/** 소리 하나를 한 번 청한다. 받지 못했으면 null. */
+/** 소리 하나를 한 번 청한다(requestTtsAudio 처럼 던지지 않는다). */
 export type RequestSound = (
   part: Part,
-  take: number,
   signal: AbortSignal,
-) => Promise<ArrayBuffer | null>;
+) => Promise<TtsFetched>;
 
 const restFor = (ms: number) =>
   new Promise<void>((done) => setTimeout(done, ms));
@@ -80,8 +80,10 @@ export function evenFetcherOf(
     for (const ms of [0, ...ASK_AGAIN_MS]) {
       if (ms > 0) await rest(ms);
       if (signal.aborted) return null;
-      const bytes = await request(part, 1, signal).catch(() => null);
-      if (bytes) return bytes;
+      const got = await request(part, signal);
+      if (got.ok) return got.bytes;
+      // 'AI 음성 쉬는 중'(resting)에 다시 청해도 같은 답이고, 끊긴 것(aborted)은 쓰지 않을 소리다
+      if (got.failure !== "error") return null;
     }
     return null;
   }
@@ -89,10 +91,11 @@ export function evenFetcherOf(
   async function retake(part: Part, first: Picked, signal: AbortSignal) {
     let best = first;
     let count = 0;
-    for (const take of RETAKES) {
-      const bytes = await request(part, take, signal).catch(() => null);
-      if (!bytes || signal.aborted) break;
+    while (count < RETAKES) {
+      const got = await request(part, signal);
+      if (!got.ok || signal.aborted) break;
       count += 1;
+      const { bytes } = got;
       const decoded = await decodeSound(bytes, decode);
       const strayMs = decoded && strayPauseMsOf(decoded, part.text);
       // 풀지 못했거나 말이 없는 소리로는 바꾸지 않는다

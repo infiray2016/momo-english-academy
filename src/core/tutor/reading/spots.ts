@@ -10,7 +10,7 @@ import {
   type Point1,
   plainStageOf,
 } from "./desk";
-import { isEnAsk, packNow, perPack, type Reveal } from "./pack";
+import { isEnAsk, packNow, perPack, perRun, type Reveal } from "./pack";
 import type { SayLine, Story } from "./stage-schema";
 
 // ── 글의 문장에 닿는가 ──
@@ -24,27 +24,56 @@ const isCommon = (word: string) => packNow().common.has(word);
  */
 const TOKENS_KEPT = 5000;
 
-const tokens = new Map<string, ReturnType<typeof tokenize>>();
+type Cut = {
+  tokens: ReturnType<typeof tokenize>;
+  /** 소문자로 고른 낱말과, 그것을 이어 적은 글(runOf). */
+  lower: readonly string[];
+  run: string;
+};
+const cuts = new Map<string, Cut>();
 
-function tokensOf(text: string): ReturnType<typeof tokenize> {
-  const known = tokens.get(text);
+function cutOf(text: string): Cut {
+  const known = cuts.get(text);
   if (known) return known;
-  if (tokens.size >= TOKENS_KEPT) tokens.clear();
-  const own = tokenize(text);
-  tokens.set(text, own);
+  if (cuts.size >= TOKENS_KEPT) cuts.clear();
+  const tokens = tokenize(text);
+  const lower = tokens.map((t) => t.text.toLowerCase());
+  const own = { tokens, lower, run: ` ${lower.join(" ")} ` };
+  cuts.set(text, own);
   return own;
 }
 
-/** 영어 글에 든 내용 낱말(원형. 목록에 없는 낱말은 적힌 그대로). */
-export function contentWords(text: string, lexicon: Lexicon): Set<string> {
-  return new Set(
-    lemmasOf(tokensOf(text), lexicon).flatMap(({ surface, parts }) => {
-      if (isCommon(surface.toLowerCase())) return [];
-      const ids = parts.flatMap((p) => p.ids);
-      return ids.length > 0 ? ids : [surface.toLowerCase()];
-    }),
-  );
+/** all 에 둔 값. 없으면 만들어 둔다. */
+function keptIn<K, V extends object>(all: Map<K, V>, key: K, make: () => V): V {
+  const known = all.get(key);
+  if (known) return known;
+  const own = make();
+  all.set(key, own);
+  return own;
 }
+
+/** 이 부름에서 찾아 둔 내용 낱말. 앞의 모든 차례를 활동마다 다시 견주므로 같은 글을 수만 번 묻게 된다. 수업과 낱말 목록과 글이 같으면 결과가 같다. */
+const wordsKept = perRun(
+  () => new Map<Lexicon, Map<string, ReadonlySet<string>>>(),
+);
+
+/** 영어 글에 든 내용 낱말(원형. 목록에 없는 낱말은 적힌 그대로). */
+export const contentWords = (
+  text: string,
+  lexicon: Lexicon,
+): ReadonlySet<string> =>
+  keptIn(
+    keptIn(wordsKept(), lexicon, () => new Map()),
+    text,
+    () =>
+      new Set(
+        lemmasOf(cutOf(text).tokens, lexicon).flatMap(({ surface, parts }) => {
+          if (isCommon(surface.toLowerCase())) return [];
+          const ids = parts.flatMap((p) => p.ids);
+          return ids.length > 0 ? ids : [surface.toLowerCase()];
+        }),
+      ),
+  );
 
 /** 답이 보였는지 셀 때 더하는 규칙. */
 export type CountRules = {
@@ -140,24 +169,49 @@ const mainLines = perPack(({ story, cuesKo }): readonly Line[] =>
   }),
 );
 
-export const linesOf = ({ placed }: CountRules): readonly Line[] => [
-  ...mainLines(),
-  ...(placed?.sentences ?? [])
-    .filter(({ en }) => !mainLines().some((l) => runOf(l.en) === runOf(en)))
-    .map(({ id, en, ko }): Line => {
-      const meaning = ko.trim().replace(/[.!?]+$/, "");
-      return {
-        id: `placed:${id}`,
-        en,
-        isCued: (text) => meaning !== "" && text.includes(meaning),
-      };
-    }),
-];
+/** 이 부름에서 다른 글마다 만들어 둔 문장들. 열쇠는 그 글의 문장이라, 글이 같으면 같은 배열을 준다. */
+const placedLines = perRun(() => new Map<string, readonly Line[]>());
+
+export function linesOf({ placed }: CountRules): readonly Line[] {
+  if (!placed) return mainLines();
+  const key = JSON.stringify(
+    placed.sentences.map(({ id, en, ko }) => [id, en, ko]),
+  );
+  return keptIn(placedLines(), key, () => [
+    ...mainLines(),
+    ...placed.sentences
+      .filter(({ en }) => !mainLines().some((l) => runOf(l.en) === runOf(en)))
+      .map(({ id, en, ko }): Line => {
+        const meaning = ko.trim().replace(/[.!?]+$/, "");
+        return {
+          id: `placed:${id}`,
+          en,
+          isCued: (text) => meaning !== "" && text.includes(meaning),
+        };
+      }),
+  ]);
+}
 
 export const allIdsOf = (rules: CountRules) => linesOf(rules).map((l) => l.id);
 
 /** 견주기 쉽게 고른 글: 낱말만 소문자로 이어 적고 앞뒤에 빈칸을 둔다. */
-export const runOf = (text: string) => ` ${lowerWords(text).join(" ")} `;
+export const runOf = (text: string) => cutOf(text).run;
+
+/** 이 부름에서 글마다 찾아 둔 문장. 결과를 정하는 것(낱말 목록 · 견줄 문장들 · 세는 법 · 묻는 말인가 · 글)이 모두 열쇠에 든다. */
+const foundKept = perRun(
+  () =>
+    new Map<Lexicon, Map<readonly Line[], Map<string, readonly string[]>>>(),
+);
+function foundIn(
+  how: "content" | "line",
+  { text, lexicon, isAsk }: { text: string; lexicon: Lexicon; isAsk: boolean },
+  lines: readonly Line[],
+  find: () => string[],
+): readonly string[] {
+  const ofLexicon = keptIn(foundKept(), lexicon, () => new Map());
+  const ofLines = keptIn(ofLexicon, lines, () => new Map());
+  return keptIn(ofLines, `${how} ${isAsk} ${text}`, find);
+}
 
 /** 글(한국어와 영어가 섞여도 된다)의 내용이 닿는 문장. isAsk 이면 묻는 말에 나올 만한 말까지 본다. */
 export function sentencesIn(
@@ -165,15 +219,18 @@ export function sentencesIn(
   lexicon: Lexicon,
   { isAsk }: { isAsk: boolean },
   rules: CountRules = {},
-): string[] {
-  const words = contentWords(text, lexicon);
-  return linesOf(rules)
-    .filter(
-      ({ en, isCued }) =>
-        [...contentWords(en, lexicon)].some((w) => words.has(w)) ||
-        isCued(text, isAsk),
-    )
-    .map((s) => s.id);
+): readonly string[] {
+  const all = linesOf(rules);
+  return foundIn("content", { text, lexicon, isAsk }, all, () => {
+    const words = contentWords(text, lexicon);
+    return all
+      .filter(
+        ({ en, isCued }) =>
+          [...contentWords(en, lexicon)].some((w) => words.has(w)) ||
+          isCued(text, isAsk),
+      )
+      .map((s) => s.id);
+  });
 }
 
 /** 영어 문장 하나만 적힌 줄인가. 낱말 뜻 목록의 말처럼 문장 부호로 끝나지 않는 것은 낱말로 본다. */
@@ -191,9 +248,20 @@ export function heardIn(
   lexicon: Lexicon,
   { isAsk }: { isAsk: boolean },
   rules: CountRules,
-): string[] {
+): readonly string[] {
   if (!rules.isLineScoped) return sentencesIn(text, lexicon, { isAsk });
-  const all = linesOf(rules).map((line) => ({
+  const lines = linesOf(rules);
+  return foundIn("line", { text, lexicon, isAsk }, lines, () =>
+    heardOn(lines, text, lexicon, isAsk),
+  );
+}
+function heardOn(
+  lines: readonly Line[],
+  text: string,
+  lexicon: Lexicon,
+  isAsk: boolean,
+): string[] {
+  const all = lines.map((line) => ({
     ...line,
     own: contentWords(line.en, lexicon),
   }));
@@ -268,7 +336,7 @@ export function touchesOf(
   { id, stage, story }: Pick<Desk1, "stage" | "story"> & { id?: string },
   lexicon: Lexicon,
   rules: CountRules = {},
-): string[] | null {
+): readonly string[] | null {
   const known = id === undefined ? undefined : rules.answerIn?.[id];
   if (known) return [...known];
   const line = rules.isLineScoped
@@ -565,7 +633,7 @@ export function paperSpotsOf(
   desk: Desk1,
   lexicon: Lexicon,
   rules: CountRules,
-): string[] {
+): readonly string[] {
   const { stage } = desk;
   if (!rules.isAskScoped || !isViewOnly(stage)) return [];
   const known = rules.paperIn?.[desk.id];
@@ -610,8 +678,7 @@ export function ownSpotsOf(desk: Desk1, lexicon: Lexicon, rules: CountRules) {
   return isNew ? spots.filter(isPlacedId) : spots;
 }
 
-export const lowerWords = (text: string) =>
-  tokensOf(text).map((t) => t.text.toLowerCase());
+export const lowerWords = (text: string) => cutOf(text).lower;
 
 export type Now = Pick<FactStep1, "desk" | "event">;
 

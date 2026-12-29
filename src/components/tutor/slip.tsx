@@ -1,4 +1,4 @@
-// 이음 부품: 묶을 때 시안의 slip.ts 자리에 들어간다(build.mjs). 영어 물음을 영어 글꼴로 보이고, 우리말 할 일은 그 뒤에 작게 잇는다.
+// 영어 물음을 영어 글꼴로 보이고, 우리말 할 일은 그 뒤에 작게 잇는다.
 import type { SceneStage } from "./parts/scene-types";
 import { slipOf as demoSlipOf, type Slip } from "./parts/slip";
 import type { Ask } from "./passage";

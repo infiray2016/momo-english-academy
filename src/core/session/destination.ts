@@ -4,8 +4,13 @@
 // 보내지 않는다.
 import type { Area } from "@/core/seed/structure";
 
-/** 그 프로필의 세션 자리(서버 readSessionPlace 의 꼴 — 회화는 늘 completed 거짓). */
-export type SessionPlace = { area: Area; completed: boolean };
+/** 그 프로필의 세션 자리(서버 readSessionPlace 의 꼴 — 회화 · AI 읽기 수업은 늘 completed 거짓). */
+export type SessionPlace = {
+  area: Area;
+  completed: boolean;
+  /** 수업 주소에서 여는 AI 읽기 수업(진행 중이거나 끝낸 것). 결과 쪽 대신 수업 화면의 끝 종이로 마친다. */
+  isTutorOpen?: true;
+};
 
 /** 갈 곳: 없는 주소 판(missing) 또는 다른 주소로(redirect). */
 export type Destination =
@@ -31,9 +36,15 @@ export function sessionDestinationOf(
   return lessonList(place.area);
 }
 
-/** 결과 주소(/result/<id>)에서 결과를 열 수 없을 때: 찾지 못하면 없는 주소 판, 찾았으면(진행 · 닫힘 · 회화) 그 영역 수업 목록이다. */
+/**
+ * 결과 주소(/result/<id>)에서 결과를 열 수 없을 때: 찾지 못하면 없는 주소 판, 찾았으면(진행 · 닫힘 · 회화) 그 영역 수업 목록이다.
+ * AI 읽기 수업은 그 수업 주소다(끝 종이가 거기 있다).
+ */
 export function resultDestinationOf(
+  sessionId: string,
   place: SessionPlace | undefined,
 ): Destination {
+  if (place?.isTutorOpen)
+    return { kind: "redirect", to: `/session/${sessionId}` };
   return place ? lessonList(place.area) : { kind: "missing" };
 }

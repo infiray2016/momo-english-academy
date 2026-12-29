@@ -2,7 +2,12 @@
 // 학습일은 P3a learningDayOf(시각, TEST_SETTINGS app.timezone · app.day_start_hour) 로 만든다(숫자를 시험에 다시 적지 않는다).
 import { describe, expect, it } from "vitest";
 import { learningDayOf } from "@/core/learning-day";
-import { type DoneSession, thisWeekDays, todayDone } from "@/core/today/done";
+import {
+  type DoneSession,
+  firstFinishesOf,
+  thisWeekDays,
+  todayDone,
+} from "@/core/today/done";
 import { TEST_SETTINGS } from "../fixtures/settings";
 
 const TZ = TEST_SETTINGS["app.timezone"].value;
@@ -147,5 +152,35 @@ describe("이번 주 n일", () => {
     expect(
       thisWeekDays({ today: nextMon, learningDays: [mon, tueLate, today] }),
     ).toBe(0);
+  });
+});
+
+describe("AI 읽기 수업(3.5 · 13절 C359)", () => {
+  it("AC-R5 같은 수업을 처음 끝낸 세션만 오늘의 새 수업이다", () => {
+    const tutor = (isFirstFinish?: boolean): DoneSession => ({
+      ...done("tutor", TODAY),
+      isFirstFinish,
+    });
+    expect(todayDone({ ...base, sessions: [tutor(true)] })).toEqual({
+      done: true,
+      newLessonDone: true,
+    });
+    for (const again of [tutor(false), tutor()])
+      expect(todayDone({ ...base, sessions: [again] })).toEqual({
+        done: false,
+        newLessonDone: false,
+      });
+  });
+
+  it("AC-R5 처음 끝낸 세션은 칸마다 하나이고 끝낸 때로 고른다", () => {
+    const at = (minute: number) => new Date(Date.UTC(2026, 11, 29, 1, minute));
+    expect([
+      ...firstFinishesOf([
+        { id: "again", cell: "a", completedAt: at(9) },
+        { id: "first", cell: "a", completedAt: at(1) },
+        { id: "other", cell: "b", completedAt: at(5) },
+      ]),
+    ]).toEqual(["first", "other"]);
+    expect(firstFinishesOf([])).toEqual(new Set());
   });
 });

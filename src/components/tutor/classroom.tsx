@@ -93,7 +93,7 @@ import { useTeacherVoice } from "./voice/teacher-voice";
 import { useLiveSaying } from "./voice/use-live-saying";
 import { canSound } from "./voice/voice-page";
 import { StalledNote, WaitingLine } from "./waiting";
-import { isBaseLesson, useWording } from "./wording";
+import { useWording } from "./wording";
 
 /** 좁은 띠에서 한 번에 보일 말 덩이의 수(시안과 같다). */
 const KEEP = { phone: 1, port: 2, land: undefined } as const;
@@ -123,12 +123,10 @@ export function Classroom({
   view,
   lesson,
   sound,
-  isStripOpen,
 }: {
   view: LiveView;
   lesson: Lesson;
   sound: SoundSwitch;
-  isStripOpen: boolean;
 }) {
   const { state, dispatch, peek, hold, end, seconds } = lesson;
   const { edit, aside, sent, isSending, talkText, talkCard } = state;
@@ -322,7 +320,7 @@ export function Classroom({
   const play = playOf({
     papers,
     no: seatNo,
-    say: voiceLines(seatSay, isStripOpen, !isBaseLesson(view)),
+    say: voiceLines(seatSay, true),
     point,
     said: mine,
     isThinking: isWaiting,
@@ -367,8 +365,7 @@ export function Classroom({
   });
   useTalkEdges(root, {
     no,
-    isOn:
-      layout === "land" && !isTalkOpen && !isBaseLesson(view) && !lineNow?.key,
+    isOn: layout === "land" && !isTalkOpen && !lineNow?.key,
   });
   const teacherState: ShownState = isWaiting
     ? "prepare"
@@ -421,7 +418,6 @@ export function Classroom({
     act({ kind: "seen", words, seconds: seconds() }, isSkipped);
   };
   const isWrong = isAnswering && top.verdict === "wrong";
-  const isAgain = isWrong && !isBaseLesson(view);
   const isReady = !isAnswering || (!isWrong && answerOn(top) !== null);
   /** 글 전체를 먼저 듣는 차례이면 큰 단추가 '계속해요'와 '그만 듣기'를 오간다. 방금 누른 것의 되풀이는 받지 않는다. */
   const passMain = view.readFirst
@@ -432,6 +428,11 @@ export function Classroom({
           pass();
         } else {
           putWordsBy();
+          setPressed({
+            at: pressedAt,
+            ids: pressedIds,
+            toldFrom: pressedIds.length,
+          });
           listening.press();
         }
       })
@@ -457,14 +458,14 @@ export function Classroom({
       type="button"
       className="ink"
       data-main=""
-      disabled={!isReady && !isAgain}
+      disabled={!isReady && !isWrong}
       onClick={() => {
-        if (isAgain) drop();
+        if (isWrong) drop();
         else if (isAnswering) submit(top);
         else passMain();
       }}
     >
-      {isAgain
+      {isWrong
         ? AGAIN_KO
         : isAnswering
           ? (STAGES[top.stage.kind].done ?? "다 했어요")
@@ -486,6 +487,7 @@ export function Classroom({
     <StalledNote
       key={`${pending.turn}:${pending.round}`}
       pending={pending}
+      restingName={state.isResting ? view.teacherNameKo : null}
       isLocked={isSending}
       onRetry={() => hold("retry")}
       onSkip={() => hold("skip")}
@@ -521,7 +523,12 @@ export function Classroom({
     ) : null;
 
   /** 긴 글의 종이에서 이 차례에 아이가 눌러 본 문장. 접은 뒤에 선생님이 짚은 칠이 돌아오지 않게 적어 둔다. */
-  const [pressed, setPressed] = useState({ at: "", ids: [] as string[] });
+  const [pressed, setPressed] = useState({
+    at: "",
+    ids: [] as string[],
+    /** 설명을 듣기 시작할 때까지 눌러 본 수. 멈춘 문장의 칠은 그 뒤에 누른 것에만 비켜난다. */
+    toldFrom: 0,
+  });
   const pressedAt = `${no}:${shown?.key}`;
   const pressedIds = pressed.at === pressedAt ? pressed.ids : [];
   const patch = (next: Partial<Draft>) => {
@@ -529,7 +536,7 @@ export function Classroom({
     peek(peeksOf(shown, next, touched.current));
     const ids = isPassage(shown.story) ? touchedBy(shown.draft, next) : [];
     if (ids.length > 0)
-      setPressed({ at: pressedAt, ids: [...pressedIds, ...ids] });
+      setPressed({ ...pressed, at: pressedAt, ids: [...pressedIds, ...ids] });
     // 다시 폈다가 접은 낱말은 취소한 것이다
     const { words } = next;
     const closed = words && shown.draft.words.filter((w) => !words.includes(w));
@@ -574,7 +581,7 @@ export function Classroom({
   const pickGuide = guideKo ? (
     <p className="pick-guide">
       <span>{guideKo}</span>
-      {canDrop && !isAgain ? (
+      {canDrop && !isWrong ? (
         <button type="button" className="pick-drop" onClick={drop}>
           선택 취소
         </button>
@@ -650,9 +657,7 @@ export function Classroom({
         : "아까 하던 거예요"
       : null,
     // 틀린 채 남은 문제는 답을 낸 것(done)이어도 다시 풀 것이다
-    !old &&
-    desk?.answerShown &&
-    (!desk.done || (passKo === null && !isBaseLesson(view)))
+    !old && desk?.answerShown && (!desk.done || passKo === null)
       ? "선생님 말을 다시 읽고 해 봐요"
       : null,
     shown?.isNoReply ? NO_REPLY_KO : null,
@@ -669,13 +674,13 @@ export function Classroom({
 
   const back = unlessSwapped(() => openAfter(null));
   const afterPaper =
-    afterKind === "more" && more ? (
+    afterKind === "more" && more && view.lesson ? (
       <MorePaper
         more={more}
         storyTitle={
           papers.list.find((p) => p.stage.kind === "story")?.story?.title
         }
-        namesKo={isBaseLesson(view) ? undefined : view.lesson?.practiceKo}
+        namesKo={view.lesson.practiceKo}
         isLocked={isLocked}
         onPick={(from) =>
           unlessSwapped(() => act({ kind: "practice", from }))()
@@ -731,7 +736,10 @@ export function Classroom({
               value={{
                 readingId: listening.readingId,
                 isCaptioned: listening.isCaptioned,
-                touched: pressedIds,
+                touched:
+                  pausePoint && !old
+                    ? pressedIds.slice(pressed.toldFrom)
+                    : pressedIds,
               }}
             >
               <Desk

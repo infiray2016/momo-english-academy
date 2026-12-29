@@ -8,6 +8,7 @@ import {
   AI_REST_TEXT,
   amount,
   chars,
+  costLines,
   countBasis,
   dayText,
   dollars,
@@ -80,20 +81,28 @@ export function UsageAiView({
     >
       <RestNotice data={data} />
       <Totals>
-        <Total name={TEXT.month}>{dollars(totalMicros(month))}</Total>
+        <Total name={TEXT.month}>
+          <Cost micros={totalMicros(month)} unknown={month.costUnknown} />
+        </Total>
         {forecastMicros === null ? null : (
           <Total name={TEXT.forecast}>{dollars(forecastMicros)}</Total>
         )}
         <Total name={TEXT.alertAt}>{dollars(data.alerts.monthMicros)}</Total>
         <Total name={todayCallsText(day.calls)}>
-          {dollars(totalMicros(day))}
+          <Cost micros={totalMicros(day)} unknown={day.costUnknown} />
         </Total>
       </Totals>
       <Part title={householdPart(TEXT.dailyCost)}>
         {days.length === 0 ? (
           <p>{TEXT.noRecord}</p>
         ) : (
-          <CostBars days={days} today={today} />
+          <CostBars
+            days={days}
+            today={today}
+            unknownOf={
+              new Map(month.byDay.map((d) => [d.learningDay, d.costUnknown]))
+            }
+          />
         )}
       </Part>
       <CostTable data={data} />
@@ -119,9 +128,17 @@ export function UsageAiView({
                 ...valueCells([
                   dayText(d.learningDay),
                   times(d.calls),
-                  dollars(d.costMicros),
+                  <Cost
+                    key="claude"
+                    micros={d.costMicros}
+                    unknown={d.costUnknown}
+                  />,
                   dollars(d.voiceMicros),
-                  dollars(d.costMicros + d.voiceMicros),
+                  <Cost
+                    key="total"
+                    micros={d.costMicros + d.voiceMicros}
+                    unknown={d.costUnknown}
+                  />,
                 ]),
               ],
             }))}
@@ -147,9 +164,12 @@ export function UsageAiView({
 function CostBars({
   days,
   today,
+  unknownOf,
 }: {
   days: readonly { day: string; micros: number }[];
   today: string;
+  /** 날마다 비용을 모르는 호출 수. */
+  unknownOf: ReadonlyMap<string, number | undefined>;
 }) {
   const most = Math.max(...days.map((d) => d.micros));
   return (
@@ -161,7 +181,11 @@ function CostBars({
       >
         {days.map(({ day, micros }) => (
           <li key={day} className="flex h-full min-w-0 flex-1 items-end">
-            <span className="sr-only">{`${dayText(day)} ${dollars(micros)}`}</span>
+            <span className="sr-only">
+              {[dayText(day), ...costLines(micros, unknownOf.get(day))].join(
+                " ",
+              )}
+            </span>
             <span
               data-bar=""
               aria-hidden="true"
@@ -193,8 +217,21 @@ function CostBars({
   );
 }
 
+/** 비용 하나. 비용을 모르는 호출이 있으면 그 수를 아랫줄에 작게 적는다. */
+function Cost({ micros, unknown }: { micros: number; unknown?: number }) {
+  return costLines(micros, unknown).map((line, at) =>
+    at === 0 ? (
+      line
+    ) : (
+      <span key={line} className="block font-sans text-sm text-ink-soft">
+        {line}
+      </span>
+    ),
+  );
+}
+
 /** 표의 값 칸들. 좁은 화면에서 숫자가 줄 가운데서 끊기지 않게 한다(표가 옆으로 밀린다). */
-function valueCells(values: readonly string[]): ReactNode[] {
+function valueCells(values: readonly ReactNode[]): ReactNode[] {
   return values.map((value, at) => (
     // biome-ignore lint/suspicious/noArrayIndexKey: 칸의 자리가 곧 이름이다
     <span key={at} className="whitespace-nowrap">
@@ -259,7 +296,7 @@ function CostTable({
 }: {
   data: AiUsagePanelData;
 }) {
-  const row = (name: string, today: string, thisMonth: string) => ({
+  const row = (name: string, today: ReactNode, thisMonth: ReactNode) => ({
     key: name,
     cells: [name, ...valueCells([today, thisMonth])],
   });
@@ -269,7 +306,11 @@ function CostTable({
         caption={householdPart(TEXT.cost)}
         head={[TEXT.item, TEXT.day, TEXT.month]}
         rows={[
-          row(TEXT.claude, dollars(day.costMicros), dollars(month.costMicros)),
+          row(
+            TEXT.claude,
+            <Cost micros={day.costMicros} unknown={day.costUnknown} />,
+            <Cost micros={month.costMicros} unknown={month.costUnknown} />,
+          ),
           row(
             TEXT.voice,
             dollars(day.voice.costMicros),
@@ -317,7 +358,11 @@ function RangeTables({
                   times(p.calls),
                   amount(p.sentTokens),
                   amount(p.receivedTokens),
-                  dollars(p.costMicros),
+                  <Cost
+                    key="cost"
+                    micros={p.costMicros}
+                    unknown={p.costUnknown}
+                  />,
                 ]),
               ],
             }))}
@@ -339,7 +384,11 @@ function RangeTables({
                     ? ""
                     : instantText(s.lesson.startedAt, data.timeZone),
                   times(s.calls),
-                  dollars(s.costMicros),
+                  <Cost
+                    key="cost"
+                    micros={s.costMicros}
+                    unknown={s.costUnknown}
+                  />,
                 ]),
               ],
             }))}
@@ -383,6 +432,9 @@ function qualityRows(day: AiUsage, month: AiUsage): ParentTableRow[] {
     row(TEXT.cache, (u) => u.cacheRatio, percent),
     ...(month.unpriced + day.unpriced > 0
       ? [row(TEXT.unpriced, (u) => u.unpriced, times)]
+      : []),
+    ...((month.costUnknown ?? 0) + (day.costUnknown ?? 0) > 0
+      ? [row(TEXT.costUnknown, (u) => u.costUnknown ?? 0, times)]
       : []),
     row(TEXT.voiceChars, (u) => u.voice.chars, chars),
     row(TEXT.voiceFailures, (u) => u.voice.failures, times),

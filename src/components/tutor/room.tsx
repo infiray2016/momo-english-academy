@@ -8,9 +8,10 @@ import {
 } from "react";
 import type { LiveSay } from "@/core/tutor/reading/contract";
 import { CloseButton, type CloseSwitch } from "./close-slip";
+import { useLeave } from "./leave";
 import type { Said, Sheet } from "./papers";
 import { useFlip } from "./parts/flip";
-import { Down, Papers as PapersIcon, Sound, Stop } from "./parts/icons";
+import { Down, Home, Papers as PapersIcon, Sound, Stop } from "./parts/icons";
 import type { VoiceLine } from "./parts/player";
 import type { Focus } from "./parts/scene-types";
 import { labelOf } from "./parts/stages/table";
@@ -21,7 +22,7 @@ import { quotedKo } from "./quoted";
 export type Layout = "land" | "port" | "phone";
 export type RoomSize = { layout: Layout; isShort: boolean };
 
-// 시안의 classroom.tsx 와 같은 값이다(그 파일은 장면 대본에 묶여 있어 불러 쓰지 못한다)
+// 시안의 classroom.tsx 와 같은 값이다
 const PHONE_MAX = 600;
 const LAND_MIN = 860;
 const SHORT_MAX = { land: 560, port: 900, phone: 540 } as const;
@@ -33,9 +34,6 @@ const layoutOf = (width: number, height: number): Layout =>
       : "port";
 /** 가로로 눕힌 휴대폰의 창. live.css 의 같은 조건이 방에 넉넉한 높이를 주고 화면을 밀어 보게 한다. */
 const LYING = "(orientation: landscape) and (max-height: 480px)";
-/** 검증 띠가 차지한 높이만큼 세로 화면이 낮아져도 '자판이 올라온 화면'으로 보지 않게, 창이 줄어든 만큼만 뺀다. */
-const isShortIn = (layout: Layout, room: number, stripHeight: number) =>
-  room + stripHeight < SHORT_MAX[layout];
 
 export function useRoomSize(root: RefObject<HTMLElement | null>): RoomSize {
   const [size, setSize] = useState<RoomSize>({
@@ -46,18 +44,13 @@ export function useRoomSize(root: RefObject<HTMLElement | null>): RoomSize {
     const node = root.current;
     if (!node) return;
     const measure = () => {
-      const strip = document.querySelector<HTMLElement>(".dev-strip");
       const layout = window.matchMedia(LYING).matches
         ? "land"
         : layoutOf(
             node.offsetWidth,
             Math.max(node.offsetHeight, window.innerHeight),
           );
-      const isShort = isShortIn(
-        layout,
-        node.offsetHeight,
-        strip?.offsetHeight ?? 0,
-      );
+      const isShort = node.offsetHeight < SHORT_MAX[layout];
       setSize((now) =>
         now.layout === layout && now.isShort === isShort
           ? now
@@ -211,7 +204,7 @@ const SoundNotice = ({ ko }: { ko: string }) => (
   </span>
 );
 
-/** 위의 얇은 줄: 목표와 지금 하는 것, 소리, 지나온 종이, 그만하기. */
+/** 위의 얇은 줄: 홈, 목표와 지금 하는 것, 소리, 지나온 종이, 그만하기. */
 export function TopLine({
   goalKo,
   nowKo,
@@ -233,6 +226,7 @@ export function TopLine({
   close?: CloseSwitch;
   onPick: (key: string) => void;
 }) {
+  const { home } = useLeave();
   const [isGoalOpen, setIsGoalOpen] = useState(false);
   const [isListOpen, setIsListOpen] = useState(false);
   const row = useRef<HTMLDivElement>(null);
@@ -248,6 +242,10 @@ export function TopLine({
   );
   return (
     <div className="top">
+      <button type="button" className="home-button" onClick={home}>
+        <Home />
+        <span>홈</span>
+      </button>
       <span className="area-tag">읽기</span>
       {isFolded ? (
         <button
@@ -315,31 +313,15 @@ export function TopLine({
   );
 }
 
-/**
- * 말풍선의 줄로 바꾼다. 한국어 말과 영어 문장은 꼴이 다르고, 뜻 자리에는 meaningKo 만 들어간다.
- * 시안의 말풍선은 뜻(ko)을 그대로 그리기만 하므로, 선생님이 적은 뜻의 작은 표시는 그 자리에 요소로 넣는다.
- */
-export const voiceLines = (
-  say: LiveSay[],
-  isTagged: boolean,
-  isQuoted = false,
-): VoiceLine[] =>
+/** 말풍선의 줄로 바꾼다. 한국어 말과 영어 문장은 꼴이 다르고, 뜻 자리에는 meaningKo 만 들어간다. */
+export const voiceLines = (say: LiveSay[], isQuoted = false): VoiceLine[] =>
   say.map((line) => {
     if (line.type === "talk")
       return {
         ko: (isQuoted ? quotedKo(line.ko) : line.ko) as string,
         en: null,
       };
-    const ko =
-      isTagged && line.meaningFrom === "teacher" ? (
-        <>
-          {line.meaningKo}{" "}
-          <small className="meaning-from">선생님이 적은 뜻</small>
-        </>
-      ) : (
-        line.meaningKo
-      );
-    return { ko: ko as string, en: line.en };
+    return { ko: line.meaningKo, en: line.en };
   });
 
 const rows = (text: string, perRow: number) => Math.ceil(text.length / perRow);

@@ -35,15 +35,33 @@ describe("세션 · 결과 주소의 갈 곳(N-16 · R-52)", () => {
   });
 
   it("N-16 결과 주소: 찾지 못한 세션은 없는 주소 판, 찾았지만 결과를 못 여는 세션(진행 · 닫힘 · 회화)은 그 영역 수업 목록이다", () => {
-    expect(resultDestinationOf(undefined)).toEqual({ kind: "missing" });
+    expect(resultDestinationOf(ID, undefined)).toEqual({ kind: "missing" });
     for (const area of AREAS) {
       for (const completed of [true, false]) {
-        expect(resultDestinationOf({ area, completed })).toEqual({
+        expect(resultDestinationOf(ID, { area, completed })).toEqual({
           kind: "redirect",
           to: `/${area}/lessons`,
         });
       }
     }
+  });
+
+  it("AI 읽기 수업: 결과 주소로 온 것은 그 수업 주소로, 중단된 것은 수업 목록으로 간다", () => {
+    const open: SessionPlace = {
+      area: "reading",
+      completed: false,
+      isTutorOpen: true,
+    };
+    expect(resultDestinationOf(ID, open)).toEqual({
+      kind: "redirect",
+      to: `/session/${ID}`,
+    });
+    const aborted: SessionPlace = { area: "reading", completed: false };
+    for (const out of [
+      sessionDestinationOf(ID, aborted),
+      resultDestinationOf(ID, aborted),
+    ])
+      expect(out).toEqual({ kind: "redirect", to: "/reading/lessons" });
   });
 
   it("R-52 어느 갈래도 홈('/')으로 보내지 않는다", () => {
@@ -56,7 +74,7 @@ describe("세션 · 결과 주소의 갈 곳(N-16 · R-52)", () => {
     for (const place of places) {
       for (const out of [
         sessionDestinationOf(ID, place),
-        resultDestinationOf(place),
+        resultDestinationOf(ID, place),
       ]) {
         if (out.kind === "redirect") expect(out.to).not.toBe("/");
       }

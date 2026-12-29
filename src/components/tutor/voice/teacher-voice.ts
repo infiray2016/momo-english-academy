@@ -6,15 +6,10 @@ import type {
   LiveView,
 } from "@/core/tutor/reading/contract";
 import { useIsSoundOn } from "./speech";
-import {
-  canSound,
-  isPageHidden,
-  player,
-  takeStart,
-  tellSound,
-} from "./voice-page";
+import { canSound, isPageHidden, player, setTapLesson } from "./voice-page";
 import { type Part, splitParts } from "./voice-parts";
 import type { Heard, Reading, VoicePlayer } from "./voice-player";
+import { takeStart } from "./wake";
 
 export type TeacherVoiceAt = {
   view: LiveView;
@@ -67,9 +62,10 @@ export function teacherReaderOf({
   isHidden,
 }: {
   voice: Pick<VoicePlayer, "begin" | "stop" | "state" | "subscribe">;
-  tell: (sound: LiveSound) => void;
+  /** 소리의 때를 알린다. 화면은 쓰지 않고(서버로도 보내지 않는다) 시험이 받는다. */
+  tell?: (sound: LiveSound) => void;
   clock: () => number;
-  /** '수업 시작'을 누른 때. 이 쪽에서 누르지 않았으면 null. */
+  /** 수업을 여는 누름의 때(wake.ts). 이 쪽에서 누르지 않았으면 null. */
   takeStart: () => number | null;
   /** 쪽이 지금 숨어 있는가. */
   isHidden: () => boolean;
@@ -148,7 +144,7 @@ export function teacherReaderOf({
         !isOn || !canSound(view) ? "muted" : isHidden() ? "hidden" : "reading";
       if (now.how === "reading")
         reading = voice.begin(sayKeyOf(no), parts, now.from, (report) =>
-          tell({ ...report, ...place, round }),
+          tell?.({ ...report, ...place, round }),
         );
     } else if (now.how === "reading" && parts.length > now.count)
       reading?.add(parts.slice(now.count));
@@ -171,7 +167,7 @@ export function teacherReaderOf({
     };
     if (now.how === "reading") reading?.close();
     // 소리를 낼 수 없는 서버이면 알릴 것도 없다
-    else if (canSound(view)) tell({ ...unread, ...place, round });
+    else if (canSound(view)) tell?.({ ...unread, ...place, round });
     now = null;
   }
   return {
@@ -218,7 +214,6 @@ export function useTeacherVoice(
   const kept = useRef<ReturnType<typeof teacherReaderOf> | null>(null);
   kept.current ??= teacherReaderOf({
     voice: player,
-    tell: tellSound,
     clock: () => performance.now(),
     takeStart,
     isHidden: isPageHidden,
@@ -226,7 +221,11 @@ export function useTeacherVoice(
   const reader = kept.current;
   // 읽기를 시작하기 전에 지켜본다
   useEffect(() => reader.watch(), [reader]);
-  useEffect(() => reader.update({ ...at, isOn }));
+  useEffect(() => {
+    // 수업을 연 그때의 첫 말도 이 수업의 빠르기로 청하게, 읽기 전에 정한다(이 부품의 일은 감싼 부품의 것보다 먼저 돈다)
+    setTapLesson(at.view);
+    reader.update({ ...at, isOn });
+  });
   useEffect(() => () => reader.leave(), [reader]);
   return reader;
 }

@@ -16,7 +16,6 @@ import {
   hasNoCheck,
   hasOnlyPeeks,
   isPeekOnly,
-  isSaidFirst,
   isTaught,
   leftOf,
   peekedEnOf,
@@ -45,7 +44,7 @@ import {
   useRoomSize,
   voiceLines,
 } from "./room";
-import { isBaseLesson, useWording } from "./wording";
+import { useWording } from "./wording";
 
 const OUTCOME_KO = {
   unaided: "이 문제는 스스로 답했어요",
@@ -54,12 +53,7 @@ const OUTCOME_KO = {
   dontKnow: "아직 못 풀었어요",
 } as const satisfies Record<NonNullable<LiveRecapItem["outcome"]>, string>;
 const PEEKED_KO = "이 문제는 뜻을 펴 보고 답했어요";
-const SAID_FIRST_KO =
-  "답이 든 문장의 말이 선생님 말이나 종이에 나온 뒤에 답했어요";
-/**
- * 긴 글의 수업에서 선생님께 배운 것만으로 맞힌 문제의 이름. 설명을 들은 것만으로 도움을 받았다고 적지 않는다(13절 C325 ⑤).
- * 34단어 수업은 앞선 도움을 넓게 세어(read1-facts.ts) 배웠다고 말할 수 없으므로 전처럼 적는다.
- */
+/** 선생님께 배운 것만으로 맞힌 문제의 이름. 설명을 들은 것만으로 도움을 받았다고 적지 않는다(13절 C325 ⑤). */
 const TAUGHT_KO = "배우고 나서 맞힌 것";
 const ENDED_KO: Record<LiveRecap["endedBy"], string> = {
   // 아이가 먼저 그만하자고 해서 선생님이 마치자고 한 때도 있어, 누구의 뜻인지 말하지 않는다
@@ -74,7 +68,7 @@ const MADE_KO = {
   other: "선생님이 적은 답과 다른 답이에요",
 } as const satisfies Record<NonNullable<LiveRecapItem["madePick"]>, string>;
 /** 끝 화면에서만 붙는 이름. 답이 선생님의 말에 보인 채로 한 활동은 혼자 한 것처럼 적지 않는다. */
-const resultOf = (item: LiveRecapItem, isLong: boolean) => {
+const resultOf = (item: LiveRecapItem) => {
   const { kind, outcome, answerShown, childText } = item;
   const isMissed = outcome === "wrong" || outcome === "dontKnow";
   // 쓴 글이 맞는지, 선생님의 말을 보고 썼는지는 앱이 모른다. 물음의 답이 말에 나왔다는 사실만 적는다
@@ -87,9 +81,8 @@ const resultOf = (item: LiveRecapItem, isLong: boolean) => {
           : "선생님 말을 보고 했어요",
     };
   if (isPeekOnly(item)) return { name: "aided", ko: PEEKED_KO };
-  if (isLong && isTaught(item))
+  if (isTaught(item))
     return { name: "aided", ko: "선생님께 배우고 나서 답했어요" };
-  if (!isLong && isSaidFirst(item)) return { name: "aided", ko: SAID_FIRST_KO };
   return outcome && { name: outcome, ko: OUTCOME_KO[outcome] };
 };
 /**
@@ -107,7 +100,7 @@ const AGAIN_KO = {
   tap: TAPPED_KO,
   unfinished: "하다가 만 활동",
 } as const satisfies Record<RecapParts["again"][number]["kind"], string | null>;
-/** 하지 않고 남은 활동에 앱이 아는 사실. 선생님이 적은 까닭(whyKo)은 검증 띠에만 보인다. */
+/** 하지 않고 남은 활동에 앱이 아는 사실. 선생님이 적은 까닭(whyKo)은 보이지 않는다. */
 const LEFT_KO = {
   kept: "이어서 할 수 있었던 활동이에요",
   letGo: "다른 것으로 바꾼 활동이에요",
@@ -129,8 +122,6 @@ const ASK_FROM_KO = {
   NonNullable<LiveRecap["asks"]>[number]["from"],
   string | null
 >;
-/** 사람이 조작한 수업으로 읽히지 않게, 도구가 모는 수업의 화면마다 보인다. */
-const TOOL_KO = "도구가 몬 수업이에요(사람이 조작하지 않음)";
 const HANGUL = /[가-힣]/;
 const langOf = (text: string) => (HANGUL.test(text) ? undefined : "en");
 
@@ -138,19 +129,16 @@ const langOf = (text: string) => (HANGUL.test(text) ? undefined : "en");
 export function RecapRoom({
   view,
   sound,
-  isStripOpen,
   onAgain,
 }: {
   view: LiveView;
   sound: SoundSwitch;
-  isStripOpen: boolean;
   onAgain: () => void;
 }) {
   const root = useRef<HTMLDivElement>(null);
   const [isDetailed, setIsDetailed] = useState(false);
   const size = useRoomSize(root);
   const isLand = size.layout === "land";
-  const isLong = !isBaseLesson(view);
   // 이미 들은 말이라 처음부터 다시 하지 않고 다 보인다
   const saying = {
     count: view.say.length,
@@ -183,9 +171,6 @@ export function RecapRoom({
             </header>
             <div className="paper-main">
               <div className="how-ended">
-                {view.recap?.driver === "tool" ? (
-                  <p className="tool-note">{TOOL_KO}</p>
-                ) : null}
                 <p>{view.recap ? ENDED_KO[view.recap.endedBy] : null}</p>
               </div>
               <Scroll>
@@ -194,7 +179,6 @@ export function RecapRoom({
                     <FirstLook
                       parts={recapPartsOf(view.recap, view.trail)}
                       groups={recapGroupsOf(view.recap, view.trail)}
-                      isLong={isLong}
                     />
                     <button
                       type="button"
@@ -206,11 +190,7 @@ export function RecapRoom({
                       {isDetailed ? "자세한 기록 접기" : "자세히 보기"}
                     </button>
                     {isDetailed ? (
-                      <Recap
-                        recap={view.recap}
-                        trail={view.trail}
-                        isLong={isLong}
-                      />
+                      <Recap recap={view.recap} trail={view.trail} />
                     ) : null}
                   </>
                 ) : null}
@@ -225,7 +205,7 @@ export function RecapRoom({
         play={playOf({
           papers: NO_PAPERS,
           no: view.turn,
-          say: voiceLines(view.say, isStripOpen),
+          say: voiceLines(view.say),
           point: null,
           said: null,
           isThinking: false,
@@ -289,15 +269,12 @@ export function Scroll({ children }: { children: ReactNode }) {
 function FirstLook({
   parts: { storyTitle, did, again },
   groups,
-  isLong,
 }: {
   parts: RecapParts;
   groups: RecapGroups | null;
-  /** 긴 글의 수업인가. */
-  isLong: boolean;
 }) {
   const wording = useWording();
-  const explained = isLong ? withoutParts(did.explained) : did.explained;
+  const explained = withoutParts(did.explained);
   const read = (
     <section className="part part-read">
       <h3>
@@ -353,7 +330,7 @@ function FirstLook({
             내가 해 본 것
           </h3>
           {hasAny(did) ? null : <p>이번에는 해 본 것이 없어요.</p>}
-          <DidLines did={did} isLong={isLong} />
+          <DidLines did={did} />
         </section>
         {later}
       </div>
@@ -369,7 +346,7 @@ function FirstLook({
               <Pencil />
               {GROUP_KO.teach}
             </h3>
-            <DidLines did={taught} isLong={isLong} />
+            <DidLines did={taught} />
           </section>
         ) : null}
       </div>
@@ -381,7 +358,7 @@ function FirstLook({
               {wording(GROUP_KO.check)}
             </h3>
             <p>{wording(check.solvedKo)}</p>
-            <RightLines of={check} isLong={isLong} />
+            <RightLines of={check} />
           </section>
         ) : null}
         {practices.length > 0 ? (
@@ -396,11 +373,7 @@ function FirstLook({
                   <b lang={langOf(set.storyTitle)}>{set.storyTitle}</b>{" "}
                   <span>{set.solvedKo}</span>
                 </p>
-                <RightLines
-                  of={set}
-                  isLong={isLong}
-                  storyTitle={set.storyTitle}
-                />
+                <RightLines of={set} storyTitle={set.storyTitle} />
               </div>
             ))}
           </section>
@@ -411,7 +384,7 @@ function FirstLook({
               <Pencil />
               {GROUP_KO.after}
             </h3>
-            <DidLines did={after} isLong={isLong} />
+            <DidLines did={after} />
           </section>
         ) : null}
         {asks.length > 0 ? (
@@ -433,18 +406,15 @@ function FirstLook({
     </div>
   );
 }
-/** 맞힌 물음. 긴 글의 수업에서는 스스로 답한 것과 배운 것만으로 맞힌 것을 갈라 적고, 34단어 수업에서는 앞선 도움이 있던 것만 적는다. */
+/** 맞힌 물음. 스스로 답한 것과 배운 것만으로 맞힌 것을 갈라 적는다. */
 const RightLines = ({
   of: { alone, helped, taught },
-  isLong,
   storyTitle,
 }: {
   of: Rights;
-  isLong: boolean;
   /** 이 줄들의 머리에 적힌 글의 제목. 서버가 새 글의 물음 뒤에 붙인 같은 제목은 되풀이하지 않는다. */
   storyTitle?: string;
 }) => {
-  if (!isLong) return <Lines title="도움을 받고 한 것" lines={helped} />;
   const bare = (asks: string[]) =>
     asks.map((ask) => ask.replace(` / ${storyTitle}`, ""));
   return (
@@ -470,14 +440,12 @@ const hasAny = ({
 /** 해 본 것의 줄들. 없는 것은 줄을 두지 않는다. */
 const DidLines = ({
   did: { kinds, alone, helped, taught, turned, made, talks = [], tapped = [] },
-  isLong,
 }: {
   did: Did & Talks;
-  isLong: boolean;
 }) => (
   <>
     <Counts of={kinds} />
-    <RightLines of={{ alone, helped, taught }} isLong={isLong} />
+    <RightLines of={{ alone, helped, taught }} />
     {turned.length > 0 ? (
       <div className="my-lines">
         <h4>펴 본 것</h4>
@@ -575,18 +543,16 @@ const madeLinesOf = ({
 ];
 /**
  * 이야기 확인과 더 푼 묶음의 셈. 활동마다 마지막 결과로 센다. 선생님이 만든 물음처럼 앱이 채점하지 않는 것은 남는 수로 적는다.
- * taught 는 도움을 받고 맞힌 것(aided)에서 갈라 적을, 배운 것만으로 맞힌 문제의 수다. 갈라 적지 않으면 null 이다.
+ * taught 는 도움을 받고 맞힌 것(aided)에서 갈라 적을, 배운 것만으로 맞힌 문제의 수다.
  */
-const tallyLinesOf = (tally: LiveTally, taught: number | null): TallyLine[] => {
+const tallyLinesOf = (tally: LiveTally, taught: number): TallyLine[] => {
   const { tried, unaided, aided, missed } = tally;
   const unmarked = unmarkedIn(tally);
   return [
     ["풀어 본 문제", `${tried}개`],
     ["스스로 답한 문제", `${unaided}개`],
-    ...(taught === null
-      ? []
-      : ([["배우고 나서 맞힌 문제", `${taught}개`]] satisfies TallyLine[])),
-    ["도움을 받고 맞힌 문제", `${aided - (taught ?? 0)}개`],
+    ["배우고 나서 맞힌 문제", `${taught}개`],
+    ["도움을 받고 맞힌 문제", `${aided - taught}개`],
     ["아직 못 푼 문제", `${missed}개`],
     ...(unmarked > 0
       ? ([
@@ -599,39 +565,21 @@ const tallyLinesOf = (tally: LiveTally, taught: number | null): TallyLine[] => {
  * 셈. 앱이 맞고 틀림을 본 활동, 선생님이 만든 연습, 수업 전체의 것을 갈라 적는다. 앞의 '틀린 답 0번'이 수업 전체의 말로 읽히지 않게 한다.
  * notDone 은 아래의 '아직 못 푼 활동'과 '하다가 만 활동'을 더한 수다. 지난 기록에 없는 칸은 줄을 두지 않는다.
  */
-function Totals({
-  recap,
-  notDone,
-  isLong,
-}: {
-  recap: LiveRecap;
-  notDone: number;
-  isLong: boolean;
-}) {
+function Totals({ recap, notDone }: { recap: LiveRecap; notDone: number }) {
   const wording = useWording();
   const { totals, items, made, retried, base, practices = [] } = recap;
   const countsKo = peekCountsKo(recap);
   const rights = rightsOf(items);
   const peekOnly = rights.filter(isPeekOnly).length;
-  const saidFirst = rights.filter(isSaidFirst).length;
   const taught = rights.filter(isTaught).length;
   const groups = groupsIn(recap, items) ?? [];
   const taughtOf = (kind: RecapGroup<unknown>["kind"], no?: number) =>
-    isLong
-      ? taughtIn(
-          groups.find((g) => g.kind === kind && g.practice?.no === no)?.items ??
-            [],
-          items,
-        )
-      : null;
-  const aidedKo = [
-    peekOnly > 0 ? `이 가운데 ${peekOnly}개는 뜻을 펴 보고 답했어요.` : "",
-    saidFirst > 0 && !isLong
-      ? `이 가운데 ${saidFirst}개는 답이 든 문장의 말이 선생님 말이나 종이에 나온 뒤에 답한 것이에요.`
-      : "",
-  ]
-    .filter(Boolean)
-    .join(" ");
+    taughtIn(
+      groups.find((g) => g.kind === kind && g.practice?.no === no)?.items ?? [],
+      items,
+    );
+  const aidedKo =
+    peekOnly > 0 ? `이 가운데 ${peekOnly}개는 뜻을 펴 보고 답했어요.` : "";
   // '모르겠어요'는 만든 연습과 쓰기에서 누른 것도 센 수라, 앱이 맞고 틀림을 본 활동에 두지 않는다
   const whole: TallyLine[] = [
     ["끝내지 못한 활동", `${notDone}개`],
@@ -645,24 +593,17 @@ function Totals({
         title="앱이 맞고 틀림을 본 활동"
         lines={[
           ["스스로 답한 활동", `${totals.unaided}개`],
-          ...(isLong
-            ? ([["배우고 나서 맞힌 활동", `${taught}개`]] satisfies TallyLine[])
-            : []),
-          [
-            "도움을 받고 맞힌 활동",
-            `${totals.aided - (isLong ? taught : 0)}개`,
-            aidedKo,
-          ],
+          ["배우고 나서 맞힌 활동", `${taught}개`],
+          ["도움을 받고 맞힌 활동", `${totals.aided - taught}개`, aidedKo],
           ["틀린 답을 낸 횟수", `${totals.wrong}번`],
         ]}
       >
         <p>
           <small>
             '스스로 답한 활동'은 그 문제에서 도움 없이 답을 냈다는 뜻이에요. 그
-            내용을 다 익혔다는 뜻은 아니에요.
-            {isLong
-              ? " '배우고 나서 맞힌 활동'은 선생님과 글을 배운 뒤에 힌트 없이 맞힌 것이고, '도움을 받고 맞힌 활동'은 푸는 동안 설명을 듣거나 뜻을 보고 맞힌 것이에요."
-              : null}
+            내용을 다 익혔다는 뜻은 아니에요. '배우고 나서 맞힌 활동'은 선생님과
+            글을 배운 뒤에 힌트 없이 맞힌 것이고, '도움을 받고 맞힌 활동'은 푸는
+            동안 설명을 듣거나 뜻을 보고 맞힌 것이에요.
           </small>
         </p>
       </Tally>
@@ -717,13 +658,10 @@ const practiceKo = (storyTitle: string) =>
 export function Recap({
   recap,
   trail = [],
-  isLong = false,
 }: {
   recap: LiveRecap;
   /** 펴 본 뜻의 영어 문장을 찾을 지나온 걸음. */
   trail?: readonly LiveTrailItem[];
-  /** 긴 글의 수업인가. */
-  isLong?: boolean;
 }) {
   const wording = useWording();
   const { items, words, left, asks = [] } = recap;
@@ -746,11 +684,7 @@ export function Recap({
     })) ?? [{ key: "all", title: "한 활동", items: did }];
   return (
     <div className="recap">
-      <Totals
-        recap={recap}
-        notDone={left.length + unfinished.length}
-        isLong={isLong}
-      />
+      <Totals recap={recap} notDone={left.length + unfinished.length} />
       <div className="column">
         {groups.map(({ key, title, items: all }) => (
           <Part
@@ -761,7 +695,7 @@ export function Recap({
             count={new Set(all.map((i) => i.deskId)).size}
           >
             {all.map((item) => {
-              const result = resultOf(item, isLong);
+              const result = resultOf(item);
               const writtenKo = writtenKoOf(item);
               const { turn, peekedBefore } = item;
               const opened = [

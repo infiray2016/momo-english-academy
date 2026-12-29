@@ -16,6 +16,7 @@
 // 부른다 — 클라이언트 이동으로 연 세션의 오늘 배울 것 첫 줄이 iPad 사파리에서도 읽히게. 새로 고침 · 이어 하기로 연 세션은 감시 길(설계 10)이 받는다.
 // iPad Google 음성(spec 설계 6 (4) · plan 묶음 바 · 어긋남 7): 쓰는 쪽이 수업 영역을 넘기면 회화일 때 잠금 풀기에 알린다(범위 설정이면
 // 소리 없는 발화를 하지 않음). 영역을 넘기지 않은 쪽(홈 · 결과)은 지금 그대로다.
+// AI 읽기 수업은 기기 음성을 쓰지 않으므로, 같은 자리에서 잠금 풀기 대신 그 수업의 소리를 깨운다(wakeVoice).
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import type { Area } from "@/core/seed/structure";
@@ -70,6 +71,13 @@ export function restAfterStartOf(
   };
 }
 
+type StartOptions = {
+  /** '첨삭 보기'로 연다(기다림 표시를 바로 켠다). */
+  feedback?: boolean;
+  /** AI 읽기 수업의 소리를 깨우는 함수. 누름을 처리하는 안에서 부른다. */
+  wakeVoice?: () => void;
+};
+
 /** waitHintSeconds: ui.wait_hint_seconds(쓰는 쪽이 서버에서 읽어 넘김). area: 고르는 수업의 영역(모르면 없음 — 지금 그대로). */
 export function useLessonStart(
   waitHintSeconds: readonly [number, number],
@@ -87,7 +95,7 @@ export function useLessonStart(
   /** 바로 앞에 쉰 수업 · 마지막 고르기(retryRest 가 그대로 다시 함). */
   const restedLesson = useRef<string | undefined>(undefined);
   const lastStart = useRef<
-    { lessonId: string; confirmAbort: boolean; feedback: boolean } | undefined
+    ({ lessonId: string; confirmAbort: boolean } & StartOptions) | undefined
   >(undefined);
   /** 기다림 표시를 켠 고르기의 누른 시각(performance.now — WaitHint 둘째 줄이 그때부터 잼). 없으면 표시 없음. */
   const [waitingSince, setWaitingSince] = useState<number | undefined>();
@@ -99,13 +107,15 @@ export function useLessonStart(
   async function start(
     lessonId: string,
     confirmAbort = false,
-    { feedback = false }: { feedback?: boolean } = {},
+    { feedback = false, wakeVoice }: StartOptions = {},
   ) {
     if (inFlight.current) return;
     inFlight.current = true;
     // 누름 처리 안(첫 await 앞)이어야 iOS 가 읽어 주기 제약을 푼다(정한 것 11)
-    unlockSpeechInDocument(undefined, undefined, { talk: area === "talk" });
-    lastStart.current = { lessonId, confirmAbort, feedback };
+    if (wakeVoice) wakeVoice();
+    else
+      unlockSpeechInDocument(undefined, undefined, { talk: area === "talk" });
+    lastStart.current = { lessonId, confirmAbort, feedback, wakeVoice };
     setBusy(true);
     setStatus("");
     setStillReading(false);
@@ -166,8 +176,7 @@ export function useLessonStart(
   /** 마지막 고르기를 그대로 다시(쉬는 안내의 '다시 해 볼래요' — 서버가 다시 판정해 풀렸으면 그 수업을 연다). */
   function retryRest() {
     const last = lastStart.current;
-    if (last)
-      void start(last.lessonId, last.confirmAbort, { feedback: last.feedback });
+    if (last) void start(last.lessonId, last.confirmAbort, last);
   }
 
   return {

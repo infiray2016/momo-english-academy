@@ -162,11 +162,10 @@ export type PastLesson = {
   recap: string;
 };
 const REQUEST_PRINT = 16;
-/** 조작을 하나씩 넣는다. requests 는 나간 요청, refused 는 받지 않은 까닭을 조작의 차례대로 적은 것이다. each 는 조작이 끝날 때마다 부른다. */
-export function replayOps(
+/** 조작을 하나씩 넣고, 하나가 끝날 때마다 멈춘다. requests 는 나간 요청, refused 는 받지 않은 까닭을 조작의 차례대로 적은 것이다. */
+export function* stepOps(
   source: TutorSource,
   { lessonId, parent, ops }: PastLesson,
-  each: (now: TutorNow, at: number) => void = () => {},
 ) {
   let now: TutorNow = engine.open(source, {
     lessonId,
@@ -216,8 +215,22 @@ export function replayOps(
       if (!(error instanceof Refused)) throw error;
       refused[refused.length - 1] = error.whyKo;
     }
-    each(now, at);
+    yield { now, at };
   }
   if (!closed?.recap.recap) throw new Error("끝 종이가 없다");
   return { state: now.state, recap: closed.recap.recap, requests, refused };
+}
+/** 조작을 끝까지 넣는다. each 는 조작이 끝날 때마다 부른다. */
+export function replayOps(
+  source: TutorSource,
+  past: PastLesson,
+  each: (now: TutorNow, at: number) => void = () => {},
+) {
+  const run = stepOps(source, past);
+  let next = run.next();
+  while (!next.done) {
+    each(next.value.now, next.value.at);
+    next = run.next();
+  }
+  return next.value;
 }

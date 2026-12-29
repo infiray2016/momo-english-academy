@@ -173,6 +173,35 @@ describe("aiUsageOf", () => {
       firstSentenceSlowestMs: null,
     });
   });
+
+  it("AI 사용량(AC-R13): 비용을 모르는 호출은 따로 세고, 없으면 그 칸이 없다", () => {
+    expect("costUnknown" in usage).toBe(false);
+    const some = aiUsageOf([
+      ...LINES,
+      line({
+        purpose: "reading_tutor",
+        sessionId: "s9",
+        learningDay: "2026-12-12",
+        status: "timeout",
+        model: null,
+        calls: 2,
+        costUnknown: 2,
+      }),
+    ]);
+    expect(some).toMatchObject({
+      calls: 11,
+      costMicros: 14_500,
+      costUnknown: 2,
+    });
+    const own = { calls: 2, costMicros: 0, costUnknown: 2 };
+    expect(some.byPurpose).toContainEqual(
+      expect.objectContaining({ purpose: "reading_tutor", ...own }),
+    );
+    expect(some.bySession).toContainEqual({ sessionId: "s9", ...own });
+    expect(some.byDay).toContainEqual({ learningDay: "2026-12-12", ...own });
+    // 다른 묶음에는 번지지 않는다
+    expect(some.bySession.filter((x) => "costUnknown" in x)).toHaveLength(1);
+  });
 });
 
 describe("월말 예상", () => {

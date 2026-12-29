@@ -79,15 +79,25 @@ export type SessionRecord = {
   title: string | null;
   attempts: readonly AttemptRecord[];
   turns: readonly TurnRecord[];
+  /** AI 읽기 수업의 차례. 이 수업에는 시도(attempts)가 없다. */
+  tutorTurns?: readonly { at: Date }[];
 };
 
 // ── 날 ──
 
-/** 마지막 기록의 시각(시도 · 회화 차례, 없으면 시작). */
-export function lastRecordAt(
-  record: Pick<SessionRecord, "startedAt" | "attempts" | "turns">,
-): Date {
-  return [...record.attempts, ...record.turns].reduce(
+type RecordTimes = Pick<
+  SessionRecord,
+  "startedAt" | "attempts" | "turns" | "tutorTurns"
+>;
+const recordsOf = ({ attempts, turns, tutorTurns = [] }: RecordTimes) => [
+  ...attempts,
+  ...turns,
+  ...tutorTurns,
+];
+
+/** 마지막 기록의 시각(시도 · 회화와 AI 읽기 수업의 차례, 없으면 시작). */
+export function lastRecordAt(record: RecordTimes): Date {
+  return recordsOf(record).reduce(
     (last, { at }) => (at > last ? at : last),
     record.startedAt,
   );
@@ -98,10 +108,7 @@ export function lastRecordAt(
  * 그 값을 쓰면 하지 않은 날에 '중단'이 뜬다.
  */
 export function activityDayOf(
-  record: Pick<
-    SessionRecord,
-    "status" | "learningDay" | "startedAt" | "attempts" | "turns"
-  >,
+  record: RecordTimes & Pick<SessionRecord, "status" | "learningDay">,
   dayOf: (at: Date) => string,
 ): string {
   return record.status === "completed" && record.learningDay !== null
@@ -298,8 +305,7 @@ export function activityOf(
     ...spentOf(
       [
         record.startedAt,
-        ...record.attempts.map((a) => a.at),
-        ...record.turns.map((t) => t.at),
+        ...recordsOf(record).map((r) => r.at),
         ...(record.completedAt ? [record.completedAt] : []),
       ],
       rules,

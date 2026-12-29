@@ -21,6 +21,7 @@ export default async function ResultPage(props: PageProps<"/result/[id]">) {
   const view = await loadResultView({ sessionId: id }, { now });
   if (!view) {
     const destination = resultDestinationOf(
+      id,
       await readSessionPlace({ sessionId: id }),
     );
     if (destination.kind === "missing") notFound();

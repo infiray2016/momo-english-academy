@@ -89,5 +89,10 @@ export function soundShelfOf(fetchSound: FetchSound, maxBytes: number) {
       }
       waiting.clear();
     },
+    /** 받아 둔 것을 버린다. 받는 중인 것은 그대로 둔다. */
+    dropReceived() {
+      for (const key of [...shelf.keys()])
+        if (!waiting.has(key)) shelf.delete(key);
+    },
   };
 }

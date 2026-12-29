@@ -1,8 +1,8 @@
-// 아이가 뜻을 편 것을 편 그때 서버에 알린다(POST /api/peek). 답에 닿는지와 답하기 전인지는 서버가 가르고, 여기서는 무엇을 언제 폈는지만 알린다.
+// 아이가 뜻을 편 것을 편 그때 서버에 알린다(peek 끝점). 답에 닿는지와 답하기 전인지는 서버가 가르고, 여기서는 무엇을 언제 폈는지만 알린다.
 import type { LivePeek, LivePeeks } from "@/core/tutor/reading/contract";
 import type { LessonState } from "./lesson-state";
 
-/** 서버가 받는 한도(live1-contract.ts 의 LivePeeks). 넘는 것이 하나라도 있으면 함께 보낸 것이 모두 거절될 수 있어 화면이 먼저 지킨다. */
+/** 서버가 받는 한도(contract.ts 의 LivePeeks). 넘는 것이 하나라도 있으면 함께 보낸 것이 모두 거절될 수 있어 화면이 먼저 지킨다. */
 const PEEKS_MAX = 50;
 const TEXT_MAX = 40;
 const isShort = ({ deskId, sentenceId, word = "" }: LivePeek) =>

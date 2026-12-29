@@ -50,7 +50,7 @@ export type RecapParts = {
   };
   /**
    * 끝내 맞히지 못한 물음(활동마다 마지막 결과로 본다) · 하다가 만 활동 · 응답을 받지 못한 것만 든다. 맞힌 물음은 도움을 받았거나 응답이 없었어도 넣지 않는다.
-   * 고르는 규칙은 선생님에게 미리 알리는 글(live1-record.ts 의 againTextOf)과 같아야 한다. 이쪽을 바꾸면 그쪽도 바꾼다.
+   * 고르는 규칙은 선생님에게 미리 알리는 글(엔진 recap.ts 의 againTextOf)과 같아야 한다. 이쪽을 바꾸면 그쪽도 바꾼다.
    * 같은 물음은 한 번만 적는다. isNoReply 이면 선생님의 응답을 받지 못한 것이다.
    * ask: 활동의 물음 · talk: 선생님께 쓴 말 · tap: 눌러서 보낸 말 · unfinished: 하다가 만 활동의 물음
    */
@@ -86,7 +86,7 @@ function countsOf(names: readonly string[]): Count[] {
   return [...counts].map(([nameKo, count]) => ({ nameKo, count }));
 }
 
-/** 아이에게 보이는 '하다가 만 활동'. 누르기 전에 바뀐 쪽지와 견주기는 아이가 하다가 만 것이 아니라서 뺀다(검증 띠에는 남는다). */
+/** 아이에게 보이는 '하다가 만 활동'. 누르기 전에 바뀐 쪽지와 견주기는 아이가 하다가 만 것이 아니라서 뺀다. */
 export const leftOf = ({ unfinished }: Pick<LiveRecap, "unfinished">) =>
   unfinished.filter((u) => !u.isSwapped);
 
@@ -136,21 +136,7 @@ const BY_TEACHER: ReadonlySet<LiveHelp["kind"]> = new Set([
   "helped",
 ]);
 /**
- * 앞선 도움이 선생님이 먼저 한 것뿐이고, 선생님의 말(told)이나 종이(shown)에 그 문장의 말이 먼저 나온, 맞힌 답인가.
- * 틀리거나 모른다고 한 뒤의 도움과 갈라 적는 데 쓴다. 낱말 하나만 나와도 남으므로 그 문장을 읽어 주거나 가르쳤다는 뜻은 아니다.
- * helped · pointed 뿐이면 그 문장의 말이 나왔는지 알 수 없어 들지 않는다.
- */
-export const isSaidFirst = ({
-  outcome,
-  helps,
-}: Pick<LiveRecapItem, "outcome" | "helps">): boolean =>
-  outcome === "aided" &&
-  Boolean(
-    helps?.every((h) => BY_TEACHER.has(h.kind)) &&
-      helps.some((h) => h.kind === "told" || h.kind === "shown"),
-  );
-/**
- * 그 문제가 놓이기 전에 배운 것만으로 맞힌 답인가(긴 글의 수업에서 쓴다). 앞선 도움이 모두 다른 활동에서 있었고, 그 가운데 선생님이 해 준 것이 있으면 그렇다.
+ * 그 문제가 놓이기 전에 배운 것만으로 맞힌 답인가. 앞선 도움이 모두 다른 활동에서 있었고, 그 가운데 선생님이 해 준 것이 있으면 그렇다.
  * 그 문제가 놓인 뒤에 틀리거나 모른다고 하거나 물은 것, 그 문제를 푸는 동안 뜻을 펴 본 것, 답이 선생님의 말에 보인 채로 한 것은 들지 않는다.
  */
 export const isTaught = ({
@@ -232,52 +218,6 @@ export function tapLinesOf({
   ].filter(Boolean);
 }
 
-type Written = NonNullable<LiveRecapItem["written"]>;
-const MATCH_KO: Record<Written["match"], string> = {
-  now: "쓸 때 화면에 보이던 글이 들어 있음",
-  earlier: "앞에서 보인 글이 들어 있음",
-  none: "들어 있는 글을 찾지 못함",
-};
-const FROM_KO: Record<NonNullable<Written["at"]>["from"], string> = {
-  say: "선생님의 말",
-  paper: "종이의 글",
-  ask: "종이의 물음",
-  tap: "눌러야 보이는 뜻. 눌렀는지는 모름",
-};
-const OVERLAP_KO: Record<keyof Written["overlap"], string> = {
-  now: "보이던 글",
-  earlier: "앞에서 보인 글",
-  tap: "눌러야 보이는 뜻",
-};
-/** 편 뜻을 화면이 알린 기록(peeked 가 있음)에서는 아이가 실제로 편 문장의 뜻만 tap 으로 온다. */
-const OPENED_KO = "눌러서 편 뜻";
-const whereOf = (
-  { turn, deskId, from, text }: NonNullable<Written["at"]>,
-  isTold: boolean,
-) =>
-  `${[`차례 ${turn}`, deskId, isTold && from === "tap" ? OPENED_KO : FROM_KO[from]].filter(Boolean).join(" ")}: "${text}"`;
-/** 검증 띠에 적는 쓴 글의 견줌과 글자 겹침. 겹침은 수만 적고 판정하지 않는다. 글로 쓴 것이 아니면 null. */
-export function writtenNoteOf({
-  kind,
-  childText,
-  written,
-  peeked,
-}: Pick<LiveRecapItem, "kind" | "childText" | "written" | "peeked">):
-  | string
-  | null {
-  if (kind !== "write" || childText === null) return null;
-  if (written === undefined) return "견줌을 적지 않던 때의 기록";
-  if (written === null) return "짧아서 견주지 않음";
-  const { match, at, overlap } = written;
-  const isTold = peeked != null;
-  const shares = (["now", "earlier", "tap"] as const).map((key) => {
-    const most = overlap[key];
-    const nameKo = isTold && key === "tap" ? OPENED_KO : OVERLAP_KO[key];
-    return `${nameKo} ${most ? `${Math.round(most.share * 100)}%(${whereOf(most, isTold)})` : "0%"}`;
-  });
-  return `${MATCH_KO[match]}${at ? `(${whereOf(at, isTold)})` : ""} · 글자 겹침 ${shares.join(", ")}`;
-}
-
 /** 활동마다 마지막 결과. 맞힌 뒤에 다시 놓여 틀린 활동은 맞힌 물음이 아니다. */
 function endsOf(items: readonly LiveRecapItem[]) {
   const ends = new Map<string, LiveRecapItem["outcome"]>();
@@ -285,7 +225,7 @@ function endsOf(items: readonly LiveRecapItem[]) {
     if (item.outcome !== null) ends.set(item.deskId, item.outcome);
   return ends;
 }
-/** 도움 없이(unaided) 또는 도움을 받고(aided) 맞힌 활동. 고르는 규칙은 서버의 셈(live1-record.ts 의 tallyOf)과 같다. */
+/** 도움 없이(unaided) 또는 도움을 받고(aided) 맞힌 활동. 고르는 규칙은 서버의 셈(엔진 recap.ts 의 tallyOf)과 같다. */
 function rightIn(
   items: readonly LiveRecapItem[],
   outcome: "unaided" | "aided",

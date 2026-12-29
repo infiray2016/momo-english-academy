@@ -1,10 +1,14 @@
 // 아직 보내지 않은 글(쓰기 종이 · '선생님께 쓰기' 칸)과 만들던 문장(카드의 자리) · 고르기만 한 답을 브라우저 저장소에 둔다. 서버로는 보내지 않는다.
-// 저장소를 쓸 수 없으면 조용히 건너뛴다. 저장소는 밖에서 받으므로 시험에서는 가짜를 넣는다.
 
-import type { LiveParent, LiveView } from "@/core/tutor/reading/contract";
+import type { LiveView } from "@/core/tutor/reading/contract";
 import { deskIdIn, type Edit, NO_EDIT, papersOf, sortedEdits } from "../papers";
 import type { Paper } from "../parts/player";
 import { piecesOf, splitTail } from "../parts/text";
+import {
+  type DeviceStorage,
+  type SessionStore,
+  sessionStoreOf,
+} from "./device-store";
 
 /** 한 활동에 넣던 것. */
 type Saved = {
@@ -132,16 +136,7 @@ function editOf(view: LiveView, saved: Saved): Edit {
     : NO_EDIT;
 }
 
-const NAME = "momo-live1-unsent";
-export type KeepStore = {
-  read: () => Kept | null;
-  /** 앞에 쓴 것과 같으면 다시 쓰지 않는다(다른 탭이 쓴 것을 덮지 않게). null 이면 지운다. */
-  write: (kept: Kept | null) => void;
-};
-type Storage = Pick<
-  globalThis.Storage,
-  "getItem" | "setItem" | "removeItem"
-> | null;
+const NAME = "momo-tutor-unsent";
 
 const isText = (value: unknown) => value === null || typeof value === "string";
 const isSlots = (value: unknown) =>
@@ -168,76 +163,8 @@ function isKept(value: unknown): value is Kept {
   );
 }
 
-/** 저장소로 하는 일. 막힌 저장소(사생활 보호 창 등)에서는 아무 일도 하지 않는다. */
-const quietlyOn =
-  (open: () => Storage) =>
-  <T>(work: (storage: NonNullable<Storage>) => T): T | null => {
-    try {
-      const storage = open();
-      return storage && work(storage);
-    } catch {
-      return null;
-    }
-  };
-export function keepStoreOf(open: () => Storage): KeepStore {
-  let last: string | null = null;
-  const quietly = quietlyOn(open);
-  return {
-    read: () =>
-      quietly((storage) => {
-        last = storage.getItem(NAME);
-        const value: unknown = JSON.parse(last ?? "null");
-        return isKept(value) ? value : null;
-      }),
-    write: (kept) => {
-      const text = kept && JSON.stringify(kept);
-      if (text === last) return;
-      quietly((storage) => {
-        if (text === null) storage.removeItem(NAME);
-        else storage.setItem(NAME, text);
-        last = text;
-      });
-    },
-  };
-}
-
-// ── 부모님이 정하는 것(13절 C333) ──
-// 시제품에서는 DB 에 쓰지 않고 이 브라우저에만 기억한다. 수업을 시작할 때 서버로 함께 간다.
-
-export const CHECK_BASES = [
-  3, 5, 7,
-] as const satisfies LiveParent["checkBase"][];
-export const DEFAULT_PARENT: LiveParent = { checkBase: 3, allowMore: true };
-const PARENT_NAME = "momo-live1-parent";
-export type ParentStore = {
-  /** 읽지 못했거나 꼴이 어긋났으면 기본값. */
-  read: () => LiveParent;
-  write: (parent: LiveParent) => void;
-};
-function isParent(value: unknown): value is LiveParent {
-  if (typeof value !== "object" || value === null) return false;
-  const { checkBase, allowMore } = value as Record<keyof LiveParent, unknown>;
-  return (
-    CHECK_BASES.some((base) => base === checkBase) &&
-    typeof allowMore === "boolean"
-  );
-}
-export function parentStoreOf(open: () => Storage): ParentStore {
-  const quietly = quietlyOn(open);
-  return {
-    read: () =>
-      quietly((storage) => {
-        const value: unknown = JSON.parse(
-          storage.getItem(PARENT_NAME) ?? "null",
-        );
-        return isParent(value)
-          ? { checkBase: value.checkBase, allowMore: value.allowMore }
-          : null;
-      }) ?? DEFAULT_PARENT,
-    write: (parent) => {
-      quietly((storage) =>
-        storage.setItem(PARENT_NAME, JSON.stringify(parent)),
-      );
-    },
-  };
-}
+/** 이 수업에서 쓰던 것을 두는 자리. */
+export const keepStoreOf = (
+  open: () => DeviceStorage,
+  sessionId: string,
+): SessionStore<Kept> => sessionStoreOf(open, NAME, sessionId, isKept);

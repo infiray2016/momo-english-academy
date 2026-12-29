@@ -13,6 +13,7 @@ import {
   replayOps,
   replayPast,
   sameStateOf,
+  stepOps,
 } from "../fixtures/tutor/engine/replay";
 import {
   contentOf,
@@ -106,4 +107,26 @@ describe("기준 버전의 코드로 한 가짜 수업", () => {
       );
     },
   );
+  it("수업 넷(같은 글의 수업 둘씩)을 한 조작씩 번갈아 돌려도 따로 돌린 것과 같다", {
+    timeout: TIMEOUT_MS,
+  }, () => {
+    const lessons = (PAST as PastLesson[]).map((past) => ({
+      past,
+      run: stepOps(seedSource(past.lesson as SeedLessonId), past),
+    }));
+    const ended = new Map<PastLesson, ReturnType<typeof replayOps>>();
+    while (ended.size < lessons.length)
+      for (const { past, run } of lessons) {
+        if (ended.has(past)) continue;
+        const next = run.next();
+        if (next.done) ended.set(past, next.value);
+      }
+    for (const [past, { state, recap, requests, refused }] of ended) {
+      expect(requests).toEqual(past.ops.map((op) => op.request));
+      expect(refused).toEqual(past.ops.map((op) => op.refused));
+      expect(printOf(sameStateOf(state))).toBe(past.state);
+      const { parent: _, ...own } = recap;
+      expect(printOf(own)).toBe(past.recap);
+    }
+  });
 });

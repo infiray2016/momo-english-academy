@@ -2,7 +2,17 @@ import "server-only";
 // 부모 화면 'AI 사용량'의 자료(부모 화면 1차 spec 설계 5 · AC-P11 · AC-8b · AC-8h, 묶음 가). ai_calls 를 (목적 · 모델 · 세션 · 학습일 · 상태)로 묶어 한 번
 // 읽고 나머지는 순수 함수 aiUsageOf 가 센다. 비용과 호출은 집 전체이고, 알림 기준과 견주는 오늘 호출 수만 그 아이의 것이다.
 // 하루는 학습일, 달은 호출 시각의 달력 달이다(C63 (1)). 확인 호출은 호출 수와 비용 합에 넣지 않는다(6.6). 셀 수 없는 값은 null 로 둔다.
-import { and, count, eq, inArray, max, ne, sql, sum } from "drizzle-orm";
+import {
+  and,
+  count,
+  eq,
+  inArray,
+  max,
+  ne,
+  type SQL,
+  sql,
+  sum,
+} from "drizzle-orm";
 import { z } from "zod";
 import type { AiPurpose } from "@/core/ai/combo";
 import { sumToMicros, usdToMicros } from "@/core/ai/cost";
@@ -24,6 +34,7 @@ import {
   getSettings,
 } from "@/server/settings";
 import { readTtsSettingRows, ttsCostSummary } from "@/server/tts/store";
+import { COST_UNKNOWN } from "@/server/tutor/call";
 import { readAiStatus } from "./status";
 import {
   type AiCallStatus,
@@ -48,7 +59,10 @@ export type AiUsageLine = {
   outputTokens: number;
   cacheWriteTokens: number;
   cacheReadTokens: number;
+  /** 비용을 모르는 호출(costUnknown)에 적힌 값은 들지 않는다. */
   costMicros: number;
+  /** 쓴 토큰을 끝까지 받지 못해 비용을 모르는 호출 수. */
+  costUnknown?: number;
   priceMissing: number;
   latencySumMs: number;
   latencyCount: number;
@@ -58,20 +72,23 @@ export type AiUsageLine = {
   firstMaxMs: number | null;
 };
 
-export type PurposeUsage = {
+type SumPart = {
+  calls: number;
+  costMicros: number;
+  /** calls 가운데 비용을 모르는 호출 수. 하나도 없으면 칸이 없다. costMicros 는 나머지 호출의 합이다. */
+  costUnknown?: number;
+};
+
+export type PurposeUsage = SumPart & {
   purpose: AiPurpose;
   models: string[];
-  calls: number;
   /** 보낸 토큰(캐시에서 읽은 것과 쓴 것까지). */
   sentTokens: number;
   receivedTokens: number;
-  costMicros: number;
 };
 
 /** 실패로 세는 상태(성공 밖 모두). */
 export type AiFailureStatus = Exclude<AiCallStatus, "success">;
-
-type SumPart = { calls: number; costMicros: number };
 
 export type AiUsageSums = SumPart & {
   /** 단가표에 없는 모델로 센 호출 수. */
@@ -124,10 +141,14 @@ const sentOf = (l: AiUsageLine) =>
 /** 하루 상한이 있던 때 막은 호출(safety_cap)은 부른 것이 아니다(dailyUsage 와 같은 셈). */
 const callsOf = (lines: readonly AiUsageLine[]) =>
   total(lines, (l) => (l.status === "safety_cap" ? 0 : l.calls));
-const partOf = (lines: readonly AiUsageLine[]): SumPart => ({
-  calls: callsOf(lines),
-  costMicros: total(lines, (l) => l.costMicros),
-});
+function partOf(lines: readonly AiUsageLine[]): SumPart {
+  const costUnknown = total(lines, (l) => l.costUnknown ?? 0);
+  return {
+    calls: callsOf(lines),
+    costMicros: total(lines, (l) => l.costMicros),
+    ...(costUnknown > 0 ? { costUnknown } : {}),
+  };
+}
 const byCost = (a: SumPart, b: SumPart) =>
   b.costMicros - a.costMicros || b.calls - a.calls;
 
@@ -237,6 +258,8 @@ export type AiUsage = Omit<AiUsageSums, "bySession" | "byDay"> & {
 const sumNumber = (column: Parameters<typeof sum>[0]) =>
   sql<number>`coalesce(${sum(column)}, 0)`.mapWith(Number);
 
+const isCostUnknown: SQL = sql`coalesce(${aiCalls.errorCode}, '') like ${`%:${COST_UNKNOWN}`}`;
+
 async function readLines(
   db: Db,
   within: ReturnType<typeof eq>,
@@ -253,7 +276,11 @@ async function readLines(
       outputTokens: sumNumber(aiCalls.outputTokens),
       cacheWriteTokens: sumNumber(aiCalls.cacheWriteTokens),
       cacheReadTokens: sumNumber(aiCalls.cacheReadTokens),
-      cost: sql<string | null>`sum(${aiCalls.costUsd})::text`,
+      cost: sql<
+        string | null
+      >`(sum(${aiCalls.costUsd}) filter (where not (${isCostUnknown})))::text`,
+      costUnknown:
+        sql<number>`count(*) filter (where ${isCostUnknown})`.mapWith(Number),
       priceMissing:
         sql<number>`count(*) filter (where ${aiCalls.priceMissing})`.mapWith(
           Number,
@@ -397,6 +424,7 @@ export async function readAiUsage(
         learningDay,
         calls: own?.calls ?? 0,
         costMicros: own?.costMicros ?? 0,
+        ...(own?.costUnknown ? { costUnknown: own.costUnknown } : {}),
         voiceMicros:
           days.find((d) => d.learningDay === learningDay)?.micros ?? 0,
       };

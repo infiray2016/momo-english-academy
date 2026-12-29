@@ -29,41 +29,20 @@ import {
   passageOf,
   withForms,
 } from "./passage";
-import { MATERIALS, STORY, WHO_KO } from "./past-lesson";
 import type { NowReading } from "./voice/speech";
 import { sentencesOf } from "./voice/voice-parts";
-import { CHOOSE_KO, isBaseLesson, STORY_KO, wordingOf } from "./wording";
+import { CHOOSE_KO, STORY_KO, wordingOf } from "./wording";
 
 type Build = NonNullable<Stage["build"]>;
 
-/** 글의 제목 옆에 붙는 그림(시안의 읽기 장면과 같다). */
-const PICTURES: Readonly<Record<string, string[]>> = {
-  [STORY.title]: ["milk"],
-};
 const storyOnPaper = (
   story: Story | null,
   passage: Pick<PassageStory, "starts" | "teach">,
 ): PassageStory | null =>
   story && {
     ...story,
-    pictures: PICTURES[story.title],
     ...passage,
   };
-
-// 준비된 활동에는 활동의 칸 말고도 종이에 처음부터 보이는 것이 있다(read1-material 의 shownKo).
-// 선생님은 그것이 보인다고 알고 있으므로 화면도 같은 것을 보인다. 계약의 LiveDesk 에는 그 칸이 없어 준비된 활동의 id 로 찾는다.
-// id 는 34단어 수업의 것이다. 다른 수업에서는 같은 id 가 다른 활동일 수 있어 쓰지 않는다(isBaseLesson).
-const WHO = [
-  { labelKo: WHO_KO[0], en: "I" },
-  { labelKo: WHO_KO[1], en: "My brother" },
-];
-const WITH_WHO = new Set(["m5", "m6"]);
-const EVIDENCE = { id: "m4", of: "m2" };
-const WITH_BEFORE = new Set(["m13", "m14", "m15"]);
-const askedIn = (id: string) => {
-  const stage = MATERIALS.find((m) => m.id === id)?.stage;
-  return stage?.kind === "choose" ? stage.choose : null;
-};
 
 const bare = (text: string) =>
   text
@@ -85,20 +64,15 @@ const askOf = (en: string, taskKo: string | null): Ask => ({
  * 시안의 종이가 그리는 꼴로 바꾼다. 활동의 글은 바꾸지 않는다.
  * 시안의 쪽지(slip.ts)는 물음이 있는 choose · compare 와 write · note 에서 taskKo 를 쓰지 않는다. 선생님은 할 일을 거기에만 적으므로 물음 뒤에 이어 보인다.
  */
-export function stageOnPaper(
-  desk: LiveDesk,
-  isBase = true,
-): SceneStage & { ask?: Ask } {
-  const { id, stage } = desk;
-  /** 34단어 수업의 준비된 활동인가. 그때에만 id 로 찾는 것을 붙인다. */
-  const isPrepared = isBase && !desk.isMade;
+export function stageOnPaper(desk: LiveDesk): SceneStage & { ask?: Ask } {
+  const { stage } = desk;
   if (stage.kind === "write")
     return {
       kind: "write",
       taskKo: stage.taskKo,
       promptKo: slipText(stage.write.promptKo, stage.taskKo),
       isOwn: true,
-      first: isPrepared && WITH_BEFORE.has(id) ? { text: null } : null,
+      first: null,
     };
   if (stage.kind === "choose" && stage.choose) {
     const { stemEn, stemKo } = stage.choose;
@@ -142,7 +116,7 @@ export function stageOnPaper(
         askKo: stage.compare.askKo
           ? slipText(stage.compare.askKo, stage.taskKo)
           : stage.compare.askKo,
-        who: isPrepared && WITH_WHO.has(id) ? WHO : null,
+        who: null,
       },
     };
   if (stage.kind === "note" && stage.note && stage.taskKo) {
@@ -155,8 +129,6 @@ export function stageOnPaper(
       };
   }
   if (stage.kind === "find" && stage.find) {
-    const asked =
-      isPrepared && id === EVIDENCE.id ? askedIn(EVIDENCE.of) : null;
     const { questionKo } = stage.find;
     return {
       ...stage,
@@ -168,7 +140,6 @@ export function stageOnPaper(
       find: {
         ...stage.find,
         questionKo: slipText(questionKo, stage.taskKo),
-        ...(asked && { ofKo: asked.stemKo, answerKo: asked.answer }),
       },
     };
   }
@@ -532,9 +503,9 @@ const namedOf = (stage: SceneStage) => {
 /** 걸음들을 차례로 종이에 옮긴다. */
 function sheetOf(group: Group, title: string | undefined, view: Shown) {
   const { key, desk, steps, opener, before, nextTurn } = group;
-  const placed = stageOnPaper(desk, isBaseLesson(view));
+  const placed = stageOnPaper(desk);
   const wording = wordingOf(view);
-  // 종이의 이름은 시안의 표에 있다. 수업에 따라 달라지는 이름만 종이에 붙인다(joints.mjs)
+  // 종이의 이름은 시안의 표에 있다. 수업에 따라 달라지는 이름만 종이에 붙인다
   const nameKo = namedOf(placed);
   const stage =
     nameKo && wording(nameKo) !== nameKo
@@ -802,7 +773,6 @@ export function playOf({
     nowKo: null,
     goal: { textKo: "", reached: [] },
     said: said?.text ?? null,
-    // 시안의 선생님 자리가 이 이름을 쓰게 하는 것은 joints.mjs 다
     saidNameKo: said?.nameKo ?? "",
     lastText: null,
     log: [],

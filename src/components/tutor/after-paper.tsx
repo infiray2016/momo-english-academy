@@ -14,9 +14,8 @@ import type {
   LiveView,
 } from "@/core/tutor/reading/contract";
 import { MAX_TALK } from "./papers";
-import { STORY } from "./past-lesson";
 import { Scroll } from "./recap";
-import { asText, useWording, type Wording } from "./wording";
+import { asText, useWording } from "./wording";
 
 export type AfterKind = "more" | "ask";
 export const AFTER_KO: Record<AfterKind, string> = {
@@ -86,15 +85,12 @@ const BackButton = ({ onBack }: { onBack: () => void }) => (
   </button>
 );
 
-const SIDES = [
-  { from: "same", ko: "지금 읽은 이야기로 더 연습하기" },
-  { from: "new", ko: "새로운 짧은 이야기로 도전하기" },
-] as const satisfies { from: LivePracticeFrom; ko: string }[];
+const SIDES = ["same", "new"] as const satisfies LivePracticeFrom[];
 /** 어느 이야기인지 알리는 한 줄. 새 이야기를 고를 수 없으면 읽을 것이 남은 것처럼 보이므로 적지 않는다. */
 const storyLineOf = (
   from: LivePracticeFrom,
   isBlocked: boolean,
-  title: string,
+  title: string | undefined,
   newKo: string,
 ) => {
   if (from === "same")
@@ -108,7 +104,7 @@ const storyLineOf = (
 /** 더 풀 이야기를 고르는 종이. 한쪽을 권하지만 두 쪽의 크기와 무게는 같다. */
 export function MorePaper({
   more,
-  storyTitle = STORY.title,
+  storyTitle,
   namesKo,
   isLocked,
   onPick,
@@ -117,22 +113,20 @@ export function MorePaper({
   more: NonNullable<LiveAfter["more"]>;
   /** 이 수업에서 배운 글의 제목. */
   storyTitle?: string;
-  /** 두 쪽의 이름(LiveLessonInfo.practiceKo). 34단어 수업에는 주지 않고, 그때는 지금의 이름 그대로다. */
-  namesKo?: Record<LivePracticeFrom, string>;
+  /** 두 쪽의 이름(LiveLessonInfo.practiceKo). */
+  namesKo: Record<LivePracticeFrom, string>;
   isLocked: boolean;
   onPick: (from: LivePracticeFrom) => void;
   onBack: () => void;
 }) {
-  // 6단계 수업의 새 글에는 이야기와 비문학이 섞여 있어, 이야기 수업에서도 '글'이라고 한다
-  const wording: Wording = namesKo ? asText : (ko) => ko;
   return (
     <AfterPaper
       kind="more"
-      slip={wording("어떤 이야기로 해 볼까요?")}
+      slip={asText("어떤 이야기로 해 볼까요?")}
       foot={<BackButton onBack={onBack} />}
     >
       <div className="more-sides">
-        {SIDES.map(({ from, ko }) => {
+        {SIDES.map((from) => {
           const { count, blockedKo } = more[from];
           const isBlocked = blockedKo !== null || count === 0;
           const isBest = !isBlocked && more.recommend === from;
@@ -144,12 +138,12 @@ export function MorePaper({
               disabled={isLocked || isBlocked}
               onClick={() => onPick(from)}
             >
-              <b>{namesKo?.[from] ?? ko}</b>{" "}
+              <b>{namesKo[from]}</b>{" "}
               {storyLineOf(
                 from,
                 isBlocked,
                 storyTitle,
-                wording("처음 보는 짧은 이야기예요."),
+                asText("처음 보는 짧은 이야기예요."),
               )}{" "}
               {isBlocked ? (
                 <span>{blockedKo}</span>

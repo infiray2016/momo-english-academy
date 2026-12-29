@@ -39,6 +39,7 @@ import { createAlertOnce } from "@/server/ai/store";
 import type { Db, DbOrTx, Tx } from "@/server/db";
 import { dbErrorTag } from "@/server/db/safe-error";
 import { snapshotNumber } from "@/server/lesson-list/min-lessons";
+import { closeTutorLessonsIn } from "@/server/lesson-list/tutor";
 import { currentSeedRevision } from "@/server/seed/read";
 import {
   appDayStartHourSchema,
@@ -291,6 +292,7 @@ export async function changeLevel(
       });
       // 배치 평가 전이면 옮긴 것을 모두 되돌린다
       if (!moved || moved.track.level === null) throw new NotPlacedError();
+      await closeTutorLessonsIn(tx, { profileId, area, why: "moved", at: now });
       await tx
         .update(sessions)
         .set({ status: "archived" })

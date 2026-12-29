@@ -22,7 +22,7 @@ import {
   type WritingDraft,
 } from "@/core/lesson-list/state";
 import { talkCardKindOf } from "@/core/seed/schema/talk";
-import { type Area, UNITS_PER_LEVEL } from "@/core/seed/structure";
+import { type Area, TUTOR_KIND, UNITS_PER_LEVEL } from "@/core/seed/structure";
 import { aiNeededLesson, parseAttemptInput } from "@/core/session/attempt";
 import { feedbackStateOf } from "@/core/writing/feedback";
 import { lessons } from "@/db/schema/content";
@@ -38,6 +38,11 @@ import {
   readMinLessons,
   snapshotNumber,
 } from "@/server/lesson-list/min-lessons";
+import {
+  closeStaleTutorLessons,
+  readTutorList,
+  tutorCellOf,
+} from "@/server/lesson-list/tutor";
 import { type HouseholdProfile, readHouseholdProfile } from "@/server/profile";
 import { type LessonRow, readLessonsOfRound } from "@/server/seed/read";
 import { aiRestingToday } from "@/server/session/ai-gate";
@@ -86,6 +91,7 @@ async function staleCutoffOf(
  * 오래 멈춘 세션 닫기(5절 전이 '진행 → 중단' · 8절): 그 프로필의 진행 세션 가운데 배치 평가가 아니고
  * started_at 이 now − session.resume_hours 보다 이른 것을 aborted 로, learning_day 는 지금 학습일로(정할 것 ㄷ).
  * 중단은 완료가 아니라 단원 횟수 · 성적 · 별에 들지 않는다. 닫은 수를 돌려준다.
+ * AI 읽기 수업은 상태 행과 함께 닫아야 하므로 먼저 닫는다. 기본 수업을 맺은 뒤 열린 채 남은 것도 그때 닫힌다.
  */
 export async function closeStaleSessions({
   db = getDb(),
@@ -100,16 +106,20 @@ export async function closeStaleSessions({
   const cutoff = new Date(
     now.getTime() - s["session.resume_hours"] * MS_PER_HOUR,
   );
+  const learningDay = learningDayOf(
+    now,
+    s["app.timezone"],
+    s["app.day_start_hour"],
+  );
+  const tutorClosed = await closeStaleTutorLessons(db, {
+    profileId,
+    startedBefore: cutoff,
+    learningDay,
+    at: now,
+  });
   const closed = await db
     .update(sessions)
-    .set({
-      status: "aborted",
-      learningDay: learningDayOf(
-        now,
-        s["app.timezone"],
-        s["app.day_start_hour"],
-      ),
-    })
+    .set({ status: "aborted", learningDay })
     .where(
       and(
         eq(sessions.profileId, profileId),
@@ -119,7 +129,7 @@ export async function closeStaleSessions({
       ),
     )
     .returning({ id: sessions.id });
-  return closed.length;
+  return tutorClosed + closed.length;
 }
 
 /**
@@ -136,6 +146,12 @@ export function listableLessonsOf<R extends Pick<LessonRow, "content">>(
       talkCardKindOf((row.content as { card?: unknown } | null)?.card) ===
       "new",
   );
+}
+
+/** AI 읽기 수업 세션의 칸과 제목. */
+function tutorRefOf(lesson: LessonRow): Pick<SessionLite, "tutor"> {
+  const cell = tutorCellOf(lesson);
+  return cell ? { tutor: { cell, title: lesson.listTitle } } : {};
 }
 
 /** 칸(종류 · 번호)마다 프로필 묶음 변형, 그 칸에 없으면 가장 낮은 변형(정할 것 ㅂ). */
@@ -281,7 +297,7 @@ export async function readLessonList(
   };
 }
 
-/** 쉬는 중이면 지금 단원 묶음에서 AI 가 필요한 수업들(세션을 열 때 막는 판정과 같은 aiNeededLesson). 쉬지 않으면 비운다. */
+/** 쉬는 중이면 지금 단원 묶음과 AI 읽기 수업 가운데 AI 가 필요한 수업들(세션을 열 때 막는 판정과 같다). 쉬지 않으면 비운다. */
 async function aiRestLessonsOf(
   db: Db,
   {
@@ -299,7 +315,15 @@ async function aiRestLessonsOf(
   },
 ): Promise<string[]> {
   const items = [...(view.current?.front ?? []), ...(view.current?.back ?? [])];
-  if (area === "reading" || items.length === 0) return [];
+  if (area === "reading") {
+    // 고정 읽기 수업은 AI 를 부르지 않는다. AI 읽기 수업만 쉰다
+    const tutor = view.tutor ?? [];
+    return tutor.length > 0 &&
+      (await aiRestingToday({ profileId, at: now }, { db }))
+      ? tutor.map((item) => item.lessonId)
+      : [];
+  }
+  if (items.length === 0) return [];
   if (!(await aiRestingToday({ profileId, at: now }, { db }))) return [];
   if (area === "talk") return items.map((item) => item.lessonId);
   const rows = await db
@@ -472,6 +496,7 @@ async function listInputOf({
           variant: lesson.topicVariant ?? 0,
         }
       : {}),
+    ...(session.kind === TUTOR_KIND && lesson ? tutorRefOf(lesson) : {}),
     ...(session.seedRevision !== null
       ? { seedRevision: session.seedRevision }
       : {}),
@@ -507,6 +532,11 @@ async function listInputOf({
           ? "graduated"
           : "normal";
 
+  const tutor = await readTutorList(db, {
+    profileId: profile.id,
+    area,
+    level,
+  });
   const input: ListInput = {
     area,
     level,
@@ -526,6 +556,7 @@ async function listInputOf({
     practice: [],
     reviewDue: false,
     unitsPerLevel: UNITS_PER_LEVEL,
+    ...(tutor ? { tutor } : {}),
     ...(band
       ? {
           bandFacts: await readBandFacts({

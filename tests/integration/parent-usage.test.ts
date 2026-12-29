@@ -11,6 +11,7 @@ import type { Db } from "@/server/db";
 import { readDeviceStatus } from "@/server/parent/alerts";
 import type { ParentContext } from "@/server/parent/context";
 import { insertTtsCall, type TtsCallInsert } from "@/server/tts/store";
+import { COST_UNKNOWN } from "@/server/tutor/call";
 import { TEST_SETTINGS } from "../fixtures/settings";
 import {
   NOW,
@@ -137,6 +138,29 @@ beforeEach(async () => {
 });
 
 describe("readAiUsage", () => {
+  it("AI 사용량(AC-R13): 비용을 모르는 호출은 따로 세고 적힌 일부 값은 합에 넣지 않는다", async () => {
+    const before = await readAiUsage(ctx, "day");
+    expect("costUnknown" in before).toBe(false);
+    for (const costUsd of ["0.000000", "0.004000"])
+      await call(NOW, {
+        purpose: "reading_tutor",
+        answeredModel: null,
+        costUsd,
+        status: "timeout",
+        errorCode: `timeout:${COST_UNKNOWN}`,
+      });
+    const after = await readAiUsage(ctx, "day");
+    expect(after.costMicros).toBe(before.costMicros);
+    expect(after).toMatchObject({
+      calls: before.calls + 2,
+      costUnknown: 2,
+      byDay: [{ learningDay: TODAY, costUnknown: 2 }],
+    });
+    expect(
+      after.byPurpose.find((p) => p.purpose === "reading_tutor"),
+    ).toMatchObject({ calls: 2, costMicros: 0, costUnknown: 2 });
+  });
+
   it("AI 사용량(AC-P11): 이번 달 목적별 비용의 합이 기록의 이번 달 합과 같고, 확인 호출은 합과 수에 없이 따로 한 줄이다", async () => {
     const month = await readAiUsage(ctx, "month");
     const from = new Date("2026-10-01T00:00:00+09:00");

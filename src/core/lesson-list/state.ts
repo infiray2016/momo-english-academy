@@ -9,6 +9,8 @@
 // 위 띠(UI · UX 묶음 3 · 4절 수업 목록 '첫 화면' 행 R-13 · [승인 UX2] · AC-2d): 단원 5칸과 지금 단원 막대 둘(읽기 · 쓰기 · 말하기는 아는 단어 ·
 // 최근 성적, 회화는 아는 단어 · 끝낸 대화 · 친한 정도)을 그린다. 홈 카드에서 옮겨 왔다. 셈 재료(BandFacts)는 서버(lesson-list/band.ts)가
 // 채우고, 그 영역에 끝낸 세션이 없으면 막대를 숨긴다(R-13 — 홈 첫 사용 꼴과 같은 뜻).
+// AI 읽기 수업(읽기 수업을 앱으로 spec 물음 1 · 13절 C359): 고정 수업과 따로 놓는 묶음이고 단원의 잠금 · 통과 · 최소 수업 수에 들지 않는다.
+// 서버가 tutor 를 넘길 때만 목록에 나온다. 고정 수업의 셈은 이 종류를 '하던 수업'으로만 본다(한 영역에서 하던 수업은 하나).
 import type { Area } from "@/core/seed/structure";
 
 export type LessonKindRef = "assigned" | "reinforce" | "alphabet" | "remedial";
@@ -32,6 +34,8 @@ export type SessionKind =
   | "level_test"
   | "placement"
   | "tutor";
+/** AI 읽기 수업 하나. 글을 고치면 lessonId 가 바뀌므로 같은 수업인지는 칸 키(cell)로 가른다. */
+export type TutorCell = { cell: string; lessonId: string; title: string };
 /** 이 영역 · 이 단계의 세션(서버가 고름). */
 export type SessionLite = {
   id: string;
@@ -48,6 +52,8 @@ export type SessionLite = {
   learningDay?: string | null;
   /** 쓰기 6~12 세션(첫 세션 draft · 둘째 세션 rewrite, sessions.writing_part). 없으면 그 밖 세션. */
   writingPart?: "draft" | "rewrite";
+  /** AI 읽기 수업의 칸과, 그 세션이 연 글의 제목. */
+  tutor?: Pick<TutorCell, "cell" | "title">;
 };
 
 /** 지금 단계 쓰기의 끝난 첫 세션 하나와 그 초고의 첨삭 상태(둘째 세션이 끝난 칸은 넣지 않는다 — 서버가 채움). */
@@ -131,6 +137,12 @@ export type ListInput = {
   writingDrafts?: WritingDraft[];
   /** 위 띠 막대 재료(서버가 채움). 없으면 단원 칸은 지난 통과 단원으로 그리고 막대는 숨긴다. */
   bandFacts?: BandFacts;
+  /** 지금 단계의 AI 읽기 수업(놓는 차례대로). 스위치가 꺼져 있거나 그 단계에 수업이 없으면 없다. */
+  tutor?: {
+    lessons: TutorCell[];
+    /** 지금 단계에 고정 수업이 하나라도 있는가. */
+    hasFixed: boolean;
+  };
 };
 
 export type LessonItem = {
@@ -143,8 +155,19 @@ export type LessonItem = {
   /** 통과한 지금 단원의 안 한 수업(3.2 '안 해 본 수업'). */
   untried?: true;
 };
+export type TutorItem = {
+  lessonId: string;
+  title: string;
+  done: boolean;
+  inProgress: boolean;
+};
 export type TopItem =
-  | { kind: "resume"; sessionId: string; ref?: LessonRef }
+  | {
+      kind: "resume";
+      sessionId: string;
+      ref?: LessonRef;
+      tutor?: SessionLite["tutor"];
+    }
   | { kind: "feedback"; ref: LessonRef; lessonId?: string }
   | { kind: "level_test" };
 export type HereStart =
@@ -153,7 +176,8 @@ export type HereStart =
   | { kind: "level_test" }
   | { kind: "lesson"; ref: LessonRef }
   | { kind: "review" }
-  | { kind: "practice"; ref: LessonRef; variant: number };
+  | { kind: "practice"; ref: LessonRef; variant: number }
+  | { kind: "tutor"; lessonId: string };
 export type LockLine =
   | { kind: "lessons"; n: number }
   | { kind: "days"; n: number }
@@ -178,6 +202,8 @@ export type ListView = {
   past: boolean;
   practice: LessonItem[];
   notice: "parent_check" | "next_level_pending" | null;
+  /** AI 읽기 수업 묶음(ListInput.tutor 가 있을 때만). */
+  tutor?: TutorItem[];
 };
 
 /** 정규 수업으로 끝낸 것으로 보는 세션 종류(그 칸을 '해 봤다'). */
@@ -208,7 +234,8 @@ const refOf = (c: LessonCellView): LessonRef => ({
 /** 진행 중 세션(배치 · 단계 평가 밖 — 수업 세션). */
 function inProgressLesson(input: ListInput): SessionLite | undefined {
   return input.sessions.find(
-    (s) => s.status === "in_progress" && s.ref !== undefined,
+    (s) =>
+      s.status === "in_progress" && (s.ref !== undefined || s.kind === "tutor"),
   );
 }
 
@@ -295,7 +322,21 @@ export function lessonListState(input: ListInput): ListView {
   );
   const backItems = back.map((c) => itemOf(input, c));
 
-  const going = inProgressLesson(input);
+  const { tutor } = input;
+  const inProgress = inProgressLesson(input);
+  // 스위치를 끈 뒤에 남은 AI 읽기 수업은 보이지 않는다(다른 수업을 시작하면 닫힌다)
+  const going = inProgress?.kind === "tutor" && !tutor ? undefined : inProgress;
+  const tutorItems = tutor?.lessons.map(
+    (c): TutorItem => ({
+      lessonId: c.lessonId,
+      title: c.title,
+      done: input.sessions.some(
+        (s) => s.status === "completed" && s.tutor?.cell === c.cell,
+      ),
+      inProgress: going?.tutor?.cell === c.cell,
+    }),
+  );
+  const tutorOnly = tutor !== undefined && !tutor.hasFixed;
   const top: TopItem[] = [
     ...(going
       ? [
@@ -303,6 +344,7 @@ export function lessonListState(input: ListInput): ListView {
             kind: "resume" as const,
             sessionId: going.id,
             ...(going.ref ? { ref: going.ref } : {}),
+            ...(going.tutor ? { tutor: going.tutor } : {}),
           },
         ]
       : []),
@@ -326,7 +368,10 @@ export function lessonListState(input: ListInput): ListView {
   else if (input.feedbackReady[0])
     hereStart = { kind: "feedback", ref: input.feedbackReady[0] };
   else if (input.levelTest?.ready) hereStart = { kind: "level_test" };
-  else if (!paused) {
+  else if (tutorOnly) {
+    const next = tutorItems?.find((i) => !i.done);
+    if (next) hereStart = { kind: "tutor", lessonId: next.lessonId };
+  } else if (!paused) {
     // 첨삭을 기다리거나 온 칸은 새 수업 후보가 아니다(온 것은 맨 위 '첨삭 보기')
     const open = (i: LessonItem) =>
       !i.done &&
@@ -358,7 +403,8 @@ export function lessonListState(input: ListInput): ListView {
         unitsPerLevel: input.unitsPerLevel,
         passedUnits: input.bandFacts?.passedUnits ?? input.unitsPassed,
       }),
-      bars: bandBarsOf(input.area, input.bandFacts),
+      // 고정 수업이 없는 단계에는 셀 단어와 성적이 없다
+      bars: tutorOnly ? null : bandBarsOf(input.area, input.bandFacts),
     },
     current:
       input.state === "parent_check"
@@ -366,8 +412,9 @@ export function lessonListState(input: ListInput): ListView {
         : { front: frontItems, back: backItems },
     top,
     hereStart,
+    // 고정 수업이 없는 단계에서는 'n개를 더 하면 열려요'가 할 수 없는 일이라 두지 않는다
     lockedNext:
-      input.unit < input.unitsPerLevel
+      !tutorOnly && input.unit < input.unitsPerLevel
         ? {
             unit: input.unit + 1,
             // 단어 익히기 상태는 안내가 따로 있어 한 줄을 다시 쓰지 않는다(4절 단어 익히기 행, 검토 M-2)
@@ -383,6 +430,7 @@ export function lessonListState(input: ListInput): ListView {
       input.state === "parent_check" || input.state === "next_level_pending"
         ? input.state
         : null,
+    ...(tutorItems ? { tutor: tutorItems } : {}),
   };
 }
 
@@ -628,6 +676,36 @@ export function judgeLessonStart(
       : {}),
     ...(going && sameRef(going.ref, ref) ? { resume: going.id } : {}),
     ...(going && !sameRef(going.ref, ref) ? { abort: going.id } : {}),
+  };
+}
+
+export type TutorJudgement =
+  | {
+      ok: true;
+      /** 그 칸의 지금 판. 이어 하면(resume) 세션이 시작할 때의 글을 그대로 쓴다. */
+      lessonId: string;
+      resume?: string;
+      abort?: string;
+    }
+  | { ok: false; reason: "other_level" | "unknown" };
+
+/** AI 읽기 수업의 시작 판정. 지금 단계의 것은 단원 · 단원 상태와 관계없이 모두 열린다(13절 C359). resume · abort 의 뜻은 judgeLessonStart 와 같다. */
+export function judgeTutorStart(
+  input: ListInput,
+  chosen: { level: number; cell: string },
+): TutorJudgement {
+  if (chosen.level !== input.level) return { ok: false, reason: "other_level" };
+  const lesson = input.tutor?.lessons.find((c) => c.cell === chosen.cell);
+  if (!lesson) return { ok: false, reason: "unknown" };
+  const going = inProgressLesson(input);
+  return {
+    ok: true,
+    lessonId: lesson.lessonId,
+    ...(going
+      ? going.tutor?.cell === chosen.cell
+        ? { resume: going.id }
+        : { abort: going.id }
+      : {}),
   };
 }
 

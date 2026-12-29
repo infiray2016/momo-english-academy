@@ -16,6 +16,8 @@ export type DoneSession = {
   status: "in_progress" | "completed" | "archived" | "aborted";
   /** 끝낸 학습일. 진행 중이면 비움. */
   learningDay: string | null;
+  /** AI 읽기 수업(tutor)이 그 수업을 처음 끝낸 세션인가(firstFinishesOf). 이 종류는 다시 해도 종류가 같아 따로 적는다. */
+  isFirstFinish?: boolean;
 };
 
 /**
@@ -28,6 +30,24 @@ export const NEW_LESSON_KINDS: ReadonlySet<DoneSession["kind"]> = new Set([
   "practice",
   "untried",
 ]);
+/** 새 수업으로 세는 세션인가. AI 읽기 수업은 같은 수업을 처음 끝낸 때에만 든다(3.5 별 행 · 13절 C359). */
+export const isNewLesson = ({
+  kind,
+  isFirstFinish,
+}: Pick<DoneSession, "kind" | "isFirstFinish">): boolean =>
+  NEW_LESSON_KINDS.has(kind) || (kind === "tutor" && isFirstFinish === true);
+
+/** 같은 칸(cell)을 처음 끝낸 세션들의 id. 넘기는 세션은 모두 끝낸 것이다. */
+export function firstFinishesOf(
+  finished: readonly { id: string; cell: string; completedAt: Date }[],
+): Set<string> {
+  const first = new Map<string, { id: string; completedAt: Date }>();
+  for (const s of finished) {
+    const had = first.get(s.cell);
+    if (!had || s.completedAt < had.completedAt) first.set(s.cell, s);
+  }
+  return new Set([...first.values()].map((s) => s.id));
+}
 /** 할 수 있는 새 수업이 없는 날 켜는 것(다시 하기 · 복습). */
 const FALLBACK_KINDS: ReadonlySet<DoneSession["kind"]> = new Set([
   "retry",
@@ -57,7 +77,7 @@ export function todayDone(input: TodayDoneInput): {
   const today = input.sessions.filter(
     (s) => s.status === "completed" && s.learningDay === input.today,
   );
-  const newLessonDone = today.some((s) => NEW_LESSON_KINDS.has(s.kind));
+  const newLessonDone = today.some(isNewLesson);
   const levelTestDone = today.some((s) => s.kind === "level_test");
   const fallbackDone =
     input.noNewLessonPossible &&

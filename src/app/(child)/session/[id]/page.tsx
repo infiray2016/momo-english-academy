@@ -10,6 +10,7 @@
 // 오류 이름을 남기고 오류 쪽으로 간다(묶음 11 재검토 N-5 — 소리 없이 삼키지 않는다).
 // AI 음성(읽어 주기 AI 음성 plan 접점 사 · 어긋남 10, 묶음 마): 회화 틀에 세션 쪽 AI 음성 자료(server/tts/config loadTalkTtsView)를 따로 넘긴다.
 // tts.mode off 이면 null 이라 틀이 고치기 전과 같다. 키가 없으면 자료 읽기처럼 오류 이름을 남기고 던진다.
+// AI 읽기 수업(진행 중이거나 끝낸 것)은 그 수업의 화면을 연다. 고정 수업을 여는 길에 질의가 늘지 않게, 고정 수업이 아닌 것을 안 뒤에 가른다.
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import { TalkLessonFrame } from "@/components/conversation/talk-frame";
@@ -29,6 +30,7 @@ import { readHouseholdProfile } from "@/server/profile";
 import { loadSessionView, readSessionPlace } from "@/server/session";
 import { loadTalkTtsView, type TalkTtsView } from "@/server/tts/config";
 import { SessionFrame } from "./session-frame";
+import { TutorLessonFrame } from "./tutor-lesson-frame";
 
 export default async function SessionPage(props: PageProps<"/session/[id]">) {
   // 관문(proxy)에만 기대지 않고 DB 를 읽기 전에 접근 쿠키를 확인한다(13절 C247 보완 1)
@@ -57,7 +59,12 @@ export default async function SessionPage(props: PageProps<"/session/[id]">) {
   }
   const view = await loadSessionView({ sessionId: id }, { now });
   if (!view) {
-    go(sessionDestinationOf(id, await readSessionPlace({ sessionId: id })));
+    const place = await readSessionPlace({ sessionId: id });
+    if (place?.isTutorOpen)
+      return (
+        <TutorLessonFrame sessionId={id} listHref={`/${place.area}/lessons`} />
+      );
+    go(sessionDestinationOf(id, place));
   }
   return <SessionFrame view={view} />;
 }

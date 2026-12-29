@@ -14,11 +14,11 @@ import "server-only";
 // teach 없는 수업에는 없다. 다시 하기 결과에도 첫머리(초상 · 마무리 한 줄)는 있고, 문장 틀(오늘 만난 말 칸 안)만 없다(frame null — 정본
 // 03:26 이 다시 하기에서 바꾸는 것은 '별 대신 다시 했어요'와 '오늘 만난 말을 두지 않음' 둘뿐, AC-6f · 델타 spec 설계 1 '다시 하기도 여섯 자리'). 음성 설정(speech)은 결과마다 싣는다 — 오늘
 // 만난 말의 소리 단추가 teach 없는 수업 결과에도 있어서다(정본 03:26).
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, ne } from "drizzle-orm";
 import { z } from "zod";
 import type { LessonItem, LessonRef } from "@/core/lesson-list/state";
 import type { TeachChip } from "@/core/seed/schema/lesson";
-import type { Area } from "@/core/seed/structure";
+import { type Area, TUTOR_KIND } from "@/core/seed/structure";
 import { parseAttemptInput } from "@/core/session/attempt";
 import { type RecapResult, recapLineOf } from "@/core/session/recap";
 import { firstFinalsOf } from "@/core/session/spares";
@@ -283,6 +283,8 @@ export async function loadResultView(
       and(
         eq(sessions.id, sessionId),
         eq(sessions.profileId, profile.id),
+        // AI 읽기 수업의 끝 종이는 수업 주소에 있다
+        ne(sessions.kind, TUTOR_KIND),
         eq(sessions.status, "completed"),
       ),
     );

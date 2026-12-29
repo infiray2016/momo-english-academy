@@ -1,183 +1,185 @@
-/* ── 기다리는 줄과, 응답을 받지 못했을 때 고르는 쪽지 ── */
-.waiting > p {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-.waiting > .plain-button {
-  flex: none;
-  color: var(--ink);
-}
-/* 가로에서는 이 줄이 종이의 좁은 칸에 놓이기도 해, 단추를 글 아래에 둔다 */
-[data-layout="land"] .waiting.can-stop {
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 4px;
-}
-[data-layout="phone"] .waiting.can-stop {
-  flex: 1 0 100%;
-  justify-content: space-between;
-  gap: 10px;
-  font-size: 18px;
-  white-space: normal;
-}
-/* 좁은 화면에서는 잠겨 있는 '선생님께 쓰기'를 잠깐 빼고 기다리는 줄만 남긴다 */
-[data-layout="phone"] .bar:has(> .can-stop) > .ask-button,
-[data-layout="phone"] .waiting.can-stop .dots {
-  display: none;
-}
-[data-layout="phone"] .waiting.can-stop > .plain-button {
-  padding: 6px 14px;
-  font-size: 20px;
-}
-:is(.waiting, .stalled) .plain-button:disabled {
-  color: var(--ink-off);
-  border-color: #b3b3af;
-  box-shadow: none;
-}
-.stalled {
-  display: flex;
-  flex: 1 1 100%;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px 20px;
-  min-width: 0;
-  padding: 12px 18px 14px;
-  background: var(--again-soft);
-  border-radius: var(--r-slip);
-  box-shadow: var(--sh-slip);
-}
-.stalled > p {
-  flex: 1 1 280px;
-  min-width: 0;
-  line-height: 1.35;
-}
-.stalled > p > :is(b, span) {
-  display: block;
-}
-.stalled > p > b {
-  font: 22px / 1.35 var(--name);
-}
-.stalled-ways {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px 14px;
-}
-.stalled-ways > .ink {
-  min-height: 56px;
-  padding: 6px 22px;
-  font-size: 22px;
-}
-.stalled-end {
-  min-height: 44px;
-  padding: 0 8px;
-  font-size: 18px;
-  color: var(--ink-soft);
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-.stalled-end:disabled {
-  color: var(--ink-off);
-}
-[data-layout="land"] .stalled > p {
-  flex-basis: 240px;
-}
-[data-layout="land"] .stalled-ways {
-  gap: 10px 12px;
-}
-[data-layout="land"] .stalled-ways > :is(.ink, .plain-button) {
-  padding: 6px 16px;
-}
-[data-layout="phone"] .stalled {
-  padding: 9px 12px 6px;
-}
-[data-layout="phone"] .stalled > p {
-  flex-basis: 100%;
-  font-size: 18px;
-}
-[data-layout="phone"] .stalled > p > b {
-  font-size: 20px;
-}
-[data-layout="phone"] .stalled-ways {
-  flex: 1 1 100%;
-  gap: 4px 10px;
-}
-[data-layout="phone"] .stalled-ways > :is(.ink, .plain-button) {
-  flex: 1 1 0;
-  padding: 4px 8px;
-  font-size: 20px;
-  white-space: nowrap;
-}
-[data-layout="phone"] .stalled-end {
-  flex: 1 1 100%;
-}
-/* 끝내기를 고르는 쪽지. 꼴은 위의 쪽지와 같고, 셋 가운데 하나를 밀지 않게 단추의 무게가 같다 */
-.close-slip {
-  /* 아주 낮은 화면에서 종이의 속이 넘쳐도 고를 단추를 덮지 않는다 */
-  position: relative;
-  z-index: 2;
-  background: var(--kraft);
-}
-.close-slip:focus {
-  outline: none;
-}
-.close-slip:focus-visible {
-  outline: 4px solid #2f6fb3;
-}
-.stalled.close-slip > p {
-  flex-basis: 100%;
-}
-[data-layout="phone"] .close-slip > .stalled-ways {
-  row-gap: 9px;
-}
-[data-layout="phone"] .close-slip > .stalled-ways > .plain-button {
-  flex: 1 1 auto;
-  min-height: 50px;
-  font-size: 18px;
-}
-/* 쪽지는 종이의 너비를 다 쓴다. 글 옆의 좁은 칸이나 보기 옆에 두지 않는다 */
-@container paper (min-width: 700px) {
-  .paper-main:has(> .margin-words):has(> .paper-foot > .stalled) {
-    grid-template:
-      "body slip" auto
-      "body words" minmax(0, 1fr)
-      "foot foot" auto / minmax(0, 1fr) 236px;
+:where(.tutor-app) {
+  /* ── 기다리는 줄과, 응답을 받지 못했을 때 고르는 쪽지 ── */
+  .waiting > p {
+    display: flex;
+    align-items: center;
+    gap: 14px;
   }
-}
-.has-question .paper-main:has(> .margin-words):has(> .paper-foot > .stalled) {
-  grid-template:
-    "body" minmax(0, 1fr)
-    "words" auto
-    "slip" auto
-    "answers" auto
-    "foot" auto / minmax(0, 1fr);
-}
-.has-question
-  .paper-main:has(> .margin-words):has(> .paper-foot > .stalled)
-  .answers {
-  padding-bottom: 6px;
-}
-.paper .paper-main > .paper-foot.paper-foot:has(> .stalled) {
-  padding: 8px 18px 14px;
-}
-/* 응답 없이 닫힌 걸음이 있는 종이(지나온 종이의 목록) */
-.past-row em {
-  align-self: flex-start;
-  margin-top: 3px;
-  padding: 0 9px 1px;
-  font-size: 16px;
-  font-style: normal;
-  background: var(--again-soft);
-  border-radius: 5px 9px 6px 10px;
-}
-[data-layout="phone"] .paper-head {
-  flex-wrap: wrap;
-}
-/* 소리 알림은 줄을 바꾸지 않고 꼬리표 안에서 두 줄이 된다. 머리의 높이가 그대로라 아래의 글이 밀리지 않는다 */
-[data-layout="phone"] .paper-head:has(.sound-hint) {
-  flex-wrap: nowrap;
-}
-[data-layout="phone"] .paper-head > .tag {
-  font-size: 16px;
+  .waiting > .plain-button {
+    flex: none;
+    color: var(--ink);
+  }
+  /* 가로에서는 이 줄이 종이의 좁은 칸에 놓이기도 해, 단추를 글 아래에 둔다 */
+  [data-layout="land"] .waiting.can-stop {
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 4px;
+  }
+  [data-layout="phone"] .waiting.can-stop {
+    flex: 1 0 100%;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 18px;
+    white-space: normal;
+  }
+  /* 좁은 화면에서는 잠겨 있는 '선생님께 쓰기'를 잠깐 빼고 기다리는 줄만 남긴다 */
+  [data-layout="phone"] .bar:has(> .can-stop) > .ask-button,
+  [data-layout="phone"] .waiting.can-stop .dots {
+    display: none;
+  }
+  [data-layout="phone"] .waiting.can-stop > .plain-button {
+    padding: 6px 14px;
+    font-size: 20px;
+  }
+  :is(.waiting, .stalled) .plain-button:disabled {
+    color: var(--ink-off);
+    border-color: #b3b3af;
+    box-shadow: none;
+  }
+  .stalled {
+    display: flex;
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 20px;
+    min-width: 0;
+    padding: 12px 18px 14px;
+    background: var(--again-soft);
+    border-radius: var(--r-slip);
+    box-shadow: var(--sh-slip);
+  }
+  .stalled > p {
+    flex: 1 1 280px;
+    min-width: 0;
+    line-height: 1.35;
+  }
+  .stalled > p > :is(b, span) {
+    display: block;
+  }
+  .stalled > p > b {
+    font: 22px / 1.35 var(--name);
+  }
+  .stalled-ways {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 14px;
+  }
+  .stalled-ways > .ink {
+    min-height: 56px;
+    padding: 6px 22px;
+    font-size: 22px;
+  }
+  .stalled-end {
+    min-height: 44px;
+    padding: 0 8px;
+    font-size: 18px;
+    color: var(--ink-soft);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+  .stalled-end:disabled {
+    color: var(--ink-off);
+  }
+  [data-layout="land"] .stalled > p {
+    flex-basis: 240px;
+  }
+  [data-layout="land"] .stalled-ways {
+    gap: 10px 12px;
+  }
+  [data-layout="land"] .stalled-ways > :is(.ink, .plain-button) {
+    padding: 6px 16px;
+  }
+  [data-layout="phone"] .stalled {
+    padding: 9px 12px 6px;
+  }
+  [data-layout="phone"] .stalled > p {
+    flex-basis: 100%;
+    font-size: 18px;
+  }
+  [data-layout="phone"] .stalled > p > b {
+    font-size: 20px;
+  }
+  [data-layout="phone"] .stalled-ways {
+    flex: 1 1 100%;
+    gap: 4px 10px;
+  }
+  [data-layout="phone"] .stalled-ways > :is(.ink, .plain-button) {
+    flex: 1 1 0;
+    padding: 4px 8px;
+    font-size: 20px;
+    white-space: nowrap;
+  }
+  [data-layout="phone"] .stalled-end {
+    flex: 1 1 100%;
+  }
+  /* 끝내기를 고르는 쪽지. 꼴은 위의 쪽지와 같고, 셋 가운데 하나를 밀지 않게 단추의 무게가 같다 */
+  .close-slip {
+    /* 아주 낮은 화면에서 종이의 속이 넘쳐도 고를 단추를 덮지 않는다 */
+    position: relative;
+    z-index: 2;
+    background: var(--kraft);
+  }
+  .close-slip:focus {
+    outline: none;
+  }
+  .close-slip:focus-visible {
+    outline: 4px solid #2f6fb3;
+  }
+  .stalled.close-slip > p {
+    flex-basis: 100%;
+  }
+  [data-layout="phone"] .close-slip > .stalled-ways {
+    row-gap: 9px;
+  }
+  [data-layout="phone"] .close-slip > .stalled-ways > .plain-button {
+    flex: 1 1 auto;
+    min-height: 50px;
+    font-size: 18px;
+  }
+  /* 쪽지는 종이의 너비를 다 쓴다. 글 옆의 좁은 칸이나 보기 옆에 두지 않는다 */
+  @container paper (min-width: 700px) {
+    .paper-main:has(> .margin-words):has(> .paper-foot > .stalled) {
+      grid-template:
+        "body slip" auto
+        "body words" minmax(0, 1fr)
+        "foot foot" auto / minmax(0, 1fr) 236px;
+    }
+  }
+  .has-question .paper-main:has(> .margin-words):has(> .paper-foot > .stalled) {
+    grid-template:
+      "body" minmax(0, 1fr)
+      "words" auto
+      "slip" auto
+      "answers" auto
+      "foot" auto / minmax(0, 1fr);
+  }
+  .has-question
+    .paper-main:has(> .margin-words):has(> .paper-foot > .stalled)
+    .answers {
+    padding-bottom: 6px;
+  }
+  .paper .paper-main > .paper-foot.paper-foot:has(> .stalled) {
+    padding: 8px 18px 14px;
+  }
+  /* 응답 없이 닫힌 걸음이 있는 종이(지나온 종이의 목록) */
+  .past-row em {
+    align-self: flex-start;
+    margin-top: 3px;
+    padding: 0 9px 1px;
+    font-size: 16px;
+    font-style: normal;
+    background: var(--again-soft);
+    border-radius: 5px 9px 6px 10px;
+  }
+  [data-layout="phone"] .paper-head {
+    flex-wrap: wrap;
+  }
+  /* 소리 알림은 줄을 바꾸지 않고 꼬리표 안에서 두 줄이 된다. 머리의 높이가 그대로라 아래의 글이 밀리지 않는다 */
+  [data-layout="phone"] .paper-head:has(.sound-hint) {
+    flex-wrap: nowrap;
+  }
+  [data-layout="phone"] .paper-head > .tag {
+    font-size: 16px;
+  }
 }

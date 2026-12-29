@@ -1,1284 +1,1030 @@
-/* 시안의 모양(demo/styles.css) 위에 이 시제품에만 있는 것을 더한다: 바깥 틀 · 알림 · 시작 화면 · 소리 단추 · 검증 띠 */
-.live-shell {
-  display: flex;
-  flex-direction: column;
-  height: 100dvh;
-  overflow: hidden;
-}
-.live-stage {
-  position: relative;
-  flex: 1;
-  min-width: 0;
-  min-height: 0;
-}
-/* 시안에서는 아래에 '시안 도구' 손잡이의 자리가 있었다. 여기서는 검증 띠가 방의 밖에 있어 그만큼 줄인다 */
-.live-stage .room-in {
-  padding-bottom: 14px;
-}
-.live-stage [data-layout="phone"] .ask-panel {
-  padding-bottom: 14px;
-}
-.live-stage .paper:focus {
-  outline: none;
-}
-.live-stage .paper:focus-visible {
-  outline: 4px solid #2f6fb3;
-}
-
-/* ── 알림 ── */
-.trouble {
-  display: flex;
-  flex: none;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 14px;
-  padding: 8px 20px;
-  font-size: 20px;
-  line-height: 1.35;
-  background: var(--again-soft);
-  border-bottom: var(--edge);
-}
-.trouble.is-back {
-  background: var(--right-soft);
-}
-.trouble small {
-  font-size: 16px;
-  color: var(--ink-soft);
-}
-
-/* ── 선생님께 쓰기 ── */
-.talk-panel .type-row {
-  align-items: flex-end;
-}
-.talk-panel textarea {
-  flex: 1;
-  min-width: 0;
-  min-height: 56px;
-  max-height: 118px;
-  padding: 11px 14px;
-  overflow: hidden auto;
-  font-size: 21px;
-  line-height: 1.35;
-  resize: none;
-  background: var(--paper);
-  border: var(--edge);
-  border-radius: var(--r-board);
-}
-.ask-button:disabled {
-  color: var(--ink-off);
-  border-color: #b3b3af;
-  box-shadow: none;
-}
-.meaning-from {
-  display: inline-block;
-  padding: 0 6px;
-  font:
-    13px / 1.5 system-ui,
-    "Apple SD Gothic Neo",
-    sans-serif;
-  color: #1f2933;
-  white-space: nowrap;
-  background: #eef1f4;
-  border: 1.5px dashed #5b6470;
-  border-radius: 5px;
-}
-
-.talk-guide {
-  margin-bottom: 8px;
-  font-size: 19px;
-  line-height: 1.35;
-}
-.talk-guide > span {
-  display: inline-block;
-}
-[data-layout="phone"] .talk-guide {
-  font-size: 18px;
-}
-
-/* ── 선생님이 내어 준 말(offers.tsx) ── */
-/* 세로와 휴대폰: 선생님 자리 바로 아래의 제 줄이다. 가로에서는 말풍선 뒤에 이어진다(아래) */
-:is([data-layout="port"], [data-layout="phone"]) .room-in:has(> .offers) {
-  grid-template:
-    "top" auto
-    "seat" auto
-    "offers" auto
-    "desk" minmax(0, 1fr)
-    "bar" auto / minmax(0, 1fr);
-}
-.offers {
-  grid-area: offers;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px 10px;
-  min-width: 0;
-}
-/* 이름표는 마스킹 테이프 조각이다. 누르는 것이 아니라서 테두리를 두지 않는다 */
-.offers > p {
-  flex: none;
-  padding: 1px 12px 2px;
-  font-size: 17px;
-  line-height: 1.35;
-  background: var(--tape-4);
-  transform: rotate(-1deg);
-}
-/* 아이가 한 말(.said)과 같은 종이와 모서리에, 누를 수 있게 테두리를 둔다. 큰 단추보다 작고 가볍다 */
-.offer {
-  max-width: 100%;
-  min-width: 56px;
-  min-height: 46px;
-  padding: 6px 15px 7px;
-  font-size: 19px;
-  line-height: 1.3;
-  text-align: left;
-  overflow-wrap: anywhere;
-  background: var(--kraft);
-  border: 2px solid var(--ink);
-  border-radius: 12px 3px 14px 5px;
-  animation: drop-in 0.25s ease-out;
-}
-.offer:active {
-  background: var(--paper);
-}
-/* 말풍선과 함께 굴러가는 자리라, 한 줄짜리 셋과 이름표가 160px 안팎에 들게 작게 둔다 */
-[data-layout="land"] .offers {
-  flex-direction: column;
-  align-items: flex-end;
-  flex-wrap: nowrap;
-  gap: 3px;
-}
-[data-layout="land"] .offers > p {
-  align-self: flex-start;
-  padding: 0 10px 1px;
-  font-size: 16px;
-  line-height: 1.25;
-}
-[data-layout="land"] .offer {
-  min-height: 44px;
-  padding: 4px 13px 5px;
-  font-size: 18px;
-  line-height: 1.25;
-}
-/* 휴대폰은 종이가 낮다. 이름표를 선생님 얼굴 아래의 빈 칸에 두어 제 줄을 차지하지 않게 한다 */
-[data-layout="phone"] .offers {
-  position: relative;
-  gap: 5px 7px;
-  min-height: 66px;
-  padding-left: 76px;
-}
-[data-layout="phone"] .offers > p {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 69px;
-  padding: 2px 1px 3px;
-  font-size: 16px;
-  line-height: 1.25;
-  text-align: center;
-  word-break: keep-all;
-}
-[data-layout="phone"] .offer {
-  min-height: 44px;
-  padding: 4px 11px 5px;
-  font-size: 17px;
-}
-/* 말이 둘이면 나란히 두고 단추 안에서 줄을 바꾼다. 셋이면 너무 좁아져 줄마다 둔다 */
-[data-layout="phone"] .offers:not(:has(> .offer:nth-of-type(3))) {
-  flex-wrap: nowrap;
-  align-items: stretch;
-}
-/* 화면 자판이 올라온 동안에는 하던 활동 쪽지처럼 잠깐 접는다. 자판을 내리면 다시 보인다 */
-[data-short] .offers {
-  display: none;
-}
-
-/* ── 하던 활동 ── */
-.desk-spot {
-  grid-area: desk;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-}
-.desk-spot > .desk {
-  flex: 1;
-}
-/* 누르는 것이 아니라서 테두리와 단추의 그림자를 두지 않는다. 다른 것을 덮지 않고 제 줄을 차지한다 */
-.kept-slip {
-  display: flex;
-  flex: none;
-  flex-wrap: wrap;
-  align-items: baseline;
-  align-self: flex-start;
-  gap: 0 12px;
-  max-width: calc(100% - 12px);
-  margin: 4px 0 8px 4px;
-  padding: 6px 16px 7px;
-  font-size: 19px;
-  line-height: 1.35;
-  background: var(--kraft);
-  border-radius: var(--r-slip);
-  box-shadow: var(--sh-slip);
-}
-.kept-slip > b {
-  flex: none;
-  font: 20px / 1.35 var(--name);
-}
-.kept-slip > .kept-ask {
-  display: -webkit-box;
-  min-width: 0;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-.kept-slip > small {
-  flex: none;
-  font-size: 18px;
-  color: var(--ink-soft);
-}
-[data-layout="phone"] .kept-slip {
-  margin: 0 0 4px;
-  padding: 5px 12px 6px;
-  font-size: 18px;
-}
-/* 첫 줄에 이름과 다시 나온다는 말, 다음 줄에 물음 */
-[data-layout="phone"] .kept-slip > .kept-ask {
-  flex: 1 0 100%;
-  order: 1;
-  -webkit-line-clamp: 1;
-}
-/* 화면 자판이 올라온 휴대폰에서는 위의 줄과 종이 머리처럼 잠깐 접는다. 자판을 내리면 다시 보인다 */
-[data-short][data-layout="phone"] .kept-slip {
-  display: none;
-}
-/* 다른 단추와 한 줄에 들지 않으면 좁아지지 않고 다음 줄로 간다 */
-[data-layout="phone"] .bar > .ink {
-  flex: 1 0 auto;
-}
-/* 꼬리표의 말이 둘이면 좁은 머리에서 말과 말 사이로 줄을 바꾼다 */
-.tag:has(> span > .tag-text) {
-  min-width: 0;
-  line-height: 1.3;
-  white-space: normal;
-  border-radius: 14px;
-}
-.tag-text {
-  display: inline-block;
-}
-/* 종이 머리의 '글 전체 듣기'. 꼬리표가 있으면 그 뒤에 선다. 위아래로 넓힌 누름 자리만큼 머리가 높아지지 않게 한다 */
-.read-all {
-  display: inline-flex;
-  flex: none;
-  order: 1;
-  gap: 6px;
-  align-items: center;
-  min-height: 44px;
-  margin: -3px 0 -3px auto;
-  padding: 0 12px;
-  font: 19px / 1.2 var(--name);
-  white-space: nowrap;
-  background: var(--paper);
-  border: 2px solid var(--ink);
-  border-radius: var(--r-board);
-}
-.paper-head:has(> .tag) > .read-all {
-  margin-left: 0;
-}
-.read-all .icon {
-  width: 21px;
-  height: 21px;
-}
-[data-layout="phone"] .read-all {
-  padding: 0 9px;
-  font-size: 17px;
-}
-
-/* ── 가로로 눕힌 휴대폰(room.tsx 의 LYING) ── */
-/* 낮은 화면에 다 넣으면 목표와 활동 이름이 빠지고 종이가 겹친다. 가로 배치를 그대로 두고 화면을 아래로 민다 */
-@media (orientation: landscape) and (max-height: 480px) {
+:where(.tutor-app) {
+  /* 시안의 모양(parts/styles.css) 위에 수업 화면에만 있는 것을 더한다: 바깥 틀 · 알림 · 소리 단추 */
+  .live-shell {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    overflow: hidden;
+  }
   .live-stage {
-    overflow: hidden auto;
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
   }
-  .live-stage > .room:not(.start-room) {
-    --seat: 262px;
-    --bust: 120px;
-    height: 700px;
-  }
-  .live-stage > .room[data-focus="ask"] {
-    --seat: 50%;
-  }
+  /* 시안에서는 아래에 '시안 도구' 손잡이의 자리가 있었다. 여기에는 없으므로 그만큼 줄인다 */
   .live-stage .room-in {
-    gap: 12px 18px;
-    padding-inline: 16px;
+    padding-bottom: 14px;
   }
-  .live-stage .top {
+  .live-stage [data-layout="phone"] .ask-panel {
+    padding-bottom: 14px;
+  }
+  .live-stage .paper:focus {
+    outline: none;
+  }
+  .live-stage .paper:focus-visible {
+    outline: 4px solid #2f6fb3;
+  }
+
+  /* ── 알림 ── */
+  .trouble {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 14px;
+    padding: 8px 20px;
+    font-size: 20px;
+    line-height: 1.35;
+    background: var(--again-soft);
+    border-bottom: var(--edge);
+  }
+  .trouble.is-back {
+    background: var(--right-soft);
+  }
+  .trouble small {
+    font-size: 16px;
+    color: var(--ink-soft);
+  }
+
+  /* ── 선생님께 쓰기 ── */
+  .talk-panel .type-row {
+    align-items: flex-end;
+  }
+  .talk-panel textarea {
+    flex: 1;
+    min-width: 0;
+    min-height: 56px;
+    max-height: 118px;
+    padding: 11px 14px;
+    overflow: hidden auto;
+    font-size: 21px;
+    line-height: 1.35;
+    resize: none;
+    background: var(--paper);
+    border: var(--edge);
+    border-radius: var(--r-board);
+  }
+  .ask-button:disabled {
+    color: var(--ink-off);
+    border-color: #b3b3af;
+    box-shadow: none;
+  }
+
+  .talk-guide {
+    margin-bottom: 8px;
+    font-size: 19px;
+    line-height: 1.35;
+  }
+  .talk-guide > span {
+    display: inline-block;
+  }
+  [data-layout="phone"] .talk-guide {
+    font-size: 18px;
+  }
+
+  /* ── 선생님이 내어 준 말(offers.tsx) ── */
+  /* 세로와 휴대폰: 선생님 자리 바로 아래의 제 줄이다. 가로에서는 말풍선 뒤에 이어진다(아래) */
+  :is([data-layout="port"], [data-layout="phone"]) .room-in:has(> .offers) {
+    grid-template:
+      "top" auto
+      "seat" auto
+      "offers" auto
+      "desk" minmax(0, 1fr)
+      "bar" auto / minmax(0, 1fr);
+  }
+  .offers {
+    grid-area: offers;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px 10px;
+    min-width: 0;
+  }
+  /* 이름표는 마스킹 테이프 조각이다. 누르는 것이 아니라서 테두리를 두지 않는다 */
+  .offers > p {
+    flex: none;
+    padding: 1px 12px 2px;
+    font-size: 17px;
+    line-height: 1.35;
+    background: var(--tape-4);
+    transform: rotate(-1deg);
+  }
+  /* 아이가 한 말(.said)과 같은 종이와 모서리에, 누를 수 있게 테두리를 둔다. 큰 단추보다 작고 가볍다 */
+  .offer {
+    max-width: 100%;
+    min-width: 56px;
+    min-height: 46px;
+    padding: 6px 15px 7px;
+    font-size: 19px;
+    line-height: 1.3;
+    text-align: left;
+    overflow-wrap: anywhere;
+    background: var(--kraft);
+    border: 2px solid var(--ink);
+    border-radius: 12px 3px 14px 5px;
+    animation: tutor-drop-in 0.25s ease-out;
+  }
+  .offer:active {
+    background: var(--paper);
+  }
+  /* 말풍선과 함께 굴러가는 자리라, 한 줄짜리 셋과 이름표가 160px 안팎에 들게 작게 둔다 */
+  [data-layout="land"] .offers {
+    flex-direction: column;
+    align-items: flex-end;
+    flex-wrap: nowrap;
+    gap: 3px;
+  }
+  [data-layout="land"] .offers > p {
+    align-self: flex-start;
+    padding: 0 10px 1px;
+    font-size: 16px;
+    line-height: 1.25;
+  }
+  [data-layout="land"] .offer {
+    min-height: 44px;
+    padding: 4px 13px 5px;
+    font-size: 18px;
+    line-height: 1.25;
+  }
+  /* 휴대폰은 종이가 낮다. 이름표를 선생님 얼굴 아래의 빈 칸에 두어 제 줄을 차지하지 않게 한다 */
+  [data-layout="phone"] .offers {
+    position: relative;
+    gap: 5px 7px;
+    min-height: 66px;
+    padding-left: 76px;
+  }
+  [data-layout="phone"] .offers > p {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 69px;
+    padding: 2px 1px 3px;
+    font-size: 16px;
+    line-height: 1.25;
+    text-align: center;
+    word-break: keep-all;
+  }
+  [data-layout="phone"] .offer {
+    min-height: 44px;
+    padding: 4px 11px 5px;
+    font-size: 17px;
+  }
+  /* 말이 둘이면 나란히 두고 단추 안에서 줄을 바꾼다. 셋이면 너무 좁아져 줄마다 둔다 */
+  [data-layout="phone"] .offers:not(:has(> .offer:nth-of-type(3))) {
+    flex-wrap: nowrap;
+    align-items: stretch;
+  }
+  /* 화면 자판이 올라온 동안에는 하던 활동 쪽지처럼 잠깐 접는다. 자판을 내리면 다시 보인다 */
+  [data-short] .offers {
+    display: none;
+  }
+
+  /* ── 하던 활동 ── */
+  .desk-spot {
+    grid-area: desk;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+  }
+  .desk-spot > .desk {
+    flex: 1;
+  }
+  /* 누르는 것이 아니라서 테두리와 단추의 그림자를 두지 않는다. 다른 것을 덮지 않고 제 줄을 차지한다 */
+  .kept-slip {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    align-items: baseline;
+    align-self: flex-start;
+    gap: 0 12px;
+    max-width: calc(100% - 12px);
+    margin: 4px 0 8px 4px;
+    padding: 6px 16px 7px;
+    font-size: 19px;
+    line-height: 1.35;
+    background: var(--kraft);
+    border-radius: var(--r-slip);
+    box-shadow: var(--sh-slip);
+  }
+  .kept-slip > b {
+    flex: none;
+    font: 20px / 1.35 var(--name);
+  }
+  .kept-slip > .kept-ask {
+    display: -webkit-box;
+    min-width: 0;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+  .kept-slip > small {
+    flex: none;
+    font-size: 18px;
+    color: var(--ink-soft);
+  }
+  [data-layout="phone"] .kept-slip {
+    margin: 0 0 4px;
+    padding: 5px 12px 6px;
+    font-size: 18px;
+  }
+  /* 첫 줄에 이름과 다시 나온다는 말, 다음 줄에 물음 */
+  [data-layout="phone"] .kept-slip > .kept-ask {
+    flex: 1 0 100%;
+    order: 1;
+    -webkit-line-clamp: 1;
+  }
+  /* 화면 자판이 올라온 휴대폰에서는 위의 줄과 종이 머리처럼 잠깐 접는다. 자판을 내리면 다시 보인다 */
+  [data-short][data-layout="phone"] .kept-slip {
+    display: none;
+  }
+  /* 다른 단추와 한 줄에 들지 않으면 좁아지지 않고 다음 줄로 간다 */
+  [data-layout="phone"] .bar > .ink {
+    flex: 1 0 auto;
+  }
+  /* 꼬리표의 말이 둘이면 좁은 머리에서 말과 말 사이로 줄을 바꾼다 */
+  .tag:has(> span > .tag-text) {
+    min-width: 0;
+    line-height: 1.3;
+    white-space: normal;
+    border-radius: 14px;
+  }
+  .tag-text {
+    display: inline-block;
+  }
+  /* 종이 머리의 '글 전체 듣기'. 꼬리표가 있으면 그 뒤에 선다. 위아래로 넓힌 누름 자리만큼 머리가 높아지지 않게 한다 */
+  .read-all {
+    display: inline-flex;
+    flex: none;
+    order: 1;
+    gap: 6px;
+    align-items: center;
+    min-height: 44px;
+    margin: -3px 0 -3px auto;
+    padding: 0 12px;
+    font: 19px / 1.2 var(--name);
+    white-space: nowrap;
+    background: var(--paper);
+    border: 2px solid var(--ink);
+    border-radius: var(--r-board);
+  }
+  .paper-head:has(> .tag) > .read-all {
+    margin-left: 0;
+  }
+  .read-all .icon {
+    width: 21px;
+    height: 21px;
+  }
+  [data-layout="phone"] .read-all {
+    padding: 0 9px;
+    font-size: 17px;
+  }
+
+  /* ── 가로로 눕힌 휴대폰(room.tsx 의 LYING) ── */
+  /* 낮은 화면에 다 넣으면 목표와 활동 이름이 빠지고 종이가 겹친다. 가로 배치를 그대로 두고 화면을 아래로 민다 */
+  @media (orientation: landscape) and (max-height: 480px) {
+    .live-stage {
+      overflow: hidden auto;
+    }
+    .live-stage > .room[data-layout] {
+      --seat: 262px;
+      --bust: 120px;
+      height: 700px;
+    }
+    .live-stage > .room[data-focus="ask"] {
+      --seat: 50%;
+    }
+    .live-stage .room-in {
+      gap: 12px 18px;
+      padding-inline: 16px;
+    }
+    .live-stage .top {
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .live-stage .goal {
+      order: 1;
+      flex: 0 0 100%;
+    }
+  }
+
+  /* ── 홈 ── */
+  /* 글을 두면 윗줄이 두 줄로 넘어가 종이가 작아진다. 그림만 두고, 누르는 자리(48px)는 화면의 가장자리와 눌리지 않는 이름표 쪽으로 넓힌다 */
+  .home-button {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    min-height: 48px;
+    margin: 0 -12px 0 -20px;
+    border-radius: var(--r-board);
+  }
+  .home-button span {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+  [data-layout="phone"] .home-button {
+    width: 44px;
+    margin: 0;
+  }
+  /* 가로의 윗줄은 남는 자리가 3px 뿐이다. '홈'의 자리만큼 사이를 좁혀 목표 글의 줄 수를 지킨다 */
+  [data-layout="land"] .top {
+    gap: 9px;
+  }
+  [data-layout="land"] .past-button {
+    margin-inline: auto -6px;
+  }
+  [data-layout="land"] .top > .sound-button + .past-button {
+    margin-left: -6px;
+  }
+
+  /* ── 소리 ── */
+  .sound-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 56px;
+    padding: 0 12px;
+    font: 20px / 1.2 var(--name);
+    white-space: nowrap;
+    border-radius: var(--r-board);
+  }
+  .sound-button[aria-pressed="true"] {
+    background: var(--tape-5);
+  }
+  .top > .sound-button {
+    flex: none;
+    margin-left: auto;
+  }
+  .top > .sound-button + .past-button {
+    margin-left: 0;
+  }
+  /* ── 그만할래요 ── */
+  /* 수업에서 나가는 단추라 활동의 단추와 떨어진 위 줄의 끝에 둔다. 주된 단추처럼 보이지 않게 테두리를 가늘게 한다 */
+  .close-button {
+    flex: none;
+    min-height: 48px;
+    padding: 0 14px;
+    font: 20px / 1.2 var(--name);
+    white-space: nowrap;
+    background: var(--paper);
+    border: 2px solid var(--ink);
+    border-radius: var(--r-board);
+  }
+  .close-button[aria-expanded="true"] {
+    background: var(--kraft);
+  }
+  .close-button:disabled {
+    color: var(--ink-off);
+    border-color: #b3b3af;
+  }
+  /* 좁은 줄에서는 지금 하는 것의 이름을 뺀다. 잘린 채로 있던 같은 이름이 바로 아래 종이의 머리에 다 보인다 */
+  [data-layout="phone"] .top:has(> .close-button) .now {
+    display: none;
+  }
+  [data-layout="phone"] .close-button {
+    order: 3;
+    padding: 0 8px;
+    font-size: 18px;
+  }
+  [data-layout="phone"] .top:has(> .close-button) .goal:not(.is-open) {
+    flex-grow: 0;
+  }
+  /* 가장 좁은 휴대폰(360px)에서도 한 줄에 든다 */
+  @media (max-width: 370px) {
+    [data-layout="phone"] .top:has(> .close-button) {
+      gap: 3px;
+    }
+    [data-layout="phone"] .close-button {
+      padding: 0 5px;
+    }
+  }
+
+  /* 소리가 꺼져 있는데 문장을 눌렀을 때 잠깐 보이는 앱의 알림. 종이 머리의 꼬리표 자리라 덮는 것이 없다. 좁으면 두 줄이 되고, 머리의 높이는 그대로다 */
+  .tag:has(> .sound-hint) {
+    min-width: 0;
+    padding: 0 14px;
+    background: var(--again-soft);
+    border-radius: 14px;
+  }
+  .sound-hint > span {
+    display: inline-block;
+  }
+  [data-layout="phone"] .tag:has(> .sound-hint) {
+    margin-block: -2px;
+    padding: 1px 10px;
+    font-size: 15px;
+    line-height: 1.15;
+    white-space: normal;
+  }
+  /* 소리가 켜져 있는데 나지 않을 때의 알림. 위 줄의 소리 단추 옆이고, 좁은 화면에서는 제 줄을 차지한다 */
+  .sound-hint.is-top {
+    flex: 0 0 auto;
+    max-width: 250px;
+    margin-left: auto;
+    padding: 4px 14px 5px;
+    font-size: 18px;
+    line-height: 1.25;
+    background: var(--again-soft);
+    border: 2px solid var(--ink);
+    border-radius: 14px;
+  }
+  .sound-hint.is-top + .sound-button {
+    margin-left: 0;
+  }
+  /* 가로에서는 '홈'이 차지한 만큼 좁힌다. 넓으면 목표 글이 세 줄이 되어 종이가 내려간다 */
+  [data-layout="land"] .sound-hint.is-top {
+    max-width: 176px;
+    padding-inline: 10px;
+  }
+  /* 알림이 있는 동안에는 지금 하는 것의 이름을 뺀다(같은 이름이 종이의 머리에 있다). 목표가 좁아져 종이를 밀지 않는다 */
+  [data-layout="land"] .top:has(> .sound-hint) .now {
+    display: none;
+  }
+  [data-layout="port"] .sound-hint.is-top,
+  [data-layout="phone"] .sound-hint.is-top {
+    flex: 1 0 100%;
+    max-width: none;
+    order: 5;
+  }
+  :is([data-layout="port"], [data-layout="phone"])
+    .sound-hint.is-top
+    + .sound-button {
+    margin-left: auto;
+  }
+  [data-layout="phone"] .top:has(> .sound-hint) {
+    flex-wrap: wrap;
+  }
+  [data-layout="phone"] .top > .sound-button {
+    order: 3;
+    justify-content: center;
+    padding: 0;
+  }
+  /* 좁은 줄에서는 지금 하는 것의 이름이 줄어든다(같은 이름이 종이의 머리에 있다) */
+  [data-layout="phone"] .top {
+    gap: 6px;
+  }
+  [data-layout="phone"] .now {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  [data-layout="phone"] .goal {
+    flex: 1 0 auto;
+  }
+  [data-layout="phone"] :is(.sound-button, .past-button) {
+    width: 48px;
+  }
+  [data-layout="phone"] .sound-button span {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+  [data-layout="phone"] .top:has(.goal.is-open) .past-button {
+    margin-left: 0;
+  }
+  /* 소리가 꺼져 있으면 눌러도 들리지 않는 단추와 귀 그림을 두지 않는다 */
+  [data-sound="off"]
+    :is(.hear, .ear, .strip-foot .round, .bubble-tool:has(.icon)) {
+    display: none;
+  }
+  /* 남은 것이 '듣기' 하나뿐인 줄은 줄째 뺀다 */
+  [data-sound="off"] .bubble-foot:has(> .bubble-tool:only-child) {
+    display: none;
+  }
+
+  /* 글 옆의 좁은 자리에 단추가 둘이면(글에서 답 찾기) 위아래로 둔다. 옆으로 두면 글을 덮는다 */
+  [data-layout="land"]
+    .paper:not(.has-question)
+    .paper-main:has(> .margin-words)
+    .paper-foot:has(> .skip) {
+    flex-direction: column-reverse;
+    gap: 10px;
+    align-items: stretch;
+  }
+  [data-layout="land"]
+    .paper:not(.has-question)
+    .paper-main:has(> .margin-words)
+    .paper-foot
+    > .skip {
+    margin: 0;
+  }
+
+  /* ── 끝 화면 ── */
+  .how-ended {
+    grid-area: slip;
+    margin: 14px 18px 0;
+    font-size: 20px;
+    line-height: 1.4;
+  }
+  .now .icon {
+    width: 22px;
+    height: 22px;
+    margin-right: 5px;
+    vertical-align: -4px;
+  }
+  /* 처음 보이는 세 덩이 */
+  .paper-body > .first-look {
+    display: grid;
+    gap: 14px 16px;
+    margin-block: 0;
+  }
+  @container paper (min-width: 620px) {
+    .paper-body > .first-look {
+      grid-template:
+        "read again" auto
+        "did again" 1fr / minmax(0, 1fr) minmax(0, 1fr);
+    }
+    .first-look > .part-read {
+      grid-area: read;
+    }
+    .first-look > .part-made {
+      grid-area: did;
+    }
+    .first-look > .part-again {
+      grid-area: again;
+    }
+  }
+  .did-kinds {
+    display: flex;
     flex-wrap: wrap;
     gap: 8px;
   }
-  .live-stage .goal {
-    order: 1;
-    flex: 0 0 100%;
+  .did-kinds > li {
+    padding: 2px 13px 3px;
+    font-size: 20px;
+    line-height: 1.4;
+    background: var(--paper);
+    border-radius: 5px 9px 6px 10px;
   }
-}
+  .my-lines {
+    margin-top: 12px;
+  }
+  .my-lines h4 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 400;
+    color: var(--ink-soft);
+  }
+  /* 셈의 묶음: 넓으면 나란히, 좁으면 위아래로 선다 */
+  .part-totals {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr));
+    gap: 14px 24px;
+  }
+  .paper-body > .unfold {
+    align-self: center;
+    margin: 16px 0 4px;
+  }
+  .kind-recap .paper-body > .recap {
+    margin-top: 12px;
+  }
+  .part p > .my-text {
+    color: var(--ink);
+  }
+  /* 셈은 두 줄로 서는 넓은 종이에서도 맨 위의 한 줄을 다 쓴다 */
+  .recap > .part-totals {
+    grid-column: 1 / -1;
+    background: #f4ecdb;
+  }
+  .part-totals small {
+    font-size: 18px;
+    color: var(--ink-soft);
+  }
+  .kind-recap .part-unfinished {
+    background: #fbe8c2;
+  }
+  .my-text small {
+    font-size: 17px;
+    color: var(--ink-soft);
+  }
+  /* 시안의 꼬리표는 한 줄로 서지만, 결과를 적은 말은 종이의 한 단보다 길 수 있어 그 안에서 줄을 바꾼다 */
+  .part p > .from {
+    display: inline-block;
+    max-width: 100%;
+    white-space: normal;
+    color: var(--ink);
+  }
+  .part p > .result-unaided {
+    color: var(--right);
+    background: var(--right-soft);
+  }
+  .part-read p + p {
+    padding-top: 7px;
+    border-top: 2px dashed color-mix(in srgb, var(--ink) 18%, transparent);
+  }
 
-/* ── 도구가 몬 수업 ── */
-.tool-note {
-  flex: none;
-  padding: 9px 20px 10px;
-  font: 20px / 1.4 var(--name);
-  color: #fff;
-  text-align: center;
-  background: #8c2f1b;
-}
+  /* ── 선생님 쪽지: 견줄 두 문장이 한눈에 보이게 나란히 둔다. 전화는 좁아서 한 줄씩 둔다 ── */
+  :is([data-layout="land"], [data-layout="port"])
+    .note-examples:has(> :nth-child(2):last-child) {
+    grid-template-columns: 1fr 1fr;
+    column-gap: 24px;
+  }
+  [data-layout="phone"] .note-examples {
+    margin-top: 14px;
+  }
 
-/* ── 소리 ── */
-.sound-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 56px;
-  padding: 0 12px;
-  font: 20px / 1.2 var(--name);
-  white-space: nowrap;
-  border-radius: var(--r-board);
-}
-.sound-button[aria-pressed="true"] {
-  background: var(--tape-5);
-}
-.top > .sound-button {
-  flex: none;
-  margin-left: auto;
-}
-.top > .sound-button + .past-button {
-  margin-left: 0;
-}
-/* ── 그만할래요 ── */
-/* 수업에서 나가는 단추라 활동의 단추와 떨어진 위 줄의 끝에 둔다. 주된 단추처럼 보이지 않게 테두리를 가늘게 한다 */
-.close-button {
-  flex: none;
-  min-height: 48px;
-  padding: 0 14px;
-  font: 20px / 1.2 var(--name);
-  white-space: nowrap;
-  background: var(--paper);
-  border: 2px solid var(--ink);
-  border-radius: var(--r-board);
-}
-.close-button[aria-expanded="true"] {
-  background: var(--kraft);
-}
-.close-button:disabled {
-  color: var(--ink-off);
-  border-color: #b3b3af;
-}
-/* 좁은 줄에서는 지금 하는 것의 이름을 뺀다. 잘린 채로 있던 같은 이름이 바로 아래 종이의 머리에 다 보인다 */
-[data-layout="phone"] .top:has(> .close-button) .now {
-  display: none;
-}
-[data-layout="phone"] .close-button {
-  order: 3;
-  padding: 0 8px;
-  font-size: 18px;
-}
-[data-layout="phone"] .top:has(> .close-button) .goal:not(.is-open) {
-  flex-grow: 0;
-}
-/* 가장 좁은 휴대폰(360px)에서도 한 줄에 든다 */
-@media (max-width: 370px) {
-  [data-layout="phone"] .top:has(> .close-button) {
-    gap: 3px;
+  /* ── 글이 놓인 종이(13절 C335 · C342): 글이 위, 물음이나 안내의 띠가 그 아래, 답하는 자리와 단추가 맨 아래. 어느 크기에서도 쪽지를 글 옆에 두지 않는다.
+   차례는 시안의 .has-question 이 정하고, 어느 종이가 그런지는 question.tsx 가 정한다 ── */
+  /* 답이 함께 놓이지 않은 찾기와 이야기: 단추가 종이 밖에 있는 크기에서는 띠가 종이의 맨 아래에 온다 */
+  :is([data-layout="port"], [data-layout="phone"])
+    :is(.kind-find, .kind-story).has-question
+    .paper-main:not(:has(> .my-answer))
+    > .question-slip.question-slip {
+    margin-bottom: 16px;
   }
-  [data-layout="phone"] .close-button {
-    padding: 0 5px;
+  /* 이야기에는 답하는 자리가 없다. 안내 띠와 단추를 한 줄에 두어 글이 쓸 높이를 남긴다 */
+  .kind-story.has-question .paper-main:has(> .margin-words):has(> .paper-foot) {
+    grid-template:
+      "body body" minmax(0, 1fr)
+      "words words" auto
+      "slip foot" auto / minmax(0, 1fr) auto;
+    align-items: center;
   }
-}
+  .kind-story.has-question .paper-main:has(> .paper-foot) > .paper-scroll {
+    align-self: stretch;
+  }
+  .kind-story.has-question
+    .paper-main:has(> .margin-words):has(> .paper-foot)
+    > .question-slip {
+    align-self: stretch;
+    align-content: center;
+    margin: 8px 8px 22px 22px;
+    /* 단추가 옆에 있어 좁다. 폭 1133(iPad mini)에서도 안내가 한 줄에 들어가는 크기다 */
+    font-size: clamp(20px, 2.7cqw, 26px);
+  }
+  /* 띠와 뜻과 단추가 같은 높이로 나란히 서고, 위는 8px · 아래는 테두리까지 24px 로 물음의 종이와 같다. 뜻을 펴도 글의 자리가 달라지지 않는다 */
+  .kind-story.has-question
+    .paper-main:has(> .margin-words)
+    > .paper-foot:not(:has(> .stalled)) {
+    padding-block: 8px 22px;
+  }
+  /* 글이 잘리지 않게 줄 사이를 남은 높이에 맞춘다. 높이가 넉넉하면 시안처럼 늘어난다(.sentences 의 stretch) */
+  [data-layout="land"] .kind-story.has-question .sentences {
+    grid-auto-rows: minmax(48px, auto);
+  }
+  /* 낮은 창(iPad 사파리의 가로, 작은 PC 창)에서는 위아래 여백을 줄여 문장이 가려지지 않게 한다 */
+  @media (max-height: 800px) {
+    [data-layout="land"]
+      .kind-story.has-question
+      .paper-main:has(> .margin-words)
+      .paper-body {
+      padding-block: 4px 2px;
+    }
+  }
+  /* 손가락으로 누르는 기기의 누름 자리(56px)는 그대로 두고, 마우스를 쓰는 낮은 창에서만 줄을 조금 좁힌다 */
+  @media (max-height: 800px) and (hover: hover) and (pointer: fine) {
+    [data-layout="land"] .kind-story.has-question .word {
+      min-height: 48px;
+    }
+  }
+  /* 낱말 뜻은 안내가 있던 자리에 바꾸어 보인다. 자리를 더 쓰면 읽던 문장이 밀려 가려진다 */
+  .kind-story.has-question
+    .paper-main:has(> .margin-words:not(:empty))
+    > .question-slip.question-slip {
+    display: none;
+  }
+  .kind-story.has-question .paper-main > .margin-words:not(:empty) {
+    grid-area: slip;
+    align-self: stretch;
+    align-items: stretch;
+    margin: 8px 0 16px;
+    padding-block: 0;
+  }
+  .kind-story.has-question
+    .paper-main:has(> .paper-foot)
+    > .margin-words:not(:empty) {
+    margin: 8px 0 22px;
+    padding-right: 8px;
+  }
+  .kind-write.has-question .question-slip {
+    text-wrap: balance;
+  }
+  /* 낮은 전화: 보기와 물음이 종이 밖으로 나가 아래 단추를 덮지 않게 한다. 무엇을 밀지(data-fit)는 paper-fit.ts 가 재어 정한다 */
+  [data-layout="phone"]
+    :is(
+      .has-question:not(.kind-write) .paper-main,
+      .room-in:has(.close-slip) .has-question .paper-main
+    ) {
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+    border-radius: 0 0 14px 14px;
+  }
+  [data-layout="phone"] .room-in:has(.close-slip) .kind-write .paper-scroll {
+    min-height: 64px;
+  }
+  /* 문장 하나가 보일 자리도 없으면 글 · 물음 · 보기를 한 번에 민다 */
+  .has-question .paper-main[data-fit="whole"]:has(> .margin-words) {
+    grid-template-rows: max-content;
+    align-content: start;
+  }
+  [data-fit="whole"] .paper-body {
+    flex: none;
+    overflow: visible;
+  }
+  .paper-main[data-more]::after {
+    content: "아래에 더 있어요 "
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='13'%3E%3Cpath d='M4 3l6 6 6-6' fill='none' stroke='%235a4c3c' stroke-width='2.6'/%3E%3C/svg%3E");
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    grid-area: 1 / 1 / -1 / -1;
+    align-self: end;
+    padding: 24px 0 5px;
+    font-size: 20px;
+    line-height: 1.3;
+    text-align: center;
+    color: var(--ink-soft);
+    background: linear-gradient(transparent, var(--sheet) 45%);
+    pointer-events: none;
+  }
+  /* 조금 모자라면 글의 제목과 줄 사이의 빈 자리를 접어 문장의 자리를 낸다 */
+  [data-layout="phone"]
+    .has-question
+    .paper-main[data-fit="tight"]:has(> .margin-words)
+    .paper-body {
+    padding-block: 2px;
+  }
+  [data-layout="phone"] [data-fit="tight"] .sentence {
+    padding-block: 0;
+  }
+  [data-fit="tight"] .story-title {
+    overflow: hidden;
+    min-height: 0;
+    height: 1px;
+    margin-bottom: -1px;
+    clip-path: inset(50%);
+  }
+  [data-fit="tight"] > .paper-scroll > .more {
+    height: 24px;
+    padding: 0;
+    font-size: 17px;
+    line-height: 24px;
+    background: var(--sheet);
+  }
+  /* 쓰기의 물음에도 고르기와 같은 이름을 붙인다. 시안의 쪽지에는 이름이 없다 */
+  .kind-write.has-question .question-slip:not(.is-past)::before {
+    content: "지금 물음";
+    margin-right: 12px;
+    font-size: 20px;
+    line-height: 1.3;
+    color: var(--ink-soft);
+  }
+  [data-layout="phone"] .kind-write.has-question .question-slip::before {
+    display: none;
+  }
 
-/* 소리가 꺼져 있는데 문장을 눌렀을 때 잠깐 보이는 앱의 알림. 종이 머리의 꼬리표 자리라 덮는 것이 없다. 좁으면 두 줄이 되고, 머리의 높이는 그대로다 */
-.tag:has(> .sound-hint) {
-  min-width: 0;
-  padding: 0 14px;
-  background: var(--again-soft);
-  border-radius: 14px;
-}
-.sound-hint > span {
-  display: inline-block;
-}
-[data-layout="phone"] .tag:has(> .sound-hint) {
-  margin-block: -2px;
-  padding: 1px 10px;
-  font-size: 15px;
-  line-height: 1.15;
-  white-space: normal;
-}
-/* 소리가 켜져 있는데 나지 않을 때의 알림. 위 줄의 소리 단추 옆이고, 좁은 화면에서는 제 줄을 차지한다 */
-.sound-hint.is-top {
-  flex: 0 0 auto;
-  max-width: 250px;
-  margin-left: auto;
-  padding: 4px 14px 5px;
-  font-size: 18px;
-  line-height: 1.25;
-  background: var(--again-soft);
-  border: 2px solid var(--ink);
-  border-radius: 14px;
-}
-.sound-hint.is-top + .sound-button {
-  margin-left: 0;
-}
-/* 알림이 있는 동안에는 지금 하는 것의 이름을 뺀다(같은 이름이 종이의 머리에 있다). 목표가 좁아져 종이를 밀지 않는다 */
-[data-layout="land"] .top:has(> .sound-hint) .now {
-  display: none;
-}
-[data-layout="port"] .sound-hint.is-top,
-[data-layout="phone"] .sound-hint.is-top {
-  flex: 1 0 100%;
-  max-width: none;
-  order: 5;
-}
-:is([data-layout="port"], [data-layout="phone"])
-  .sound-hint.is-top
-  + .sound-button {
-  margin-left: auto;
-}
-[data-layout="phone"] .top:has(> .sound-hint) {
-  flex-wrap: wrap;
-}
-[data-layout="phone"] .top > .sound-button {
-  order: 3;
-  justify-content: center;
-  padding: 0;
-}
-/* 좁은 줄에서는 지금 하는 것의 이름이 줄어든다(같은 이름이 종이의 머리에 있다) */
-[data-layout="phone"] .top {
-  gap: 6px;
-}
-[data-layout="phone"] .now {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-[data-layout="phone"] .goal {
-  flex: 1 0 auto;
-}
-[data-layout="phone"] :is(.sound-button, .past-button) {
-  width: 48px;
-}
-[data-layout="phone"] .sound-button span {
-  position: absolute;
-  overflow: hidden;
-  width: 1px;
-  height: 1px;
-  clip-path: inset(50%);
-}
-[data-layout="phone"] .top:has(.goal.is-open) .past-button {
-  margin-left: 0;
-}
-/* 소리가 꺼져 있으면 눌러도 들리지 않는 단추와 귀 그림을 두지 않는다 */
-[data-sound="off"]
-:is(.hear, .ear, .strip-foot .round, .bubble-tool:has(.icon)) {
-  display: none;
-}
-/* 남은 것이 '듣기' 하나뿐인 줄은 줄째 뺀다 */
-[data-sound="off"] .bubble-foot:has(> .bubble-tool:only-child) {
-  display: none;
-}
+  /* ── 쓰기 종이의 글(write.tsx) ── */
+  /* 글을 누르면 되는 것을 알리는 앱의 안내. 글을 밀어도 종이 위에 남아, 뜻을 볼 수 있게 된 때를 놓치지 않는다. 높이는 write.tsx 가 재어 셈에 넣는다 */
+  .has-question
+    .paper-main:has(> .margin-words)
+    .paper-body:has(> .read-guide) {
+    padding-top: 0;
+  }
+  .paper-body > .read-guide {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    margin: 0;
+    padding: 11px 0 3px 8px;
+    font-size: 18px;
+    line-height: 1.35;
+    color: var(--ink-soft);
+    background: var(--sheet);
+  }
+  .read-guide > span {
+    display: inline-block;
+  }
+  .read-guide.can-peek > span {
+    padding: 1px 14px 2px;
+    color: var(--ink);
+    background: #f4ecdb;
+    border-radius: var(--r-slip);
+  }
+  /* 뜻을 볼 수 있게 바뀐 때에 한 번만 내려온다. write.tsx 가 이름을 붙였다가 뗀다 */
+  .read-guide.is-new > span {
+    animation: tutor-drop-in 0.35s 0.1s backwards ease-out;
+  }
+  /* 전화는 종이가 낮아 글의 제목 자리를 안내가 쓴다. 제목은 화면을 읽어 주는 기능에 남는다 */
+  [data-layout="phone"] .paper-body > .read-guide {
+    padding: 3px 0 0 4px;
+  }
+  [data-layout="phone"] .read-guide + .story > .story-title {
+    overflow: hidden;
+    min-height: 0;
+    height: 1px;
+    margin-bottom: -1px;
+    clip-path: inset(50%);
+  }
+  /* 자판이 올라온 세로와 전화, 낱말 쪽지를 펴거나 내어 준 말이나 마치는 쪽지가 있는 전화는 글이 보일 자리가 한두 줄이라 안내를 잠깐 접는다 */
+  [data-short]:is([data-layout="port"], [data-layout="phone"]) .read-guide,
+  [data-layout="phone"]
+    .paper-main:has(> .margin-words:not(:empty))
+    .read-guide,
+  [data-layout="phone"]:has(:is(.offers, .close-slip)) .read-guide {
+    display: none;
+  }
+  /* 전화는 종이가 낮다. 낱말이 있는 줄은 다른 크기처럼 낱말의 누름 자리가 줄의 높이를 다 쓴다 */
+  [data-layout="phone"] .kind-write .sentence:has(.word) {
+    padding-block: 0;
+  }
+  /* '아래에 더 있어요'가 덮는 높이(28px)는 write.tsx 의 MORE_HEIGHT 와 같다 */
+  .kind-write.has-question .paper-scroll > .more {
+    height: 28px;
+    padding: 2px 0 0;
+    background: linear-gradient(transparent, var(--sheet) 4px);
+  }
 
-/* 글 옆의 좁은 자리에 단추가 둘이면(글에서 답 찾기) 위아래로 둔다. 옆으로 두면 글을 덮는다 */
-[data-layout="land"]
-  .paper:not(.has-question)
-  .paper-main:has(> .margin-words)
-  .paper-foot:has(> .skip) {
-  flex-direction: column-reverse;
-  gap: 10px;
-  align-items: stretch;
-}
-[data-layout="land"]
-  .paper:not(.has-question)
-  .paper-main:has(> .margin-words)
-  .paper-foot
-  > .skip {
-  margin: 0;
-}
-
-/* ── 시작 화면 ── */
-.lost-note {
-  flex: none;
-  align-self: center;
-  margin: 18px 20px 0;
-  padding: 10px 20px 11px;
-  font-size: 21px;
-  line-height: 1.4;
-  background: var(--again-soft);
-  border: var(--edge);
-  border-radius: var(--r-board);
-}
-.start-room {
-  display: flex;
-  flex-direction: column;
-  overflow: hidden auto;
-}
-.mode-note {
-  flex: none;
-  padding: 10px 20px;
-  font-size: 19px;
-  line-height: 1.4;
-  text-align: center;
-  background: var(--kraft);
-  border-bottom: var(--edge);
-}
-.mode-note[data-mode="fake"] {
-  background: #ffd9c9;
-}
-.start-in {
-  display: flex;
-  gap: 10px 40px;
-  align-items: center;
-  justify-content: center;
-  margin: auto;
-  padding: 28px 20px;
-}
-.start-who {
-  flex: none;
-  width: 250px;
-  text-align: center;
-}
-.start-who img {
-  display: block;
-  width: 100%;
-}
-.start-who figcaption {
-  position: relative;
-  display: inline-block;
-  margin-top: -6px;
-  padding: 6px 18px 5px;
-  font: 22px / 1.3 var(--name);
-  background: var(--kraft);
-  border: var(--edge);
-  border-radius: 7px 9px 10px 8px;
-  box-shadow: var(--sh-slip);
-}
-.start-card {
-  position: relative;
-  display: grid;
-  justify-items: start;
-  gap: 14px;
-  width: min(560px, 100%);
-  padding: 30px 32px 28px;
-  background: var(--paper);
-  border: var(--edge);
-  border-radius: var(--r-card);
-  box-shadow: var(--sh-card);
-}
-.start-card h1 {
-  font: 32px / 1.3 var(--name);
-}
-.start-card .goal-text small {
-  display: block;
-  font-size: 18px;
-  color: var(--ink-soft);
-}
-.start-card label {
-  margin-top: 6px;
-  font-size: 21px;
-}
-.start-card label small,
-.interest-note {
-  font-size: 18px;
-  color: var(--ink-soft);
-}
-.interest-note {
-  margin-top: -8px;
-}
-.start-card .ink {
-  justify-self: end;
-}
-@media (max-width: 700px) {
-  .start-in {
-    flex-direction: column;
-    padding: 14px 14px 24px;
+  /* ── 쓰는 칸(write.tsx 의 WriteBox): 고르기의 보기가 놓이는 자리. --text-max(글 자리가 자랄 수 있는 높이)는 write.tsx 가 재어 넣는다 ── */
+  .paper-main > .write {
+    grid-area: answers;
+    display: block;
+    min-width: 0;
+    padding: 14px 8px 16px 22px;
   }
-  .start-who {
-    width: 128px;
+  /* 옆에 단추가 없는 때: 세로와 전화, 고르는 쪽지가 아래의 한 줄을 다 쓰는 때 */
+  :is([data-layout="port"], [data-layout="phone"]) .paper-main > .write,
+  .paper-main:has(> .paper-foot > .stalled) > .write {
+    padding-right: 22px;
   }
-  .start-who figcaption {
-    font-size: 19px;
+  .paper-main > .write > .field {
+    display: flex;
+    gap: 12px;
+    align-items: flex-end;
   }
-  .start-card {
-    padding: 24px 18px 20px;
+  .paper-main > .write .editor {
+    flex: 1;
+    min-width: 0;
+    padding: 4px 18px 6px;
   }
-  .start-card h1 {
-    font-size: 27px;
+  .paper > .paper-main > .write[data-phase] .field textarea {
+    min-height: 58px;
+    max-height: var(--text-max, 114px);
+    margin-top: 0;
+    overflow: hidden auto;
+    background-attachment: local;
   }
-  .start-card .ink {
+  /* 칸의 이름은 접는다. 칸 안의 글이 같은 말을 한다 */
+  .paper-main > .write .editor label {
+    position: absolute;
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+  /* 세로와 전화: 내는 단추를 쓰는 칸의 옆에 둔다 */
+  .paper-main > .write .send {
+    flex: none;
+    width: 136px;
+    margin: 0 5px 5px 0;
+  }
+  .paper-main > .write .send .ink {
     width: 100%;
+    padding-inline: 8px;
+    font-size: 22px;
   }
-  .mode-note {
-    padding: 8px 14px;
+  /* 가로에서는 두 단추가 쓰는 칸과 한 줄에 선다. 칸이 자라면 맨 아랫줄에 맞춘다 */
+  .kind-write.has-question
+    .paper-main:has(> .margin-words)
+    > .paper-foot:not(:has(> .stalled)) {
+    align-self: end;
+    padding-bottom: 20px;
+  }
+  /* 쓰는 칸이 넓게 남도록 내는 단추의 양옆을 줄인다 */
+  .kind-write.has-question
+    .paper-main:has(> .margin-words)
+    > .paper-foot
+    > .ink {
+    padding-inline: 16px;
+  }
+  /* 아까 적은 말: 쓰는 칸 바로 위의 한 줄. 길면 두 줄까지 보인다 */
+  .paper-main > .write > .first-row {
+    margin: 0 0 10px;
+  }
+  .paper-main > .write .first-line {
+    display: -webkit-box;
+    /* 가로에서는 옆 단추의 위가 비어 있어, 종이의 너비를 다 쓴다 */
+    width: max-content;
+    max-width: calc(100cqw - 48px);
+    padding: 0 16px;
+    overflow: hidden;
+    font-size: 21px;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+    background: #f4ecdb;
+    /* 위아래의 빈 자리는 테두리로 준다. 안쪽 여백으로 주면 줄인 글의 다음 줄이 그 자리에 비친다 */
+    border: solid #f4ecdb;
+    border-width: 4px 0 5px;
+    border-radius: var(--r-slip);
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+  .paper-main > .write .first-line > :is(small, .en) {
+    display: inline;
+    font: inherit;
+    line-height: inherit;
+  }
+  .paper-main > .write .first-line > small {
+    margin-right: 10px;
+    color: var(--ink-soft);
+  }
+  [data-layout="phone"] .paper-main > .write {
+    padding: 8px 10px 9px;
+  }
+  [data-layout="phone"] .paper-main > .write > .field {
+    gap: 8px;
+  }
+  [data-layout="phone"] .paper-main > .write .editor {
+    padding: 1px 10px 3px;
+  }
+  [data-layout="phone"] .paper-main > .write .editor textarea {
+    font-size: 21px;
+  }
+  [data-layout="phone"] .paper-main > .write textarea::placeholder {
     font-size: 17px;
   }
-}
-
-/* ── 끝 화면 ── */
-.how-ended {
-  grid-area: slip;
-  margin: 14px 18px 0;
-  font-size: 20px;
-  line-height: 1.4;
-}
-.how-ended > .tool-note {
-  margin-bottom: 8px;
-  border-radius: var(--r-slip);
-}
-.now .icon {
-  width: 22px;
-  height: 22px;
-  margin-right: 5px;
-  vertical-align: -4px;
-}
-/* 처음 보이는 세 덩이 */
-.paper-body > .first-look {
-  display: grid;
-  gap: 14px 16px;
-  margin-block: 0;
-}
-@container paper (min-width: 620px) {
-  .paper-body > .first-look {
-    grid-template:
-      "read again" auto
-      "did again" 1fr / minmax(0, 1fr) minmax(0, 1fr);
+  /* 가장 좁은 전화에서도 안내가 한 줄에 다 보인다 */
+  @container paper (max-width: 340px) {
+    [data-layout="phone"] .paper-main > .write textarea::placeholder {
+      font-size: 15px;
+    }
   }
-  .first-look > .part-read {
-    grid-area: read;
+  [data-layout="phone"] .paper-main > .write .send {
+    width: 114px;
   }
-  .first-look > .part-made {
-    grid-area: did;
-  }
-  .first-look > .part-again {
-    grid-area: again;
-  }
-}
-.did-kinds {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.did-kinds > li {
-  padding: 2px 13px 3px;
-  font-size: 20px;
-  line-height: 1.4;
-  background: var(--paper);
-  border-radius: 5px 9px 6px 10px;
-}
-.my-lines {
-  margin-top: 12px;
-}
-.my-lines h4 {
-  margin: 0;
-  font-size: 18px;
-  font-weight: 400;
-  color: var(--ink-soft);
-}
-/* 셈의 묶음: 넓으면 나란히, 좁으면 위아래로 선다 */
-.part-totals {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr));
-  gap: 14px 24px;
-}
-.paper-body > .unfold {
-  align-self: center;
-  margin: 16px 0 4px;
-}
-.kind-recap .paper-body > .recap {
-  margin-top: 12px;
-}
-.part p > .my-text {
-  color: var(--ink);
-}
-/* 셈은 두 줄로 서는 넓은 종이에서도 맨 위의 한 줄을 다 쓴다 */
-.recap > .part-totals {
-  grid-column: 1 / -1;
-  background: #f4ecdb;
-}
-.part-totals small {
-  font-size: 18px;
-  color: var(--ink-soft);
-}
-.kind-recap .part-unfinished {
-  background: #fbe8c2;
-}
-.my-text small {
-  font-size: 17px;
-  color: var(--ink-soft);
-}
-/* 시안의 꼬리표는 한 줄로 서지만, 결과를 적은 말은 종이의 한 단보다 길 수 있어 그 안에서 줄을 바꾼다 */
-.part p > .from {
-  display: inline-block;
-  max-width: 100%;
-  white-space: normal;
-  color: var(--ink);
-}
-.part p > .result-unaided {
-  color: var(--right);
-  background: var(--right-soft);
-}
-.part-read p + p {
-  padding-top: 7px;
-  border-top: 2px dashed color-mix(in srgb, var(--ink) 18%, transparent);
-}
-
-/* ── 검증 띠: 학습자 화면의 부품과 꼴이 다르다 ── */
-.dev-strip {
-  flex: none;
-  font:
-    13px / 1.4 system-ui,
-    "Apple SD Gothic Neo",
-    sans-serif;
-  color: #1f2933;
-  background: #eef1f4;
-  border-top: 2px solid #3c4653;
-}
-.dev-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 4px 12px;
-  width: 100%;
-  min-height: 30px;
-  padding: 3px 14px;
-  font-size: 13px;
-  line-height: 1.3;
-  color: #eef1f4;
-  background: #3c4653;
-}
-.dev-head b {
-  flex: none;
-}
-.dev-head [data-mode="fake"] {
-  color: #ffd9c9;
-}
-.dev-tool {
-  flex: none;
-  padding: 0 8px;
-  color: #fff;
-  background: #8c2f1b;
-  border-radius: 5px;
-}
-.dev-head .icon {
-  width: 16px;
-  height: 16px;
-}
-.dev-head[aria-expanded="false"] .icon {
-  transform: rotate(180deg);
-}
-.dev-in {
-  display: grid;
-  grid-template-columns:
-    minmax(150px, 1fr) minmax(150px, 1fr) minmax(0, 2fr)
-    auto;
-  gap: 6px 20px;
-  max-height: 112px;
-  padding: 6px 16px 8px;
-  overflow: hidden auto;
-}
-/* 표는 칸이 많아 넓다. 한 줄 전체에 두고 표만 밀리게 해, 다른 칸이 화면 밖으로 나가지 않게 한다 */
-.dev-in section:first-child {
-  grid-column: 1 / -1;
-  overflow: auto;
-}
-.dev-in h2 {
-  font-size: 12px;
-  font-weight: 600;
-  color: #46505c;
-}
-.dev-in p {
-  overflow-wrap: anywhere;
-}
-.dev-in table {
-  width: 100%;
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-  border-collapse: collapse;
-}
-.dev-in :is(th, td) {
-  padding: 1px 6px 1px 0;
-  font-weight: 400;
-  text-align: left;
-  white-space: nowrap;
-}
-/* 값 옆에 붙는 말이 길어도 표가 넓어지지 않게 줄을 바꾼다 */
-.dev-in .dev-cost {
-  max-width: 12em;
-  white-space: normal;
-}
-.dev-in th {
-  color: #46505c;
-}
-.dev-in code {
-  font:
-    12px / 1.4 ui-monospace,
-    Menlo,
-    monospace;
-}
-.dev-in label {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  white-space: nowrap;
-}
-.dev-in select {
-  min-height: 34px;
-  padding: 2px 8px;
-  font-size: 14px;
-  color: #1f2933;
-  background: #fff;
-  border: 1.5px solid #8a94a0;
-  border-radius: 6px;
-}
-.dev-end {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-.dev-end button {
-  min-height: 34px;
-  padding: 4px 12px;
-  font-size: 14px;
-  background: #fff;
-  border: 1.5px solid #8a94a0;
-  border-radius: 6px;
-}
-.dev-end .is-main {
-  color: #fff;
-  background: #3c4653;
-}
-@media (max-width: 900px) {
-  .dev-in {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    max-height: 150px;
-  }
-}
-/* 넓은 화면의 띠는 낮다. 표는 최근 차례 하나까지만 보이고 나머지는 표를 밀어서 본다. 그래야 아래의 '수업 끝내기'와 선생님 판단이 함께 보인다 */
-@media (min-width: 901px) {
-  .dev-in section:first-child {
-    max-height: 54px;
-  }
-  .dev-end {
-    flex-direction: row;
-    align-items: center;
-    align-self: start;
-  }
-}
-@media (max-width: 600px) {
-  .dev-in {
-    grid-template-columns: minmax(0, 1fr);
-    max-height: 92px;
+  [data-layout="phone"] .paper-main > .write .send .ink {
     padding-inline: 10px;
+    font-size: 19px;
   }
-  .dev-end {
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-    order: -1;
+  [data-layout="phone"] .paper-main > .write > .first-row {
+    margin-bottom: 6px;
   }
-}
-
-/* ── 선생님 쪽지: 견줄 두 문장이 한눈에 보이게 나란히 둔다. 전화는 좁아서 한 줄씩 둔다 ── */
-:is([data-layout="land"], [data-layout="port"])
-.note-examples:has(> :nth-child(2):last-child) {
-  grid-template-columns: 1fr 1fr;
-  column-gap: 24px;
-}
-[data-layout="phone"] .note-examples {
-  margin-top: 14px;
-}
-
-/* ── 글이 놓인 종이(13절 C335 · C342): 글이 위, 물음이나 안내의 띠가 그 아래, 답하는 자리와 단추가 맨 아래. 어느 크기에서도 쪽지를 글 옆에 두지 않는다.
-   차례는 시안의 .has-question 이 정하고, 어느 종이가 그런지는 question.tsx 가 정한다 ── */
-/* 답이 함께 놓이지 않은 찾기와 이야기: 단추가 종이 밖에 있는 크기에서는 띠가 종이의 맨 아래에 온다 */
-:is([data-layout="port"], [data-layout="phone"])
-  :is(.kind-find, .kind-story).has-question
-  .paper-main:not(:has(> .my-answer))
-  > .question-slip.question-slip {
-  margin-bottom: 16px;
-}
-/* 이야기에는 답하는 자리가 없다. 안내 띠와 단추를 한 줄에 두어 글이 쓸 높이를 남긴다 */
-.kind-story.has-question .paper-main:has(> .margin-words):has(> .paper-foot) {
-  grid-template:
-    "body body" minmax(0, 1fr)
-    "words words" auto
-    "slip foot" auto / minmax(0, 1fr) auto;
-  align-items: center;
-}
-.kind-story.has-question .paper-main:has(> .paper-foot) > .paper-scroll {
-  align-self: stretch;
-}
-.kind-story.has-question
-  .paper-main:has(> .margin-words):has(> .paper-foot)
-  > .question-slip {
-  align-self: stretch;
-  align-content: center;
-  margin: 8px 8px 22px 22px;
-  /* 단추가 옆에 있어 좁다. 폭 1133(iPad mini)에서도 안내가 한 줄에 들어가는 크기다 */
-  font-size: clamp(20px, 2.7cqw, 26px);
-}
-/* 띠와 뜻과 단추가 같은 높이로 나란히 서고, 위는 8px · 아래는 테두리까지 24px 로 물음의 종이와 같다. 뜻을 펴도 글의 자리가 달라지지 않는다 */
-.kind-story.has-question
-  .paper-main:has(> .margin-words)
-  > .paper-foot:not(:has(> .stalled)) {
-  padding-block: 8px 22px;
-}
-/* 글이 잘리지 않게 줄 사이를 남은 높이에 맞춘다. 높이가 넉넉하면 시안처럼 늘어난다(.sentences 의 stretch) */
-[data-layout="land"] .kind-story.has-question .sentences {
-  grid-auto-rows: minmax(48px, auto);
-}
-/* 낮은 창(iPad 사파리의 가로, 작은 PC 창)에서는 위아래 여백을 줄여 문장이 가려지지 않게 한다 */
-@media (max-height: 800px) {
-  [data-layout="land"]
-    .kind-story.has-question
+  [data-layout="phone"] .paper-main > .write .first-line {
+    max-width: calc(100cqw - 20px);
+    padding: 0 12px;
+    font-size: 20px;
+    border-width: 3px 0 4px;
+  }
+  /* 자판이 올라온 때는 글이 보일 자리를 먼저 남긴다. 전화에서는 앞에 적은 말도 접는다 */
+  [data-short] .paper-main > .write {
+    padding-block: 6px 8px;
+  }
+  [data-short] .paper-main > .write .first-line {
+    -webkit-line-clamp: 1;
+  }
+  [data-short][data-layout="phone"] .paper-main > .write .editor {
+    padding-block: 0;
+  }
+  [data-short][data-layout="phone"] .paper-main > .write > .first-row {
+    display: none;
+  }
+  /* 이때 글의 자리는 문장 하나의 높이다. 그 문장이 다 보이게 '아래에 더 있어요'를 걷고 물음 띠의 여백을 줄인다 */
+  [data-short][data-layout="phone"]
+    .kind-write.has-question
+    .paper-scroll
+    > .more {
+    display: none;
+  }
+  [data-short][data-layout="phone"]
+    .kind-write.has-question
     .paper-main:has(> .margin-words)
     .paper-body {
-    padding-block: 4px 2px;
+    padding-block: 0;
   }
-}
-/* 손가락으로 누르는 기기의 누름 자리(56px)는 그대로 두고, 마우스를 쓰는 낮은 창에서만 줄을 조금 좁힌다 */
-@media (max-height: 800px) and (hover: hover) and (pointer: fine) {
-  [data-layout="land"] .kind-story.has-question .word {
-    min-height: 48px;
-  }
-}
-/* 낱말 뜻은 안내가 있던 자리에 바꾸어 보인다. 자리를 더 쓰면 읽던 문장이 밀려 가려진다 */
-.kind-story.has-question
-  .paper-main:has(> .margin-words:not(:empty))
-  > .question-slip.question-slip {
-  display: none;
-}
-.kind-story.has-question .paper-main > .margin-words:not(:empty) {
-  grid-area: slip;
-  align-self: stretch;
-  align-items: stretch;
-  margin: 8px 0 16px;
-  padding-block: 0;
-}
-.kind-story.has-question
-  .paper-main:has(> .paper-foot)
-  > .margin-words:not(:empty) {
-  margin: 8px 0 22px;
-  padding-right: 8px;
-}
-.kind-write.has-question .question-slip {
-  text-wrap: balance;
-}
-/* 낮은 전화: 보기와 물음이 종이 밖으로 나가 아래 단추를 덮지 않게 한다. 무엇을 밀지(data-fit)는 paper-fit.ts 가 재어 정한다 */
-[data-layout="phone"]
-:is(
-  .has-question:not(.kind-write) .paper-main,
-  .room-in:has(.close-slip) .has-question .paper-main
-) {
-  overflow: hidden auto;
-  overscroll-behavior: contain;
-  scrollbar-width: none;
-  border-radius: 0 0 14px 14px;
-}
-[data-layout="phone"] .room-in:has(.close-slip) .kind-write .paper-scroll {
-  min-height: 64px;
-}
-/* 문장 하나가 보일 자리도 없으면 글 · 물음 · 보기를 한 번에 민다 */
-.has-question .paper-main[data-fit="whole"]:has(> .margin-words) {
-  grid-template-rows: max-content;
-  align-content: start;
-}
-[data-fit="whole"] .paper-body {
-  flex: none;
-  overflow: visible;
-}
-.paper-main[data-more]::after {
-  content: "아래에 더 있어요 "
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='13'%3E%3Cpath d='M4 3l6 6 6-6' fill='none' stroke='%235a4c3c' stroke-width='2.6'/%3E%3C/svg%3E");
-  position: sticky;
-  bottom: 0;
-  z-index: 1;
-  grid-area: 1 / 1 / -1 / -1;
-  align-self: end;
-  padding: 24px 0 5px;
-  font-size: 20px;
-  line-height: 1.3;
-  text-align: center;
-  color: var(--ink-soft);
-  background: linear-gradient(transparent, var(--sheet) 45%);
-  pointer-events: none;
-}
-/* 조금 모자라면 글의 제목과 줄 사이의 빈 자리를 접어 문장의 자리를 낸다 */
-[data-layout="phone"]
-  .has-question
-  .paper-main[data-fit="tight"]:has(> .margin-words)
-  .paper-body {
-  padding-block: 2px;
-}
-[data-layout="phone"] [data-fit="tight"] .sentence {
-  padding-block: 0;
-}
-[data-fit="tight"] .story-title {
-  overflow: hidden;
-  min-height: 0;
-  height: 1px;
-  margin-bottom: -1px;
-  clip-path: inset(50%);
-}
-[data-fit="tight"] > .paper-scroll > .more {
-  height: 24px;
-  padding: 0;
-  font-size: 17px;
-  line-height: 24px;
-  background: var(--sheet);
-}
-/* 쓰기의 물음에도 고르기와 같은 이름을 붙인다. 시안의 쪽지에는 이름이 없다 */
-.kind-write.has-question .question-slip:not(.is-past)::before {
-  content: "지금 물음";
-  margin-right: 12px;
-  font-size: 20px;
-  line-height: 1.3;
-  color: var(--ink-soft);
-}
-[data-layout="phone"] .kind-write.has-question .question-slip::before {
-  display: none;
-}
-
-/* ── 쓰기 종이의 글(write.tsx) ── */
-/* 글을 누르면 되는 것을 알리는 앱의 안내. 글을 밀어도 종이 위에 남아, 뜻을 볼 수 있게 된 때를 놓치지 않는다. 높이는 write.tsx 가 재어 셈에 넣는다 */
-.has-question .paper-main:has(> .margin-words) .paper-body:has(> .read-guide) {
-  padding-top: 0;
-}
-.paper-body > .read-guide {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  margin: 0;
-  padding: 11px 0 3px 8px;
-  font-size: 18px;
-  line-height: 1.35;
-  color: var(--ink-soft);
-  background: var(--sheet);
-}
-.read-guide > span {
-  display: inline-block;
-}
-.read-guide.can-peek > span {
-  padding: 1px 14px 2px;
-  color: var(--ink);
-  background: #f4ecdb;
-  border-radius: var(--r-slip);
-}
-/* 뜻을 볼 수 있게 바뀐 때에 한 번만 내려온다. write.tsx 가 이름을 붙였다가 뗀다 */
-.read-guide.is-new > span {
-  animation: drop-in 0.35s 0.1s backwards ease-out;
-}
-/* 전화는 종이가 낮아 글의 제목 자리를 안내가 쓴다. 제목은 화면을 읽어 주는 기능에 남는다 */
-[data-layout="phone"] .paper-body > .read-guide {
-  padding: 3px 0 0 4px;
-}
-[data-layout="phone"] .read-guide + .story > .story-title {
-  overflow: hidden;
-  min-height: 0;
-  height: 1px;
-  margin-bottom: -1px;
-  clip-path: inset(50%);
-}
-/* 자판이 올라온 세로와 전화, 낱말 쪽지를 펴거나 내어 준 말이나 마치는 쪽지가 있는 전화는 글이 보일 자리가 한두 줄이라 안내를 잠깐 접는다 */
-[data-short]:is([data-layout="port"], [data-layout="phone"]) .read-guide,
-[data-layout="phone"] .paper-main:has(> .margin-words:not(:empty)) .read-guide,
-[data-layout="phone"]:has(:is(.offers, .close-slip)) .read-guide {
-  display: none;
-}
-/* 전화는 종이가 낮다. 낱말이 있는 줄은 다른 크기처럼 낱말의 누름 자리가 줄의 높이를 다 쓴다 */
-[data-layout="phone"] .kind-write .sentence:has(.word) {
-  padding-block: 0;
-}
-/* '아래에 더 있어요'가 덮는 높이(28px)는 write.tsx 의 MORE_HEIGHT 와 같다 */
-.kind-write.has-question .paper-scroll > .more {
-  height: 28px;
-  padding: 2px 0 0;
-  background: linear-gradient(transparent, var(--sheet) 4px);
-}
-
-/* ── 쓰는 칸(write.tsx 의 WriteBox): 고르기의 보기가 놓이는 자리. --text-max(글 자리가 자랄 수 있는 높이)는 write.tsx 가 재어 넣는다 ── */
-.paper-main > .write {
-  grid-area: answers;
-  display: block;
-  min-width: 0;
-  padding: 14px 8px 16px 22px;
-}
-/* 옆에 단추가 없는 때: 세로와 전화, 고르는 쪽지가 아래의 한 줄을 다 쓰는 때 */
-:is([data-layout="port"], [data-layout="phone"]) .paper-main > .write,
-.paper-main:has(> .paper-foot > .stalled) > .write {
-  padding-right: 22px;
-}
-.paper-main > .write > .field {
-  display: flex;
-  gap: 12px;
-  align-items: flex-end;
-}
-.paper-main > .write .editor {
-  flex: 1;
-  min-width: 0;
-  padding: 4px 18px 6px;
-}
-.paper > .paper-main > .write[data-phase] .field textarea {
-  min-height: 58px;
-  max-height: var(--text-max, 114px);
-  margin-top: 0;
-  overflow: hidden auto;
-  background-attachment: local;
-}
-/* 칸의 이름은 접는다. 칸 안의 글이 같은 말을 한다 */
-.paper-main > .write .editor label {
-  position: absolute;
-  overflow: hidden;
-  width: 1px;
-  height: 1px;
-  clip-path: inset(50%);
-}
-/* 세로와 전화: 내는 단추를 쓰는 칸의 옆에 둔다 */
-.paper-main > .write .send {
-  flex: none;
-  width: 136px;
-  margin: 0 5px 5px 0;
-}
-.paper-main > .write .send .ink {
-  width: 100%;
-  padding-inline: 8px;
-  font-size: 22px;
-}
-/* 가로에서는 두 단추가 쓰는 칸과 한 줄에 선다. 칸이 자라면 맨 아랫줄에 맞춘다 */
-.kind-write.has-question
-  .paper-main:has(> .margin-words)
-  > .paper-foot:not(:has(> .stalled)) {
-  align-self: end;
-  padding-bottom: 20px;
-}
-/* 쓰는 칸이 넓게 남도록 내는 단추의 양옆을 줄인다 */
-.kind-write.has-question .paper-main:has(> .margin-words) > .paper-foot > .ink {
-  padding-inline: 16px;
-}
-/* 아까 적은 말: 쓰는 칸 바로 위의 한 줄. 길면 두 줄까지 보인다 */
-.paper-main > .write > .first-row {
-  margin: 0 0 10px;
-}
-.paper-main > .write .first-line {
-  display: -webkit-box;
-  /* 가로에서는 옆 단추의 위가 비어 있어, 종이의 너비를 다 쓴다 */
-  width: max-content;
-  max-width: calc(100cqw - 48px);
-  padding: 0 16px;
-  overflow: hidden;
-  font-size: 21px;
-  line-height: 1.35;
-  overflow-wrap: anywhere;
-  background: #f4ecdb;
-  /* 위아래의 빈 자리는 테두리로 준다. 안쪽 여백으로 주면 줄인 글의 다음 줄이 그 자리에 비친다 */
-  border: solid #f4ecdb;
-  border-width: 4px 0 5px;
-  border-radius: var(--r-slip);
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
-.paper-main > .write .first-line > :is(small, .en) {
-  display: inline;
-  font: inherit;
-  line-height: inherit;
-}
-.paper-main > .write .first-line > small {
-  margin-right: 10px;
-  color: var(--ink-soft);
-}
-[data-layout="phone"] .paper-main > .write {
-  padding: 8px 10px 9px;
-}
-[data-layout="phone"] .paper-main > .write > .field {
-  gap: 8px;
-}
-[data-layout="phone"] .paper-main > .write .editor {
-  padding: 1px 10px 3px;
-}
-[data-layout="phone"] .paper-main > .write .editor textarea {
-  font-size: 21px;
-}
-[data-layout="phone"] .paper-main > .write textarea::placeholder {
-  font-size: 17px;
-}
-/* 가장 좁은 전화에서도 안내가 한 줄에 다 보인다 */
-@container paper (max-width: 340px) {
-  [data-layout="phone"] .paper-main > .write textarea::placeholder {
-    font-size: 15px;
-  }
-}
-[data-layout="phone"] .paper-main > .write .send {
-  width: 114px;
-}
-[data-layout="phone"] .paper-main > .write .send .ink {
-  padding-inline: 10px;
-  font-size: 19px;
-}
-[data-layout="phone"] .paper-main > .write > .first-row {
-  margin-bottom: 6px;
-}
-[data-layout="phone"] .paper-main > .write .first-line {
-  max-width: calc(100cqw - 20px);
-  padding: 0 12px;
-  font-size: 20px;
-  border-width: 3px 0 4px;
-}
-/* 자판이 올라온 때는 글이 보일 자리를 먼저 남긴다. 전화에서는 앞에 적은 말도 접는다 */
-[data-short] .paper-main > .write {
-  padding-block: 6px 8px;
-}
-[data-short] .paper-main > .write .first-line {
-  -webkit-line-clamp: 1;
-}
-[data-short][data-layout="phone"] .paper-main > .write .editor {
-  padding-block: 0;
-}
-[data-short][data-layout="phone"] .paper-main > .write > .first-row {
-  display: none;
-}
-/* 이때 글의 자리는 문장 하나의 높이다. 그 문장이 다 보이게 '아래에 더 있어요'를 걷고 물음 띠의 여백을 줄인다 */
-[data-short][data-layout="phone"]
-  .kind-write.has-question
-  .paper-scroll
-  > .more {
-  display: none;
-}
-[data-short][data-layout="phone"]
-  .kind-write.has-question
-  .paper-main:has(> .margin-words)
-  .paper-body {
-  padding-block: 0;
-}
-[data-short][data-layout="phone"]
-  .kind-write.has-question
-  .paper-main:has(> .margin-words)
-  .question-slip {
-  margin-top: 2px;
-  padding-block: 2px 3px;
-  line-height: 1.3;
-}
-[data-short][data-layout="phone"] .paper-main > .write {
-  padding-block: 5px;
-}
-/* 작은 전화에서 자판이 올라온 때는 글이 보일 자리도 없다. 물음과 쓰는 칸은 종이 안에 다 보이게 한다 */
-@container room (max-height: 400px) {
-  [data-layout="phone"]
+  [data-short][data-layout="phone"]
     .kind-write.has-question
     .paper-main:has(> .margin-words)
     .question-slip {
-    margin-top: 0;
-    padding-block: 0 1px;
-    font-size: 17px;
-    line-height: 1.25;
+    margin-top: 2px;
+    padding-block: 2px 3px;
+    line-height: 1.3;
   }
-  [data-layout="phone"] .paper-main > .write {
-    padding-block: 3px 2px;
+  [data-short][data-layout="phone"] .paper-main > .write {
+    padding-block: 5px;
+  }
+  /* 작은 전화에서 자판이 올라온 때는 글이 보일 자리도 없다. 물음과 쓰는 칸은 종이 안에 다 보이게 한다 */
+  @container room (max-height: 400px) {
+    [data-layout="phone"]
+      .kind-write.has-question
+      .paper-main:has(> .margin-words)
+      .question-slip {
+      margin-top: 0;
+      padding-block: 0 1px;
+      font-size: 17px;
+      line-height: 1.25;
+    }
+    [data-layout="phone"] .paper-main > .write {
+      padding-block: 3px 2px;
+    }
   }
 }

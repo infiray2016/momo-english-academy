@@ -54,6 +54,14 @@ describe("별 셈(R12 — P12 전 잠정)", () => {
       expect(earnsStar(done({ kind })), kind).toBe(NEW_LESSON_KINDS.has(kind));
   });
 
+  it("AC-R5 AI 읽기 수업은 같은 수업을 처음 끝낸 세션에만 별이 있다", () => {
+    const tutor = done({ kind: "tutor", isFirstFinish: true });
+    expect(earnsStar(tutor)).toBe(true);
+    expect(earnsStar({ ...tutor, isFirstFinish: false })).toBe(false);
+    expect(earnsStar(done({ kind: "tutor" }))).toBe(false);
+    expect(earnsStar({ ...tutor, status: "aborted" })).toBe(false);
+  });
+
   it("U4-1 fix 1 끝나지 않은 세션(진행 · 중단 — 회화는 목표 턴 전 그만둔 대화)은 별이 없다", () => {
     expect(earnsStar(done({ status: "in_progress" }))).toBe(false);
     expect(earnsStar(done({ area: "talk", status: "aborted" }))).toBe(false);

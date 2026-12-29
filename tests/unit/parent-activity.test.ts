@@ -302,3 +302,29 @@ describe("합과 영역 줄", () => {
     ]);
   });
 });
+
+describe("AI 읽기 수업의 학습 시간", () => {
+  const tutor = (over: Partial<SessionRecord> = {}) =>
+    of({
+      kind: "tutor",
+      tutorTurns: [{ at: at("18:02") }, { at: at("18:05") }],
+      completedAt: at("18:06"),
+      ...over,
+    });
+
+  it("AC-R13 차례의 시각을 회화처럼 더하고, 맺은 뒤의 추가 연습도 든다", () => {
+    expect(tutor().minutes).toBe(6);
+    expect(tutor({ completedAt: at("18:03") }).minutes).toBe(5);
+    expect(tutor()).toMatchObject({ spoken: 0, result: null });
+  });
+
+  it("AC-R13 끝내지 않은 수업의 날은 마지막 차례의 날이다", () => {
+    const left = tutor({
+      status: "aborted",
+      completedAt: null,
+      learningDay: "2026-12-25",
+      startedAt: at("23:50", "2026-12-22"),
+    });
+    expect(left.day).toBe("2026-12-23");
+  });
+});

@@ -11,7 +11,7 @@ import "server-only";
 // 서버의 앱 판정으로 다시 쓴다(withAppJudge — plan 다, 서버 값이 정본).
 // 가르치는 수업 화면 자료(plan 묶음 라-2 · 장부 L-34): 짝 칸에 서버가 센 혼자 첫 시도 결과(outcomes — 기기가 제 첫 시도 결과와 합쳐 낼 짝을
 // 고름), 고른 선생님 · 칭찬 표지 시간(talk.teacher_praise_seconds), 본보기 그림 키 · 새 단어 그림을 싣는다. 시도 저장 길의 꼴은 그대로다.
-import { and, desc, eq, inArray, type SQL, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, ne, type SQL, sql } from "drizzle-orm";
 import { z } from "zod";
 import { fillNameDeep } from "@/core/ai/mask";
 import type { PictureInfo } from "@/core/answer/display";
@@ -24,7 +24,7 @@ import {
 import { callNameOf } from "@/core/profile/call-name";
 import { sessionScoreOf } from "@/core/scoring/score";
 import { LESSON_SCHEMAS, type LessonOf } from "@/core/seed/schema/lesson";
-import type { Area } from "@/core/seed/structure";
+import { type Area, TUTOR_KIND } from "@/core/seed/structure";
 import {
   ATTEMPTS_PER_BATCH_MAX,
   type AttemptInput,
@@ -40,6 +40,7 @@ import {
   serverActionOnly,
   withAppJudge,
 } from "@/core/session/attempt";
+import type { SessionPlace } from "@/core/session/destination";
 import {
   type Activity,
   type ActivityModelInput,
@@ -87,6 +88,7 @@ import {
 import { type Db, getDb, type Tx } from "@/server/db";
 import { dbErrorTag, isUniqueViolation } from "@/server/db/safe-error";
 import { readLessonList } from "@/server/lesson-list";
+import { closeTutorLessonsIn } from "@/server/lesson-list/tutor";
 import { readHouseholdProfile } from "@/server/profile";
 import {
   readLessonsOfRound,
@@ -95,6 +97,8 @@ import {
 } from "@/server/seed/read";
 import { seedHomophones } from "@/server/seed-lists";
 import { aiRestingToday } from "@/server/session/ai-gate";
+import type { StartOutcome } from "@/server/session/start-outcome";
+import { startTutorLesson } from "@/server/session/tutor";
 import {
   appDayStartHourSchema,
   appTimezoneSchema,
@@ -191,21 +195,7 @@ export type SessionDeps = {
   homophones?: (level: number) => string[][];
 };
 
-export type StartOutcome =
-  | { ok: true; sessionId: string }
-  | {
-      ok: false;
-      reason:
-        | Extract<StartJudgement, { ok: false }>["reason"]
-        | "needs_confirm"
-        | "invalid"
-        | "no_profile"
-        | "unavailable"
-        // 1-가 하루 안전 상한에 닿은 학습일의 AI 가 필요한 수업(13절 C50 (2) · C80 — '토리가 잠깐 쉬어요')
-        | "ai_resting";
-      /** feedback_pending 의 첫 세션(서버 액션이 그 첨삭을 한 번 더 부른다). */
-      draftSessionId?: string;
-    };
+export type { StartOutcome };
 
 function logFailure(what: string, error: unknown) {
   if (error instanceof SettingMissingError)
@@ -565,6 +555,14 @@ async function startUnsafe(
     .select()
     .from(lessons)
     .where(eq(lessons.id, input.lessonId));
+  // AI 읽기 수업은 내용의 규격도 여는 조건도 달라 여기서 갈라진다
+  if (lesson?.kind === TUTOR_KIND)
+    return startTutorLesson(db, {
+      profileId: profile.id,
+      lesson,
+      confirmAbort: input.confirmAbort,
+      at,
+    });
   if (
     !lesson ||
     lesson.unit === null ||
@@ -633,6 +631,12 @@ async function startUnsafe(
       return { ok: false, reason: "ai_resting" } as const;
     if (judged.abort && !input.confirmAbort)
       return { ok: false, reason: "needs_confirm" } as const;
+    await closeTutorLessonsIn(tx, {
+      profileId: profile.id,
+      area,
+      why: "left",
+      at,
+    });
     if (judged.abort) {
       await tx
         .update(sessions)
@@ -883,6 +887,8 @@ export async function saveSessionAttempts(
               and(
                 inArray(sessions.id, ids),
                 eq(sessions.profileId, profile.id),
+                // AI 읽기 수업은 시도를 받지 않는다(남의 세션의 시도처럼 받은 것으로 치고 버림)
+                ne(sessions.kind, TUTOR_KIND),
                 // 중단 · 보관된 쓰기 첫 세션의 늦은 초고 진행 시도도 받는다(아래 — AC-2e · 위험 3)
                 inArray(sessions.status, [
                   "in_progress",
@@ -1059,7 +1065,12 @@ export async function finishLessonSession(
           ),
         )
         .for("update");
-      if (!session || session.area === "talk" || !session.lessonId)
+      if (
+        !session ||
+        session.area === "talk" ||
+        session.kind === TUTOR_KIND ||
+        !session.lessonId
+      )
         return { ok: false, reason: "not_found" };
       if (session.status === "completed") return { ok: true, already: true };
       if (session.status !== "in_progress")
@@ -1160,7 +1171,7 @@ export type LeaveOutcome =
 
 /**
  * '홈'(5절 전이 '진행 → 지움', AC-2e): 화면이 첫 활동이라고 보냈고 그 진행 세션에 시도가 하나도 없을 때만 세션 행을 지운다.
- * 그 밖은 진행으로 남는다(둘째 활동의 '홈'이 아직 못 보낸 첫 시도와 엇갈려 지우지 않게 두 조건을 함께 본다).
+ * 그 밖은 진행으로 남는다. AI 읽기 수업은 시도가 없는 것이 늘 그래서 지우지 않는다(둘째 활동의 '홈'이 아직 못 보낸 첫 시도와 엇갈려 지우지 않게 두 조건을 함께 본다).
  */
 export async function leaveLessonSession(
   raw: unknown,
@@ -1180,6 +1191,7 @@ export async function leaveLessonSession(
           and(
             eq(sessions.id, parsed.data.sessionId),
             eq(sessions.profileId, profile.id),
+            ne(sessions.kind, TUTOR_KIND),
             eq(sessions.status, "in_progress"),
           ),
         )
@@ -1510,6 +1522,7 @@ export async function loadSessionView(
       and(
         eq(sessions.id, sessionId),
         eq(sessions.profileId, profile.id),
+        ne(sessions.kind, TUTOR_KIND),
         eq(sessions.status, "in_progress"),
       ),
     );
@@ -1737,19 +1750,31 @@ export async function loadSessionView(
 
 /**
  * 진행이 아닌 세션 쪽을 열었을 때 보낼 곳: 끝난 세션은 결과, 그 밖 그 프로필 세션은 그 영역 수업 목록. 없으면 undefined.
- * 회화는 결과 쪽이 없다(마무리 세 장 — 회16) — 끝난 회화도 회화 수업 목록으로(열린 회화는 쪽이 회화 틀로 먼저 고른다).
+ * AI 읽기 수업은 진행 중이거나 끝낸 것이면 isTutorOpen 이다(세션 쪽이 그 화면을 연다). 회화는 결과 쪽이 없다(마무리 세 장 — 회16) — 끝난 회화도 회화 수업 목록으로(열린 회화는 쪽이 회화 틀로 먼저 고른다).
  */
 export async function readSessionPlace(
   { sessionId }: { sessionId: string },
   { db = getDb() }: { db?: Db } = {},
-): Promise<{ area: Area; completed: boolean } | undefined> {
+): Promise<SessionPlace | undefined> {
   if (!z.uuid().safeParse(sessionId).success) return undefined;
   const profile = await readHouseholdProfile({ db });
   if (!profile) return undefined;
   const [row] = await db
-    .select({ area: sessions.area, status: sessions.status })
+    .select({
+      area: sessions.area,
+      status: sessions.status,
+      kind: sessions.kind,
+    })
     .from(sessions)
     .where(and(eq(sessions.id, sessionId), eq(sessions.profileId, profile.id)));
+  if (row?.kind === TUTOR_KIND)
+    return {
+      area: row.area,
+      completed: false,
+      ...(row.status === "in_progress" || row.status === "completed"
+        ? { isTutorOpen: true as const }
+        : {}),
+    };
   return row
     ? {
         area: row.area,

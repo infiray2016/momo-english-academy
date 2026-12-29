@@ -14,7 +14,7 @@ import { and, eq, gte, isNotNull, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { learningDayOf } from "@/core/learning-day";
 import { starTotalOf } from "@/core/reward/star";
-import { AREAS, type Area } from "@/core/seed/structure";
+import { AREAS, type Area, TUTOR_KIND } from "@/core/seed/structure";
 import { parseAttemptInput } from "@/core/session/attempt";
 import {
   type DoneSession,
@@ -32,6 +32,7 @@ import {
 import { parentAlerts } from "@/db/schema/operations";
 import { type Db, getDb } from "@/server/db";
 import { readTodayStoryTitle } from "@/server/lesson-list";
+import { readFirstTutorFinishes } from "@/server/lesson-list/tutor";
 import { readHouseholdProfile } from "@/server/profile";
 import { aiRestingToday } from "@/server/session/ai-gate";
 import {
@@ -120,6 +121,7 @@ export async function readHome({
       kind: sessions.kind,
       status: sessions.status,
       learningDay: sessions.learningDay,
+      id: sessions.id,
     })
     .from(sessions)
     .where(
@@ -138,15 +140,23 @@ export async function readHome({
       kind: sessions.kind,
       status: sessions.status,
       writingPart: sessions.writingPart,
+      id: sessions.id,
     })
     .from(sessions)
     .where(
       and(eq(sessions.profileId, profile.id), eq(sessions.status, "completed")),
     );
+  // AI 읽기 수업은 같은 수업을 처음 끝낸 때에만 별과 오늘의 새 수업에 든다
+  const firstFinishes = finished.some((s) => s.kind === TUTOR_KIND)
+    ? await readFirstTutorFinishes(db, profile.id)
+    : new Set<string>();
   const triedAreas = new Set(
     finished.filter((s) => s.kind !== "placement").map((s) => s.area),
   );
-  const starTotal = starTotalOf(finished, settings["reward.star_complete"]);
+  const starTotal = starTotalOf(
+    finished.map((s) => ({ ...s, isFirstFinish: firstFinishes.has(s.id) })),
+    settings["reward.star_complete"],
+  );
 
   const cards: HomeCard[] = [];
   for (const area of AREAS) {
@@ -158,6 +168,7 @@ export async function readHome({
         kind: s.kind,
         status: s.status,
         learningDay: s.learningDay,
+        isFirstFinish: firstFinishes.has(s.id),
       }));
     // '이번 주 n일'은 배치 평가를 끝낸 날도 센다(plan 정할 것 ㄴ 글자대로 · 3.5 연속 학습 일수와 같은 결, 검토 M-2 결정 (가)).
     // 오늘 완료는 배치 평가로 켜지지 않는다(4절) — 그쪽에만 뺀다

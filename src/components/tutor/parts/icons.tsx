@@ -23,6 +23,11 @@ export const Sound = () => (
     <path d="M15.4 9.2a4 4 0 0 1 0 5.6M18 6.6a7.6 7.6 0 0 1 0 10.8" />
   </Icon>
 );
+export const Home = () => (
+  <Icon>
+    <path d="M4 11.4 12 4.6l8 6.8M6.4 9.8v9.4h11.2V9.8" />
+  </Icon>
+);
 export const Mic = () => (
   <Icon>
     <rect x="9" y="3" width="6" height="11" rx="3" />

@@ -32,13 +32,14 @@ vi.mock("@/lib/speech/unlock", () => ({
 vi.mock("client-only", () => ({}));
 
 import { useLessonStart } from "@/app/(child)/[area]/lessons/use-lesson-start";
+import { AREAS, type Area } from "@/core/seed/structure";
 import type * as UnlockModule from "@/lib/speech/unlock";
 
 /** 고르기 훅을 한 번 그려 start 를 꺼낸다. */
-function startOf(): ReturnType<typeof useLessonStart>["start"] {
+function startOf(area?: Area): ReturnType<typeof useLessonStart>["start"] {
   let start: ReturnType<typeof useLessonStart>["start"] | undefined;
   function Probe() {
-    start = useLessonStart([1, 2]).start;
+    start = useLessonStart([1, 2], area).start;
     return null;
   }
   renderToStaticMarkup(createElement(Probe));
@@ -56,6 +57,27 @@ describe("수업 고르기의 잠금 풀기(정한 것 11 · AC-3i)", () => {
     for (const fn of Object.values(calls)) fn.mockClear();
   });
   afterEach(() => vi.unstubAllGlobals());
+
+  it("AI 읽기 수업을 시작하면 기기 음성을 부르지 않고, 첫 await 앞에서 그 수업의 소리를 깨운다", async () => {
+    const wakeVoice = vi.fn();
+    const started = startOf("reading")("lesson-1", false, { wakeVoice });
+    expect(wakeVoice).toHaveBeenCalledTimes(1);
+    expect(calls.startLesson).not.toHaveBeenCalled();
+    await started;
+    expect(calls.unlock).not.toHaveBeenCalled();
+    expect(calls.push).toHaveBeenCalledWith("/session/s-1");
+  });
+
+  it("이미 있는 수업은 네 영역 모두 전과 같이 기기 음성의 잠금을 푼다", async () => {
+    for (const area of AREAS) {
+      calls.unlock.mockClear();
+      const started = startOf(area)("lesson-1");
+      expect(calls.unlock.mock.calls, area).toEqual([
+        [undefined, undefined, { talk: area === "talk" }],
+      ]);
+      await started;
+    }
+  });
 
   it("AC-3i 수업 카드를 누르면 첫 await 앞(누름 처리 안)에서 문서 단위 잠금 풀기를 한 번 부르고, 그 뒤에 세션을 열어 /session/<id> 로 간다", async () => {
     const start = startOf();

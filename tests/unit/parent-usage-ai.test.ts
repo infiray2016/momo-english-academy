@@ -7,6 +7,7 @@ import { AI_PURPOSES } from "@/core/ai/combo";
 import { plainWordsHits } from "@/core/parent/plain-words";
 import {
   AI_REST_TEXT,
+  costLines,
   dollars,
   instantText,
   purposeName,
@@ -295,5 +296,36 @@ describe("사용량", () => {
       ),
     ];
     for (const text of texts) expect(plainWordsHits(text), text).toEqual([]);
+  });
+
+  it("AC-R13 비용을 모르는 호출은 0달러로 보이지 않고 수를 따로 적는다. 없으면 그 글이 없다", () => {
+    expect(html({ day: usage({ calls: 3 }) })).not.toContain(
+      USAGE_AI_TEXT.costUnknown,
+    );
+    const out = html({
+      month: usage({
+        calls: 5,
+        costMicros: 1_230_000,
+        costUnknown: 2,
+        byPurpose: [
+          {
+            purpose: "reading_tutor",
+            models: [],
+            calls: 2,
+            sentTokens: 0,
+            receivedTokens: 0,
+            costMicros: 0,
+            costUnknown: 2,
+          },
+        ],
+      }),
+    });
+    const text = out.replace(/<[^>]+>/g, "|");
+    expect(text).toMatch(/1\.23달러\|+비용을 모르는 호출 2번/);
+    expect(text).toMatch(
+      /AI 읽기 수업\|(?:[^달]|달(?!러))*비용을 모르는 호출 2번/,
+    );
+    expect(costLines(0, 2)).toEqual(["비용을 모르는 호출 2번"]);
+    expect(costLines(0)).toEqual(["0.00달러"]);
   });
 });
