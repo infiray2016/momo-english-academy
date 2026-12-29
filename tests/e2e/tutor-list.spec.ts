@@ -9,6 +9,8 @@ import { closeE2eDb, e2eDb, resetHousehold, withHouseholdSetting } from "./db";
 import { expect, test } from "./fixtures";
 import { insertHousehold } from "./household";
 import { photo } from "./photos";
+import { restAi } from "./talk";
+import { putReadingLevel } from "./tutor-kit";
 
 const LEVEL = 1;
 const TITLES = ["첫 이야기", "둘째 이야기"] as const;
@@ -32,13 +34,13 @@ test.afterEach(async () => {
 test.afterAll(closeE2eDb);
 
 /** 뒤 단원에 수업 둘을 놓는다. 단원과 관계없이 모두 열려야 한다. */
-const insertTutorLessons = () =>
+const insertTutorLessons = (level = LEVEL) =>
   e2eDb()
     .insert(lessons)
     .values(
       TITLES.map((listTitle, i) => ({
         area: "reading" as const,
-        level: LEVEL,
+        level,
         unit: i + 2,
         kind: "tutor" as const,
         lessonNo: 1,
@@ -51,12 +53,47 @@ const insertTutorLessons = () =>
         correction: 0,
       })),
     );
-const withTutor = (run: () => Promise<void>) =>
+const withTutor = (run: () => Promise<void>, level = LEVEL) =>
   withHouseholdSetting("lesson.tutor_mode", "on", async () => {
-    await insertTutorLessons();
-    await insertHousehold({ startLevels: { reading: LEVEL } });
+    await insertTutorLessons(level);
+    await insertHousehold({ startLevels: { reading: level } });
     await run();
   });
+/** 묶음의 이름과 카드의 표지 사이(px). 두 방향에서 잰다. 0 보다 작으면 표지가 이름을 덮은 것이다. */
+async function gapsUnderName(page: Page, badge: string, name: string) {
+  const gaps: number[] = [];
+  for (const [width, height] of [
+    [1180, 820],
+    [820, 1180],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await openList(page);
+    const label = group(page).getByText(T.group);
+    const marks = group(page).locator(badge);
+    await expect(marks.first()).toBeVisible();
+    await photo(page, `${name}-${width}`);
+    const nameBox = await label.boundingBox();
+    for (const mark of await marks.all()) {
+      const { over, ko } = await mark.evaluate((n) => ({
+        over: n.scrollWidth - n.clientWidth,
+        ko: n.textContent,
+      }));
+      expect(over, `${ko} ${width}`).toBeLessThanOrEqual(0);
+      // 표지가 카드의 번호를 가리지 않는다
+      const covers = await mark.evaluate((n) => {
+        const no = n.parentElement?.querySelector("[data-lesson-no]");
+        return (
+          n.getBoundingClientRect().bottom -
+          (no?.getBoundingClientRect().top ?? 0)
+        );
+      });
+      expect.soft(covers, `${ko} ${width} 번호`).toBeLessThanOrEqual(2);
+      const box = await mark.boundingBox();
+      gaps.push((box?.y ?? 0) - (nameBox?.y ?? 0) - (nameBox?.height ?? 0));
+    }
+  }
+  return gaps;
+}
 async function openList(page: Page) {
   await page.goto("/reading/lessons");
   await expect(page.locator("[data-lesson-board][data-hydrated]")).toHaveCount(
@@ -85,6 +122,45 @@ test("AC-R1 묶음이 고정 수업 위에 놓이고, '여기부터 해요'는 �
     await expect(group(page)).not.toContainText(T.hereStart);
     await photo(page, "tutor-list");
   });
+});
+
+test("AC-R1 카드의 표지가 묶음의 이름을 덮지 않는다", async ({ page }) => {
+  await withTutor(async () => {
+    await restAi();
+    await openList(page);
+    // 아이가 고른 회화 선생님이 아니라 이 묶음의 선생님이 쉰다
+    await expect(card(page, TITLES[0])).toContainText("미나가 잠깐 쉬어요");
+    await card(page, TITLES[0]).click();
+    await expect(group(page).locator("[data-ai-rest-line]")).toContainText(
+      "미나가 잠깐 쉬어요",
+    );
+    const gaps = await gapsUnderName(page, "[data-ai-rest-mark]", "tutor-rest");
+    expect(gaps).toHaveLength(TITLES.length * 2);
+    expect(Math.min(...gaps)).toBeGreaterThanOrEqual(4);
+  });
+});
+
+test("AC-R1 고정 수업이 없는 단계에서는 '여기부터 해요'가 묶음의 첫 카드에 붙고 이름을 덮지 않는다", async ({
+  page,
+}) => {
+  const undo = await putReadingLevel(6);
+  try {
+    await withHouseholdSetting("seed.complete_through_level", 12, () =>
+      withTutor(async () => {
+        await openList(page);
+        await expect(page.locator("[data-current-unit]")).toHaveCount(0);
+        const gaps = await gapsUnderName(
+          page,
+          "[data-lesson-badge]",
+          "tutor-here",
+        );
+        expect(gaps).toHaveLength(2);
+        expect(Math.min(...gaps)).toBeGreaterThanOrEqual(4);
+      }, 6),
+    );
+  } finally {
+    await undo();
+  }
 });
 
 test("AC-R10 스위치가 꺼져 있으면 수업이 DB 에 있어도 묶음이 없다", async ({

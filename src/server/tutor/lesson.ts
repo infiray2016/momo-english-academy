@@ -21,6 +21,7 @@ import {
 } from "@/core/tutor/reading/shape";
 import { sessions, tutorLessons } from "@/db/schema/learning";
 import type { Db, Tx } from "@/server/db";
+import { dbErrorTag } from "@/server/db/safe-error";
 import type { TutorCallDeps } from "./call";
 import type { TutorChild } from "./child";
 import {
@@ -69,6 +70,25 @@ export type Held = TutorAt &
     source: TutorSource;
     at: Date;
   };
+
+/** 닫힌 수업. 끝 종이는 소리 설정을 읽지 못해도 소리 없이 열리므로 screen 이 null 일 수 있다. */
+export type Shut = Pick<Held, "child" | "tx" | "row" | "session"> & {
+  screen: Held["screen"] | null;
+};
+
+/** 닫힌 수업의 화면 설정. 읽지 못하면 던지지 않는다. */
+async function screenOrNull(
+  ...args: Parameters<typeof readTutorScreen>
+): Promise<Shut["screen"]> {
+  try {
+    return await readTutorScreen(...args);
+  } catch (error) {
+    console.error(
+      `읽기 수업의 끝 종이를 소리 없이 연다. 소리 설정을 읽지 못했다(${dbErrorTag(error)})`,
+    );
+    return null;
+  }
+}
 
 async function sourceOrNull(
   db: Db,
@@ -170,11 +190,16 @@ export function viewOf(
   });
   return fillNameDeep(slimOf(view, kit.engine.fixedOf(source)), child.callName);
 }
-/** 닫힌 수업의 끝 종이. */
+/**
+ * 닫힌 수업의 끝 종이. 닫을 때 적은 자료에는 소리 칸이 없다. 소리를 낼 수 있는지는 그 수업이 아니라 지금 서버의 일이므로, 줄 때마다 지금 값을 싣는다.
+ */
 export const recapOf = (
-  { child }: TutorAt,
+  { child, screen }: Pick<Shut, "child" | "screen">,
   { recap }: Pick<TutorLessonRow, "recap">,
-): SlimView => fillNameDeep(recap as SlimView, child.callName);
+): SlimView => ({
+  ...fillNameDeep(recap as SlimView, child.callName),
+  voice: screen?.voice,
+});
 
 /**
  * 수업을 잠그고 run 을 돌린다. run 이 Refused 를 던지면 그 요청은 아무것도 적지 않은 채 거절로 바뀐다. 그래서 run 은 적기 전에만 던진다.
@@ -184,9 +209,7 @@ export async function withTutorLesson<T>(
   deps: TutorDeps,
   where: TutorAt,
   run: (held: Held) => Promise<T | TutorRefusal>,
-  onClosed: (
-    shut: Pick<Held, "tx" | "row" | "session">,
-  ) => Promise<T | TutorRefusal> | T | TutorRefusal,
+  onClosed: (shut: Shut) => Promise<T | TutorRefusal> | T | TutorRefusal,
 ): Promise<T | TutorRefusal> {
   const { db, now, kit } = deps;
   const found = await readTutorRow(db, where);
@@ -194,18 +217,15 @@ export async function withTutorLesson<T>(
   const profileId = where.child.id;
   const { level } = found.session;
   if (level === null) return missing();
-  const around: Around = {
-    source:
-      found.row.closedAt === null
-        ? await sourceOrNull(db, found.row, kit)
-        : null,
-    screen: await readTutorScreen(
-      level,
-      { profileId, db },
-      lessonVoiceOf(found.session.voice),
-    ),
-    day: await readTutorDay({ profileId, db }),
-  };
+  // 닫힌 수업은 다시 열리지 않으므로, 아래에서 source 와 screen 이 null 인 채 이어지는 일은 없다
+  const isShut = found.row.closedAt !== null;
+  const source = isShut ? null : await sourceOrNull(db, found.row, kit);
+  const screen = await (isShut ? screenOrNull : readTutorScreen)(
+    level,
+    { profileId, db },
+    lessonVoiceOf(found.session.voice),
+  );
+  const day = await readTutorDay({ profileId, db });
 
   return db.transaction(async (tx) => {
     const locked = await lockTutorLesson(tx, {
@@ -218,19 +238,22 @@ export async function withTutorLesson<T>(
     if (row.closedAt !== null)
       return row.recap === null
         ? otherVersion()
-        : onClosed({ tx, row, session });
-    const { source } = around;
+        : onClosed({ tx, row, session, child: where.child, screen });
     const at = now();
-    if (source === null || !isSameVersion(row, source, kit)) {
+    if (
+      source === null ||
+      screen === null ||
+      !isSameVersion(row, source, kit)
+    ) {
       await closeTutorLesson(
         tx,
         { sessionId: where.sessionId, why: "ended", at },
         kit,
       );
-      await settleSession({ tx, session, day: around.day, at }, "aborted");
+      await settleSession({ tx, session, day, at }, "aborted");
       return otherVersion();
     }
-    const held: Held = { ...where, ...around, source, tx, session, row, at };
+    const held: Held = { ...where, source, screen, day, tx, session, row, at };
     if (isRoundLost(row, at)) {
       row = await saveNow(
         held,

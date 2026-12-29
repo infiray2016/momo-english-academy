@@ -29,6 +29,15 @@ function portOf(argv: readonly string[]): number {
 async function main(): Promise<void> {
   const server: FakeAnthropicServer = await startFakeAnthropicServer({
     port: portOf(process.argv),
+    answerers: {
+      // 수업 재료를 읽는 모듈이 import.meta 를 써서, 이 파일을 CommonJS 로 읽는 Playwright 에 닿지 않게 부를 때 불러온다
+      tutor: async (body, args) => {
+        const { tutorAnswerOf } = await import(
+          "../fixtures/tutor/engine/walk-teacher"
+        );
+        return tutorAnswerOf(body, args);
+      },
+    },
   });
   console.log(FAKE_AI_READY);
   const keepAlive = setInterval(() => {}, KEEP_ALIVE_MS);
