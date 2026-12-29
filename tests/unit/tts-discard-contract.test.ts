@@ -366,6 +366,32 @@ describe("iPad 범위 안 사슬과 버리는 듣기 기계(AC-31e · AC-31d · 
     expect(scope.synth.cancel).not.toHaveBeenCalled();
   });
 
+  it("AC-31k tts.keep_ai 참: 층이 스스로 부른 짧은 말이 두 번 소리 없음이어도 기기 음성 0 · 새로 불러오기 0 이고, 다음 누름에서 진짜 듣기가 열린다", async () => {
+    const scope = scopeChain({
+      keep: true,
+      endpoint: fakeEndpoint([], { after: 50, result: "error" }),
+      recognitions: [DEAD_DISCARD, DEAD_DISCARD, LIVE_REAL],
+    });
+    scope.gate.unlockFromGesture();
+    await vi.advanceTimersByTimeAsync(500);
+    for (const text of ["Say it again.", "One more time."]) {
+      const said = scope.layer.port.speak(text, { rate: 1, pitch: 0.97 });
+      await vi.advanceTimersByTimeAsync(ttsClient.fetchTimeoutMs * 4);
+      expect(await said).toEqual({ kind: "ended", heard: "not_played" });
+    }
+    const before = scope.trace.filter((e) => e.kind === "listen-begin").length;
+    const real = scope.gate.listen(RULE);
+    await vi.advanceTimersByTimeAsync(discard.minMs + discard.gapMs + 3000);
+    expect(
+      scope.trace.filter((e) => e.kind === "listen-begin").length,
+    ).toBeGreaterThan(before);
+    real.cancel();
+    expect(fakeSpeech().spoken).toEqual([]);
+    expect(scope.synth.speak).not.toHaveBeenCalled();
+    expect(scope.reloads).toEqual([]);
+    expect(scope.stored).toEqual([]);
+  });
+
   it("AC-31b 숨김 → 보임 뒤 범위 안 감싸개가 소리 출력을 누름 밖에서 깨우고(깨우는 중으로 셈), 재우기 · 닫기는 0 이다", async () => {
     const scope = scopeChain({
       wake: { afterMs: 120 },

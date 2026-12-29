@@ -31,6 +31,7 @@ import {
   speech,
   synthCalls,
   ttsClient,
+  ttsKeepClient,
 } from "./tts-device-harness";
 
 const LINE: TtsLine = {
@@ -709,5 +710,211 @@ describe("iPad 범위 안 음성 접점 — 마무리 카드 단계 · 바꿈 �
     });
     expect(trigger).not.toHaveBeenCalled();
     expect(switcher.state().why).toBe("length");
+  });
+});
+
+describe("끝까지 AI 음성인 음성 접점(tts.keep_ai 참 — 13절 C363)", () => {
+  /** keep 접점: scope 면 iPad 범위 안(바꿈 관리자와 함께), 아니면 iPad 밖. */
+  function openKeepPort(
+    options: {
+      scope?: boolean;
+      endpoint?: ReturnType<typeof fakeEndpoint>;
+      audio?: Parameters<typeof installDevice>[0];
+    } = {},
+  ) {
+    const scope = options.scope ?? true;
+    installDevice({
+      ...(scope ? { device: IPAD } : {}),
+      ...options.audio,
+    });
+    const endpoint = options.endpoint ?? fakeEndpoint();
+    const doc = makeDocument(endpoint, { openWake: !scope });
+    doc.beginLesson(lessonContext({ settings: ttsKeepClient, unit: "keep" }));
+    const reloads: string[] = [];
+    const switcher: IosSwitch = createIosSwitch({
+      sessionId: "s-1",
+      store: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+      reload: (search) => reloads.push(search),
+    });
+    const missed: string[] = [];
+    const port = createBrowserSpeech({
+      settings: speech,
+      tts: doc,
+      ...(scope ? { iosAi: { switcher } } : {}),
+      keepAi: true,
+      onVoice: ({ why }) => missed.push(why),
+    });
+    const spoken = () => fakeSpeech().spoken.filter((t) => t.trim() !== "");
+    return { port, doc, endpoint, switcher, reloads, missed, spoken };
+  }
+  const SETTLE_MS = 10_000;
+
+  for (const scope of [true, false]) {
+    const where = scope ? "iPad 범위 안" : "iPad 밖";
+
+    it(`AC-31k · AC-31p ${where}: 풀지 못하면 소리를 한 번 다시 받아 읽고, 또 풀지 못하면 그 문장만 소리 없음이다`, async () => {
+      const c = openKeepPort({ scope });
+      await prefetchLine(c.doc);
+      c.port.unlockFromGesture();
+      fakeAudio().config.decode = "fail";
+      const first = speakArmed(c.port, c.doc);
+      await vi.advanceTimersByTimeAsync(10);
+      expect(c.endpoint.bodies).toHaveLength(2);
+      fakeAudio().config.decode = "ok";
+      await vi.advanceTimersByTimeAsync(SETTLE_MS);
+      expect(await first.done).toEqual({ kind: "ended", heard: "played" });
+      expect(first.paths).toEqual([{ path: "ai" }]);
+      expect(c.missed).toEqual([]);
+
+      fakeAudio().config.decode = "fail";
+      const second = speakArmed(c.port, c.doc);
+      await vi.advanceTimersByTimeAsync(SETTLE_MS);
+      expect(await second.done).toEqual(NOT_PLAYED);
+      expect(second.paths).toEqual([{ path: "none", why: "decode" }]);
+      expect(c.endpoint.bodies).toHaveLength(3);
+      expect(c.missed).toEqual(["decode"]);
+      expect(c.spoken()).toEqual([]);
+      expect(c.reloads).toEqual([]);
+    });
+
+    it(`AC-31k · AC-31p ${where}: 재생이 시작되지 않으면 한 번 더 재생하고, 또 안 되면 그 문장만 소리 없음이며 다음 누름에서 소리 출력을 새로 만든다`, async () => {
+      const c = openKeepPort({ scope });
+      await prefetchLine(c.doc);
+      c.port.unlockFromGesture();
+      fakeAudio().config.clock = "stuck";
+      const { starts } = fakeAudio();
+      const push = starts.push.bind(starts);
+      const watched = vi.spyOn(starts, "push").mockImplementation((...at) => {
+        // 둘째 재생부터 시계가 돈다
+        if (starts.length === 1) fakeAudio().config.clock = "runs";
+        return push(...at);
+      });
+      const first = speakArmed(c.port, c.doc);
+      await vi.advanceTimersByTimeAsync(ttsKeepClient.startTimeoutMs - 10);
+      expect(first.outcome()).toBeUndefined();
+      expect(c.port.synthState?.().pending).toBe(true);
+      await vi.advanceTimersByTimeAsync(SETTLE_MS);
+      watched.mockRestore();
+      expect(await first.done).toEqual({ kind: "ended", heard: "played" });
+      expect(first.paths).toEqual([{ path: "ai" }]);
+
+      fakeAudio().config.clock = "stuck";
+      const second = speakArmed(c.port, c.doc);
+      await vi.advanceTimersByTimeAsync(SETTLE_MS);
+      expect(await second.done).toEqual(NOT_PLAYED);
+      expect(second.paths).toEqual([{ path: "none", why: "start" }]);
+      expect(c.missed).toEqual(["start"]);
+      expect(fakeAudio().contexts).toBe(1);
+      c.port.unlockFromGesture();
+      expect(fakeAudio().contexts).toBe(2);
+      expect(fakeAudio().closes).toBe(1);
+      fakeAudio().config.clock = "runs";
+      const third = speakArmed(c.port, c.doc);
+      await vi.advanceTimersByTimeAsync(SETTLE_MS);
+      expect(await third.done).toEqual({ kind: "ended", heard: "played" });
+      expect(c.spoken()).toEqual([]);
+      expect(c.reloads).toEqual([]);
+    });
+  }
+
+  it("AC-31k 다시 받거나 다시 재생하기를 기다리는 동안 읽기 끊기가 들어 늦은 소리가 나지 않는다", async () => {
+    const c = openKeepPort();
+    await prefetchLine(c.doc);
+    c.port.unlockFromGesture();
+    fakeAudio().config.decode = "fail";
+    const cut = speakArmed(c.port, c.doc);
+    await vi.advanceTimersByTimeAsync(10);
+    fakeAudio().config.decode = "ok";
+    c.port.cancelSpeaking();
+    expect(await cut.done).toEqual({ kind: "cancelled" });
+    await vi.advanceTimersByTimeAsync(SETTLE_MS);
+    expect(fakeAudio().starts).toEqual([]);
+    expect(c.missed).toEqual([]);
+  });
+
+  it("AC-31k 소리 없음으로 정한 줄은 새로 불러오지 않고 '들려주지 못함'으로 답하며, 다음 줄은 Web Audio 다", async () => {
+    const c = openKeepPort();
+    await prefetchLine(c.doc);
+    c.port.unlockFromGesture();
+    c.doc.arm("Missed.", { path: "none", why: "timeout", calledAt: 0 });
+    expect(await c.port.speak("Missed.", { rate: 1 })).toEqual(NOT_PLAYED);
+    expect(c.missed).toEqual(["timeout"]);
+    expect(c.switcher.state().why).toBeNull();
+    const next = speakArmed(c.port, c.doc);
+    await vi.advanceTimersByTimeAsync(SETTLE_MS);
+    expect(await next.done).toEqual({ kind: "ended", heard: "played" });
+    expect(c.spoken()).toEqual([]);
+  });
+
+  it("AC-31k 소리가 준비되지 않은 짧은 말은 그 말만 소리 없음이고, 뒤에서 다시 받아 둬 다음에는 난다", async () => {
+    const c = openKeepPort({
+      endpoint: fakeEndpoint([{ after: 100, result: "error" }]),
+    });
+    c.doc.prefetch(LINE);
+    await vi.advanceTimersByTimeAsync(200);
+    c.port.unlockFromGesture();
+    expect(await c.port.speak(LINE.text, { rate: 1 })).toEqual(NOT_PLAYED);
+    expect(c.missed).toEqual(["plain"]);
+    expect(c.endpoint.bodies).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(200);
+    const again = c.port.speak(LINE.text, { rate: 1 });
+    await vi.advanceTimersByTimeAsync(SETTLE_MS);
+    expect(await again).toEqual({ kind: "ended", heard: "played" });
+    expect(c.reloads).toEqual([]);
+    expect(c.spoken()).toEqual([]);
+  });
+
+  it("AC-31k 짧은 말을 읽을 때 소리 출력이 멈춰 있으면 깨워서 읽고, 깨지 않으면 그 말만 소리 없음(locked)이다. 기다리는 동안 끊을 수 있다", async () => {
+    const c = openKeepPort({ audio: { audio: { initial: "interrupted" } } });
+    await prefetchLine(c.doc);
+    fakeAudio().config.resume = "never";
+    c.port.unlockFromGesture();
+    const missed = c.port.speak(LINE.text, { rate: 1 });
+    await vi.advanceTimersByTimeAsync(SETTLE_MS);
+    expect(await missed).toEqual(NOT_PLAYED);
+    expect(c.missed).toEqual(["locked"]);
+    const cut = c.port.speak(LINE.text, { rate: 1 });
+    c.port.cancelSpeaking();
+    expect(await cut).toEqual({ kind: "cancelled" });
+    fakeAudio().config.resume = "ok";
+    const woke = c.port.speak(LINE.text, { rate: 1 });
+    await vi.advanceTimersByTimeAsync(SETTLE_MS);
+    expect(await woke).toEqual({ kind: "ended", heard: "played" });
+    expect(c.missed).toEqual(["locked"]);
+  });
+
+  it("AC-31k 마무리 카드 단계에서는 어떤 까닭이어도(쉬는 중 포함) 기기 음성을 풀지도 부르지도 않는다", async () => {
+    const c = openKeepPort();
+    c.switcher.closing();
+    c.port.unlockFromGesture();
+    for (const why of ["resting", "error"] as const) {
+      c.doc.arm("Bye!", { path: "device", why, calledAt: 0 });
+      expect(await c.port.speak("Bye!", { rate: 1 })).toEqual(NOT_PLAYED);
+    }
+    expect(fakeSpeech().spoken).toEqual([]);
+    expect(marks.markDeviceVoice).not.toHaveBeenCalled();
+    expect(c.reloads).toEqual([]);
+  });
+
+  it("AC-31o '쉬는 중'이면 iPad 는 그 까닭으로 새로 불러오고(걸린 것 없는 짧은 말도), iPad 밖은 기기 음성으로 읽는다", async () => {
+    const pad = openKeepPort();
+    pad.port.unlockFromGesture();
+    pad.doc.arm("Hi.", { path: "device", why: "resting", calledAt: 0 });
+    expect(await pad.port.speak("Hi.", { rate: 1 })).toEqual(NOT_PLAYED);
+    expect(pad.reloads).toEqual(["?voice=resting"]);
+
+    const machine = openKeepPort();
+    machine.port.unlockFromGesture();
+    machine.doc.afterLine({ path: "device", why: "resting" });
+    expect(await machine.port.speak("Okay!", { rate: 1 })).toEqual(NOT_PLAYED);
+    expect(machine.reloads).toEqual(["?voice=resting"]);
+
+    const desktop = openKeepPort({ scope: false });
+    desktop.doc.arm("Hi.", { path: "device", why: "resting", calledAt: 0 });
+    const done = desktop.port.speak("Hi.", { rate: 1 });
+    await vi.advanceTimersByTimeAsync(SETTLE_MS);
+    expect(await done).toEqual({ kind: "ended", heard: "played" });
+    expect(desktop.spoken()).toEqual(["Hi."]);
+    expect(desktop.missed).toEqual([]);
   });
 });

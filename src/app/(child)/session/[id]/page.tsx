@@ -12,7 +12,7 @@
 // tts.mode off 이면 null 이라 틀이 고치기 전과 같다. 키가 없으면 자료 읽기처럼 오류 이름을 남기고 던진다.
 // AI 읽기 수업(진행 중이거나 끝낸 것)은 그 수업의 화면을 연다. 고정 수업을 여는 길에 질의가 늘지 않게, 고정 수업이 아닌 것을 안 뒤에 가른다.
 import { notFound, redirect } from "next/navigation";
-import { connection } from "next/server";
+import { after, connection } from "next/server";
 import { TalkLessonFrame } from "@/components/conversation/talk-frame";
 import { TeacherLayerHost } from "@/components/teacher/teacher-layer";
 import {
@@ -29,6 +29,7 @@ import {
 import { readScreenChild } from "@/server/profile";
 import { loadSessionView, readSessionPlace } from "@/server/session";
 import { loadTalkTtsView, type TalkTtsView } from "@/server/tts/config";
+import { probeTtsIfDue } from "@/server/tts/probe";
 import { readTutorFrame } from "@/server/tutor/settings";
 import { SessionFrame } from "./session-frame";
 import { TutorLessonFrame } from "./tutor-lesson-frame";
@@ -48,6 +49,8 @@ export default async function SessionPage(props: PageProps<"/session/[id]">) {
       talkTtsOf(),
     ]);
     if (!talk) go(sessionDestinationOf(id, { area: "talk", completed: false }));
+    // 목소리가 쉬는 중이면 홈에 가지 않아도 풀리게 한다(8절 '확인 호출', 13절 C363)
+    if (tts?.resting) after(() => probeTtsIfDue());
     return (
       <TeacherLayerHost
         key={id}

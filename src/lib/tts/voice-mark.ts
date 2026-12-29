@@ -33,12 +33,22 @@ function currentSearch(): string {
  * 저장소(나갔다 다시 연 쪽)에서 읽은 까닭이고, sw 는 주소에서 읽은 까닭만이다(새로 불러온 쪽의 첫 진짜에만 싣는 기록 칸, spec 설계 9). 주소의
  * 검색 칸은 세션 id 를 싣지 않는다: 세션 쪽 주소 길에 있으므로 그 쪽에서 읽은 값은 그 세션의 것이다. 기기 저장소의 표지는 세션 id 가 맞을
  * 때만 읽는다.
+ * keep(tts.keep_ai 참 — 13절 C363)이면 기기 저장소의 표지를 읽지 않고 지운다. 주소는 resting 만 기기 음성의 표지(flag)로 읽고, 다른 까닭은 '한 번
+ * 새로 불러왔다'는 뜻(sw)으로만 돌려준다.
  */
 export function iosVoiceFlagOf(
   sessionId: string,
-  deps: { search?: string; store?: IosVoiceStore | undefined } = {},
+  deps: {
+    search?: string;
+    store?: IosVoiceStore | undefined;
+    keep?: boolean;
+  } = {},
 ): { flag: IosSwitchWhy | null; sw: IosSwitchWhy | null } {
   const sw = iosVoiceParamOf(deps.search ?? currentSearch());
+  if (deps.keep === true) {
+    clearIosVoiceMark({ store: deps.store });
+    return { flag: sw === "resting" ? sw : null, sw };
+  }
   if (sw !== null) return { flag: sw, sw };
   let text: string | null = null;
   try {

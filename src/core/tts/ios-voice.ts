@@ -51,14 +51,27 @@ export const IOS_AUDIO_STATES = [
 ] as const;
 export type IosAudioState = (typeof IOS_AUDIO_STATES)[number];
 
+/** 소리 출력 상태 글 → 기록 값(순수). 소리 출력이 없거나 목록 밖 값이면 없음. */
+export function iosAudioStateOf(
+  raw: string | undefined,
+): IosAudioState | undefined {
+  return IOS_AUDIO_STATES.find((state) => state === raw);
+}
+
 /** 수업 길: ai 는 범위 안 수업(Google 음성), device 는 바뀐 수업(표지가 선 수업 — 지금 iPad 동작). */
 export type IosVoicePath = "ai" | "device";
 
 /**
  * 못 들은 듣기의 되살림 단계(13절 C292 (3), 기록 dr): recover 회복 · switch 기기 음성으로 바꿈 · guide '이 탭을 닫고 새로 열기' 안내.
- * 첫째 못 들은 듣기처럼 셈만 오른 때는 단계가 없다.
+ * 첫째 못 들은 듣기처럼 셈만 오른 때는 단계가 없다. press 는 tts.keep_ai 가 참일 때만이다(C363): 소리 출력이 깨지 않아 열지 못한 듣기 —
+ * 화면이 '한 번 더 눌러 주세요'를 보이고 다음 누름이 깨운다.
  */
-export const IOS_REVIVE_STAGES = ["recover", "switch", "guide"] as const;
+export const IOS_REVIVE_STAGES = [
+  "recover",
+  "switch",
+  "guide",
+  "press",
+] as const;
 export type IosReviveStage = (typeof IOS_REVIVE_STAGES)[number];
 
 /**
@@ -214,6 +227,30 @@ export function iosSwitchedStep(
   if (kind === "other") return { n, deaf: false, guide: false };
   const next = n + 1;
   return { n: next, deaf: true, guide: next >= guideAfter };
+}
+
+/**
+ * tts.keep_ai 가 참인 범위 안 수업의 셈 한 걸음(순수, 13절 C363). heard 면 0, other 면 그대로, silent 면 n + 1 이다. 그 수가 switchAfter 이상이면
+ * 이 쪽이 못 들은 듣기 때문에 이미 한 번 새로 불러온 쪽이고 아직 한 번도 듣지 못했을 때(reloaded) guide, 아니면 switch(AI 음성인 채로 새로
+ * 불러옴)다. 그 전에는 소리 출력이 깨지 않아 열지 못한 듣기(opened 거짓)면 press, deafAfter 이상이면 recover, 나머지는 단계가 없다.
+ */
+export function iosKeepStep(
+  n: number,
+  kind: IosHeardKind,
+  at: {
+    deafAfter: number;
+    switchAfter: number;
+    opened: boolean;
+    reloaded: boolean;
+  },
+): { n: number; stage?: IosReviveStage } {
+  if (kind === "heard") return { n: 0 };
+  if (kind === "other") return { n };
+  const next = n + 1;
+  if (next >= at.switchAfter)
+    return { n: next, stage: at.reloaded ? "guide" : "switch" };
+  if (!at.opened) return { n: next, stage: "press" };
+  return next >= at.deafAfter ? { n: next, stage: "recover" } : { n: next };
 }
 
 /** 못 들은 듣기의 표지: 센 뒤의 이어진 수와 되살림 단계(기록 dn · dr 과 같은 값). */

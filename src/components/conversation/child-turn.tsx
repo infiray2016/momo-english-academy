@@ -252,6 +252,8 @@ export type TurnListenEnd =
   | "blocked"
   | "deaf"
   | "deaf-over"
+  /** 소리 출력이 깨지 않아 열지 못한 듣기(13절 C363): 다음 누름이 깨우므로 누름 없이 다시 듣지 않는다. */
+  | "press"
   | "none";
 
 /**
@@ -1063,6 +1065,11 @@ export function ChildTurn(props: ChildTurnProps) {
     const unheard = iosUnheardOf(outcome);
     // 되살림 차례의 끝: 틀이 '이 탭을 닫고 새로 열기' 안내를 보인다 — 회복 · 안내 줄 없이 멈춘다(13절 C292 (3))
     if (unheard?.stage === "guide") return "deaf-over";
+    // 소리 출력이 깨지 않아 열지 못했다: 이 누름의 셈 없이 한 번 더 눌러 달라고 한다(그 누름이 소리 출력을 깨운다 — 13절 C363)
+    if (unheard?.stage === "press") {
+      setMessage(CHILD_TURN_TEXT.micDeaf);
+      return "press";
+    }
     const deaf = deafStreakOf(
       deafStreak.current,
       deafListenOf(outcome),
@@ -1247,6 +1254,10 @@ export function ChildTurn(props: ChildTurnProps) {
     const unheard = iosUnheardOf(outcome);
     // 되살림 차례의 끝은 틀의 안내가 맡는다(영어 차례와 같게 — 13절 C292 (3))
     if (unheard?.stage === "guide") return;
+    if (unheard?.stage === "press") {
+      setMessage(CHILD_TURN_TEXT.micDeaf);
+      return;
+    }
     const end = koListenEndOf(outcome);
     const step = koFailAfter(koFailsNow.current, outcome, ko.failHideAfter);
     koFailsNow.current = step.fails;
