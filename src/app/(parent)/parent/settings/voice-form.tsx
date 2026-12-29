@@ -75,6 +75,8 @@ export function VoiceForm({ settings }: { settings: VoiceSettings }) {
 
   function pick(part: Partial<Picked>) {
     if (pending) return;
+    // 듣던 것은 앞에 고른 목소리다. 멈춰 두어 다음 '듣기'가 새로 고른 것을 들려주게 한다
+    voiceSample.stop();
     setPicked({ ...picked, ...part });
     setStatus(NO_STATUS);
   }

@@ -161,10 +161,10 @@ for (const size of ["landscape", "phone"] as const)
     await isPressed(page, VOICE_SPEED_TEXT.normal);
   });
 
-test("듣는 중에 다시 누르거나 칸 밖을 누르면 멈추고 소리 출력을 재운다", async ({
+test("듣는 중에 다시 누르거나 다른 번호를 고르거나 칸 밖을 누르면 멈추고 소리 출력을 재운다", async ({
   page,
 }) => {
-  await installSample(page, { durationMs: 20_000 });
+  const seen = await installSample(page, { durationMs: 20_000 });
   const { pin } = await insertHousehold({ displayName: FIRST });
   await openSettings(page, pin);
   const playing = async () => (await fakeAudioRecord(page)).playing;
@@ -181,13 +181,17 @@ test("듣는 중에 다시 누르거나 칸 밖을 누르면 멈추고 소리 �
 
   await listen(page).click();
   await isListening();
-  // 칸 안에서 다른 번호를 골라도 듣던 것은 이어진다
-  await button(page, "리오 목소리 2").click();
-  expect(await playing()).toBe(1);
+  // 듣는 중에 다른 번호를 고르면 멈추고, 다시 누르면 새로 고른 것이 들린다
+  await button(page, "미나 목소리 2").click();
+  await expect(listen(page)).toHaveAttribute("aria-pressed", "false");
+  expect(await playing()).toBe(0);
+  await listen(page).click();
+  await isListening();
+  expect(seen.at(-1)).toMatchObject({ teacher: "mina", voice: "leda" });
   await page.getByRole("heading", { name: SETTINGS_TEXT.reading }).click();
   await expect(listen(page)).toHaveAttribute("aria-pressed", "false");
   expect(await playing()).toBe(0);
-  expect((await fakeAudioRecord(page)).suspends).toBe(2);
+  expect((await fakeAudioRecord(page)).suspends).toBe(3);
 });
 
 test("소리를 받지 못하면 그 자리에서 알린다", async ({ page }) => {
