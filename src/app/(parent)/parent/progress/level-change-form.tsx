@@ -13,6 +13,7 @@ import {
   areaLevelsName,
   changedText,
   changeText,
+  levelPreparingName,
   nowPlaceText,
   PROGRESS_TEXT as TEXT,
 } from "@/core/parent/text/progress";
@@ -29,6 +30,8 @@ const areaButtonId = (area: Area) => `level-change-${area}`;
 
 export type ChangeableArea = {
   area: Area;
+  /** 이 영역의 단계들. open 이 거짓이면 수업이 아직 없어 고를 수 없다. */
+  levels: readonly { level: number; open: boolean }[];
   /** 알파벳 · 소리 단원을 마치지 않았는가. */
   alphabetOpen: boolean;
   /** 하던 수업이 있는가. */
@@ -59,11 +62,8 @@ export function LevelChangeButton({ area }: { area: Area }) {
 }
 
 export function LevelChangeForm({
-  levels,
   areas,
 }: {
-  /** 고를 수 있는 단계. */
-  levels: readonly number[];
   /** 배치 평가를 마친 영역(하나 이상). */
   areas: readonly ChangeableArea[];
 }) {
@@ -141,11 +141,13 @@ export function LevelChangeForm({
       <p className="text-ink-soft">{nowPlaceText(now)}</p>
       <fieldset className="flex flex-wrap gap-2">
         <legend className="sr-only">{areaLevelsName(area)}</legend>
-        {levels.map((n) => (
+        {now.levels.map(({ level: n, open }) => (
           <button
             key={n}
             type="button"
-            aria-label={levelText(n)}
+            data-level-choice={n}
+            disabled={!open}
+            aria-label={open ? levelText(n) : levelPreparingName(n)}
             aria-pressed={n === level}
             onClick={() => {
               if (pending) return;
@@ -154,11 +156,12 @@ export function LevelChangeForm({
             }}
             className={cn(
               BUTTON,
-              "min-w-11 px-2 tabular-nums",
+              "min-w-11 gap-1.5 px-2 tabular-nums",
               tone(n === level),
             )}
           >
             {n}
+            {open ? null : <span>{TEXT.preparing}</span>}
           </button>
         ))}
       </fieldset>

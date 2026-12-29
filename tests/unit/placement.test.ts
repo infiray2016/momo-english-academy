@@ -15,6 +15,7 @@ import {
 import { placementFinishOf } from "@/core/placement/finish";
 import { LEVEL_MAX, LEVEL_MIN } from "@/core/seed/structure";
 import { matchRate } from "@/core/speech/match-rate";
+import { allOpenTo } from "../fixtures/open-levels";
 import { loadableSettings } from "../fixtures/seed/loadable";
 import { TEST_SETTINGS } from "../fixtures/settings";
 
@@ -377,6 +378,7 @@ describe("배치 결과 행", () => {
   const base = {
     profileId: "00000000-0000-4000-8000-000000000001",
     read,
+    open: allOpenTo(LEVEL_MAX),
     seedRevision: 1,
     settingsVersion: 7,
     now: NOW,
@@ -427,14 +429,8 @@ describe("배치 결과 행", () => {
 
   it("배치 결과 행: 말하기 결과는 회화가 배치 대기일 때만 min(시작, talk.placement_cap) 단원 1로 넣고 예비 문항을 썼으면 speaking_placement_listening 알림이다", () => {
     const cap = TEST_SETTINGS["talk.placement_cap"].value;
-    const high: Record<string, unknown> = {
-      ...values,
-      "seed.complete_through_level": LEVEL_MAX,
-    };
-    const highRead = (key: string) => high[key];
     const run = placementFinishOf({
       ...base,
-      read: highRead,
       area: "speaking",
       result: result(cap + 2, { usedSpares: true }),
       talkPending: true,
@@ -450,7 +446,6 @@ describe("배치 결과 행", () => {
     ]);
     const low = placementFinishOf({
       ...base,
-      read: highRead,
       area: "speaking",
       result: result(cap - 1),
       talkPending: true,

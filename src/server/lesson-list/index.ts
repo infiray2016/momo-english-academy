@@ -17,11 +17,11 @@ import {
   type ListState,
   type ListView,
   lessonListState,
+  newLessonLeft,
   type SessionLite,
   unitGateOf,
   type WritingDraft,
 } from "@/core/lesson-list/state";
-import { talkCardKindOf } from "@/core/seed/schema/talk";
 import { type Area, TUTOR_KIND, UNITS_PER_LEVEL } from "@/core/seed/structure";
 import { aiNeededLesson, parseAttemptInput } from "@/core/session/attempt";
 import { feedbackStateOf } from "@/core/writing/feedback";
@@ -34,6 +34,7 @@ import {
 } from "@/db/schema/learning";
 import { type Db, type DbOrTx, getDb } from "@/server/db";
 import { readBandFacts } from "@/server/lesson-list/band";
+import { listableLessonsOf } from "@/server/lesson-list/listable";
 import {
   readMinLessons,
   snapshotNumber,
@@ -44,6 +45,7 @@ import {
   tutorCellOf,
 } from "@/server/lesson-list/tutor";
 import { type HouseholdProfile, readHouseholdProfile } from "@/server/profile";
+import { hasUnitLessons } from "@/server/seed/open-levels";
 import { type LessonRow, readLessonsOfRound } from "@/server/seed/read";
 import { aiRestingToday } from "@/server/session/ai-gate";
 import {
@@ -130,22 +132,6 @@ export async function closeStaleSessions({
     )
     .returning({ id: sessions.id });
   return tutorClosed + closed.length;
-}
-
-/**
- * 목록 칸 후보가 되는 수업 행(순수 — 회화 plan 정한 것 2): 회화는 새 꼴 카드(C189) 수업만이다. 옛 꼴 카드(개발 DB 의 앞 개정 — 1단계 회화)는
- * 둘째 프리뷰의 talk-1 둘째 판까지 열지 않는다(위험 14). 다른 영역은 그대로.
- */
-export function listableLessonsOf<R extends Pick<LessonRow, "content">>(
-  area: Area,
-  rows: readonly R[],
-): R[] {
-  if (area !== "talk") return [...rows];
-  return rows.filter(
-    (row) =>
-      talkCardKindOf((row.content as { card?: unknown } | null)?.card) ===
-      "new",
-  );
 }
 
 /** AI 읽기 수업 세션의 칸과 제목. */
@@ -262,8 +248,8 @@ async function writingDraftsOf(
 }
 
 /**
- * 수업 목록 자료. 프로필이 없으면 no_profile, 배치 전 영역이면 placement. 먼저 오래 멈춘 세션을 닫는다. band 면 위 띠 막대 재료까지 읽는다
- * (목록 화면만 — 세션 시작 재판정 · 결과 '다음 수업' · 회화는 '여기부터 해요'만 쓰므로 읽지 않는다). 'AI 쉬는 중' 표지도 그때만 읽는다(상태를
+ * 수업 목록 자료. 프로필이 없으면 no_profile, 배치 전 영역이면 placement. 먼저 오래 멈춘 세션을 닫는다. band 면 위 띠 막대 재료와 다음 단원에
+ * 수업이 있는지까지 읽는다(목록 화면만 — 세션 시작 재판정 · 결과 '다음 수업' · 회화는 '여기부터 해요'만 쓰므로 읽지 않는다). 'AI 쉬는 중' 표지도 그때만 읽는다(상태를
  * 고칠 수 있는 읽기라 거래 안에서는 하지 않는다).
  */
 export async function readLessonList(
@@ -383,7 +369,21 @@ export async function readTodayStoryTitle({
   return hereStartTitleOf(built.input, lessonListState(built.input));
 }
 
-/** 목록 입력(ListInput)을 모은다. band 면 위 띠 막대 재료까지, staleBefore 면 그보다 일찍 시작한 진행 세션(배치 평가 아님)을 뺀다. */
+/** 그 영역에 오늘 할 수 있는 새 수업이 남았는가(홈의 '오늘 완료', 4절). 배치 평가 전이면 참이다(아직 할 것이 있다). */
+export async function hasNewLessonLeft({
+  db = getDb(),
+  profile,
+  area,
+}: {
+  db?: DbOrTx;
+  profile: Pick<HouseholdProfile, "id" | "topicBundle">;
+  area: Area;
+}): Promise<boolean> {
+  const built = await listInputOf({ db, profile, area, band: false });
+  return built.kind === "placement" || newLessonLeft(built.input);
+}
+
+/** 목록 입력(ListInput)을 모은다. band 면 위 띠 막대 재료와 다음 단원에 수업이 있는지까지, staleBefore 면 그보다 일찍 시작한 진행 세션(배치 평가 아님)을 뺀다. */
 async function listInputOf({
   db,
   profile,
@@ -569,6 +569,9 @@ async function listInputOf({
             current,
             minLessons,
           }),
+          nextUnitEmpty:
+            unit < UNITS_PER_LEVEL &&
+            !(await hasUnitLessons({ area, level, unit: unit + 1 }, { db })),
         }
       : {}),
   };

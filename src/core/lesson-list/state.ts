@@ -135,6 +135,8 @@ export type ListInput = {
   unitsPerLevel: number;
   /** 쓰기 6~12 첫 세션 · 첨삭 상태(그 밖 영역 · 단계는 비움). feedbackReady 는 이 가운데 ready 의 ref 다. */
   writingDrafts?: WritingDraft[];
+  /** 다음 단원에 수업이 하나도 없는가(목록 화면을 그릴 때만 채운다). */
+  nextUnitEmpty?: boolean;
   /** 위 띠 막대 재료(서버가 채움). 없으면 단원 칸은 지난 통과 단원으로 그리고 막대는 숨긴다. */
   bandFacts?: BandFacts;
   /** 지금 단계의 AI 읽기 수업(놓는 차례대로). 스위치가 꺼져 있거나 그 단계에 수업이 없으면 없다. */
@@ -181,6 +183,8 @@ export type HereStart =
 export type LockLine =
   | { kind: "lessons"; n: number }
   | { kind: "days"; n: number }
+  /** 다음 단원에 수업이 아직 없다. 어떤 조건을 채워도 열리지 않으므로 다른 줄보다 앞선다. */
+  | { kind: "preparing" }
   | { kind: "words" }
   | { kind: "score" };
 
@@ -202,6 +206,8 @@ export type ListView = {
   past: boolean;
   practice: LessonItem[];
   notice: "parent_check" | "next_level_pending" | null;
+  /** 할 수업이 하나도 없는 목록이다. 다른 안내(notice)가 있으면 두지 않는다. */
+  empty?: true;
   /** AI 읽기 수업 묶음(ListInput.tutor 가 있을 때만). */
   tutor?: TutorItem[];
 };
@@ -394,6 +400,15 @@ export function lessonListState(input: ListInput): ListView {
     }
   }
 
+  const notice =
+    input.state === "parent_check" || input.state === "next_level_pending"
+      ? input.state
+      : null;
+  const empty =
+    notice === null &&
+    [frontItems, backItems, practiceItems, tutorItems ?? []].every(
+      (items) => items.length === 0,
+    );
   return {
     band: {
       level: input.level,
@@ -421,17 +436,30 @@ export function lessonListState(input: ListInput): ListView {
             line:
               paused || input.state === "practice"
                 ? null
-                : lockLine(input.gate),
+                : input.nextUnitEmpty
+                  ? { kind: "preparing" }
+                  : lockLine(input.gate),
           }
         : null,
     past: input.unitsPassed.length > 0,
     practice: practiceItems,
-    notice:
-      input.state === "parent_check" || input.state === "next_level_pending"
-        ? input.state
-        : null,
+    notice,
+    ...(empty ? { empty: true as const } : {}),
     ...(tutorItems ? { tutor: tutorItems } : {}),
   };
+}
+
+/**
+ * 지금 단계에 오늘 할 수 있는 새 수업이 남았는가(4절 '오늘 완료' 행의 '그날 할 수 있는 새 수업'): 지금 단원의 정규 · 연습 수업과 AI 읽기 수업
+ * 가운데 끝내지 않은 것. 첨삭을 기다리는 글은 오늘 이어 할 수 없어 들지 않는다.
+ */
+export function newLessonLeft(input: ListInput): boolean {
+  const { current, practice, tutor } = lessonListState(input);
+  return (
+    [...(current?.front ?? []), ...(current?.back ?? []), ...practice].some(
+      (i) => !i.done && draftOf(input, i.ref)?.state !== "awaiting",
+    ) || (tutor ?? []).some((i) => !i.done)
+  );
 }
 
 /** 단원 칸(4절 '첫 화면' 행 — 단계 안 단원 칸 수): 지금 단원은 current, 통과한 회차가 있는 단원은 passed, 나머지는 upcoming. */

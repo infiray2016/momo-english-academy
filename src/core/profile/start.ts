@@ -4,6 +4,11 @@
 import { z } from "zod";
 import { learningDayOf } from "@/core/learning-day";
 import { BANDS, bandOf } from "@/core/level-band";
+import {
+  highestOpenLevel,
+  type OpenLevels,
+  openAtOrBelow,
+} from "@/core/seed/open-levels";
 import { AREAS, type Area, LEVEL_MAX, LEVEL_MIN } from "@/core/seed/structure";
 
 // ── 구조 상수(정본 고정 규칙, 12절 키 아님 — C72) ──
@@ -191,30 +196,37 @@ const ALPHABET_UNIT_NO = 0;
 /** 알파벳을 모르면 배치 없이 시작하는 영역(3.1). */
 const ALPHABET_AREAS: readonly Area[] = ["reading", "writing"];
 
+/** 말하기를 따라 정해지는 회화의 시작 단계: min(말하기 단계, talk.placement_cap)을 회화의 열린 단계에 맞춘다(첫 실행 · 배치 결과가 함께 쓴다). */
+export function talkStartLevelOf({
+  speaking,
+  placementCap,
+  open,
+}: {
+  speaking: number;
+  placementCap: number;
+  open: readonly number[];
+}): number {
+  return openAtOrBelow(Math.min(speaking, placementCap), open);
+}
+
 /**
  * 영역마다 시작값. 고른 영역은 그 단계 단원 1. 알파벳을 모르면 읽기 · 쓰기는 1단계 단원 0(고른 값보다 앞선다).
- * 회화를 고르지 않았으면 말하기가 정해졌을 때 min(말하기 단계, talk.placement_cap), 아니면 배치 대기.
- * 회화를 골랐으면 상한 없이 그 단계(4절). 고른 값이 1~through 정수가 아니면 던진다.
+ * 회화를 고르지 않았으면 말하기가 정해졌을 때 talkStartLevelOf, 아니면 배치 대기.
+ * 회화를 골랐으면 상한 없이 그 단계(4절). 고른 값이 그 영역의 열린 단계가 아니면 던진다.
  */
 export function trackStartsOf(input: {
   chosen: Partial<Record<Area, number>>;
   alphabetUnknown: boolean;
-  through: number;
+  open: OpenLevels;
   placementCap: number;
 }): Record<Area, TrackStart> {
   const out = {} as Record<Area, TrackStart>;
   for (const area of AREAS) {
     const level = input.chosen[area];
-    if (level !== undefined) {
-      if (
-        !Number.isInteger(level) ||
-        level < LEVEL_MIN ||
-        level > input.through
-      )
-        throw new RangeError(
-          `시작 단계는 ${LEVEL_MIN}~${input.through} 정수다: ${area} ${level}`,
-        );
-    }
+    if (level !== undefined && !input.open[area].includes(level))
+      throw new RangeError(
+        `시작 단계는 열린 단계(${input.open[area].join(" · ")})여야 한다: ${area} ${level}`,
+      );
     if (input.alphabetUnknown && ALPHABET_AREAS.includes(area)) {
       out[area] = {
         level: LEVEL_MIN,
@@ -230,7 +242,11 @@ export function trackStartsOf(input: {
   const speaking = out.speaking;
   if (input.chosen.talk === undefined && !("pending" in speaking)) {
     out.talk = {
-      level: Math.min(speaking.level, input.placementCap),
+      level: talkStartLevelOf({
+        speaking: speaking.level,
+        placementCap: input.placementCap,
+        open: input.open.talk,
+      }),
       unit: FIRST_UNIT,
       source: "speaking_start",
     };
@@ -299,10 +315,10 @@ export const FirstRunInputSchema = z.strictObject({
 export type FirstRunInput = z.input<typeof FirstRunInputSchema>;
 export type FirstRunValue = z.output<typeof FirstRunInputSchema>;
 
-/** 첫 실행 입력 확인(시작 단계는 1~through, 알파벳 모름이면 읽기 · 쓰기 칸 없음). 까닭은 화면에 내지 않는다. */
+/** 첫 실행 입력 확인(시작 단계는 그 영역의 열린 단계, 알파벳 모름이면 읽기 · 쓰기 칸 없음). 까닭은 화면에 내지 않는다. */
 export function checkFirstRunInput(
   raw: unknown,
-  { through }: { through: number },
+  { open }: { open: OpenLevels },
 ): { ok: true; value: FirstRunValue } | { ok: false } {
   const parsed = FirstRunInputSchema.safeParse(raw);
   if (!parsed.success) return { ok: false };
@@ -310,7 +326,7 @@ export function checkFirstRunInput(
   for (const area of AREAS) {
     const level = value.startLevels[area];
     if (level === undefined) continue;
-    if (level > through) return { ok: false };
+    if (!open[area].includes(level)) return { ok: false };
     if (value.alphabetUnknown && ALPHABET_AREAS.includes(area))
       return { ok: false };
   }
@@ -339,6 +355,8 @@ export type HouseholdContext = {
   profileId: string;
   /** 집 전체 설정 값(firstRunSettingKeys 의 키). */
   values: Readonly<Record<string, unknown>>;
+  /** 영역마다 열린 단계(server/seed/open-levels). */
+  open: OpenLevels;
   /** 시작 개정(currentSeedRevision()). */
   seedRevision: number;
   /** 지금 settings 의 가장 큰 판. */
@@ -418,7 +436,7 @@ export type UnitEntry = {
 };
 
 /**
- * 영역 하나가 단계 · 단원에 드는 행. 단원 시작 복사본은 그 단계 구간 값, 범위 끝 알림은 seed.complete_through_level −
+ * 영역 하나가 단계 · 단원에 드는 행. 단원 시작 복사본은 그 단계 구간 값, 범위 끝 알림은 그 영역의 가장 높은 열린 단계 −
  * seed.range_end_alert_margin 이상일 때(6.3). 부모가 고른 시작(첫 실행)은 parent_adjustment, 앱이 정한 것은 auto_judgement.
  */
 export function unitEntryOf(input: {
@@ -428,12 +446,13 @@ export function unitEntryOf(input: {
   unit: number;
   source: TrackSource;
   read: SettingRead;
+  open: OpenLevels;
   seedRevision: number;
   settingsVersion: number;
   now: Date;
 }): UnitEntry {
   const { profileId, area, level, unit, source, read, now } = input;
-  const through = numberOf(read, THROUGH_KEY);
+  const through = highestOpenLevel(input.open[area]);
   const margin = numberOf(read, RANGE_MARGIN_KEY);
   const byParent = source === "first_run" || source === "first_run_alphabet";
   const entry: UnitEntry = {
@@ -457,7 +476,7 @@ export function unitEntryOf(input: {
       occurredAt: now,
     },
   };
-  if (rangeEndAlertDue(level, through, margin)) {
+  if (through !== undefined && rangeEndAlertDue(level, through, margin)) {
     entry.rangeAlert = {
       profileId,
       kind: "seed_range_end_near",
@@ -480,11 +499,10 @@ export function householdRowsOf(
   ctx: HouseholdContext,
 ): HouseholdRows {
   const read: SettingRead = (key) => ctx.values[key];
-  const through = numberOf(read, THROUGH_KEY);
   const starts = trackStartsOf({
     chosen: input.startLevels,
     alphabetUnknown: input.alphabetUnknown,
-    through,
+    open: ctx.open,
     placementCap: numberOf(read, PLACEMENT_CAP_KEY),
   });
   const learningDay = learningDayOf(
@@ -547,6 +565,7 @@ export function householdRowsOf(
       unit: start.unit,
       source: start.source,
       read,
+      open: ctx.open,
       seedRevision: ctx.seedRevision,
       settingsVersion,
       now,

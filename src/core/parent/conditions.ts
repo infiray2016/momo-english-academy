@@ -8,7 +8,12 @@ export type Condition = {
   now: number;
   min: number;
   met: boolean;
+  /** 단원에 있는 수업이 최소 수업 수보다 적을 때 그 수. 지금은 채울 수 없는 조건이다. */
+  onlyLessons?: number;
 };
+
+/** 이 단원에서 끝낸 수업 수 · 최소 수업 수 · 지금 있는 수업 수. */
+export type UnitLessons = { done: number; min: number; available: number };
 
 const row = (
   id: Condition["id"],
@@ -18,8 +23,13 @@ const row = (
 /** 이 단원에서 끝낸 수업 수의 조건(회화는 끝낸 대화). 최소 수업 수는 그보다 빨리 통과할 수 없다는 수다(3.2). */
 export const lessonCondition = (
   area: Area,
-  lessons: { done: number; min: number },
-): Condition => row(area === "talk" ? "talks" : "lessons", lessons);
+  lessons: UnitLessons,
+): Condition => ({
+  ...row(area === "talk" ? "talks" : "lessons", lessons),
+  ...(lessons.available < lessons.min
+    ? { onlyLessons: lessons.available }
+    : {}),
+});
 
 export function conditionsOf({
   area,
@@ -27,7 +37,7 @@ export function conditionsOf({
   days,
 }: {
   area: Area;
-  lessons: { done: number; min: number };
+  lessons: UnitLessons;
   days: { done: number; min: number };
 }): Condition[] {
   return [lessonCondition(area, lessons), row("days", days)];

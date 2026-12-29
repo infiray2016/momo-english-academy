@@ -61,6 +61,7 @@ import { recordDeviceAlert } from "@/server/alerts/device";
 import { type Db, type DbOrTx, getDb } from "@/server/db";
 import { dbErrorTag, isUniqueViolation } from "@/server/db/safe-error";
 import { readHouseholdProfile } from "@/server/profile";
+import { readOpenLevels } from "@/server/seed/open-levels";
 import {
   currentSeedRevision,
   type PlacementItemRow,
@@ -745,12 +746,14 @@ async function answerUnsafe(
     const [version] = await tx
       .select({ v: max(settings.version) })
       .from(settings);
+    const open = await readOpenLevels({ db: tx, profileId: profile.id });
     const finish = placementFinishOf({
       profileId: profile.id,
       area,
       result: next.result,
       talkPending: talk !== undefined && talk.level === null,
       read,
+      open,
       seedRevision,
       settingsVersion: Number(version?.v ?? 0),
       now: at,
@@ -759,7 +762,7 @@ async function answerUnsafe(
       .update(levelTests)
       .set({
         completedAt: at,
-        placementStartLevel: next.result.start,
+        placementStartLevel: finish.track.level,
         totalScore,
       })
       .where(eq(levelTests.id, test.id));
@@ -801,7 +804,7 @@ async function answerUnsafe(
       screen: {
         kind: "done",
         area,
-        start: next.result.start,
+        start: finish.track.level,
         alphabet: next.result.alphabet,
         usedSpares: next.result.usedSpares,
       },

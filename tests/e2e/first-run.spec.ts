@@ -29,8 +29,10 @@ import {
   closeE2eDb,
   countRows,
   e2eDb,
+  levelsWithLessons,
   resetHousehold,
   withHouseholdSetting,
+  withLessonLevels,
 } from "./db";
 import { expect, loadSpeechScript, test } from "./fixtures";
 import { insertHousehold, randomPin } from "./household";
@@ -380,54 +382,60 @@ test("AC-28q 음성 인식 안내의 선생님 목소리 문구: tts.mode off(�
   });
 });
 
-test("AC-1c 시작 단계 화면에는 1~seed.complete_through_level 단계만 보이고 회화를 5단계로 고르면 회화는 5단계에서 시작한다", async ({
+test("AC-1c 시작 단계 화면에는 수업이 있는 단계만 보이고 회화를 5단계로 고르면 회화는 5단계에서 시작한다", async ({
   page,
 }) => {
-  await withHouseholdSetting(THROUGH_KEY, WIDE_THROUGH, async () => {
-    const through = await throughOf();
-    await page.goto("/first-run");
-    await fillPin(page);
-    await page.getByLabel(T.displayName).fill("모모");
-    await next(page).click();
-    await expect(step(page)).toHaveAttribute("data-first-run-step", "avatar");
-    await page.getByRole("button", { name: AVATARS[0].label }).click();
-    await next(page).click();
-    await page.getByRole("button", { name: T.alphabetKnown }).click();
-    await next(page).click();
-    await page.getByRole("button", { name: TOPIC_BUNDLES[0].label }).click();
-    await next(page).click();
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-      T.levelTitle,
-    );
-    // 영역마다 한 칸(영역 단추로 고름) — 1~through 단계와 단계마다 예시 줄
-    for (const [area, label] of AREA_TABS) {
-      await page.getByRole("tab", { name: new RegExp(`^${label}`) }).click();
-      const panel = page.locator(`[data-level-area="${area}"]`);
-      await expect(panel).toBeVisible();
-      for (let level = 1; level <= through; level += 1) {
-        await expect(
-          panel.getByRole("button", { name: `${level}단계`, exact: true }),
-        ).toHaveCount(1);
+  const withTalk = (fn: () => Promise<void>) => () =>
+    withLessonLevels("talk", [TALK_CHOSEN], fn);
+  await withHouseholdSetting(
+    THROUGH_KEY,
+    WIDE_THROUGH,
+    withTalk(async () => {
+      const through = await throughOf();
+      await page.goto("/first-run");
+      await fillPin(page);
+      await page.getByLabel(T.displayName).fill("모모");
+      await next(page).click();
+      await expect(step(page)).toHaveAttribute("data-first-run-step", "avatar");
+      await page.getByRole("button", { name: AVATARS[0].label }).click();
+      await next(page).click();
+      await page.getByRole("button", { name: T.alphabetKnown }).click();
+      await next(page).click();
+      await page.getByRole("button", { name: TOPIC_BUNDLES[0].label }).click();
+      await next(page).click();
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+        T.levelTitle,
+      );
+      // 영역마다 한 칸(영역 단추로 고름) — 그 영역에 수업이 있는 단계와 단계마다 예시 줄
+      for (const [area, label] of AREA_TABS) {
+        await page.getByRole("tab", { name: new RegExp(`^${label}`) }).click();
+        const panel = page.locator(`[data-level-area="${area}"]`);
+        await expect(panel).toBeVisible();
+        const open = (await levelsWithLessons(area)).filter(
+          (l) => l <= through,
+        );
+        for (let level = 1; level <= through + 1; level += 1) {
+          await expect(
+            panel.getByRole("button", { name: `${level}단계`, exact: true }),
+          ).toHaveCount(open.includes(level) ? 1 : 0);
+        }
+        // 단계 선택지마다 예시 한 줄(그 줄은 단추 다음 칸)
+        await expect(panel.locator("p")).toHaveCount(open.length + 1);
       }
+      await page.getByRole("tab", { name: /^회화/ }).click();
+      await page
+        .locator('[data-level-area="talk"]')
+        .getByRole("button", { name: `${TALK_CHOSEN}단계`, exact: true })
+        .click();
       await expect(
-        panel.getByRole("button", { name: `${through + 1}단계`, exact: true }),
-      ).toHaveCount(0);
-      // 단계 선택지마다 예시 한 줄(그 줄은 단추 다음 칸)
-      await expect(panel.locator("p")).toHaveCount(through + 1);
-    }
-    await page.getByRole("tab", { name: /^회화/ }).click();
-    await page
-      .locator('[data-level-area="talk"]')
-      .getByRole("button", { name: `${TALK_CHOSEN}단계`, exact: true })
-      .click();
-    await expect(
-      page.getByRole("tab", { name: `회화 · ${TALK_CHOSEN}단계` }),
-    ).toBeVisible();
-    await next(page).click();
-    await next(page).click();
-    await page.getByRole("button", { name: T.handoff }).click();
-    await page.waitForURL((url) => url.pathname === "/");
-  });
+        page.getByRole("tab", { name: `회화 · ${TALK_CHOSEN}단계` }),
+      ).toBeVisible();
+      await next(page).click();
+      await next(page).click();
+      await page.getByRole("button", { name: T.handoff }).click();
+      await page.waitForURL((url) => url.pathname === "/");
+    }),
+  );
   const [talk] = await e2eDb()
     .select()
     .from(profileTracks)

@@ -36,6 +36,7 @@ import {
   readLevels,
 } from "@/server/parent/level";
 import { readProgressCells } from "@/server/parent/progress-cells";
+import { openLevels } from "./open-lessons";
 import {
   MS_PER_MINUTE,
   NOW,
@@ -65,6 +66,8 @@ beforeAll(async () => {
   setup = await setupTalkDb();
   db = setup.db;
   await setThrough(THROUGH);
+  await openLevels(db, "talk", [2, 3, 4, 5, 6]);
+  await openLevels(db, "reading", [2]);
 });
 afterAll(async () => {
   await setup.testDb.drop();
@@ -507,10 +510,15 @@ describe("탭 자료", () => {
     ]);
   });
 
-  it("AC-P4 기록이 없는 프로필에서도 자료가 나온다: 배치 평가 전 영역은 비고, 고를 단계는 1부터 시드가 찬 단계까지다", async () => {
+  it("AC-P4 기록이 없는 프로필에서도 자료가 나온다: 배치 평가 전 영역은 비고, 단계는 1부터 시드가 찬 단계까지 보이되 수업이 있는 단계만 고를 수 있다", async () => {
     await db.delete(progressEvents);
     const { levels, areas } = await readLevelChoices(ctx);
-    expect(levels).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(levels.talk).toEqual(
+      [1, 2, 3, 4, 5, 6].map((level) => ({ level, open: true })),
+    );
+    expect(levels.reading).toEqual(
+      [1, 2, 3, 4, 5, 6].map((level) => ({ level, open: level <= 2 })),
+    );
     expect(areas.map(({ area, at }) => [area, at === null])).toEqual([
       ["reading", true],
       ["writing", true],

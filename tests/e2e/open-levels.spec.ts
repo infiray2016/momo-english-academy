@@ -1,0 +1,105 @@
+// 수업이 없는 단계와 단원의 화면 e2e(운영 열기 spec 설계 3 — AC-O3 · AC-O4). 시험용 시드는 1단계뿐이라, 회화 3단계에만 수업을 두고 그 사이의
+// 2단계를 닫힌 단계로 본다.
+import type { Page } from "@playwright/test";
+import { DOOR_TEXT, TAB_TEXT } from "../../src/core/parent/text/door";
+import {
+  areaChangeName,
+  levelPreparingName,
+  PROGRESS_TEXT,
+} from "../../src/core/parent/text/progress";
+import {
+  closeE2eDb,
+  levelsWithLessons,
+  resetHousehold,
+  withHouseholdSetting,
+  withLessonLevels,
+} from "./db";
+import { expect, test } from "./fixtures";
+import { insertHousehold } from "./household";
+import { photo } from "./photos";
+
+const OPEN = 3;
+const CLOSED = 2;
+const EMPTY_LIST = "이 단계 수업을 준비하고 있어요";
+const EMPTY_NEXT = "다음 단원을 준비하고 있어요";
+
+test.beforeEach(resetHousehold);
+test.afterAll(closeE2eDb);
+
+const withTalkOpen = (fn: () => Promise<void>) =>
+  withHouseholdSetting("seed.complete_through_level", OPEN, () =>
+    withLessonLevels("talk", [OPEN], async () => {
+      // 앞 파일이 넣고 간 수업이 있으면 이 시험의 전제가 깨진다
+      expect(await levelsWithLessons("talk")).not.toContain(CLOSED);
+      await fn();
+    }),
+  );
+
+async function openList(page: Page, area: string) {
+  await page.goto(`/${area}/lessons`);
+  await expect(page.locator("[data-lesson-board][data-hydrated]")).toHaveCount(
+    1,
+  );
+}
+
+test("AC-O4 수업이 없는 단계의 목록은 빈 채로 두지 않고 준비 중이라고 알리며, 다음 단원이 비면 '더 하면 열려요'가 아니라 준비 중이다", async ({
+  page,
+}) => {
+  await withTalkOpen(async () => {
+    await insertHousehold({ startLevels: { talk: CLOSED, reading: 1 } });
+    await openList(page, "talk");
+    await expect(page.locator('[data-notice="empty"]')).toHaveText(EMPTY_LIST);
+    await expect(page.locator("[data-lesson]")).toHaveCount(0);
+    await expect(page.locator("body")).not.toContainText("더 하면 열려요");
+    await photo(page, "open-levels-empty-list");
+
+    // 수업이 있는 1단계에는 새 안내가 없다
+    await openList(page, "reading");
+    await expect(page.locator('[data-notice="empty"]')).toHaveCount(0);
+    await expect(page.locator("body")).toContainText("더 하면 열려요");
+    await expect(page.locator("body")).not.toContainText(EMPTY_NEXT);
+
+    await resetHousehold();
+    await insertHousehold({ startLevels: { talk: OPEN } });
+    await openList(page, "talk");
+    await expect(page.locator("[data-lesson]").first()).toBeVisible();
+    await expect(page.locator('[data-notice="empty"]')).toHaveCount(0);
+    await expect(page.locator("body")).toContainText(EMPTY_NEXT);
+    await photo(page, "open-levels-empty-next");
+  });
+});
+
+test("AC-O3 부모 화면의 단계 바꾸기에서 수업이 없는 단계는 '수업 준비 중'으로 흐리게 보이고 눌리지 않는다", async ({
+  page,
+}) => {
+  await withTalkOpen(async () => {
+    const { pin } = await insertHousehold({ startLevels: { talk: 1 } });
+    await page.goto("/parent");
+    await expect(page.locator("[data-pin-form][data-hydrated]")).toHaveCount(1);
+    await page.getByLabel(DOOR_TEXT.pin, { exact: true }).fill(pin);
+    await page
+      .getByRole("button", { name: DOOR_TEXT.open, exact: true })
+      .click();
+    await page
+      .getByRole("navigation", { name: TAB_TEXT.nav })
+      .getByRole("link", { name: TAB_TEXT.tabs.progress, exact: true })
+      .click();
+    const form = page.locator("[data-level-change][data-hydrated]");
+    await expect(form).toHaveCount(1);
+    await page
+      .locator('[data-position-area="talk"]')
+      .getByRole("button", { name: areaChangeName("talk"), exact: true })
+      .click();
+    const closed = form.getByRole("button", {
+      name: levelPreparingName(CLOSED),
+      exact: true,
+    });
+    await expect(closed).toBeDisabled();
+    await expect(closed).toContainText(PROGRESS_TEXT.preparing);
+    await photo(page, "open-levels-parent");
+    await form
+      .getByRole("button", { name: `${OPEN}단계`, exact: true })
+      .click();
+    await expect(page.locator(`[data-level-confirm="${OPEN}"]`)).toBeVisible();
+  });
+});

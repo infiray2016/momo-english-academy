@@ -48,17 +48,20 @@ export function AreaConditions({
             <dt>{conditionName(condition.id)}</dt>
             <dd className="tabular-nums">{conditionText(condition)}</dd>
           </div>
-          <div
-            aria-hidden
-            className="h-3 overflow-hidden rounded-full border border-ink-off-edge"
-          >
+          {/* 수업이 모자라 채울 수 없는 조건은 남은 양을 막대로 보이지 않는다 */}
+          {condition.onlyLessons === undefined ? (
             <div
-              className={cn("h-full", AREA_TONE[area].className)}
-              style={{
-                width: `${Math.min(1, condition.now / condition.min) * FULL_PERCENT}%`,
-              }}
-            />
-          </div>
+              aria-hidden
+              className="h-3 overflow-hidden rounded-full border border-ink-off-edge"
+            >
+              <div
+                className={cn("h-full", AREA_TONE[area].className)}
+                style={{
+                  width: `${Math.min(1, condition.now / condition.min) * FULL_PERCENT}%`,
+                }}
+              />
+            </div>
+          ) : null}
         </div>
       ))}
     </dl>

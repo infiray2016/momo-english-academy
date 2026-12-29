@@ -26,6 +26,7 @@ import {
   type UnitEntry,
   unitEntryOf,
 } from "@/core/profile/start";
+import type { OpenLevels } from "@/core/seed/open-levels";
 import {
   ALPHABET_UNIT,
   AREAS,
@@ -40,6 +41,7 @@ import type { Db, DbOrTx, Tx } from "@/server/db";
 import { dbErrorTag } from "@/server/db/safe-error";
 import { snapshotNumber } from "@/server/lesson-list/min-lessons";
 import { closeTutorLessonsIn } from "@/server/lesson-list/tutor";
+import { readOpenLevels } from "@/server/seed/open-levels";
 import { currentSeedRevision } from "@/server/seed/read";
 import {
   appDayStartHourSchema,
@@ -55,16 +57,24 @@ const MIN_DAYS_KEY = "unit.min_days";
 
 // ── 옮기기 ──────────────────────────────────────────────────────
 
-/** 단원 들기에 드는 값(설정 · 지금 시드 개정). 거래를 열기 전에 읽는다. */
-export type EntrySource = { read: SettingRead; seedRevision: number };
+/** 단원 들기에 드는 값(설정 · 열린 단계 · 지금 시드 개정). 거래를 열기 전에 읽는다. */
+export type EntrySource = {
+  read: SettingRead;
+  open: OpenLevels;
+  seedRevision: number;
+};
 
-export async function readEntrySource(db: Db): Promise<EntrySource> {
+export async function readEntrySource(
+  db: Db,
+  profileId?: string,
+): Promise<EntrySource> {
   const values: Record<string, unknown> = await getSettings(
     Object.fromEntries(firstRunSettingKeys().map((k) => [k, z.unknown()])),
     { db },
   );
   return {
     read: (key) => values[key],
+    open: await readOpenLevels({ db, profileId }),
     seedRevision: await currentSeedRevision({ db }),
   };
 }
@@ -92,7 +102,7 @@ export async function moveTrack(
     newRound,
     clearFlags = false,
     source,
-    from: { read, seedRevision },
+    from: { read, open, seedRevision },
     now,
   }: {
     profileId: string;
@@ -125,6 +135,7 @@ export async function moveTrack(
     // 부모가 정한 시작과 같은 갈래(parent_adjustment · parent). 까닭 글은 아래에서 source 로 바꾼다
     source: "first_run",
     read,
+    open,
     seedRevision,
     settingsVersion: Number(version?.v ?? 0),
     now,
@@ -186,7 +197,7 @@ export async function moveTrack(
 
 // ── 단계 변경 ────────────────────────────────────────────────────
 
-/** 부모가 고를 수 있는 가장 높은 단계(시드가 다 찬 단계까지). */
+/** 단계 변경 칸에 보이는 가장 높은 단계. 그 가운데 고를 수 있는 것은 열린 단계다. */
 async function readThrough(db: DbOrTx): Promise<number> {
   const { [THROUGH_KEY]: through } = await getSettings(
     { [THROUGH_KEY]: z.int().min(LEVEL_MIN) },
@@ -204,7 +215,7 @@ export type LevelChangeOutcome =
   | ({ ok: true; area: Area } & LevelPlace)
   | {
       ok: false;
-      /** invalid 꼴이 틀리거나 고를 수 없는 단계 · not_placed 배치 평가 전 · unavailable DB 오류나 아이가 그 영역을 쓰는 중. */
+      /** invalid 꼴이 틀리거나 수업이 없는 단계 · not_placed 배치 평가 전 · unavailable DB 오류나 아이가 그 영역을 쓰는 중. */
       reason: "invalid" | "not_placed" | "unavailable";
     };
 
@@ -269,9 +280,9 @@ export async function changeLevel(
   if (!parsed.success) return { ok: false, reason: "invalid" };
   const { area, level } = parsed.data;
   try {
-    if (level > (await readThrough(db)))
+    const from = await readEntrySource(db, profileId);
+    if (!from.open[area].includes(level))
       return { ok: false, reason: "invalid" };
-    const from = await readEntrySource(db);
     const { to, rangeAlert } = await db.transaction(async (tx) => {
       await lockOrFail(tx, { profileId, area });
       const alphabetOpen = await readAlphabetOpen(tx, profileId);
@@ -441,18 +452,24 @@ export const readLevels = cache(
   },
 );
 
-/** 단계 변경 칸의 자료: 고를 수 있는 단계와 영역마다의 자리. */
-export async function readLevelChoices(
-  ctx: ParentContext,
-): Promise<{ levels: number[]; areas: AreaLevel[] }> {
-  const through = await readThrough(ctx.db);
-  return {
-    levels: Array.from(
-      { length: through - LEVEL_MIN + 1 },
-      (_, i) => LEVEL_MIN + i,
-    ),
-    areas: await readLevels(ctx),
-  };
+/** 단계 변경 칸의 단계 하나. open 이 거짓이면 수업이 아직 없어 고를 수 없다. */
+export type LevelChoice = { level: number; open: boolean };
+
+/** 단계 변경 칸의 자료: 영역마다의 단계와 지금 자리. */
+export async function readLevelChoices(ctx: ParentContext): Promise<{
+  levels: Record<Area, LevelChoice[]>;
+  areas: AreaLevel[];
+}> {
+  const { db, profileId } = ctx;
+  const through = await readThrough(db);
+  const open = await readOpenLevels({ db, profileId });
+  const levels = {} as Record<Area, LevelChoice[]>;
+  for (const area of AREAS)
+    levels[area] = Array.from({ length: through - LEVEL_MIN + 1 }, (_, i) => {
+      const level = LEVEL_MIN + i;
+      return { level, open: open[area].includes(level) };
+    });
+  return { levels, areas: await readLevels(ctx) };
 }
 
 export type LevelHistoryRow = {

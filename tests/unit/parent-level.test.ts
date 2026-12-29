@@ -271,7 +271,10 @@ describe("단원 통과 조건", () => {
   });
 
   it("줄은 둘뿐이고, 회화는 완료한 대화로 부르며, 채운 줄에만 충족이 붙는다", () => {
-    const input = { lessons: { done: 9, min: 6 }, days: { done: 3, min: 4 } };
+    const input = {
+      lessons: { done: 9, min: 6, available: 10 },
+      days: { done: 3, min: 4 },
+    };
     const writing = conditionsOf({ area: "writing", ...input });
     expect(writing.map((c) => [c.id, conditionText(c)])).toEqual([
       ["lessons", "9 / 6회 · 충족"],
@@ -292,7 +295,7 @@ const placed = (area: Area, over: object = {}): AreaLevel => ({
     since: { day: "2026-12-12", reason: "placement" },
     conditions: conditionsOf({
       area,
-      lessons: { done: 0, min: 8 },
+      lessons: { done: 0, min: 8, available: 10 },
       days: { done: 0, min: 5 },
     }),
     alphabetOpen: false,
@@ -309,11 +312,13 @@ const MIXED = [
   waiting("talk"),
 ];
 const NONE = (["reading", "writing", "speaking", "talk"] as const).map(waiting);
+const SIX = [1, 2, 3, 4, 5, 6].map((level) => ({ level, open: true }));
+const LEVELS = { reading: SIX, writing: SIX, speaking: SIX, talk: SIX };
 const position = (areas: AreaLevel[]) =>
   renderToStaticMarkup(createElement(PositionView, { areas, today: TODAY }));
 const change = (areas: AreaLevel[]) =>
   renderToStaticMarkup(
-    createElement(LevelChangeView, { levels: [1, 2, 3, 4, 5, 6], areas }),
+    createElement(LevelChangeView, { levels: LEVELS, areas }),
   );
 const note = (areas: AreaLevel[]) =>
   renderToStaticMarkup(createElement(GateNote, { areas }));

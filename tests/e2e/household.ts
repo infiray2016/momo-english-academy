@@ -15,6 +15,7 @@ import {
 import * as learning from "../../src/db/schema/learning";
 import * as operations from "../../src/db/schema/operations";
 import { SEED_REVISION_TABLES } from "../../src/db/schema/seed-revision";
+import { allOpenTo } from "../fixtures/open-levels";
 import { e2eDb } from "./db";
 
 /** 시험용 PIN(실행 때 만든다). */
@@ -81,6 +82,8 @@ export async function insertHousehold(
   const made = householdRowsOf(input, {
     profileId,
     values,
+    // 화면 시험은 시드에 수업이 없는 단계에도 집을 바로 넣는다(수업은 시험이 따로 넣음)
+    open: allOpenTo(Number(values["seed.complete_through_level"])),
     seedRevision: await seedRevision(),
     settingsVersion: Number(version?.v ?? 0),
     now: at,

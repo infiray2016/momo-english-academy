@@ -2,7 +2,6 @@ import "server-only";
 // 수업 목록 · 수업 시작 · 홈이 AI 읽기 수업(sessions.kind tutor)에 대해 함께 쓰는 자리(읽기 수업을 앱으로 spec 물음 1 · 물음 4 의 표).
 // 수업의 상태 행을 닫는 일은 closeTutorLesson 하나가 하고, 이 파일은 닫을 수업을 고른다.
 import { and, eq, inArray, isNotNull, isNull, lt } from "drizzle-orm";
-import { z } from "zod";
 import type { ListInput } from "@/core/lesson-list/state";
 import {
   type Area,
@@ -16,30 +15,15 @@ import { firstFinishesOf } from "@/core/today/done";
 import { lessons } from "@/db/schema/content";
 import { sessions, tutorLessons } from "@/db/schema/learning";
 import type { DbOrTx, Tx } from "@/server/db";
+import { isTutorOn } from "@/server/lesson-list/listable";
 import { readTutorLessons } from "@/server/seed/read-tutor";
-import { getSettings, SettingMissingError } from "@/server/settings";
 import { closeTutorLesson } from "@/server/tutor/lesson-row";
 
 /** AI 읽기 수업을 이끄는 선생님. 아이가 고른 회화 선생님과 관계없이 한 사람이다(server/tutor/source 의 이름과 같다). */
 export const TUTOR_TEACHER_NAME = "미나";
-const MODE_KEY = "lesson.tutor_mode";
 
 const isTutorArea = (area: Area): area is TutorSeedArea =>
   (TUTOR_AREAS as readonly Area[]).includes(area);
-
-/** AI 읽기 수업을 목록에 보이고 여는가. 설정이 아직 없는 DB 에서는 꺼진 것으로 본다(고정 수업의 목록이 이 설정 때문에 멈추지 않게). */
-async function isTutorOn(db: DbOrTx, profileId: string): Promise<boolean> {
-  try {
-    const { [MODE_KEY]: mode } = await getSettings(
-      { [MODE_KEY]: z.enum(["on", "off"]) },
-      { db, profileId },
-    );
-    return mode === "on";
-  } catch (error) {
-    if (error instanceof SettingMissingError) return false;
-    throw error;
-  }
-}
 
 /** 그 단계의 어느 단원에라도 고정 수업이 있는가(목록에 놓는 종류 · 변형이 있는 행). */
 async function hasFixedLesson(

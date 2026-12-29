@@ -39,6 +39,7 @@ import {
 } from "../fixtures/seed/dev-tree";
 import { filesOf } from "../fixtures/seed/loadable";
 import { TEST_SETTINGS } from "../fixtures/settings";
+import { openLevels } from "./open-lessons";
 import { createTestDatabase, type TestDatabase } from "./test-db";
 
 const LOADED_AT = new Date("2026-10-17T10:00:00+09:00");
@@ -339,9 +340,15 @@ describe("배치 평가 서버", () => {
   it("AC-11b 말하기 배치 결과가 회화 트랙을 n 과 상한 가운데 낮은 단계 단원 1로 넣는다", async () => {
     const profileId = await household();
     const cap = TEST_SETTINGS["talk.placement_cap"].value;
+    const upper = Array.from({ length: LEVEL_MAX - 1 }, (_, i) => i + 2);
+    const restore = [
+      await openLevels(db, "speaking", upper),
+      await openLevels(db, "talk", upper),
+    ];
     const done = await withThrough(LEVEL_MAX, async () =>
       runToEnd(await start("speaking"), () => true),
     );
+    for (const undo of restore) await undo();
     if (done.kind !== "done") throw new Error("끝나야 한다");
     expect(done.start).toBeGreaterThan(cap);
     const tracks = await db
@@ -364,6 +371,32 @@ describe("배치 평가 서버", () => {
         ["talk", Math.min(done.start, cap)],
       ].sort(),
     );
+  });
+
+  it("AC-O3 배치 결과가 수업 없는 단계면 넘은 단계 안에서 위의 열린 단계로 맞추고, 화면 · 기록 · 회화가 같은 단계를 쓴다", async () => {
+    const profileId = await household();
+    const restore = [
+      await openLevels(db, "speaking", [3, 4]),
+      await openLevels(db, "talk", [3]),
+    ];
+    // 3단계까지 맞히고 그 위는 틀린다. 앱의 계산은 2단계다
+    const done = await withThrough(6, async () =>
+      runToEnd(await start("speaking"), (s) => s.level <= 3),
+    );
+    for (const undo of restore) await undo();
+    expect(done).toMatchObject({ kind: "done", start: 3 });
+    const tracks = await db
+      .select()
+      .from(profileTracks)
+      .where(eq(profileTracks.profileId, profileId));
+    const at = (area: string) => tracks.find((t) => t.area === area);
+    expect(at("speaking")).toMatchObject({ level: 3, placementLevel: 3 });
+    expect(at("talk")).toMatchObject({ level: 3, unit: 1 });
+    const [test] = await db
+      .select()
+      .from(levelTests)
+      .where(eq(levelTests.profileId, profileId));
+    expect(test?.placementStartLevel).toBe(3);
   });
 
   it("배치 평가: 예비 문항을 쓴 말하기 배치는 speaking_placement_listening 알림이고 결과에 예비 사용이 실린다", async () => {

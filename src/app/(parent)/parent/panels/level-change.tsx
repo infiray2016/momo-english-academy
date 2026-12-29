@@ -6,8 +6,13 @@ import {
   placementFirstLines,
   PROGRESS_TEXT as TEXT,
 } from "@/core/parent/text/progress";
+import type { Area } from "@/core/seed/structure";
 import type { ParentContext } from "@/server/parent/context";
-import { type AreaLevel, readLevelChoices } from "@/server/parent/level";
+import {
+  type AreaLevel,
+  type LevelChoice,
+  readLevelChoices,
+} from "@/server/parent/level";
 import { LevelChangeForm } from "../progress/level-change-form";
 
 export async function LevelChangePanel(ctx: ParentContext): Promise<ReactNode> {
@@ -18,7 +23,7 @@ export function LevelChangeView({
   levels,
   areas,
 }: {
-  levels: readonly number[];
+  levels: Record<Area, readonly LevelChoice[]>;
   areas: readonly AreaLevel[];
 }) {
   const placed = areas.flatMap(({ area, at }) =>
@@ -26,6 +31,7 @@ export function LevelChangeView({
       ? [
           {
             area,
+            levels: levels[area],
             level: at.level,
             unit: at.unit,
             alphabetOpen: at.alphabetOpen,
@@ -38,9 +44,7 @@ export function LevelChangeView({
   const waiting = areas.flatMap(({ area, at }) => (at ? [] : [area]));
   return (
     <ParentCard title={TEXT.change}>
-      {placed.length > 0 ? (
-        <LevelChangeForm levels={levels} areas={placed} />
-      ) : null}
+      {placed.length > 0 ? <LevelChangeForm areas={placed} /> : null}
       {placementFirstLines(waiting).map((line) => (
         <p key={line} data-placement-first="" className="text-ink-soft">
           {line}

@@ -724,6 +724,8 @@ describe("수업 목록 자료", () => {
         expect(cells.find((c) => c.area === area)?.at?.lessons).toEqual({
           done: 0,
           min,
+          // 배정 셋 · 알파벳 하나 · 다지기 하나(보강과 둘째 변형은 세지 않는다)
+          available: 5,
         });
       } finally {
         for (const { id } of made)

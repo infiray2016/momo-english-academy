@@ -31,7 +31,7 @@ import {
 } from "@/db/schema/learning";
 import { parentAlerts } from "@/db/schema/operations";
 import { type Db, getDb } from "@/server/db";
-import { readTodayStoryTitle } from "@/server/lesson-list";
+import { hasNewLessonLeft, readTodayStoryTitle } from "@/server/lesson-list";
 import { readFirstTutorFinishes } from "@/server/lesson-list/tutor";
 import { readHouseholdProfile } from "@/server/profile";
 import { aiRestingToday } from "@/server/session/ai-gate";
@@ -195,10 +195,24 @@ export async function readHome({
     const current = progressRows
       .filter((p) => p.area === area && p.level === level && p.unit === unit)
       .sort((a, b) => b.round - a.round)[0];
-    const noNewLessonPossible =
+    const paused =
       current?.parentCheck === PARENT_CHECK_PENDING ||
       track?.nextLevelPending === true ||
       track?.graduated === true;
+    const todayInput = {
+      today,
+      sessions: areaSessions,
+      // 복습은 P12 — 그 전에는 복습할 카드가 없다
+      reviewDue: false,
+      reviewDoneToday: false,
+      noNewLessonPossible: paused,
+    };
+    // 새 수업이 남았는지는 다시 하기만 한 날에만 결과를 바꾼다. 그때만 목록을 읽는다
+    const askLeft =
+      !todayDone(todayInput).done &&
+      todayDone({ ...todayInput, noNewLessonPossible: true }).done;
+    const noNewLessonPossible =
+      paused || (askLeft && !(await newLessonLeftOf(db, profile, area)));
     const storyTitle =
       area === "talk" && !firstLesson
         ? await storyTitleOf(db, profile, now)
@@ -209,14 +223,7 @@ export async function readHome({
       level,
       unit,
       thisWeek,
-      today: todayDone({
-        today,
-        sessions: areaSessions,
-        // 복습은 P12 — 그 전에는 복습할 카드가 없다
-        reviewDue: false,
-        reviewDoneToday: false,
-        noNewLessonPossible,
-      }),
+      today: todayDone({ ...todayInput, noNewLessonPossible }),
       firstLesson,
       ...(storyTitle ? { storyTitle } : {}),
     });
@@ -249,6 +256,22 @@ export async function readHome({
         ? null
         : await feedbackReadyOf(db, profile.id, writingLevel),
   };
+}
+
+/** 할 수 있는 새 수업이 남았는가. 읽지 못하면 남은 것으로 보고(오늘 완료를 켜지 않음) 오류 이름만 남긴다 — 홈을 막지 않는다. */
+async function newLessonLeftOf(
+  db: Db,
+  profile: { id: string; topicBundle: string },
+  area: Area,
+): Promise<boolean> {
+  try {
+    return await hasNewLessonLeft({ db, profile, area });
+  } catch (error) {
+    console.error(
+      `남은 새 수업 읽기 실패(${error instanceof Error ? error.name : "unknown"})`,
+    );
+    return true;
+  }
 }
 
 /** 오늘 이야기 제목. 읽지 못하면(목록 자료 오류) 제목 없이 카드를 그리고 오류 이름만 남긴다 — 홈을 막지 않는다. */

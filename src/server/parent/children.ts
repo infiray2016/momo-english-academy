@@ -31,13 +31,13 @@ import {
   readHouseholdChildren,
   readScreenChild,
 } from "@/server/profile";
+import { readOpenLevels } from "@/server/seed/open-levels";
 import { currentSeedRevision } from "@/server/seed/read";
 import { getSettings, SettingMissingError } from "@/server/settings";
 
 const MAX_COUNT_KEY = "profile.max_count";
 const ASK_DAILY_KEY = "profile.ask_daily";
 const ORDER_KEY = "profile.order";
-const THROUGH_KEY = "seed.complete_through_level";
 const childIdSchema = z.uuid();
 const countSchema = z.number().int().positive();
 
@@ -104,10 +104,8 @@ async function addChildUnsafe(
     { [MAX_COUNT_KEY]: countSchema, [ASK_DAILY_KEY]: z.boolean() },
     { db },
   );
-  const checked = checkFirstRunInput(
-    { ...raw, ...NOT_ASKED },
-    { through: Number(values[THROUGH_KEY]) },
-  );
+  const open = await readOpenLevels({ db });
+  const checked = checkFirstRunInput({ ...raw, ...NOT_ASKED }, { open });
   if (!checked.ok) return { ok: false, reason: "invalid" };
   const input = checked.value;
   const forbidden = nameForbiddenWords();
@@ -143,6 +141,7 @@ async function addChildUnsafe(
     const rows = householdRowsOf(input, {
       profileId: id.data,
       values,
+      open,
       seedRevision,
       settingsVersion,
       now: now(),
