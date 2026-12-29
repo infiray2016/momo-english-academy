@@ -1,0 +1,21 @@
+// 아이 더하기 /parent/children/new(여러 자녀 spec 설계 5 · 그림 2, 13절 C356). PIN 을 연 부모만 온다. 설정 탭의 '아이 정보' 칸에서 시작한다.
+import type { Metadata } from "next";
+import { ChildScreen, PaperBand } from "@/components/board/board";
+import { requireAccess } from "@/server/access/guard";
+import { readAddChildView } from "@/server/parent/children";
+import { requireParent } from "@/server/parent/session";
+import { AddChildFlow } from "./add-child-flow";
+import { ADD_CHILD_TEXT } from "./text";
+
+export const metadata: Metadata = { title: ADD_CHILD_TEXT.title };
+
+export default async function AddChildPage() {
+  await requireAccess();
+  await requireParent();
+  return (
+    <ChildScreen>
+      <PaperBand title={ADD_CHILD_TEXT.title} />
+      <AddChildFlow view={await readAddChildView()} />
+    </ChildScreen>
+  );
+}
