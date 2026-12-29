@@ -137,6 +137,13 @@ export async function readParentChildId(): Promise<string | undefined> {
   return (await cookies()).get(PARENT_CHILD_COOKIE_NAME)?.value;
 }
 
+/** 골라 보던 아이를 잊는다(PIN 을 새로 넣은 때 — 처음에는 이 기기의 지금 아이가 보인다). */
+export async function forgetParentChild(): Promise<void> {
+  const store = await cookies();
+  if (store.get(PARENT_CHILD_COOKIE_NAME))
+    store.delete({ name: PARENT_CHILD_COOKIE_NAME, path: PARENT_PATH });
+}
+
 /** 부모 화면을 닫는다: 부모 세션을 지우고 골라 보던 아이를 잊는다. */
 export async function closeParentSession(): Promise<void> {
   const store = await cookies();

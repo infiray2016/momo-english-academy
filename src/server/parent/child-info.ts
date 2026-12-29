@@ -4,7 +4,7 @@ import "server-only";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { nameRejectionOf } from "@/core/profile/name-check";
-import { clashOf } from "@/core/profile/siblings";
+import { clashOf, hasSameName } from "@/core/profile/siblings";
 import { type AvatarId, FirstRunInputSchema } from "@/core/profile/start";
 import { resolveTeacher } from "@/core/teacher/roster";
 import { profiles } from "@/db/schema/learning";
@@ -18,7 +18,7 @@ export type EditChildOutcome =
   | { ok: true }
   | {
       ok: false;
-      /** name_rejected 영어 이름의 거부 검사(꼴 · 금지어 · 고른 선생님의 이름). */
+      /** name_rejected 영어 이름의 거부 검사(꼴 · 금지어 · 고른 선생님의 이름) · same_name 형제나 고른 선생님과 같은 한글 이름. */
       reason:
         | "invalid"
         | "name_rejected"
@@ -27,14 +27,17 @@ export type EditChildOutcome =
         | "unavailable";
     };
 
+/** 바꾼 칸만 온다. 오지 않은 칸은 지금 값 그대로 둔다(다른 창에서 먼저 고친 것을 되돌리지 않게). */
 const EditChildInputSchema = FirstRunInputSchema.pick({
   displayName: true,
   avatar: true,
-}).extend({
-  childId: z.uuid(),
-  /** 꼴은 거부 검사가 본다(거부한 까닭을 그 칸에 알리려고). */
-  englishName: z.string().trim(),
-});
+})
+  .extend({
+    /** 꼴은 거부 검사가 본다(거부한 까닭을 그 칸에 알리려고). */
+    englishName: z.string().trim(),
+  })
+  .partial()
+  .extend({ childId: z.uuid() });
 
 export async function editChild(
   raw: unknown,
@@ -52,8 +55,9 @@ export async function editChild(
         .where(eq(parentAuth.kind, "pin"))
         .for("update");
       const children = await readHouseholdChildren({ db: tx });
-      if (!children.some(({ id }) => id === childId))
-        return { ok: false, reason: "invalid" };
+      const me = children.find(({ id }) => id === childId);
+      if (!me) return { ok: false, reason: "invalid" };
+      if (Object.keys(next).length === 0) return { ok: true };
       // 선생님 바꾸기(server/teacher changeTeacherFor)와 겹쳐 선생님과 같은 이름이 남지 않게 프로필 행도 잠근다
       const [profile] = await tx
         .select({ teacherKey: profiles.teacherKey })
@@ -61,13 +65,25 @@ export async function editChild(
         .where(eq(profiles.id, childId))
         .for("update");
       const teacher = resolveTeacher(rosterOf(), profile?.teacherKey);
-      const rejection = nameRejectionOf(next.englishName, {
-        forbidden: nameForbiddenWords(),
-        teacherNames: teacher ? [teacher.nameEn] : [],
-      });
-      if (rejection) return { ok: false, reason: "name_rejected" };
+      if (
+        next.englishName !== undefined &&
+        nameRejectionOf(next.englishName, {
+          forbidden: nameForbiddenWords(),
+          teacherNames: teacher ? [teacher.nameEn] : [],
+        })
+      )
+        return { ok: false, reason: "name_rejected" };
+      if (
+        next.displayName !== undefined &&
+        teacher &&
+        hasSameName(teacher.nameKo, [{ name: next.displayName }])
+      )
+        return { ok: false, reason: "same_name" };
       const clash = clashOf(
-        { name: next.displayName, avatar: next.avatar },
+        {
+          name: next.displayName ?? me.displayName,
+          avatar: next.avatar ?? (me.avatar as AvatarId),
+        },
         children
           .filter(({ id }) => id !== childId)
           .map(({ displayName, avatar }) => ({

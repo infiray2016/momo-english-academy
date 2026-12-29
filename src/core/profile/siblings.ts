@@ -11,7 +11,7 @@ function plainName(name: string): string {
 
 export function hasSameName(
   name: string,
-  siblings: readonly Sibling[],
+  siblings: readonly Pick<Sibling, "name">[],
 ): boolean {
   return siblings.some((s) => plainName(s.name) === plainName(name));
 }

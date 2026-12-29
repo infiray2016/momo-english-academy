@@ -10,6 +10,7 @@ import { dbErrorTag } from "@/server/db/safe-error";
 import { changePin, openWithPin, resetPinWithCode } from "@/server/parent/pin";
 import {
   closeParentSession,
+  forgetParentChild,
   giveParentCookie,
   requireParent,
 } from "@/server/parent/session";
@@ -23,6 +24,7 @@ export async function openParentDoor(pin: unknown): Promise<DoorOutcome> {
     const result = await openWithPin(pin, { now: now() });
     if (!result.ok) return result;
     await giveParentCookie(result.token);
+    await forgetParentChild();
     return { ok: true };
   } catch (error) {
     console.error(`부모 화면 열기 실패(${dbErrorTag(error)})`);

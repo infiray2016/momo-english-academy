@@ -58,6 +58,8 @@ export function ChildInfoForm({
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [draft, setDraft] = useState<Draft | null>(null);
+  /** '고치기'를 누른 때의 값. 이것과 달라진 칸만 보낸다. */
+  const [opened, setOpened] = useState<Draft>(child);
   const [failure, setFailure] = useState<Failure | null>(null);
   const [saved, setSaved] = useState(false);
   const editRef = useRef<HTMLButtonElement>(null);
@@ -83,13 +85,15 @@ export function ChildInfoForm({
   function submit(event: FormEvent) {
     event.preventDefault();
     if (pending || draft === null) return;
+    const changed = <K extends keyof Draft>(key: K) =>
+      draft[key] === opened[key] ? undefined : draft[key];
     setFailure(null);
     startTransition(async () => {
       const outcome = await editParentChild({
         childId: child.id,
-        displayName: draft.name,
-        englishName: draft.englishName,
-        avatar: draft.avatar,
+        displayName: changed("name"),
+        englishName: changed("englishName"),
+        avatar: changed("avatar"),
       }).catch((error: unknown) => {
         // 부모 세션이 끝나 PIN 화면으로 가는 신호는 실패가 아니다. 그 밖(끊김 등)은 아래 안내로 둔다
         unstable_rethrow(error);
@@ -135,7 +139,10 @@ export function ChildInfoForm({
             ref={editRef}
             type="button"
             aria-label={`${child.name} ${CHILD_TEXT.edit}`}
-            onClick={() => show(child)}
+            onClick={() => {
+              setOpened(child);
+              show(child);
+            }}
             className={cn(BUTTON, "ml-auto shrink-0 bg-paper")}
           >
             {CHILD_TEXT.edit}
@@ -282,9 +289,12 @@ function ChildFields({
             );
           })}
         </div>
-        {siblings.length > 0 ? (
+        {siblings.length > 0 && failure !== "avatar_taken" ? (
           <p className="text-ink-soft">{ADD_CHILD_TEXT.avatarTaken}</p>
         ) : null}
+        <StatusLine tone="error" collapse>
+          {failure === "avatar_taken" ? ADD_CHILD_TEXT.avatarTaken : ""}
+        </StatusLine>
       </fieldset>
     </>
   );

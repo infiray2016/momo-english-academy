@@ -1,7 +1,7 @@
 // 부모 화면의 아이(여러 자녀 spec 설계 6 · 8, 13절 C356): 보는 아이 정하기와 바꾸기, 아이 단추 줄, 다른 아이로 바뀐 창에서 온 요청(AC-K8), 아이 정보
 // 고치기(AC-K9), PIN 변경(AC-K11). 서버 액션과 쪽을 실제 길로 부르고 쿠키 통과 시험 DB 를 본다. 이름과 PIN 은 지어낸 값이다.
 import { hash } from "@node-rs/argon2";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNull } from "drizzle-orm";
 import type { ReactNode } from "react";
 import { renderToReadableStream } from "react-dom/server.edge";
 import {
@@ -222,6 +222,36 @@ describe("보는 아이(AC-K8)", () => {
     expect(await htmlOf(await HomePage())).toContain("하나");
   });
 
+  it("AC-K8 시간이 지나 닫힌 뒤 PIN 을 다시 넣으면 이 기기의 지금 아이부터 보인다", async () => {
+    pick(first);
+    await see(second);
+    jar.values.delete(PARENT_COOKIE_NAME);
+    expect(await openParentDoor(PIN)).toEqual({ ok: true });
+    expect(await seenChild()).toBe(first);
+  });
+
+  it("AC-K8 여러 자녀의 설정이 아직 없어도 아이가 한 명인 집의 모든 탭이 열린다('아이 정보' 칸만 비어 있다)", async () => {
+    await db.delete(profiles).where(eq(profiles.id, second));
+    const where = inArray(settings.key, [
+      "profile.max_count",
+      "profile.ask_daily",
+      "profile.order",
+    ]);
+    const kept = await db.select().from(settings).where(where);
+    await db.delete(settings).where(where);
+    try {
+      for (const { id, unbuilt } of PARENT_TABS) {
+        if (unbuilt) continue;
+        const html = await htmlOf(await ParentTabView({ tab: id }));
+        expect(html.split("data-panel-trouble").length - 1, id).toBe(
+          id === "settings" ? 1 : 0,
+        );
+      }
+    } finally {
+      await db.insert(settings).values(kept);
+    }
+  });
+
   it("AC-K8 쿠키는 /parent 아래에서만 오고 브라우저를 닫으면 지워지며 값은 아이 id 뿐이다", async () => {
     await see(second);
     expect(jar.written).toEqual([
@@ -431,6 +461,7 @@ describe("아이 정보 고치기(AC-K9)", () => {
 
   it.each([
     ["형제와 같은 한글 이름", { displayName: "하 나" }, "same_name"],
+    ["고른 선생님과 같은 한글 이름", { displayName: "미 나" }, "same_name"],
     ["형제가 쓰는 아바타", { avatar: AVATARS[0].id }, "avatar_taken"],
     ["로마자가 아닌 영어 이름", { englishName: "두리" }, "name_rejected"],
     ["고른 선생님과 같은 영어 이름", { englishName: "Mina" }, "name_rejected"],
@@ -446,12 +477,42 @@ describe("아이 정보 고치기(AC-K9)", () => {
     );
   });
 
+  it("AC-K9 바꾼 칸만 보내면 나머지는 지금 값 그대로다(다른 창에서 먼저 고친 이름을 되돌리지 않는다)", async () => {
+    expect(await edit()).toEqual({ ok: true });
+    const only = (part: Record<string, unknown>) =>
+      editParentChild({ childId: second, ...part });
+    expect(await only({ avatar: AVATARS[4].id })).toEqual({ ok: true });
+    expect(await only({})).toEqual({ ok: true });
+    expect(await profileOf(second)).toMatchObject({
+      displayName: "새별",
+      englishName: "Saebyeol",
+      avatar: AVATARS[4].id,
+    });
+    expect(await only({ displayName: "하나" })).toEqual({
+      ok: false,
+      reason: "same_name",
+    });
+  });
+
+  it("AC-K9 두 아이를 함께 고쳐도 같은 이름이나 같은 아바타가 남지 않는다", async () => {
+    const same = { displayName: "새별", avatar: AVATARS[3].id };
+    const done = await Promise.all(
+      [first, second].map((childId) => editParentChild({ childId, ...same })),
+    );
+    expect(done.filter((out) => out.ok)).toHaveLength(1);
+    const rows = await db.select().from(profiles);
+    expect(new Set(rows.map((r) => r.displayName)).size).toBe(2);
+    expect(new Set(rows.map((r) => r.avatar)).size).toBe(2);
+  });
+
   it("AC-K9 저장하지 못하면 이름을 로그에 남기지 않는다", async () => {
     vi.spyOn(db, "transaction").mockRejectedValueOnce(
       new Error("update profiles set display_name = '새별'"),
     );
     expect(await edit()).toEqual({ ok: false, reason: "unavailable" });
-    expect(errors.mock.calls.flat().join()).not.toContain("새별");
+    const logged = errors.mock.calls.flat().join();
+    expect(logged).toContain("아이 정보 고치기 실패");
+    expect(logged).not.toContain("새별");
   });
 
   it("AC-K9 '아이 정보'는 '부모 PIN' 바로 위에 있고, 아이가 한 명인 집에도 '아이 더하기'가 있다", async () => {

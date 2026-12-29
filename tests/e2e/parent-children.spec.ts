@@ -2,10 +2,12 @@
 // 볼 아이 바꾸기, 다른 창에서 아이를 바꾼 뒤 남은 창에서 누르기, 이름과 아바타 고치기를 화면으로 본다. 이름은 지어낸 값이다.
 import type { Page } from "@playwright/test";
 import { and, eq, isNull } from "drizzle-orm";
+import { ADD_CHILD_TEXT } from "../../src/app/(setup)/parent/children/new/text";
 import { ALERT_TEXT } from "../../src/core/parent/text/alerts";
 import { CHILD_TEXT } from "../../src/core/parent/text/child";
 import { DOOR_TEXT, TAB_TEXT } from "../../src/core/parent/text/door";
 import { PROGRESS_TEXT } from "../../src/core/parent/text/progress";
+import { AVATARS } from "../../src/core/profile/start";
 import { profiles, profileTracks } from "../../src/db/schema/learning";
 import { parentAlerts } from "../../src/db/schema/operations";
 import {
@@ -248,6 +250,25 @@ test("AC-K9 '아이 정보'에서 이름과 아바타를 고치면 단추 줄과
     .click();
   await expect(card.locator('[aria-invalid="true"]')).toHaveCount(1);
   await look(page, "info-same-name");
+
+  // 다른 창에서 형제가 가져간 색을 고르면 까닭이 나온다
+  await card.getByRole("textbox").first().fill(SECOND);
+  const taken = card.locator("fieldset button:enabled").last();
+  await taken.click();
+  await e2eDb()
+    .update(profiles)
+    .set({ avatar: AVATARS.at(-1)?.id })
+    .where(eq(profiles.id, first));
+  await card
+    .getByRole("button", { name: CHILD_TEXT.save, exact: true })
+    .click();
+  await expect(card.locator("fieldset").getByRole("status")).toHaveText(
+    ADD_CHILD_TEXT.avatarTaken,
+  );
+  await e2eDb()
+    .update(profiles)
+    .set({ avatar: "yellow" })
+    .where(eq(profiles.id, first));
 
   await card.getByRole("textbox").first().fill("새별");
   await card.getByRole("textbox").nth(1).fill("Saebyeol");
