@@ -4,6 +4,7 @@ import "server-only";
 // 모듈을 읽을 때는 연결하지 않는다(빌드가 DB 를 요구하지 않게).
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
+import { gateClient } from "@/db/gate";
 import { poolUrlOf } from "@/db/pool-url";
 import * as content from "@/db/schema/content";
 import * as learning from "@/db/schema/learning";
@@ -11,6 +12,8 @@ import * as operations from "@/db/schema/operations";
 
 /** 인스턴스 하나의 연결 상한(기술 값, 서버리스 인스턴스가 늘 때 연결이 쌓이지 않게, plan-p03a 위험 2). */
 export const POOL_MAX = 3;
+/** 앱의 거래를 연 채 쉬는 시간의 상한(ms, 기술 값). 함수가 거래 가운데에서 멈춰도 이 뒤에는 잠금이 풀린다. 거래 안에서 바깥 서비스를 기다리지 않는다. */
+const IDLE_IN_TX_MS = 15_000;
 
 export const schema = { ...content, ...learning, ...operations };
 
@@ -23,9 +26,12 @@ export class DbNotConfiguredError extends Error {
 
 export function createDb(
   url: string,
-  { max = POOL_MAX }: { max?: number } = {},
+  { max = POOL_MAX, idleInTxMs }: { max?: number; idleInTxMs?: number } = {},
 ) {
-  const client = postgres(poolUrlOf(url), { prepare: false, max });
+  const client = gateClient(postgres(poolUrlOf(url), { prepare: false, max }), {
+    max,
+    idleInTxMs,
+  });
   return drizzle({ client, schema });
 }
 
@@ -52,7 +58,7 @@ export function getDb(): Db {
   const cached = holder[CACHE_KEY];
   if (cached && cached.url === url) return cached.db;
   if (cached) void cached.db.$client.end();
-  const db = createDb(url);
+  const db = createDb(url, { idleInTxMs: IDLE_IN_TX_MS });
   holder[CACHE_KEY] = { url, db };
   return db;
 }
