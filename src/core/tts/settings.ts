@@ -53,6 +53,12 @@ const IOS_DEAF_AFTER_KEY = "tts.ios_deaf_after";
 const IOS_SWITCH_AFTER_KEY = "tts.ios_switch_after";
 /** 층이 진짜의 audiostart 를 기다려 '듣고 있어요'를 미루는 상한(ms). */
 const IOS_OPEN_WAIT_MS_KEY = "tts.ios_open_wait_ms";
+/** 회화를 끝까지 AI 음성으로(13절 C363): 참이면 기기 음성은 resting 때만. 거짓이면 그 전 동작이다. */
+const KEEP_AI_KEY = "tts.keep_ai";
+/** keep 에서 한 문장의 소리를 기다리는 상한(fetch_timeout_ms 이상). */
+const KEEP_WAIT_KEY = "tts.keep_wait_ms";
+/** keep 에서 다시 청하기 전의 쉼 목록(길이가 곧 다시 청하는 횟수). */
+const KEEP_RETRY_WAITS_KEY = "tts.keep_retry_waits_ms";
 
 /** 계열마다 있는 키 셋(글 자료 목소리 · 100만 자 값 · 매달 무료 글자 수). 계열 키를 붙여 쓴다. */
 const materialVoiceKey = (family: string) => `tts.material_voice.${family}`;
@@ -72,8 +78,9 @@ export function ttsFamilySettingKeys(family: string): readonly string[] {
 const FIRST_FAMILY_KEY = "chirp3_hd";
 
 /**
- * ttsSettingsFrom 이 꼭 읽는 12절 키(첫 판 열여덟 — spec 설계 10 · plan '새 설정 키' 표, iPad 키 셋 — iPad Google 음성 plan
- * '설정 키 셋', 말 빠르기 둘 — 13절 C362). 하나라도 없으면 던진다. 합성 끝점도 이 목록을 읽으므로 키가 없으면 함께 던진다(그 plan 어긋남 8).
+ * ttsSettingsFrom 이 꼭 읽는 12절 키 스물여섯(첫 판 열여덟 — spec 설계 10 · plan '새 설정 키' 표, iPad 키 셋 — iPad Google 음성 plan
+ * '설정 키 셋', 말 빠르기 둘 — 13절 C362, 끝까지 AI 음성 키 셋 — 13절 C363). 하나라도 없으면 던진다. 합성 끝점도 이 목록을 읽으므로 키가 없으면
+ * 함께 던진다(그 plan 어긋남 8).
  */
 export const TTS_SETTING_KEYS: readonly string[] = [
   TTS_MODE_KEY,
@@ -97,6 +104,9 @@ export const TTS_SETTING_KEYS: readonly string[] = [
   IOS_DEAF_AFTER_KEY,
   IOS_SWITCH_AFTER_KEY,
   IOS_OPEN_WAIT_MS_KEY,
+  KEEP_AI_KEY,
+  KEEP_WAIT_KEY,
+  KEEP_RETRY_WAITS_KEY,
 ];
 
 /** 서버가 쓰는 AI 음성 설정. 초 단위 키는 ms 로 바꿔 둔다. */
@@ -141,6 +151,12 @@ export type TtsSettings = {
   iosSwitchAfter: number;
   /** tts.ios_open_wait_ms — 층이 진짜의 audiostart 를 기다리는 상한. */
   iosOpenWaitMs: number;
+  /** tts.keep_ai — 회화를 끝까지 AI 음성으로 읽는가(기기 음성은 resting 때만, 13절 C363). */
+  keepAi: boolean;
+  /** tts.keep_wait_ms — keepAi 에서 한 문장의 소리를 기다리는 상한(fetchTimeoutMs 이상). */
+  keepWaitMs: number;
+  /** tts.keep_retry_waits_ms — keepAi 에서 다시 청하기 전의 쉼(차례대로, 하나 이상). */
+  keepRetryWaitsMs: readonly number[];
 };
 
 /** 화면(회화 틀)에 내려 주는 값(접점 가). 서버 전용 값(리전 · 서버 상한 · 계열)은 싣지 않는다. */
@@ -157,6 +173,9 @@ export type TtsClientSettings = {
   iosDeafAfter: number;
   iosSwitchAfter: number;
   iosOpenWaitMs: number;
+  keepAi: boolean;
+  keepWaitMs: number;
+  keepRetryWaitsMs: readonly number[];
 };
 
 /** 계열 하나의 비용 값(spec 설계 8). */
@@ -225,6 +244,26 @@ function iosCountsFrom(read: (key: string) => unknown): {
   return { iosDeafAfter, iosSwitchAfter };
 }
 
+/** 끝까지 AI 음성 키 셋(13절 C363). 기다림의 상한이 tts.fetch_timeout_ms 보다 작으면 keep_wait_ms 키 이름으로 던진다. */
+function keepSettingsFrom(
+  read: (key: string) => unknown,
+  fetchTimeoutMs: number,
+): Pick<TtsSettings, "keepAi" | "keepWaitMs" | "keepRetryWaitsMs"> {
+  const keepAi = readSetting(read, KEEP_AI_KEY, z.boolean());
+  const keepWaitMs = readSetting(read, KEEP_WAIT_KEY, positiveMs);
+  const keepRetryWaitsMs = readSetting(
+    read,
+    KEEP_RETRY_WAITS_KEY,
+    z.array(z.int().nonnegative()).min(1),
+  );
+  // 끈 때(keepAi 거짓)는 쓰지 않는 값이라 견주지 않는다: 스위치를 끄면 그 전 동작 그대로다(AC-31r)
+  if (keepAi && keepWaitMs < fetchTimeoutMs)
+    throw new Error(
+      `음성 설정 '${KEEP_WAIT_KEY}' 가 없거나 꼴이 틀렸다: '${FETCH_TIMEOUT_KEY}' 보다 작을 수 없다`,
+    );
+  return { keepAi, keepWaitMs, keepRetryWaitsMs };
+}
+
 /**
  * 설정 읽기 함수로 AI 음성 설정을 만든다. TTS_SETTING_KEYS 가운데 하나라도 없거나 꼴이 틀리면 던진다.
  * 글 자료 목소리는 지금 계열(tts.voice_family)의 키에서 읽는다. 첫 판 계열이 아닌 계열로 바꾼 적재에서 그 계열의 키가 없으면 빈 글(없음)이다:
@@ -236,6 +275,7 @@ export function ttsSettingsFrom(read: (key: string) => unknown): TtsSettings {
   readSetting(read, priceKey(FIRST_FAMILY_KEY), priceSchema);
   readSetting(read, freeCharsKey(FIRST_FAMILY_KEY), freeCharsSchema);
   const voiceFamily = readSetting(read, VOICE_FAMILY_KEY, familySchema);
+  const fetchTimeoutMs = readSetting(read, FETCH_TIMEOUT_KEY, positiveMs);
   return {
     mode: ttsModeFrom(read),
     voiceFamily,
@@ -249,7 +289,7 @@ export function ttsSettingsFrom(read: (key: string) => unknown): TtsSettings {
       slow: readSetting(read, SPEED_FACTOR_KEYS.slow, z.number().positive()),
       fast: readSetting(read, SPEED_FACTOR_KEYS.fast, z.number().positive()),
     },
-    fetchTimeoutMs: readSetting(read, FETCH_TIMEOUT_KEY, positiveMs),
+    fetchTimeoutMs,
     timeoutMs: readSetting(read, TIMEOUT_KEY, positiveMs),
     timeoutMsPerChar: readSetting(
       read,
@@ -278,6 +318,7 @@ export function ttsSettingsFrom(read: (key: string) => unknown): TtsSettings {
       MS_PER_SECOND,
     ...iosCountsFrom(read),
     iosOpenWaitMs: readSetting(read, IOS_OPEN_WAIT_MS_KEY, positiveMs),
+    ...keepSettingsFrom(read, fetchTimeoutMs),
   };
 }
 
@@ -298,6 +339,9 @@ export function ttsClientSettingsOf(
     iosDeafAfter: settings.iosDeafAfter,
     iosSwitchAfter: settings.iosSwitchAfter,
     iosOpenWaitMs: settings.iosOpenWaitMs,
+    keepAi: settings.keepAi,
+    keepWaitMs: settings.keepWaitMs,
+    keepRetryWaitsMs: settings.keepRetryWaitsMs,
   };
 }
 

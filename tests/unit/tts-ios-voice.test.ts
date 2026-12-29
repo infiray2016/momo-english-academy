@@ -17,6 +17,7 @@ import {
   type IosSwitchWhy,
   type IosVoiceNote,
   iosHeardOf,
+  iosKeepStep,
   iosListenStep,
   iosScopeSettingsOf,
   iosSwitchedHeardOf,
@@ -438,6 +439,46 @@ describe("못 들음 셈 iosListenStep(설계 3 표 · AC-3 표본 차례)", () 
       [4, true, false],
       [5, true, true],
     ]);
+  });
+});
+
+describe("끝까지 AI 음성의 셈 iosKeepStep(13절 C363)", () => {
+  const at = {
+    deafAfter: 2,
+    switchAfter: 3,
+    opened: true,
+    reloaded: false,
+  };
+
+  it("AC-31n 못 들은 듣기가 이어지면 셈만 → 회복 → 새로 불러오기이고, 새로 불러온 쪽에서는 셋째에 안내다", () => {
+    expect(iosKeepStep(0, "silent", at)).toEqual({ n: 1 });
+    expect(iosKeepStep(1, "silent", at)).toEqual({ n: 2, stage: "recover" });
+    expect(iosKeepStep(2, "silent", at)).toEqual({ n: 3, stage: "switch" });
+    expect(iosKeepStep(2, "silent", { ...at, reloaded: true })).toEqual({
+      n: 3,
+      stage: "guide",
+    });
+    // 안내 뒤에도 못 들은 듣기면 안내가 이어진다(새로 불러오지 않는다)
+    expect(iosKeepStep(3, "silent", { ...at, reloaded: true })).toEqual({
+      n: 4,
+      stage: "guide",
+    });
+  });
+
+  it("AC-31m 소리 출력이 깨지 않아 열지 못한 듣기는 함께 세고 press 다. 셋째는 새로 불러오기나 안내다", () => {
+    const shut = { ...at, opened: false };
+    expect(iosKeepStep(0, "silent", shut)).toEqual({ n: 1, stage: "press" });
+    expect(iosKeepStep(1, "silent", shut)).toEqual({ n: 2, stage: "press" });
+    expect(iosKeepStep(2, "silent", shut)).toEqual({ n: 3, stage: "switch" });
+    expect(iosKeepStep(2, "silent", { ...shut, reloaded: true })).toEqual({
+      n: 3,
+      stage: "guide",
+    });
+  });
+
+  it("들은 듣기에서 0 이 되고 그 밖은 그대로다", () => {
+    expect(iosKeepStep(2, "heard", at)).toEqual({ n: 0 });
+    expect(iosKeepStep(2, "other", at)).toEqual({ n: 2 });
   });
 });
 

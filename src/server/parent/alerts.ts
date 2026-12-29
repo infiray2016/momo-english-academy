@@ -9,6 +9,7 @@ import {
   inArray,
   isNotNull,
   isNull,
+  ne,
   or,
   sql,
 } from "drizzle-orm";
@@ -27,6 +28,7 @@ import {
 } from "@/core/speech/listen";
 import { type TtsRestReason, ttsStatusAt } from "@/core/tts/down";
 import { TTS_MODE_KEY, ttsModeFrom } from "@/core/tts/settings";
+import { VOICE_NOTE_KIND } from "@/core/tts/voice-note";
 import { aiCalls, parentAlerts } from "@/db/schema/operations";
 import { readAiStatus } from "@/server/ai/status";
 import { type AiRestView, readAiRest } from "@/server/ai/usage";
@@ -87,7 +89,7 @@ export async function countChildAlerts({
 
 /**
  * 확인하지 않은 알림 모두, 그 뒤 확인한 것 가운데 새것 parent.recent_items 개. 집 전체 알림은 어느 아이를 보든 함께 보이므로, 아이가 둘 이상이면 이름 앞에
- * '집 전체'를 붙인다.
+ * '집 전체'를 붙인다. 회화 화면의 목소리 기록(voice_note)은 부모에게 알리는 것이 아니라 뺀다(C363).
  */
 export async function readAlerts(ctx: ParentContext): Promise<AlertView[]> {
   const { db, profileId, now } = ctx;
@@ -105,7 +107,13 @@ export async function readAlerts(ctx: ParentContext): Promise<AlertView[]> {
     db
       .select()
       .from(parentAlerts)
-      .where(and(visibleTo(profileId), isNotNull(parentAlerts.acknowledgedAt)))
+      .where(
+        and(
+          visibleTo(profileId),
+          isNotNull(parentAlerts.acknowledgedAt),
+          ne(parentAlerts.kind, VOICE_NOTE_KIND),
+        ),
+      )
       .orderBy(...newestFirst)
       .limit(recent),
   ]);

@@ -1044,10 +1044,10 @@ describe("AI 목소리 묶음(명단 검사 · 적재의 계열 검사)", () => 
     expect(TeachersFileSchema.safeParse(loud).success).toBe(false);
   });
 
-  it("AC-28n · AC-28b 저장소의 설정 시드와 시험 설정은 AI 음성 키 스물셋(첫 판 열여덟 · iPad 키 셋 · 말 빠르기 둘)을 다 갖고(tts.mode off), 그 계열이 저장소 명단에 있다", () => {
+  it("AC-28n · AC-28b 저장소의 설정 시드와 시험 설정은 AI 음성 키 스물여섯(첫 판 열여덟 · iPad 키 셋 · 말 빠르기 둘 · 끝까지 AI 음성 키 셋)을 다 갖고(tts.mode off), 그 계열이 저장소 명단에 있다", () => {
     const seed = seedSettings();
     const seedValues = new Map(seed.settings.map((r) => [r.key, r.value]));
-    expect(TTS_SETTING_KEYS).toHaveLength(23);
+    expect(TTS_SETTING_KEYS).toHaveLength(26);
     for (const key of TTS_SETTING_KEYS) {
       const row = seed.settings.find((r) => r.key === key);
       expect(row, key).toBeDefined();

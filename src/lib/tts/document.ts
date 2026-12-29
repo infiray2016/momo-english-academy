@@ -15,6 +15,7 @@ import {
   type TtsFallbackWhy,
   type TtsLessonState,
   type TtsLineResult,
+  ttsKeepStep,
   ttsLessonAfterLine,
   ttsLessonOnResting,
   ttsLessonRequests,
@@ -69,6 +70,8 @@ export type TtsArm =
       onPath?: ((result: TtsLineResult) => void) | undefined;
     }
   | { path: "device"; why: TtsFallbackWhy; calledAt: number }
+  /** 소리 없음(tts.keep_ai 참만 — C363): 음성 접점이 소리를 내지 않고 '들려주지 못함'으로 답한다. */
+  | { path: "none"; why: TtsFallbackWhy; calledAt: number }
   /** 이 판에서 AI 음성으로 읽지 않는 읽기(한국어 줄 · 글 자료 · 빠르기 없음): 지금 길 그대로, 기록 칸도 없다. */
   | { path: "plain" };
 
@@ -76,6 +79,8 @@ export type TtsArm =
 export type TtsClaim =
   | {
       path: "ai";
+      /** 그 줄(풀지 못한 소리를 다시 받을 때 — renew). */
+      line: TtsLine;
       bytes: ArrayBuffer;
       /** tts.start_timeout_ms. */
       startTimeoutMs: number;
@@ -85,12 +90,14 @@ export type TtsClaim =
       onPath?: ((result: TtsLineResult) => void) | undefined;
     }
   | { path: "device"; why: TtsFallbackWhy; calledAt: number }
+  | { path: "none"; why: TtsFallbackWhy; calledAt: number }
   | { path: "plain" };
 
-/** 준비 기다림의 끝: 준비됨 · 대신 음성(까닭) · 끊김(부르는 쪽이 끊음 · 수업을 열지 않은 동안의 그때 만든 글). */
+/** 준비 기다림의 끝: 준비됨 · 대신 음성(까닭) · 소리 없음(까닭 — keep 만) · 끊김(부르는 쪽이 끊음 · 수업을 열지 않은 동안의 그때 만든 글). */
 export type TtsReady =
   | { ok: true }
   | { ok: false; why: TtsFallbackWhy }
+  | { ok: false; none: true; why: TtsFallbackWhy }
   | { ok: false; cancelled: true };
 
 export interface TtsDocument {
@@ -106,11 +113,35 @@ export interface TtsDocument {
   endLesson(): void;
   /** 미리 받기(동시 요청 tts.prefetch_concurrency 까지, 넣은 차례대로). 수업을 열지 않았거나 멈춘 수업 · 글 길이에 걸린 글은 보내지 않는다. */
   prefetch(line: TtsLine): void;
-  /** 준비 기다림(감시 첫 단): deadline 은 읽을 차례가 온 때 + tts.fetch_timeout_ms. signal 이 끊으면 가져오는 중인 요청도 끊는다. */
+  /**
+   * 준비 기다림(감시 첫 단): deadline 은 읽을 차례가 온 때 + tts.fetch_timeout_ms. signal 이 끊으면 가져오는 중인 요청도 끊는다.
+   * keep(tts.keep_ai 참 — C363)을 받으면 실패한 요청을 retryWaitsMs 만큼 쉬며 다시 보내고, 끝내 받지 못하면 소리 없음(none)이다. 상한이 지나도
+   * 나가 있는 요청은 끊지 않는다: 늦게 온 소리는 다시 듣기가 쓴다.
+   */
   whenReady(
     line: TtsLine,
-    options: { deadline: number; signal?: AbortSignal | undefined },
+    options: {
+      deadline: number;
+      signal?: AbortSignal | undefined;
+      keep?: { retryWaitsMs: readonly number[] } | undefined;
+    },
   ): Promise<TtsReady>;
+  /**
+   * 아는 줄 하나를 다시 받는다(C363): 줄을 받으면 그 열쇠의 줄, 글을 받으면 같은 글의 줄 가운데 가장 나중에 쓴 것이다. 요청은 하나까지이고(이미
+   * 나가 있으면 그것을 기다린다), timeoutMs 안에 준비되면 참이다. drop 이면 받아 둔 소리를 먼저 버린다. 아는 줄이 없거나 멈춘 수업이면 거짓이다.
+   */
+  renew(
+    target: TtsLine | string,
+    options: {
+      drop: boolean;
+      timeoutMs: number;
+      signal?: AbortSignal | undefined;
+    },
+  ): Promise<boolean>;
+  /** 그 줄의 받아 둔 소리(없으면 없음). */
+  bytesOf(line: TtsLine): ArrayBuffer | undefined;
+  /** 지금 수업의 설정(수업을 열지 않았으면 없음). */
+  settings(): TtsClientSettings | undefined;
   /** 그 줄의 소리가 지금 준비돼 있는가(감싸개가 누름 안에서 곧바로 읽을 때). */
   peekReady(line: TtsLine): boolean;
   /** 안쪽 읽기 바로 앞에 그 글의 길을 건다. */
@@ -141,6 +172,8 @@ type LineState = {
   status: "none" | "fetching" | "ready" | "failed";
   prefetched: boolean;
   turnRequested: boolean;
+  turnTries: number;
+  failedAt?: number | undefined;
   failure?: "resting" | "error" | undefined;
   bytes?: ArrayBuffer | undefined;
   receivedAt?: number | undefined;
@@ -200,6 +233,7 @@ export function createTtsDocument(
         status: "none",
         prefetched: false,
         turnRequested: false,
+        turnTries: 0,
         listeners: new Set(),
       };
       lines.set(key, state);
@@ -217,6 +251,14 @@ export function createTtsDocument(
     if (lines.get(key) !== state) return;
     lines.delete(key);
     lines.set(key, state);
+  }
+
+  /** 받아 둔 소리만 버린다(줄은 남긴다 — 다시 받을 때). */
+  function dropBytes(state: LineState) {
+    if (state.bytes === undefined) return;
+    storedBytes -= state.bytes.byteLength;
+    state.bytes = undefined;
+    state.status = "none";
   }
 
   function dropLine(key: string, state: LineState) {
@@ -265,6 +307,7 @@ export function createTtsDocument(
       activePrefetch += 1;
     } else {
       state.turnRequested = true;
+      state.turnTries += 1;
     }
     const startedIn = lessonId;
     request(bodyOf(state.line), { signal: controller.signal }).then(
@@ -284,6 +327,7 @@ export function createTtsDocument(
         } else {
           state.status = "failed";
           state.failure = fetched.failure;
+          state.failedAt = now();
           // '쉬는 중' 답(미리 받기의 답 포함)이면 그 수업이 끝날 때까지 요청하지 않는다
           if (fetched.failure === "resting" && startedIn === lessonId) {
             lesson = ttsLessonOnResting(lesson);
@@ -341,7 +385,12 @@ export function createTtsDocument(
     {
       deadline,
       signal,
-    }: { deadline: number; signal?: AbortSignal | undefined },
+      keep,
+    }: {
+      deadline: number;
+      signal?: AbortSignal | undefined;
+      keep?: { retryWaitsMs: readonly number[] } | undefined;
+    },
   ): Promise<TtsReady> {
     return new Promise<TtsReady>((resolve) => {
       if (signal?.aborted) {
@@ -354,7 +403,11 @@ export function createTtsDocument(
         return;
       }
       if (ttsTextOutOfRange(normalizeTtsText(line.text))) {
-        resolve({ ok: false, why: "length" });
+        resolve({
+          ok: false,
+          ...(keep === undefined ? {} : { none: true }),
+          why: "length",
+        });
         return;
       }
       // 수업을 열지 않은 동안(endLesson 뒤 · beginLesson 전)에는 그때 만든 글의 요청을 내지 않는다(이름과 상관없는 지킴, 13절 C265 로 이름
@@ -366,24 +419,42 @@ export function createTtsDocument(
       }
       const key = keyOf(line);
       const state = stateOf(line);
+      // keep 의 '차례가 온 뒤 보낸 요청 수'는 읽기마다 처음부터 센다(다시 듣기도 새 차례다)
+      if (keep !== undefined) state.turnTries = 0;
       let finished = false;
       let timer: ReturnType<typeof setTimeout> | undefined;
+      let retryTimer: ReturnType<typeof setTimeout> | undefined;
       const finish = (ready: TtsReady) => {
         if (finished) return;
         finished = true;
         if (timer !== undefined) clearTimeout(timer);
+        if (retryTimer !== undefined) clearTimeout(retryTimer);
         state.listeners.delete(step);
         signal?.removeEventListener("abort", onAbort);
         resolve(ready);
       };
       function step() {
         if (finished) return;
-        const next = ttsWaitStep(state, { now: now(), deadline });
+        if (retryTimer !== undefined) clearTimeout(retryTimer);
+        retryTimer = undefined;
+        const next =
+          keep === undefined
+            ? ttsWaitStep(state, { now: now(), deadline })
+            : ttsKeepStep(state, {
+                now: now(),
+                deadline,
+                retryWaitsMs: keep.retryWaitsMs,
+              });
         if (next.kind === "play") {
           touch(state);
           finish({ ok: true });
         } else if (next.kind === "fallback") {
           finish({ ok: false, why: next.why });
+        } else if (next.kind === "none") {
+          finish({ ok: false, none: true, why: next.why });
+        } else if (next.kind === "retry") {
+          state.listeners.add(step);
+          retryTimer = setTimeout(step, Math.ceil(next.at - now()));
         } else if (next.kind === "request") {
           if (lesson.stopped !== null) {
             finish({ ok: false, why: lesson.stopped });
@@ -403,8 +474,49 @@ export function createTtsDocument(
         finish({ ok: false, cancelled: true });
       };
       signal?.addEventListener("abort", onAbort, { once: true });
-      timer = setTimeout(step, Math.max(0, deadline - now()));
+      const left = Math.max(0, deadline - now());
+      // 올림: 타이머가 상한보다 몇 분의 1ms 먼저 울려 '아직 기다림'으로 남는 일을 막는다(keep 은 그 뒤에 부를 것이 없을 수 있다)
+      timer = setTimeout(step, keep === undefined ? left : Math.ceil(left));
       step();
+    });
+  }
+
+  function renew(
+    target: TtsLine | string,
+    {
+      drop,
+      timeoutMs,
+      signal,
+    }: { drop: boolean; timeoutMs: number; signal?: AbortSignal | undefined },
+  ): Promise<boolean> {
+    if (ctx === undefined || !ttsLessonRequests(lesson) || signal?.aborted)
+      return Promise.resolve(false);
+    let found: LineState | undefined;
+    if (typeof target === "string") {
+      const text = normalizeTtsText(target);
+      // lines 는 나중에 쓴 줄이 뒤다(touch)
+      for (const state of lines.values())
+        if (normalizeTtsText(state.line.text) === text) found = state;
+    } else found = lines.get(keyOf(target));
+    if (found === undefined) return Promise.resolve(false);
+    const state = found;
+    if (drop) dropBytes(state);
+    if (state.status === "ready") return Promise.resolve(true);
+    if (state.status !== "fetching") startFetch(state, "turn");
+    return new Promise<boolean>((resolve) => {
+      const finish = (ok: boolean) => {
+        clearTimeout(timer);
+        state.listeners.delete(check);
+        signal?.removeEventListener("abort", onAbort);
+        resolve(ok);
+      };
+      const check = () => {
+        if (state.status !== "fetching") finish(state.status === "ready");
+      };
+      const onAbort = () => finish(false);
+      const timer = setTimeout(() => finish(false), timeoutMs);
+      state.listeners.add(check);
+      signal?.addEventListener("abort", onAbort, { once: true });
     });
   }
 
@@ -416,9 +528,12 @@ export function createTtsDocument(
       if (arm.path !== "ai") return arm;
       const state = lines.get(keyOf(arm.line));
       if (state?.bytes === undefined || ctx === undefined)
-        return { path: "plain" };
+        return ctx?.unit === "keep"
+          ? { path: "none", why: "error", calledAt: arm.calledAt }
+          : { path: "plain" };
       return {
         path: "ai",
+        line: arm.line,
         bytes: state.bytes,
         startTimeoutMs: ctx.settings.startTimeoutMs,
         calledAt: arm.calledAt,
@@ -438,6 +553,7 @@ export function createTtsDocument(
         touch(state);
         return {
           path: "ai",
+          line: state.line,
           bytes: state.bytes,
           startTimeoutMs: ctx.settings.startTimeoutMs,
           receivedAt: state.receivedAt ?? now(),
@@ -460,6 +576,9 @@ export function createTtsDocument(
     endLesson,
     prefetch,
     whenReady,
+    renew,
+    bytesOf: (line) => lines.get(keyOf(line))?.bytes,
+    settings: () => ctx?.settings,
     peekReady: (line) => lines.get(keyOf(line))?.status === "ready",
     arm: (text, arm) => {
       armed.set(normalizeTtsText(text), arm);
@@ -469,7 +588,14 @@ export function createTtsDocument(
       if (armed.get(key) === arm) armed.delete(key);
     },
     claim,
-    wake: () => output.wake("gesture"),
+    // keep 인 수업의 누름만 소리 출력을 새로 만들 수 있다(앞 누름의 깨우기가 tts.start_timeout_ms 안에 듣지 않은 뒤 — C363)
+    wake: () =>
+      output.wake(
+        "gesture",
+        ctx?.unit === "keep"
+          ? { rebuildAfterMs: ctx.settings.startTimeoutMs }
+          : undefined,
+      ),
     isAwake: () => output.isAwake(),
     isWaking: () => output.waking(),
     whenAwake: (timeoutMs, signal) => output.whenAwake(timeoutMs, signal),

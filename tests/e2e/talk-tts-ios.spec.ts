@@ -9,7 +9,7 @@
 // 녹음하지 않는다. 이 Mac 에서 돌리지 않는다(CI 몫 — 묶음 사 보고에 기대값이 서는 코드 경로를 적음).
 import { readFileSync } from "node:fs";
 import type { BrowserContext, Page } from "@playwright/test";
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import type { TalkLesson } from "../../src/core/seed/schema/lesson";
 import { TalkShortLinesFileSchema } from "../../src/core/seed/schema/reference";
 import type { TalkCard } from "../../src/core/seed/schema/talk";
@@ -17,9 +17,14 @@ import { bandOf, LEVEL_MAX } from "../../src/core/seed/structure";
 import { DISCARD_MODE_KEY } from "../../src/core/speech/discard-settings";
 import { MIC_REOPEN_TEXT } from "../../src/core/speech/mic-reopen-text";
 import type { RecognitionRun } from "../../src/core/speech/script";
-import { IOS_SWITCH_WHYS } from "../../src/core/tts/ios-voice";
+import {
+  IOS_SWITCH_WHYS,
+  IOS_VOICE_STORE_KEY,
+} from "../../src/core/tts/ios-voice";
+import { VOICE_NOTE_KIND, type VoiceNote } from "../../src/core/tts/voice-note";
 import { lessons } from "../../src/db/schema/content";
 import { sessions } from "../../src/db/schema/learning";
+import { parentAlerts } from "../../src/db/schema/operations";
 import { MIC_NOTICE_KEY } from "../../src/lib/mic-state";
 import { LISTEN_STASH_KEY } from "../../src/lib/speech/listen-stash";
 import type { FakeAudioConfig } from "../../src/lib/tts/fake-audio";
@@ -70,6 +75,7 @@ import {
 import {
   DESKTOP_USER_AGENT,
   type DocRequest,
+  deviceSpoken,
   docRecords,
   fakeAudioRecord,
   installAudioHandles,
@@ -79,7 +85,9 @@ import {
   interruptAudio,
   iosVoiceMarkOf,
   requestsByDoc,
+  setFakeAudio,
   synthCancels,
+  TTS_KEEP_KEY,
   TTS_MODE_KEY,
   type TtsAnswer,
   type TtsRequestSeen,
@@ -100,6 +108,7 @@ const T = {
   preparing: "준비 중이에요",
   listening: "듣고 있어요",
   micRecover: "잠깐만요, 마이크를 다시 켤게요",
+  micDeaf: "마이크가 안 잡혔어요. 한 번 더 눌러 주세요",
 } as const;
 const LONG = 240_000;
 const STREAM_END_MS = 30_000;
@@ -218,6 +227,12 @@ const withMode = <R>(mode: "all" | "non_ios", fn: () => Promise<R>) =>
 const withScope = <R>(fn: () => Promise<R>) =>
   withChat(() => withMode("all", fn));
 
+/**
+ * 기기 음성으로 바꾸는 규칙의 범위 안 수업: tts.keep_ai 를 시험 동안만 끈다(AC-31r — 끄면 C363 앞의 동작이고, 그 시험들의 기대는 고치지 않는다).
+ */
+const withSwitchScope = <R>(fn: () => Promise<R>) =>
+  withHouseholdSetting(TTS_KEEP_KEY, false, () => withScope(fn));
+
 type Lead = "chat" | "app";
 
 type Opened = {
@@ -297,12 +312,15 @@ async function openTalk(
     answer,
     audio,
     nextLesson = false,
+    init,
   }: {
     lead?: Lead;
     switched?: DiscardScript["script"];
     answer?: (request: TtsRequestSeen, index: number) => TtsAnswer;
     audio?: Partial<FakeAudioConfig>;
     nextLesson?: boolean;
+    /** 쪽을 열기 전에 쪽에 거는 것(그 세션 id 를 받는다). */
+    init?: (page: Page, sessionId: string) => Promise<unknown>;
   } = {},
 ): Promise<Opened> {
   const profileId = await talkHousehold(LEVEL);
@@ -322,6 +340,7 @@ async function openTalk(
     ...(answer ? { answer } : {}),
     ...(audio ? { audio } : {}),
   });
+  await init?.(ready.page, sessionId);
   await ready.page.goto(`/session/${sessionId}`);
   const beforeStart = await pressStart(ready.page);
   return {
@@ -573,7 +592,7 @@ test.describe("iPad 범위 안 수업 — 소리 요청 · 소리 출력 · 섞�
     context,
   }) => {
     test.setTimeout(LONG);
-    await withScope(() =>
+    await withSwitchScope(() =>
       // 첫 문장이 늦게 흘러와도 맞장구가 앞에 끼지 않게(검토 review-sa M-2 와 같은 길)
       withHouseholdSetting(WAIT_LINE_KEY, SLOW_WAIT_LINE_SECONDS, async () => {
         const s = discardScript(
@@ -818,7 +837,7 @@ test.describe("iPad 범위 안 수업 — 듣기 · 첫 듣기 기다림", () =>
     context,
   }) => {
     test.setTimeout(LONG);
-    await withScope(async () => {
+    await withSwitchScope(async () => {
       const s = discardScript([
         real(saidRun("I'm good.")),
         dead(),
@@ -904,7 +923,7 @@ test.describe("iPad 범위 안 수업 — 듣기 · 첫 듣기 기다림", () =>
     context,
   }) => {
     test.setTimeout(LONG);
-    await withScope(async () => {
+    await withSwitchScope(async () => {
       const s = discardScript([
         real(saidRun("I'm good.")),
         dead(),
@@ -1058,7 +1077,7 @@ test.describe("iPad 범위 안 수업 — 계기 넷의 새로 불러오기", ()
     context,
   }) => {
     test.setTimeout(LONG);
-    await withScope(async () => {
+    await withSwitchScope(async () => {
       const s = discardScript(
         realsThenDead([saidRun("I'm good."), saidRun("I like it.")]),
       );
@@ -1078,7 +1097,7 @@ test.describe("iPad 범위 안 수업 — 계기 넷의 새로 불러오기", ()
     context,
   }) => {
     test.setTimeout(LONG);
-    await withScope(() =>
+    await withSwitchScope(() =>
       withHouseholdSetting(
         FETCH_TIMEOUT_KEY,
         SHORT_FETCH_TIMEOUT_MS,
@@ -1107,7 +1126,7 @@ test.describe("iPad 범위 안 수업 — 계기 넷의 새로 불러오기", ()
     context,
   }) => {
     test.setTimeout(LONG);
-    await withScope(async () => {
+    await withSwitchScope(async () => {
       const s = discardScript([
         real(saidRun("I'm good.")),
         dead(),
@@ -1130,7 +1149,7 @@ test.describe("iPad 범위 안 수업 — 계기 넷의 새로 불러오기", ()
     context,
   }) => {
     test.setTimeout(LONG);
-    await withScope(async () => {
+    await withSwitchScope(async () => {
       const s = discardScript(
         realsThenDead([saidRun("I'm good."), saidRun("I like it.")]),
       );
@@ -1158,7 +1177,7 @@ test.describe("iPad 범위 안 수업 — 계기 넷의 새로 불러오기", ()
     context,
   }) => {
     test.setTimeout(LONG);
-    await withScope(async () => {
+    await withSwitchScope(async () => {
       const s = discardScript(
         realsThenDead([saidRun("I'm good."), saidRun("I like jimin")]),
       );
@@ -1205,7 +1224,7 @@ test.describe("iPad 범위 안 수업 — 마무리 카드 · 문서 경계", ()
     context,
   }) => {
     test.setTimeout(LONG);
-    await withScope(() =>
+    await withSwitchScope(() =>
       withHouseholdSetting(SAFETY_TURNS_KEY, 2, async () => {
         const s = discardScript(
           realsThenDead([saidRun("I'm good."), saidRun("I like it.")]),
@@ -1252,7 +1271,7 @@ test.describe("iPad 범위 안 수업 — 마무리 카드 · 문서 경계", ()
     context,
   }) => {
     test.setTimeout(LONG);
-    await withScope(() =>
+    await withSwitchScope(() =>
       withHouseholdSetting(SAFETY_TURNS_KEY, 2, () =>
         // 맞장구는 늦춘 마지막 턴에서만 낀다(앞 차례의 첫 소리 시간에 기대지 않음 — 검토 review-sa M-2)
         withHouseholdSetting(
@@ -1296,7 +1315,7 @@ test.describe("iPad 범위 안 수업 — 마무리 카드 · 문서 경계", ()
     context,
   }) => {
     test.setTimeout(LONG);
-    await withScope(() =>
+    await withSwitchScope(() =>
       withHouseholdSetting(WAIT_LINE_KEY, SLOW_WAIT_LINE_SECONDS, async () => {
         const s = discardScript(
           realsThenDead([saidRun("I'm good."), saidRun("I like it.")]),
@@ -1500,6 +1519,324 @@ test.describe("iPad 범위 안 수업 — 마무리 카드 · 문서 경계", ()
       expect(
         o.byDoc.tts.filter((r) => r.doc === oldDoc + 1).length,
       ).toBeGreaterThan(0);
+    });
+  });
+});
+
+/** 그 세션의 목소리 기록(넣은 차례대로 [한 일, 까닭]). */
+async function voiceNotesOf(sessionId: string): Promise<string[]> {
+  const rows = await e2eDb()
+    .select({ value: parentAlerts.value, seen: parentAlerts.acknowledgedAt })
+    .from(parentAlerts)
+    .where(eq(parentAlerts.kind, VOICE_NOTE_KIND))
+    .orderBy(asc(parentAlerts.createdAt));
+  for (const row of rows) expect(row.seen, "확인 시각").not.toBeNull();
+  return rows
+    .map((row) => row.value as VoiceNote)
+    .filter((note) => note.s === sessionId)
+    .map((note) => [note.did, note.why].filter(Boolean).join(" "));
+}
+
+/** 새로 불러온 쪽 · 다시 연 쪽에서 '시작!'을 누르고 아이 차례까지. */
+async function restart(page: Page) {
+  await expect(page.locator("[data-talk-start]")).toBeVisible({
+    timeout: STREAM_END_MS,
+  });
+  await page.getByRole("button", { name: T.start }).click();
+  await untilChildTurn(page);
+}
+
+/** 그 글의 n 번째 요청까지 오류로 답하고 그 뒤에는 lateMs 늦게 소리로 답한다. */
+function failTimes(text: string, n: number, lateMs = 0) {
+  let asked = 0;
+  return (r: TtsRequestSeen): TtsAnswer => {
+    if (r.text !== text) return { kind: "audio" };
+    asked += 1;
+    return asked <= n
+      ? { kind: "error" }
+      : { kind: "audio", ...(lateMs > 0 ? { delayMs: lateMs } : {}) };
+  };
+}
+
+/** 셋째 요청의 늦춤(ms, 시험 값 — tts.fetch_timeout_ms 안이고, 그동안 선생님 창의 모습을 볼 틈). */
+const THIRD_ANSWER_MS = 1500;
+/** 문장 하나의 요청 상한(처음 하나와 tts.keep_retry_waits_ms 의 수만큼 다시). */
+const KEEP_TRIES =
+  1 + (testSettingValues()["tts.keep_retry_waits_ms"] as number[]).length;
+
+test.describe("iPad 범위 안 수업 — 끝까지 AI 음성(tts.keep_ai 켬, 13절 C363)", () => {
+  test("AC-31k 첫 물음의 소리가 두 번 실패하고 셋째에 오면 그 문장이 Web Audio 로 읽히고, 기다리는 동안 선생님은 생각하는 모습이다. 기기 음성 0 · 쪽 불러오기 하나", async ({
+    context,
+  }) => {
+    test.setTimeout(LONG);
+    await withScope(() =>
+      withHouseholdSetting(WAIT_LINE_KEY, SLOW_WAIT_LINE_SECONDS, async () => {
+        const s = discardScript(
+          realsThenDead([saidRun("I'm good."), saidRun("I like it.")]),
+        );
+        const o = await openTalk(context, s.script, {
+          answer: failTimes(SAY.question, KEEP_TRIES - 1, THIRD_ANSWER_MS),
+        });
+        await untilChildTurn(o.page);
+        const sounded = (await fakeAudioRecord(o.page)).sounded;
+        await sayTurn(o);
+        await expect(bubble(o.page)).toContainText(SAY.question, {
+          timeout: STREAM_END_MS,
+        });
+        const asked = () =>
+          o.seen.filter((r) => r.text === SAY.question).length;
+        await expect
+          .poll(asked, { timeout: STREAM_END_MS, intervals: [START_POLL_MS] })
+          .toBe(KEEP_TRIES);
+        await expect(
+          o.page.locator('[data-teacher-state="thinking"]').first(),
+        ).toBeAttached();
+        await untilChildTurn(o.page);
+        expect(asked()).toBe(KEEP_TRIES);
+        expect((await fakeAudioRecord(o.page)).sounded).toBeGreaterThan(
+          sounded,
+        );
+        expect(await deviceSpoken(o.page)).toEqual([]);
+        await expectLoads(o, 1);
+        expect(await voiceNotesOf(o.sessionId)).toEqual(["open_ai"]);
+      }),
+    );
+  });
+
+  test("AC-31k 한 문장의 소리를 끝내 받지 못하면 그 문장만 글로 보이고 다음 문장은 Web Audio 로 읽힌다. 기기 음성 0 · 쪽 불러오기 하나", async ({
+    context,
+  }) => {
+    test.setTimeout(LONG);
+    await withScope(() =>
+      withHouseholdSetting(WAIT_LINE_KEY, SLOW_WAIT_LINE_SECONDS, async () => {
+        const s = discardScript(
+          realsThenDead([saidRun("I'm good."), saidRun("I like jimin")]),
+        );
+        const o = await openTalk(context, s.script, {
+          answer: friendLineFails,
+        });
+        await throughGreeting(o);
+        await pushFakeAi([chatSayReply(FRIEND_REPLY)]);
+        const sounded = (await fakeAudioRecord(o.page)).sounded;
+        await sayTurn(o);
+        await expect(bubble(o.page)).toContainText(FRIEND_LINE, {
+          timeout: STREAM_END_MS,
+        });
+        await expect(bubble(o.page)).toContainText(FRIEND_AFTER, {
+          timeout: STREAM_END_MS,
+        });
+        await untilChildTurn(o.page);
+        expect(o.seen.filter((r) => r.text === FRIEND_LINE)).toHaveLength(
+          KEEP_TRIES,
+        );
+        expect((await fakeAudioRecord(o.page)).sounded).toBe(sounded + 1);
+        expect(await deviceSpoken(o.page)).toEqual([]);
+        await expectLoads(o, 1);
+        expect(voiceParamOf(o.page)).toBeNull();
+        expect(await voiceNotesOf(o.sessionId)).toEqual([
+          "open_ai",
+          "silent error",
+        ]);
+      }),
+    );
+  });
+
+  test("AC-31m 멈춘 소리 출력이 말하기 누름에서 깨지 않으면 '한 번 더 눌러 주세요'가 보이고, 다음 누름에서 소리 출력을 새로 만들어 듣기가 열린다. 쪽을 새로 불러오지 않는다", async ({
+    context,
+  }) => {
+    test.setTimeout(LONG);
+    await withScope(async () => {
+      const s = discardScript(
+        realsThenDead([saidRun("I'm good."), saidRun("I like it.")]),
+      );
+      const o = await openTalk(context, s.script);
+      await throughGreeting(o);
+      await pushFakeAi([chatSayReply(SAY.talk)]);
+      await setFakeAudio(o.page, { resume: "never" });
+      await interruptAudio(o.page);
+      const contexts = (await fakeAudioRecord(o.page)).contexts;
+      const turns = o.sent.turns.length;
+      await speakButton(o.page).click();
+      await expect(o.page.locator("[data-child-turn]")).toContainText(
+        T.micDeaf,
+        { timeout: STREAM_END_MS },
+      );
+      expect(o.sent.turns.length).toBe(turns);
+      await sayTurn(o);
+      await expect(bubble(o.page)).toContainText("Nice!", {
+        timeout: STREAM_END_MS,
+      });
+      await untilChildTurn(o.page);
+      expect((await fakeAudioRecord(o.page)).contexts).toBe(contexts + 1);
+      expect(await deviceSpoken(o.page)).toEqual([]);
+      await expectLoads(o, 1);
+      expect(await voiceNotesOf(o.sessionId)).toEqual(["open_ai", "press ctx"]);
+    });
+  });
+
+  test("AC-31n · AC-31o 못 들은 듣기 셋이면 쪽을 한 번 새로 불러오되 새 쪽도 AI 음성이고(주소 voice=mic, 기기 저장소 표지 없음), 그 쪽에서 또 셋이면 '이 탭을 닫고 새로 열기' 안내로 끝난다", async ({
+    context,
+  }) => {
+    test.setTimeout(LONG);
+    await withScope(async () => {
+      const silent = [webkitSilentRun(), webkitSilentRun(), webkitSilentRun()];
+      const s = discardScript([
+        real(saidRun("I'm good.")),
+        dead(),
+        ...realsThenDead(silent),
+      ]);
+      // 새 쪽은 첫 마이크 안내를 지난 기기라 '시작!'에서 버림을 먼저 연다(13절 C267)
+      const switched = discardScript([dead(), ...realsThenDead(silent)]);
+      const o = await openTalk(context, s.script, {
+        switched: switched.script,
+      });
+      await throughGreeting(o);
+      const ai = await chatCalls();
+      /** 첫째는 말소리 없음, 둘째 누름은 회복(누름 없이 셋째)까지 간다. */
+      const twoPresses = async () => {
+        const button = speakButton(o.page);
+        const before = await startsOf(o.page);
+        await button.click();
+        await expect
+          .poll(() => startsOf(o.page), { timeout: STREAM_END_MS })
+          .toBeGreaterThanOrEqual(before + 2);
+        await expect(button).not.toHaveAttribute("data-listening", "", {
+          timeout: STREAM_END_MS,
+        });
+        await button.click();
+        await expect(discardLine(o.page)).toHaveText(T.micRecover, {
+          timeout: STREAM_END_MS,
+        });
+      };
+      await twoPresses();
+      await expectLoads(o, 2);
+      expect(voiceParamOf(o.page)).toBe("mic");
+      expect(await iosVoiceMarkOf(o.page)).toBeNull();
+      await restart(o.page);
+      expect(o.byDoc.tts.filter((r) => r.doc === 2).length).toBeGreaterThan(0);
+      expect((await fakeAudioRecord(o.page)).sounded).toBeGreaterThan(0);
+      await twoPresses();
+      const guide = o.page.locator("[data-mic-reopen]");
+      await expect(guide).toBeVisible({ timeout: STREAM_END_MS });
+      await expect(guide).toContainText(MIC_REOPEN_TEXT.title);
+      await expectLoads(o, 2);
+      expect(await deviceSpoken(o.page)).toEqual([]);
+      const [old] = await docRecords(o.page);
+      expect(old?.spoken ?? ["(기록 없음)"]).toEqual([]);
+      expect(await chatCalls()).toBe(ai);
+      expect(await voiceNotesOf(o.sessionId)).toEqual([
+        "open_ai",
+        "reload mic",
+        "open_ai",
+        "guide mic",
+      ]);
+    });
+  });
+
+  test("AC-31n 전에 기기 음성으로 바뀌었던 기기(기기 저장소에 옛 표지)도 AI 음성으로 열리고 표지가 지워진다", async ({
+    context,
+  }) => {
+    test.setTimeout(LONG);
+    await withScope(async () => {
+      const s = discardScript(realsThenDead([saidRun("I'm good.")]));
+      const o = await openTalk(context, s.script, {
+        init: (page, sessionId) =>
+          page.addInitScript(([key, mark]) => localStorage.setItem(key, mark), [
+            IOS_VOICE_STORE_KEY,
+            JSON.stringify({
+              s: sessionId,
+              w: "length",
+              at: "2026-12-28T09:00:00.000Z",
+            }),
+          ] as const),
+      });
+      await throughGreeting(o);
+      expect(o.seen.map((r) => r.text)).toContain(SAY.question);
+      expect((await fakeAudioRecord(o.page)).sounded).toBeGreaterThan(0);
+      expect(await deviceSpoken(o.page)).toEqual([]);
+      expect(await iosVoiceMarkOf(o.page)).toBeNull();
+    });
+  });
+
+  test("AC-31l 합성이 쉬는 중이면 한 번 새로 불러와 기기 음성으로 잇고 주소에 표지를 남기지 않으며, 쉬는 상태가 풀린 뒤 새로 고치면 AI 음성이다", async ({
+    context,
+  }) => {
+    test.setTimeout(LONG);
+    await withScope(async () => {
+      const s = discardScript(
+        realsThenDead([saidRun("I'm good."), saidRun("I like it.")]),
+      );
+      const rest = { on: true };
+      const o = await openTalk(context, s.script, {
+        answer: (r) =>
+          rest.on && r.text === SAY.question
+            ? { kind: "resting" }
+            : { kind: "audio" },
+      });
+      await untilChildTurn(o.page);
+      await sayTurn(o);
+      await expectLoads(o, 2);
+      expect(voiceParamOf(o.page)).toBeNull();
+      expect(await iosVoiceMarkOf(o.page)).toBeNull();
+      await restart(o.page);
+      expect((await deviceSpoken(o.page)).join(" ")).toContain(SAY.question);
+      expect(o.byDoc.tts.filter((r) => r.doc === 2)).toEqual([]);
+      await expectLoads(o, 2);
+      rest.on = false;
+      await o.page.reload();
+      await restart(o.page);
+      expect((await fakeAudioRecord(o.page)).sounded).toBeGreaterThan(0);
+      expect(await deviceSpoken(o.page)).toEqual([]);
+      expect(await voiceNotesOf(o.sessionId)).toEqual([
+        "open_ai",
+        "reload resting",
+        "open_device resting",
+        "open_ai",
+      ]);
+    });
+  });
+
+  test("AC-31q 아이가 말하지 않고 나간 수업에도 어떤 음성으로 열었는지가 남는다", async ({
+    context,
+  }) => {
+    test.setTimeout(LONG);
+    await withScope(async () => {
+      const o = await openTalk(context, discardScript([dead()]).script);
+      await untilChildTurn(o.page);
+      await o.page
+        .locator("[data-paper-band]")
+        .getByRole("button", { name: T.home })
+        .click();
+      await expect(o.page).toHaveURL(/\/$/, { timeout: STREAM_END_MS });
+      expect(await childRowsOf(o.sessionId)).toEqual([]);
+      expect(await voiceNotesOf(o.sessionId)).toEqual(["open_ai"]);
+    });
+  });
+
+  test("AC-31k · AC-31q 수업 가운데 화면을 세 번 다시 열어도 열 때마다 AI 음성이다: '시작!' 전에는 아무것도 읽지 않고, 누른 뒤 첫 문장이 Web Audio 로 나며 기기 음성은 0 이다", async ({
+    context,
+  }) => {
+    test.setTimeout(LONG);
+    await withScope(async () => {
+      const s = discardScript(realsThenDead([saidRun("I'm good.")]));
+      const o = await openTalk(context, s.script);
+      await throughGreeting(o);
+      const REOPENS = 3;
+      for (let i = 1; i <= REOPENS; i += 1) {
+        await o.page.goto(`/session/${o.sessionId}`);
+        await expect(o.page.locator("[data-talk-start]")).toBeVisible({
+          timeout: STREAM_END_MS,
+        });
+        expect((await fakeAudioRecord(o.page)).starts).toEqual([]);
+        expect(await deviceSpoken(o.page)).toEqual([]);
+        await restart(o.page);
+        expect((await fakeAudioRecord(o.page)).sounded).toBeGreaterThan(0);
+        expect(await deviceSpoken(o.page)).toEqual([]);
+        await expect
+          .poll(() => voiceNotesOf(o.sessionId))
+          .toEqual(Array.from({ length: i + 1 }, () => "open_ai"));
+      }
+      await expectLoads(o, 1 + REOPENS);
     });
   });
 });

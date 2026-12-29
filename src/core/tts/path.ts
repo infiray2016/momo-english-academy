@@ -10,7 +10,13 @@
 //   문장은 실패가 아니라 그 셈에 넣지도 빼지도 않는다(C255 ㄴ3).
 // - '쉬는 중' 응답을 받으면 그 쪽이 끝날 때까지 요청하지 않는다(상태가 도중에 풀려도 그 수업은 기기 음성으로 끝낸다).
 // - iOS 판정이고 단위가 lesson 이면 어떤 까닭이든 기기 음성으로 읽은 문장부터 그 수업 끝까지 기기 음성이다(C229 (3)).
+//
+// 끝까지 AI 음성(tts.keep_ai 참 — keep, 13절 C363)의 규칙:
+// - 기기 음성은 '쉬는 중'(resting)일 때만이다. 그 밖의 까닭은 그 문장만 소리 없음(none — 글로만 보임)이고 다음 문장은 다시 AI 음성이다.
+// - 한 문장의 요청은 차례가 온 뒤 '쉼 목록 길이 + 1'까지(미리 받기는 세지 않음), 기다림의 상한은 tts.keep_wait_ms 다. 바로 앞 문장이
+//   실패했으면 상한은 tts.fetch_timeout_ms 다. 실패가 이어져도 수업을 멈추지 않는다(fallback_streak_max · ios_fallback_scope 를 쓰지 않음).
 import type { TtsFallbackUnit } from "./mode";
+import type { TtsClientSettings } from "./settings";
 
 /**
  * 끝점이 받는 글 길이 상한(글자 수, UTF-16 단위). 기술 상수다(spec 설계 2 · AC-N35, plan 어긋남 ㄴ2): Google 요청 하나의 글 상한
@@ -70,24 +76,30 @@ export function countsInFallbackStreak(why: TtsFallbackWhy): boolean {
 /** 문장을 읽기 전에 정하는 길: ai 면 준비 기다림으로, device 면 소리를 기다리지 않고 곧바로 기기 음성으로 읽는다. */
 export type TtsLinePlan =
   | { path: "ai" }
-  | { path: "device"; why: TtsFallbackWhy };
+  | { path: "device"; why: TtsFallbackWhy }
+  /** 소리 없음(keep 만): 그 문장은 글로만 보인다. */
+  | { path: "none"; why: TtsFallbackWhy };
 
 /**
  * 읽을 차례가 온 문장의 길(요청 · 기다림 전). 차례: 그 쪽이 멈췄으면 멈춘 까닭 → 글 길이 상한 → 소리 출력이 깨어 있지 않음(C255 ㄴ3:
- * 시작 상한을 기다리지 않고 곧바로) → AI 음성. text 는 정규화한 읽을 글이다(normalizeTtsText).
+ * 시작 상한을 기다리지 않고 곧바로) → AI 음성. text 는 정규화한 읽을 글이다(normalizeTtsText). keep 이면 멈춘 수업(resting)만 기기
+ * 음성이고 글 길이 · 잠김은 소리 없음이다(C363).
  */
 export function ttsLinePlan({
   lesson,
   text,
   awake,
+  keep,
 }: {
   lesson: TtsLessonState;
   text: string;
   awake: boolean;
+  keep: boolean;
 }): TtsLinePlan {
   if (lesson.stopped !== null) return { path: "device", why: lesson.stopped };
-  if (ttsTextOutOfRange(text)) return { path: "device", why: "length" };
-  if (!awake) return { path: "device", why: "locked" };
+  const missed = keep ? "none" : "device";
+  if (ttsTextOutOfRange(text)) return { path: missed, why: "length" };
+  if (!awake) return { path: missed, why: "locked" };
   return { path: "ai" };
 }
 
@@ -109,6 +121,10 @@ export type TtsLineFetch = Readonly<{
   prefetched: boolean;
   /** 읽을 차례가 온 뒤에 요청을 보낸 적이 있는가(한 문장에 한 번까지). */
   turnRequested: boolean;
+  /** 읽을 차례가 온 뒤에 보낸 요청 수(keep 만 본다 — 읽기마다 0 에서 센다). */
+  turnTries: number;
+  /** 마지막 요청이 실패로 끝난 때(keep 의 쉼을 재는 기준). */
+  failedAt?: number | undefined;
   /** 실패로 끝났을 때 끝점의 답: resting('쉬는 중') · error(연결 · 서버 · 한도 · 그 밖). */
   failure?: "resting" | "error" | undefined;
 }>;
@@ -146,15 +162,60 @@ export function ttsWaitStep(
   return { kind: "request" };
 }
 
-/** 한 문장을 읽은 결과(소리가 난 길): AI 음성으로 시작했거나, 기기 음성으로 읽었거나(그 까닭). */
+/** keep 의 준비 기다림의 다음 일. retry 는 at 까지 쉰 뒤 다시 보고, none 은 그 문장만 소리 없음이다. */
+export type TtsKeepStep =
+  | { kind: "play" }
+  | { kind: "request" }
+  | { kind: "wait" }
+  | { kind: "retry"; at: number }
+  | { kind: "none"; why: "timeout" | "error" }
+  | { kind: "fallback"; why: "resting" };
+
+/**
+ * keep(tts.keep_ai 참)의 준비 기다림 한 걸음(C363). 부르는 때는 ttsWaitStep 과 같고 쉼이 끝난 때(retry 의 at)에도 부른다.
+ * 준비됨 → 재생. '쉬는 중' → 기기 음성. 상한 → 소리 없음(timeout). 가져오는 중 → 기다림. 차례 뒤 요청이 없음 → 곧바로 요청(미리 받기가
+ * 실패했어도). 실패했고 쉼이 남음 → 그 쉼 뒤 다시 요청. 쉼을 다 씀 → 소리 없음(error).
+ */
+export function ttsKeepStep(
+  line: TtsLineFetch,
+  {
+    now,
+    deadline,
+    retryWaitsMs,
+  }: { now: number; deadline: number; retryWaitsMs: readonly number[] },
+): TtsKeepStep {
+  if (line.status === "ready") return { kind: "play" };
+  if (line.status === "failed" && line.failure === "resting")
+    return { kind: "fallback", why: "resting" };
+  if (now >= deadline) return { kind: "none", why: "timeout" };
+  if (line.status === "fetching") return { kind: "wait" };
+  if (line.turnTries === 0) return { kind: "request" };
+  const waitMs =
+    line.status === "failed" ? retryWaitsMs[line.turnTries - 1] : undefined;
+  if (waitMs === undefined) return { kind: "none", why: "error" };
+  const at = (line.failedAt ?? now) + waitMs;
+  return now < at ? { kind: "retry", at } : { kind: "request" };
+}
+
+/** keep 에서 한 문장의 소리를 기다리는 상한(ms): 바로 앞 문장이 실패했으면 tts.fetch_timeout_ms, 아니면 tts.keep_wait_ms. */
+export function ttsKeepWaitOf(
+  lesson: TtsLessonState,
+  settings: Pick<TtsClientSettings, "fetchTimeoutMs" | "keepWaitMs">,
+): number {
+  return lesson.streak > 0 ? settings.fetchTimeoutMs : settings.keepWaitMs;
+}
+
+/** 한 문장을 읽은 결과(소리가 난 길): AI 음성으로 시작했거나, 기기 음성으로 읽었거나(그 까닭), 소리 없이 지나갔거나(keep 만). */
 export type TtsLineResult =
   | { path: "ai" }
-  | { path: "device"; why: TtsFallbackWhy };
+  | { path: "device"; why: TtsFallbackWhy }
+  | { path: "none"; why: TtsFallbackWhy };
 
 /**
  * 문장 하나를 읽은 뒤 수업 상태(spec 설계 5). AI 음성으로 시작하면 이어진 셈이 처음으로 돌아간다. 기기 음성이면:
  * 이미 멈췄으면 그대로 → '쉬는 중'이면 멈춤(resting) → 단위가 lesson(iOS)이면 멈춤(ios_lesson) → 셈에 드는 까닭이면 하나 늘리고
  * tts.fallback_streak_max 에 닿으면 멈춤(streak) → 셈에 들지 않는 까닭(글 길이 · 잠김)이면 셈을 그대로 둔다.
+ * 단위가 keep 이면 셈만 하고('쉬는 중' 말고는) 멈추지 않는다: 셈은 다음 문장의 기다림 상한에만 쓴다(ttsKeepWaitOf).
  */
 export function ttsLessonAfterLine(
   lesson: TtsLessonState,
@@ -163,7 +224,12 @@ export function ttsLessonAfterLine(
 ): TtsLessonState {
   if (lesson.stopped !== null) return lesson;
   if (result.path === "ai") return { streak: 0, stopped: null };
-  if (result.why === "resting") return { ...lesson, stopped: "resting" };
+  if (result.path === "device" && result.why === "resting")
+    return { ...lesson, stopped: "resting" };
+  if (unit === "keep" || result.path === "none")
+    return countsInFallbackStreak(result.why)
+      ? { ...lesson, streak: lesson.streak + 1 }
+      : lesson;
   if (unit === "lesson") return { ...lesson, stopped: "ios_lesson" };
   if (!countsInFallbackStreak(result.why)) return lesson;
   const streak = lesson.streak + 1;

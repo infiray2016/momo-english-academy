@@ -16,6 +16,7 @@ import {
   iosUnheardOf,
   iosVoiceMarkOf,
 } from "@/core/tts/ios-voice";
+import type { VoiceNoteEvent } from "@/core/tts/voice-note";
 import { createBrowserSpeech } from "@/lib/speech/browser";
 import type {
   DiscardCallbacks,
@@ -189,13 +190,14 @@ function memoryStore(): IosVoiceStore & { items: Map<string, string> } {
   };
 }
 
-function makeSwitch(store: IosVoiceStore = memoryStore()) {
+function makeSwitch(store: IosVoiceStore = memoryStore(), keep = false) {
   const reloads: string[] = [];
   const switcher = createIosSwitch({
     sessionId: SESSION,
     store,
     reload: (search) => reloads.push(search),
     at: () => "2026-12-14T09:00:00.000Z",
+    keep,
   });
   return { switcher, reloads };
 }
@@ -208,6 +210,7 @@ function scope(
     sw?: IosSwitchWhy;
     switcher?: IosSwitch;
     onStuck?: () => void;
+    keep?: boolean;
   } = {},
 ) {
   // 깨우기를 흉내 내는 소리 출력은 멈춘 채 만들어진다(누름의 resume 이 끝나야 running)
@@ -217,8 +220,10 @@ function scope(
     ...(options.wake === undefined ? {} : { wake: options.wake }),
   });
   const inner = new InnerPort(doc);
-  const made = makeSwitch();
+  const keep = options.keep === true;
+  const made = makeSwitch(undefined, keep);
   const switcher = options.switcher ?? made.switcher;
+  const voice: VoiceNoteEvent[] = [];
   const trace: SpeechTraceEntry[] = [];
   const vis = fakeVisibility();
   const port = iosVoicePort(inner, {
@@ -229,9 +234,19 @@ function scope(
     ...(options.sw === undefined ? {} : { sw: options.sw }),
     onTrace: (entry) => trace.push(entry),
     ...(options.onStuck === undefined ? {} : { onStuck: options.onStuck }),
+    ...(keep ? { keepAi: true, onVoice: (n) => voice.push(n) } : {}),
     visibility: vis.visibility,
   });
-  return { doc, inner, switcher, reloads: made.reloads, trace, vis, port };
+  return {
+    doc,
+    inner,
+    switcher,
+    reloads: made.reloads,
+    trace,
+    vis,
+    port,
+    voice,
+  };
 }
 
 const flush = () => vi.advanceTimersByTimeAsync(0);
@@ -832,6 +847,126 @@ describe("범위 안 감싸개 — 인식 세션을 열기 전 소리 출력 확
     expect(wake).not.toHaveBeenCalled();
     expect(wakeT).not.toHaveBeenCalled();
     expect(t.inner.calls).toEqual(["dispose"]);
+  });
+});
+
+describe("끝까지 AI 음성(tts.keep_ai 참 — 13절 C363)", () => {
+  const { startTimeoutMs, iosSwitchAfter } = ttsClient;
+
+  it("AC-31n 바꿈 관리자는 resting · mic · ctx 만 받고 기기 저장소에 쓰지 않는다. 다른 까닭은 새로 불러오지 않는다", () => {
+    for (const why of ["length", "timeout", "error", "plain"] as const) {
+      const { switcher, reloads } = makeSwitch(undefined, true);
+      switcher.trigger(why);
+      expect(switcher.state().why, why).toBeNull();
+      expect(reloads, why).toEqual([]);
+    }
+    for (const why of ["resting", "mic", "ctx"] as const) {
+      const store = memoryStore();
+      const { switcher, reloads } = makeSwitch(store, true);
+      switcher.trigger(why);
+      switcher.trigger("mic");
+      expect(reloads).toEqual([`?voice=${why}`]);
+      expect(store.items.size).toBe(0);
+    }
+  });
+
+  it("AC-31n 표지 읽기: 기기 저장소의 옛 표지는 읽지 않고 지우며, 주소는 resting 만 기기 음성(flag)이고 mic · ctx 는 sw 로만 돌려준다", () => {
+    const store = memoryStore();
+    writeIosVoiceMark(SESSION, "length", { store });
+    expect(store.items.size).toBe(1);
+    expect(iosVoiceFlagOf(SESSION, { search: "", store, keep: true })).toEqual({
+      flag: null,
+      sw: null,
+    });
+    expect(store.items.size).toBe(0);
+    const read = (search: string) =>
+      iosVoiceFlagOf(SESSION, { search, store, keep: true });
+    expect(read("?voice=resting")).toEqual({ flag: "resting", sw: "resting" });
+    expect(read("?voice=mic")).toEqual({ flag: null, sw: "mic" });
+    expect(read("?voice=ctx")).toEqual({ flag: null, sw: "ctx" });
+  });
+
+  it("AC-31m 깨지 않는 소리 출력이면 세션을 열지 않고 표지 press 로 끝내며, 바꿈 · 새로 불러오기가 없고 다음 누름이 깨우면 듣기가 열린다", async () => {
+    const s = scope({ wake: "pending", keep: true });
+    s.port.unlockFromGesture();
+    const handle = s.port.listen(RULE);
+    await advance(startTimeoutMs);
+    expect(await handle.outcome).toEqual({
+      kind: "deaf",
+      audiostartMs: 0,
+      retries: 0,
+      unheard: { n: 1, stage: "press" },
+    });
+    expect(s.inner.listens).toHaveLength(0);
+    expect(s.switcher.state().why).toBeNull();
+    expect(s.reloads).toEqual([]);
+    expect(s.voice).toEqual([{ did: "press", why: "ctx", ae: "suspended" }]);
+    // 열지 못한 듣기는 듣기 기록을 남기지 않는다(앞 듣기에 잘못 붙지 않게)
+    expect(notes(s.trace)).toEqual([]);
+    vi.spyOn(s.doc.output, "isAwake").mockReturnValue(true);
+    s.port.unlockFromGesture();
+    s.port.listen(RULE);
+    expect(s.inner.listens).toHaveLength(1);
+  });
+
+  it("AC-31m 열지 못한 듣기가 tts.ios_switch_after 번 이어지면 한 번 새로 불러오고(ctx, 알림이 먼저), 버림은 바꿈 없이 끝만 알린다", async () => {
+    const s = scope({ wake: "pending", keep: true });
+    s.port.unlockFromGesture();
+    const ends: string[] = [];
+    s.port.openDiscard?.({ end: () => ends.push("end") });
+    await advance(startTimeoutMs + 10);
+    expect(ends).toEqual(["end"]);
+    expect(s.inner.discards).toHaveLength(0);
+    expect(s.switcher.state().why).toBeNull();
+    const stages: (string | undefined)[] = [];
+    for (let i = 0; i < iosSwitchAfter; i += 1) {
+      const handle = s.port.listen(RULE);
+      await advance(startTimeoutMs);
+      stages.push(iosUnheardOf(await handle.outcome)?.stage);
+    }
+    expect(stages).toEqual(["press", "press", "switch"]);
+    expect(s.voice.map((v) => [v.did, v.why])).toEqual([
+      ["press", "ctx"],
+      ["press", "ctx"],
+      ["reload", "ctx"],
+    ]);
+    expect(s.reloads).toEqual(["?voice=ctx"]);
+  });
+
+  it("AC-31n 못 들은 듣기 셋: 셈 → 회복 → 알림(reload · mic) 뒤 새로 불러오기 한 번이다", async () => {
+    const s = scope({ keep: true });
+    s.port.unlockFromGesture();
+    const seen: (string | undefined)[] = [];
+    for (let i = 0; i < iosSwitchAfter; i += 1)
+      seen.push(iosUnheardOf(await oneReal(s, NO_SPEECH))?.stage);
+    expect(seen).toEqual([undefined, "recover", "switch"]);
+    expect(s.voice).toEqual([{ did: "reload", why: "mic", ae: "running" }]);
+    expect(s.reloads).toEqual(["?voice=mic"]);
+  });
+
+  it("AC-31o 못 들어서 새로 불러온 쪽(sw mic)에서 또 셋이면 안내로 끝나고 다시 불러오지 않는다", async () => {
+    const onStuck = vi.fn();
+    const s = scope({ keep: true, sw: "mic", onStuck });
+    s.port.unlockFromGesture();
+    const seen: (string | undefined)[] = [];
+    for (let i = 0; i < iosSwitchAfter; i += 1)
+      seen.push(iosUnheardOf(await oneReal(s, NO_SPEECH))?.stage);
+    expect(seen).toEqual([undefined, "recover", "guide"]);
+    expect(onStuck).toHaveBeenCalledTimes(1);
+    expect(s.voice.map((v) => v.did)).toEqual(["guide"]);
+    expect(s.reloads).toEqual([]);
+    // 새로 불러온 쪽의 첫 진짜에만 까닭이 남는다
+    expect(notes(s.trace)[0]).toMatchObject({ p: "ai", sw: "mic" });
+  });
+
+  it("AC-31o 새로 불러온 쪽에서 한 번 들었으면 그 뒤의 셋은 다시 새로 불러오기다", async () => {
+    const onStuck = vi.fn();
+    const s = scope({ keep: true, sw: "mic", onStuck });
+    s.port.unlockFromGesture();
+    expect(await oneReal(s, RESULT, { text: "apple" })).toEqual(RESULT);
+    for (let i = 0; i < iosSwitchAfter; i += 1) await oneReal(s, NO_SPEECH);
+    expect(onStuck).not.toHaveBeenCalled();
+    expect(s.reloads).toEqual(["?voice=mic"]);
   });
 });
 

@@ -14,6 +14,7 @@ import {
   ttsClientSettingsOf,
   ttsSettingsFrom,
 } from "@/core/tts/settings";
+import type { VoiceNoteEvent } from "@/core/tts/voice-note";
 import { createBrowserSpeech } from "@/lib/speech/browser";
 import {
   type DiscardLayer,
@@ -52,9 +53,13 @@ import { testSettingValues } from "../fixtures/settings";
 
 const values = testSettingValues();
 export const speech = speechSettingsFrom((key) => values[key]);
-export const ttsClient: TtsClientSettings = ttsClientSettingsOf(
-  ttsSettingsFrom((key) => values[key]),
-);
+/** 회화를 끝까지 AI 음성으로 읽는 설정(tts.keep_ai 참 — 13절 C363, 시드 값 그대로). */
+export const ttsKeepClient: TtsClientSettings = {
+  ...ttsClientSettingsOf(ttsSettingsFrom((key) => values[key])),
+  keepAi: true,
+};
+/** 그 전 동작의 설정(tts.keep_ai 거짓 — AC-31r: 이 값을 쓰는 시험의 기대는 고치지 않는다). */
+export const ttsClient: TtsClientSettings = { ...ttsKeepClient, keepAi: false };
 /** 감싸개(iosVoicePort)가 받는 설정(회화 틀 talkVoiceChainOf 와 같은 꼴 — AI 음성 값 + 못 들은 듣기 값 둘). */
 export const portSettings = {
   ...ttsClient,
@@ -338,6 +343,8 @@ export type ScopeChain = {
   switcher: IosSwitch;
   /** 새로 불러온 주소 검색 글(?voice=<까닭>). */
   reloads: string[];
+  /** 화면이 알린 일(keep 일 때 — 목소리 기록 onVoice). */
+  voice: VoiceNoteEvent[];
   /** 기기 저장소에 쓴 [열쇠, 글]. */
   stored: [string, string][];
   /** 음성 접점 · 감싸개 · 층이 같은 통로에 남긴 기록. */
@@ -354,7 +361,7 @@ export type ScopeChain = {
 /**
  * 범위 안 사슬을 짓는다(회화 틀 이음 3 의 차례): 문서 단위 객체(수업을 열 때 깨우지 않음) → 바꿈 관리자 → 음성 접점(iosAi) → 범위 안
  * 감싸개(path ai) → 버림 층(startedOnAudio) → 준비 기다림 감싸개(gate). iPad 판정 · 가짜 Web Speech · 가짜 소리 출력 · 가짜 합성 끝점을 쓴다.
- * 새로 불러오기와 기기 저장소는 적기만 한다.
+ * 새로 불러오기와 기기 저장소는 적기만 한다. keep 이면 tts.keep_ai 참의 사슬이다(13절 C363).
  */
 export function scopeChain(
   options: {
@@ -363,8 +370,15 @@ export function scopeChain(
     audio?: Partial<FakeAudioConfig>;
     endpoint?: ReturnType<typeof fakeEndpoint>;
     wake?: FakeWake;
+    keep?: boolean;
   } = {},
 ): ScopeChain {
+  const client = options.keep === true ? ttsKeepClient : ttsClient;
+  const voice: VoiceNoteEvent[] = [];
+  const keep =
+    options.keep === true
+      ? { keepAi: true, onVoice: (n: VoiceNoteEvent) => voice.push(n) }
+      : {};
   installDevice({
     device: IPAD,
     ...(options.recognitions ? { recognitions: options.recognitions } : {}),
@@ -389,6 +403,7 @@ export function scopeChain(
       removeItem: () => {},
     },
     reload: (search) => reloads.push(search),
+    keep: options.keep === true,
   });
   const trace: SpeechTraceEntry[] = [];
   const onTrace = (entry: SpeechTraceEntry) => trace.push(entry);
@@ -397,13 +412,15 @@ export function scopeChain(
     onTrace,
     tts: document,
     iosAi: { switcher },
+    ...keep,
   });
   const port = iosVoicePort(browser, {
     path: "ai",
     doc: document,
     switcher,
-    settings: portSettings,
+    settings: { ...portSettings, ...client },
     onTrace,
+    ...keep,
   });
   const verdict = browser.device();
   const layer = discardLayerFor(port, {
@@ -417,7 +434,7 @@ export function scopeChain(
   if (layer === null) throw new Error("범위 안 사슬에 층이 없다");
   const gate = ttsGate(layer.port, {
     document,
-    settings: ttsClient,
+    settings: client,
     teacherKey: "rio",
     verdict,
     speech,
@@ -428,6 +445,7 @@ export function scopeChain(
     endpoint,
     switcher,
     reloads,
+    voice,
     stored,
     trace,
     synth,

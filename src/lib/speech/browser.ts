@@ -26,6 +26,7 @@ import type { TtsFallbackWhy } from "@/core/tts/path";
 import { markDeviceVoice } from "@/lib/tts/doc-marks";
 import type { TtsClaim, TtsDocument } from "@/lib/tts/document";
 import { type IosSwitch, iosSwitchWhyOf } from "@/lib/tts/ios-voice";
+import type { TtsPlayback, TtsPlayResult } from "@/lib/tts/web-audio";
 // 기기 사실 · 창 읽기는 가벼운 모듈로 옮겼다(묶음 라 고침 2). 마이크 상태 · 관찰 쪽이 여기서 가져오므로 deviceFacts 는 그대로 내보낸다.
 import { deviceFacts, speechWindow, synthesisAvailable } from "./device-facts";
 import {
@@ -98,6 +99,19 @@ type BrowserSpeechOptions = {
    * 없으면 지금 그대로다.
    */
   iosAi?: { switcher: IosSwitch };
+  /**
+   * 회화를 끝까지 AI 음성으로(tts.keep_ai — 13절 C363). tts 와 함께일 때만 뜻이 있다. 참이면 기기 음성은 '쉬는 중'(resting)일 때만이고, 그 밖에
+   * 소리를 내지 못한 읽기는 '들려주지 못함'으로 답한다(글로만 보임). 풀기 · 시작 실패는 한 읽기에서 한 번만 다시 해 본다.
+   */
+  keepAi?: boolean;
+  /** keepAi 에서 소리 없이 지나간 읽기를 알린다(글은 넘기지 않는다). */
+  onVoice?: (note: { why: IosSwitchWhy; did: "silent" }) => void;
+};
+
+/** 들려주지 못함(시작 알림이 없는 끝)의 답. */
+const NOT_PLAYED: SpeakOutcome = {
+  kind: "ended",
+  heard: speakHeardOf({ started: false, endNotified: false }),
 };
 
 /** 기기 음성 읽기의 기록 칸(AI 음성 길 — 감싸개가 대신 음성으로 보낸 읽기와 받아 온 소리가 시작하지 못한 읽기). */
@@ -256,6 +270,7 @@ function collectedText(state: ListenState): string {
 
 export function createBrowserSpeech(options: BrowserSpeechOptions): SpeechPort {
   const { settings, onTrace, recognitionCtor, tts, iosAi } = options;
+  const keepAi = options.keepAi === true && tts !== undefined;
   const now = () => performance.now();
   const trace: SpeechTraceSink = (entry, opened) => onTrace?.(entry, opened);
   const ctorOf = () => recognitionCtor ?? nativeRecognitionCtor();
@@ -266,7 +281,7 @@ export function createBrowserSpeech(options: BrowserSpeechOptions): SpeechPort {
   let activeCheck: { cancelNow(reason: CancelReason): void } | undefined;
   /**
    * 지금 읽는 것(두 길 — 기기 음성 utterance · 받아 온 소리 ai). stop 은 받아 온 소리만 있다(기기 음성은 지금처럼 speechSynthesis.cancel 로 멈춘다).
-   * ai 는 받아 온 소리의 단계(시작 전 preparing · 소리 나는 중 playing).
+   * ai 는 받아 온 소리의 단계(시작 전 preparing · 소리 나는 중 playing). keepAi 에서 소리 출력이 깨기를 기다리는 읽기도 여기 둔다(preparing).
    */
   let speaking:
     | {
@@ -650,6 +665,7 @@ export function createBrowserSpeech(options: BrowserSpeechOptions): SpeechPort {
     // AI 음성(문서 단위 객체가 있을 때만): 감싸개가 걸어 둔 길을 꺼낸다. 받아 온 소리면 Web Audio, 대신 음성 표지면 기록 칸을 달고 기기 음성
     const claim: TtsClaim | undefined = tts?.claim(text);
     if (claim?.path === "ai") return speakAi(text, options, claim);
+    if (claim?.path === "none") return silentLine(iosSwitchWhyOf(claim.why));
     return speakDevice(
       text,
       options,
@@ -670,18 +686,68 @@ export function createBrowserSpeech(options: BrowserSpeechOptions): SpeechPort {
     if (iosSwitched()) return Promise.resolve({ kind: "cancelled" });
     const claim: TtsClaim | undefined = tts?.claim(text);
     if (claim?.path === "ai") return speakAi(text, options, claim);
+    if (claim?.path === "none") return silentLine(iosSwitchWhyOf(claim.why));
     if (claim?.path === "device")
       return deviceNeeded(text, options, iosSwitchWhyOf(claim.why), {
         why: claim.why,
         calledAt: claim.calledAt,
       });
+    if (keepAi && claim === undefined) return speakUnarmed(text, options);
     return deviceNeeded(text, options, "plain", undefined);
+  }
+
+  /** 소리 없이 지나가는 읽기(keepAi). 듣기와 기기 음성은 건드리지 않고, 앞 읽기가 남아 있으면 그것만 끊는다. */
+  function silentLine(why: IosSwitchWhy): Promise<SpeakOutcome> {
+    finishSpeaking({ kind: "cancelled" });
+    options.onVoice?.({ why, did: "silent" });
+    return Promise.resolve(NOT_PLAYED);
+  }
+
+  /**
+   * 걸린 길이 없는 줄(버리는 듣기 층이 스스로 부른 짧은 말)을 찾지 못했을 때(keepAi). 소리 출력이 자고 있으면 한 번 깨워 보고 다시 찾는다. 그래도
+   * 없으면 소리 없음이고, 받아 둔 소리가 없던 것이면 다음을 위해 다시 받아 둔다. 기다리는 동안 speaking 을 채워 읽기 끊기가 듣게 한다.
+   */
+  function speakUnarmed(
+    text: string,
+    speakOptions: SpeakOptions | undefined,
+  ): Promise<SpeakOutcome> {
+    const lesson = tts?.settings();
+    // 멈춘 수업(쉬는 중)이면 받아 둔 소리도 쓰지 않는다 — 기기 음성의 계기다
+    if (tts === undefined || tts.lesson().stopped !== null)
+      return deviceNeeded(text, speakOptions, "resting", undefined);
+    const miss = () => {
+      if (!tts.isAwake()) return silentLine("locked");
+      if (lesson !== undefined)
+        void tts.renew(text, { drop: false, timeoutMs: lesson.fetchTimeoutMs });
+      return silentLine("plain");
+    };
+    if (tts.isAwake() || lesson === undefined) return miss();
+    finishSpeaking({ kind: "cancelled" });
+    return new Promise<SpeakOutcome>((resolve) => {
+      const controller = new AbortController();
+      const current = {
+        ai: () => "preparing" as const,
+        stop: () => controller.abort(),
+        settle: (outcome: SpeakOutcome) => resolve(outcome),
+      };
+      speaking = current;
+      tts.output.wake("resume");
+      void tts.whenAwake(lesson.startTimeoutMs, controller.signal).then(() => {
+        if (speaking !== current) return;
+        speaking = undefined;
+        const claim = tts.claim(text);
+        resolve(
+          claim?.path === "ai" ? speakAi(text, speakOptions, claim) : miss(),
+        );
+      });
+    });
   }
 
   /**
    * 범위 안에서 기기 음성이 필요한 줄(spec 설계 6 (가) · 7-1). 기기 음성을 부르지 않고 바꿈 관리자에 계기(why)를 건 뒤 '들려주지 못함'으로
    * 답한다(기계 · 화면의 지금 처리가 받는다). 마무리 카드 단계는 새로 불러오지 않으므로(관리자가 계기를 버림), 누름이 기기 음성을 풀었으면
    * 지금처럼 기기 음성으로 읽고 아니면 '들려주지 못함'이다(7-7). 그 언어를 읽지 않는 줄(skip)은 계기가 아니다.
+   * keepAi 면 계기는 '쉬는 중'뿐이고, 그 밖의 까닭과 마무리 카드 단계는 소리 없이 지나간다(C363).
    */
   function deviceNeeded(
     text: string,
@@ -689,21 +755,23 @@ export function createBrowserSpeech(options: BrowserSpeechOptions): SpeechPort {
     why: IosSwitchWhy,
     ttsTrace: DeviceTtsTrace | undefined,
   ): Promise<SpeakOutcome> {
-    const notPlayed: SpeakOutcome = {
-      kind: "ended",
-      heard: speakHeardOf({ started: false, endNotified: false }),
-    };
+    if (keepAi && (iosClosing() || (why !== "resting" && !iosSwitched()))) {
+      const choice = voiceChoiceOf(options);
+      return choice.kind === "skip"
+        ? Promise.resolve({ kind: "skipped", reason: choice.reason })
+        : silentLine(why);
+    }
     // 마무리 카드 단계 · 바꿈 상태는 계기를 걸지 않는다(검사를 trigger 앞에 — 묶음 다 검토 넘길 조건 2)
     if (iosClosing())
       return unlocked
         ? speakDevice(text, options, ttsTrace)
-        : Promise.resolve(notPlayed);
+        : Promise.resolve(NOT_PLAYED);
     if (iosSwitched()) return Promise.resolve({ kind: "cancelled" });
     const choice = voiceChoiceOf(options);
     if (choice.kind === "skip")
       return Promise.resolve({ kind: "skipped", reason: choice.reason });
     iosAi?.switcher.trigger(why);
-    return Promise.resolve(notPlayed);
+    return Promise.resolve(NOT_PLAYED);
   }
 
   /** 쓰임별 목소리 · lang · 높이 · 빠르기(가르치고 spec 설계 4, AC-3h). */
@@ -721,6 +789,8 @@ export function createBrowserSpeech(options: BrowserSpeechOptions): SpeechPort {
    * 받아 온 소리 읽기(AI 음성 spec 설계 3 · 4 '접점이 지킬 약속'). 듣기 · 마이크 확인 · 앞 읽기를 끊고 재생한다. 시작 상한 안에 시계가
    * 나아가지 않거나 풀지 못하면 소리를 내지 않은 채 같은 호출 안에서 그 문장을 처음부터 기기 음성으로 읽는다(한 문장 안에서 두 길이 섞이지
    * 않는다 · 받아 온 소리의 시작 실패는 '들려주지 못함'이 아니다 — E6 · A9). 시작 뒤의 실패는 끝 알림 없음이고 다시 읽지 않는다.
+   * keepAi 면 기기 음성 대신 한 번만 다시 해 본다(C363): 풀지 못했으면 소리를 다시 받아 재생하고, 시작하지 못했으면 소리 출력을 깨워 다시
+   * 재생한다. 또 실패하면 소리 없음이다. 다시 하는 동안에도 speaking 을 채워 두어 읽기 끊기가 듣는다.
    */
   function speakAi(
     text: string,
@@ -745,10 +815,15 @@ export function createBrowserSpeech(options: BrowserSpeechOptions): SpeechPort {
     });
     return new Promise<SpeakOutcome>((resolve) => {
       let phase: "preparing" | "playing" = "preparing";
+      let playback: TtsPlayback | undefined;
+      /** 다시 하는 동안의 기다림을 끊는다. */
+      const retrying = new AbortController();
+      let retried = false;
       const current = {
         ai: () => phase,
         stop() {
-          playback.stop();
+          retrying.abort();
+          playback?.stop();
           // 끊긴 읽기의 알림(기기 음성의 끊김 오류와 같은 꼴 — 듣기 사건 요약이 같은 갈래로 센다). 기기 음성의 오류 알림처럼 다음 작업
           // 차례에 남겨, 듣기가 읽기를 끊을 때 듣기 시작 기록 뒤에 온다(검토 rev-ra M-1). 그사이 접점을 닫으면 남기지 않는다.
           window.setTimeout(() => {
@@ -763,20 +838,58 @@ export function createBrowserSpeech(options: BrowserSpeechOptions): SpeechPort {
         },
         settle: (outcome: SpeakOutcome) => resolve(outcome),
       };
-      const playback = output.play(claim.bytes, {
-        startTimeoutMs: claim.startTimeoutMs,
-        endExtraMs: settings.speakEndExtraMs,
-        onStart: () => {
-          if (speaking !== current) return;
-          phase = "playing";
-          trace({ at: now(), kind: "speak-event", type: "start" });
-          claim.onPath?.({ path: "ai" });
-          options?.onStart?.();
-        },
-      });
-      speaking = current;
-      playback.result.then((result) => {
+      const play = (bytes: ArrayBuffer) => {
+        playback = output.play(bytes, {
+          startTimeoutMs: claim.startTimeoutMs,
+          endExtraMs: settings.speakEndExtraMs,
+          onStart: () => {
+            if (speaking !== current) return;
+            phase = "playing";
+            trace({ at: now(), kind: "speak-event", type: "start" });
+            claim.onPath?.({ path: "ai" });
+            options?.onStart?.();
+          },
+        });
+        playback.result.then(finished);
+      };
+      /** 한 번 더 할 소리를 마련한다(풀지 못함 → 다시 받기, 시작 못 함 → 깨우기). 마련하지 못하면 없음. */
+      const againBytes = async (why: "decode" | "start") => {
+        const lesson = tts?.settings();
+        if (tts === undefined || lesson === undefined) return undefined;
+        if (why === "start") {
+          output.wake("resume");
+          await tts.whenAwake(lesson.startTimeoutMs, retrying.signal);
+          return claim.bytes;
+        }
+        const ok = await tts.renew(claim.line, {
+          drop: true,
+          timeoutMs: lesson.fetchTimeoutMs,
+          signal: retrying.signal,
+        });
+        return ok ? tts.bytesOf(claim.line) : undefined;
+      };
+      /** 끝내 소리를 내지 못함(keepAi). */
+      const missed = (why: "decode" | "start") => {
+        speaking = undefined;
+        claim.onPath?.({ path: "none", why });
+        if (why === "start") output.markStuck();
+        resolve(silentLine(why));
+      };
+      const finished = (result: TtsPlayResult) => {
         if (speaking !== current) return;
+        if (keepAi && (result === "decode" || result === "start")) {
+          if (retried) {
+            missed(result);
+            return;
+          }
+          retried = true;
+          void againBytes(result).then((bytes) => {
+            if (speaking !== current) return;
+            if (bytes === undefined) missed(result);
+            else play(bytes);
+          });
+          return;
+        }
         speaking = undefined;
         if (result === "ended" || result === "no-end") {
           const endNotified = result === "ended";
@@ -808,7 +921,9 @@ export function createBrowserSpeech(options: BrowserSpeechOptions): SpeechPort {
           return;
         }
         resolve({ kind: "cancelled" });
-      });
+      };
+      play(claim.bytes);
+      speaking = current;
     });
   }
 
@@ -935,8 +1050,9 @@ export function createBrowserSpeech(options: BrowserSpeechOptions): SpeechPort {
     if (iosSwitched()) return;
     // AI 음성(문서 단위 객체가 있을 때만): 누름마다 소리 출력을 깨운다(값싼 재확인 — spec 설계 3 '자동 재생 잠금 풀기'). 기기 음성 풀기는 그대로 함께 한다
     tts?.wake();
-    // 범위 안: 소리 출력만 깨우고 소리 없는 기기 발화를 하지 않는다(spec 설계 6 (가) — 마무리 카드 단계는 지금처럼 푼다, 7-7)
-    if (iosAi !== undefined && !iosClosing()) return;
+    // 범위 안: 소리 출력만 깨우고 소리 없는 기기 발화를 하지 않는다(spec 설계 6 (가) — 마무리 카드 단계는 지금처럼 푼다, 7-7. keepAi 면
+    // 마무리 카드에서도 기기 음성을 쓰지 않으므로 풀지 않는다)
+    if (iosAi !== undefined && (keepAi || !iosClosing())) return;
     if (unlocked || !synthesisAvailable()) return;
     // WebKit 은 누름 처리 중의 speak() 가 읽어 주기 제약을 푼다(plan-p02 위험 2).
     const utterance = new SpeechSynthesisUtterance(UNLOCK_TEXT);
