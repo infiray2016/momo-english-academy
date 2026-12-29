@@ -1,5 +1,5 @@
 // 수업 화면이 서버와 주고받는 차례(읽기 수업을 앱으로 물음 2 · 5): 들어온 때와 돌아온 때의 상태 읽기, 흘러오는 줄, 취소와 끊김, 받지 않은 답.
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { lessonStoreOf } from "@/components/tutor/lesson-store";
 import { linesOf } from "@/components/tutor/tutor-http";
 import type {
@@ -468,6 +468,106 @@ describe("보내지 못한 입력", () => {
     await settle();
     expect(asked).toHaveLength(2);
     expect(other.asked).toHaveLength(1);
+  });
+});
+
+describe("서버가 오류(500)로 답한 때", () => {
+  it("서버가 받은 입력이면, 다시 읽은 화면에서 이어지고 알림이 남지 않는다", async () => {
+    const { store, next } = await opened();
+    next(json({}, 500), open(waiting()));
+    await store.act(GIVEN);
+    expect(store.getState()).toMatchObject({
+      trouble: null,
+      sent: null,
+      view: { phase: "teacher" },
+    });
+  });
+  it("받지 않은 입력이면 다시 읽은 뒤에도 알리고, 다음에 온 화면을 그 입력의 답으로 보지 않는다", async () => {
+    const { store, next } = await opened();
+    next(json({}, 500), open(at()));
+    await store.act(GIVEN);
+    expect(store.getState()).toMatchObject({
+      trouble: { kind: "refused" },
+      sent: null,
+    });
+  });
+  it("끝내기가 되었는데 오류로 답했으면 끝 종이만 보인다", async () => {
+    const { store, next } = await opened();
+    next(json({}, 500), open(at({ phase: "closed", desk: null })));
+    await store.end();
+    expect(store.getState()).toMatchObject({
+      trouble: null,
+      view: { phase: "closed" },
+    });
+  });
+  it("그만 기다리기가 되지 않았으면 기다린 시간이 늘어도 알림을 남긴다", async () => {
+    const { store, next } = await opened(waiting({ elapsedMs: 1000 }));
+    next(json({}, 500), open(waiting({ elapsedMs: 5000 })));
+    await store.hold("cancel");
+    expect(store.getState().trouble).toEqual({ kind: "refused" });
+  });
+  it("읽기만 실패했으면 보내지 못했다고 하지 않고, 다시 읽히면 지운다", async () => {
+    const { store, next } = await opened();
+    next(json({}, 500));
+    await store.refresh();
+    expect(store.getState().trouble).toEqual({ kind: "offline" });
+    next(open(at()));
+    await store.refresh();
+    expect(store.getState().trouble).toBeNull();
+    const other = await opened(waiting());
+    other.next(json({}, 500));
+    await other.store.pulse();
+    expect(other.store.getState().trouble).toEqual({ kind: "offline" });
+    other.next(json({ phase: "teacher" }));
+    await other.store.pulse();
+    expect(other.store.getState().trouble).toBeNull();
+  });
+  it("처음 읽기가 실패했으면 열지 못했다고 알리고, 다음 읽기가 '들어왔다'고 다시 알린다", async () => {
+    const { store, next, paths } = storeWith();
+    next(json({}, 500), open(at()));
+    await store.enter();
+    expect(store.getState().trouble).toEqual({ kind: "refused" });
+    await store.refresh();
+    expect(paths()).toEqual(["?enter=1", "?enter=1"]);
+    expect(store.getState().trouble).toBeNull();
+  });
+});
+
+describe("머리만 오고 첫 줄이 오지 않는 응답", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  it("8초 뒤에 연결을 놓고 상태를 다시 읽어, 다시 낼 수 있다", async () => {
+    const { store, next, asked } = await opened();
+    const reply = streamed();
+    next(reply.res, open(at()), null, null);
+    store.act(GIVEN);
+    await vi.advanceTimersByTimeAsync(7900);
+    expect(store.getState().isSending).toBe(true);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(reply.isLeft()).toBe(true);
+    expect(store.getState()).toMatchObject({
+      isSending: false,
+      trouble: { kind: "unsent" },
+    });
+    await store.act(GIVEN);
+    const tries = asked.flatMap(({ body }) => body?.attemptId ?? []);
+    expect(tries).toEqual(["try-1", "try-1"]);
+  });
+  it("첫 줄이 온 뒤에는 오래 걸려도 놓지 않는다", async () => {
+    const { store, next } = await opened();
+    const reply = streamed();
+    next(reply.res);
+    store.act(GIVEN);
+    await vi.advanceTimersByTimeAsync(10);
+    const line = reply.line({ t: "view", view: slim(waiting()) });
+    await vi.advanceTimersByTimeAsync(60_000);
+    await line;
+    expect(reply.isLeft()).toBe(false);
+    expect(store.getState().isStreaming).toBe(true);
   });
 });
 

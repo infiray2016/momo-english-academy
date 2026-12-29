@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import "./parts/styles.css";
 import "./live.css";
 import "./waiting.css";
@@ -9,12 +9,13 @@ import "./after.css";
 import "./passage.css";
 import { Classroom } from "./classroom";
 import { LeaveContext } from "./leave";
-import type { Trouble } from "./lesson-state";
+import { isOpeningOf, type Trouble } from "./lesson-state";
 import { TutorNotice } from "./notice";
 import { RecapRoom } from "./recap";
 import { useLesson } from "./use-lesson";
 import { SpeechProvider, useVoiceState } from "./voice/speech";
-import { canSound, setTapLesson } from "./voice/voice-page";
+import { canSound, holdVoice, setTapLesson } from "./voice/voice-page";
+import type { PlayLimits } from "./voice/voice-player";
 import { WordingContext, wordingOf } from "./wording";
 
 const TROUBLE_KO: Record<Trouble["kind"], string> = {
@@ -91,13 +92,22 @@ type TutorLessonProps = {
   sessionId: string;
   /** 이 영역의 수업 목록 주소. 닫힌 수업이거나 '한 번 더 하기'를 누르면 간다. */
   listHref: string;
+  /** 서버가 설정에서 읽은 재생기의 한도. */
+  playLimits: PlayLimits;
+  /** 아직 보일 것이 없는가(첫 상태를 읽는 동안). 참인 동안에는 감싼 틀이 기다림 표시와 '홈'을 보인다(opening.tsx). */
+  onOpening: (isOpening: boolean) => void;
 };
 /** AI 읽기 수업의 화면. 세션이 바뀌면 모두 새로 붙인다. */
 export const TutorLesson = (props: TutorLessonProps) => (
   <LessonApp key={props.sessionId} {...props} />
 );
 
-function LessonApp({ sessionId, listHref }: TutorLessonProps) {
+function LessonApp({
+  sessionId,
+  listHref,
+  playLimits,
+  onOpening,
+}: TutorLessonProps) {
   const lesson = useLesson(sessionId);
   const { state, refresh } = lesson;
   const { view, isSending, isBack, exit } = state;
@@ -122,6 +132,8 @@ function LessonApp({ sessionId, listHref }: TutorLessonProps) {
     const timer = window.setTimeout(() => setIsNudged(false), 4000);
     return () => window.clearTimeout(timer);
   }, [isNudged]);
+  // 수업의 말은 첫 상태를 읽은 뒤에 붙으므로, 한도는 언제나 읽기보다 먼저 정해진다
+  useEffect(() => holdVoice(playLimits), [playLimits]);
   const voice = useVoiceState();
   const isAsleep = useLateOff(voice.isAsleep, AWAKE_MS);
   useEffect(() => setTapLesson(view), [view]);
@@ -158,6 +170,10 @@ function LessonApp({ sessionId, listHref }: TutorLessonProps) {
         sound={sound}
       />
     );
+
+  const isOpening = isOpeningOf(state);
+  // 그리기 전에 알려, 수업이 보이는 그때 기다림 표시가 함께 걷힌다
+  useLayoutEffect(() => onOpening(isOpening), [onOpening, isOpening]);
 
   if (exit === "version")
     return <TutorNotice kind="version" listHref={listHref} />;

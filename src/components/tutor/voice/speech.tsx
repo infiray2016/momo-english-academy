@@ -57,15 +57,8 @@ export function SpeechProvider({
   children: ReactNode;
 }) {
   const { playing, now } = useVoiceState();
-  useEffect(() => {
-    if (!isOn) return;
-    const unwatch = watchPage();
-    // 끄는 그때 읽던 것을 멈춘다
-    return () => {
-      unwatch();
-      player.stop();
-    };
-  }, [isOn]);
+  // 끄거나 떠나는 그때 읽던 것도 멈춘다
+  useEffect(() => (isOn ? watchPage() : undefined), [isOn]);
   const speech = useMemo<Speech>(
     () => ({
       canHear: canSound,

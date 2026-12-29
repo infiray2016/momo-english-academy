@@ -4,6 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { TutorRules } from "@/core/tutor/reading/shape";
 import { settings } from "@/db/schema/operations";
 import type { Db } from "@/server/db";
+import { readTutorFrame } from "@/server/tutor/settings";
 import type { TutorKit } from "@/server/tutor/source";
 import { TEST_SETTINGS } from "../fixtures/settings";
 import { setupTalkDb, type TalkDb } from "./talk-fixture";
@@ -91,6 +92,17 @@ describe("AC-R8 부모의 설정", () => {
         extra: { batchItems: 2, texts: 2 },
       },
     ]);
+  });
+
+  it("여는 동안의 기다림과 재생기의 한도 셋은 설정에서 온다", async () => {
+    await put("ui.wait_hint_seconds", [2, 7]);
+    await put("tts.start_timeout_ms", 1500);
+    await put("tts.prefetch_concurrency", 3);
+    await put("speech.speak_end_timeout_extra_seconds", 6);
+    expect(await readTutorFrame({ db })).toEqual({
+      waitHintSeconds: [2, 7],
+      playLimits: { startTimeoutMs: 1500, endExtraMs: 6000, ahead: 3 },
+    });
   });
 
   it("오래 걸린다고 알리는 때와 읽는 빠르기는 설정에서 온다", async () => {

@@ -29,6 +29,7 @@ import {
 import { readScreenChild } from "@/server/profile";
 import { loadSessionView, readSessionPlace } from "@/server/session";
 import { loadTalkTtsView, type TalkTtsView } from "@/server/tts/config";
+import { readTutorFrame } from "@/server/tutor/settings";
 import { SessionFrame } from "./session-frame";
 import { TutorLessonFrame } from "./tutor-lesson-frame";
 
@@ -62,7 +63,12 @@ export default async function SessionPage(props: PageProps<"/session/[id]">) {
     const place = await readSessionPlace({ sessionId: id });
     if (place?.isTutorOpen)
       return (
-        <TutorLessonFrame sessionId={id} listHref={`/${place.area}/lessons`} />
+        <TutorLessonFrame
+          key={id}
+          sessionId={id}
+          listHref={`/${place.area}/lessons`}
+          {...(await readTutorFrame())}
+        />
       );
     go(sessionDestinationOf(id, place));
   }
