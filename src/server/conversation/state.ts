@@ -38,6 +38,7 @@ import {
 } from "@/core/conversation/lesson-flow";
 import {
   TALK_CHAT_KEYS,
+  TALK_CHAT_OPTIONAL_KEYS,
   type TalkInputMode,
   type TalkLessonSettings,
   type TalkLessonSpec,
@@ -627,7 +628,12 @@ export function lessonStateKeysOf(band: string): string[] {
 function lessonSettingSchemas(band: string): Record<string, z.ZodType> {
   return {
     ...Object.fromEntries(
-      lessonStateKeysOf(band).map((key) => [key, z.unknown()]),
+      lessonStateKeysOf(band).map((key) => [
+        key,
+        TALK_CHAT_OPTIONAL_KEYS.includes(key)
+          ? z.unknown().optional()
+          : z.unknown(),
+      ]),
     ),
     "app.timezone": appTimezoneSchema,
     "app.day_start_hour": appDayStartHourSchema,

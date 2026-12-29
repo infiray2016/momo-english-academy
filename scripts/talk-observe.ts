@@ -43,7 +43,7 @@ import {
 import {
   applyTalkChatChecks,
   CHAT_QUESTION_MAX,
-  CHAT_SENTENCE_MAX,
+  chatSentenceMaxOf,
   type TalkChatInput,
   type TalkChatOutput,
   talkChatAssistantOf,
@@ -5928,7 +5928,7 @@ export function createTalkSim(
               allowed: leadAllowed,
               allowedLemmaOf: materials.allowedLemmaOf,
             },
-            sentenceMax: CHAT_SENTENCE_MAX,
+            sentenceMax: chatSentenceMaxOf(level),
             questionMax: CHAT_QUESTION_MAX,
             madeUpPhrases: materials.talkLists.madeUp,
           },

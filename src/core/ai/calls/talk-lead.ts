@@ -72,9 +72,16 @@ export const TALK_CHAT_TEXT_L4U1: TalkChatUnitText = {
   chatTopicEn: "friends and what people do",
 };
 
+/** 회화 6단계 단원 1 '분실물 센터'의 이야기 방식 주제(13절 C346 · C349). */
+export const TALK_CHAT_TEXT_L6U1: TalkChatUnitText = {
+  chatTopicEn:
+    "things people lose and find, and the lost and found desk where they ask about them",
+};
+
 const UNIT_TEXTS: Readonly<Record<string, TalkUnitText>> = {
   "3-1": TALK_LEAD_TEXT_L3U1,
   "4-1": TALK_CHAT_TEXT_L4U1,
+  "6-1": TALK_CHAT_TEXT_L6U1,
 };
 
 /** 단원 표의 칸이 새 방식의 안내문 글까지 갖췄는가. */

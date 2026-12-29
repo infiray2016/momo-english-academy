@@ -1,5 +1,5 @@
 // 회화 이야기 방식(talk.lead_mode 'chat', intent 2026-11-13-회화-대화-구조-R spec 설계 2 · 3 · 11, plan 묶음 P1)의 요청 조립: 안내문 골든과 R3
-// 글과의 줄 대조 · 자리 값 일곱 · 단계 문단(13절 C285) · 응답 네 칸의 차례 · 호출 규격 · 사용자 메시지 꼴(수업 시작 · 입력 줄 여섯 · 돌아옴 · 사실 줄 넷) · 대화 기록 ·
+// 글과의 줄 대조 · 자리 값 여덟 · 단계 문단(13절 C285) · 응답 네 칸의 차례 · 호출 규격 · 사용자 메시지 꼴(수업 시작 · 입력 줄 여섯 · 돌아옴 · 사실 줄 넷) · 대화 기록 ·
 // 인식기 정보와 알림 줄 · 이름 가림. 실제 API 를 부르지 않는다. 3단계 단원 1 의 값은 시드와 시제품 R3(scripts/exp/arch-arm-q.ts)에서 읽는다.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -31,6 +31,7 @@ import {
 } from "@/core/ai/calls/talk-chat";
 import {
   TALK_CHAT_TEXT_L4U1,
+  TALK_CHAT_TEXT_L6U1,
   TALK_LEAD_TEXT_L3U1,
   talkLeadTextOf,
   talkUnitTextOf,
@@ -343,6 +344,11 @@ function beforeC285(template: string): string {
   return template.replace("{LEVEL}", "");
 }
 
+/** 안내문 틀에서 첫 줄의 아이 수준 자리를 R3 의 글로 채운 글(C349 앞의 틀 — 1 ~ 5단계의 글과 같은 꼴). */
+function beforeC349(template: string): string {
+  return template.replace("{LEARNER}", "who is just beginning English");
+}
+
 /** 안내문의 C268 두 글을 옛 글로 되돌린 글(C268 앞의 안내문). */
 function beforeC268(text: string): string {
   return text
@@ -422,11 +428,13 @@ describe("AC-27b 이야기 방식 안내문(spec 설계 2)", () => {
     expect(beforeC268(GOLDEN).length).toBe(7545);
   });
 
-  it("AC-27b 틀은 R3 틀과 줄 단위로 다섯 곳 + C243 보완 8 의 넷 가운데 안내문의 셋 + C258 의 맺음 문장 줄만 다르다(About you 의 자리 둘 · 몸 문장, 차례 문단 · 마이크 문장 · 조용함 뒤 문장, 맺음 문장 줄, 오늘 단원, Safety 의 이름 문장, 이름 자리 문단, 마지막 문단 — C261 의 네 문장은 되돌려 견주고 C285 의 단계 문단 자리는 비워 견준다)", () => {
+  it("AC-27b 틀은 R3 틀과 줄 단위로 다섯 곳 + C243 보완 8 의 넷 가운데 안내문의 셋 + C258 의 맺음 문장 줄만 다르다(About you 의 자리 둘 · 몸 문장, 차례 문단 · 마이크 문장 · 조용함 뒤 문장, 맺음 문장 줄, 오늘 단원, Safety 의 이름 문장, 이름 자리 문단, 마지막 문단 — C261 의 네 문장은 되돌려 견주고 C285 의 단계 문단 자리는 비우고 C349 의 첫 줄 아이 수준 자리는 R3 의 글로 채워 견준다)", () => {
     // C265 (2)로 뺀 Safety 의 이름 문장은 알려진 차이로 되돌려 견준다
     const { removed, added } = changedLines(
       R3_SYSTEM_TEMPLATE,
-      beforeC261(beforeC265(beforeC268(beforeC285(CHAT_SYSTEM_TEMPLATE)))),
+      beforeC261(
+        beforeC265(beforeC268(beforeC285(beforeC349(CHAT_SYSTEM_TEMPLATE)))),
+      ),
     );
     // 바뀐 줄 여섯(R3 의 줄 → 이야기 방식의 줄) + 새로 더한 문단 하나(앞의 빈 줄 하나와 함께)
     expect(removed.filter((line) => line !== "")).toHaveLength(6);
@@ -732,8 +740,9 @@ describe("AC-27b 이야기 방식 안내문(spec 설계 2)", () => {
     expect(system4).toHaveLength(before.length + C285_LEVEL_4.length + 2);
   });
 
-  it("C285 단계 문단은 4단계 하나뿐이고 글자가 브리프의 글과 같으며, 수를 세는 규칙이나 차례를 강제하는 말이 없다", () => {
-    expect(CHAT_LEVEL_PARAGRAPHS).toEqual({ 4: C285_LEVEL_4 });
+  it("C285 · C349 단계 문단은 4단계와 6단계에만 있고 4단계 글은 브리프의 글과 같으며(6단계 글은 talk-chat-level6 이 본다), 수를 세는 규칙이나 차례를 강제하는 말이 없다", () => {
+    expect(Object.keys(CHAT_LEVEL_PARAGRAPHS)).toEqual(["4", "6"]);
+    expect(CHAT_LEVEL_PARAGRAPHS[4]).toBe(C285_LEVEL_4);
     for (const paragraph of Object.values(CHAT_LEVEL_PARAGRAPHS)) {
       expect(paragraph).not.toMatch(/\d/);
       expect(paragraph).not.toMatch(/\b(every|always|each turn)\b/i);
@@ -742,8 +751,8 @@ describe("AC-27b 이야기 방식 안내문(spec 설계 2)", () => {
     }
   });
 
-  it("C285 단계 문단이 없는 단계(1 · 2 · 3 · 5 · 6)의 안내문에는 문단도 자리 이름도 남는 빈 줄도 없고, 골든과 낱말 수만 다르다", () => {
-    for (const level of [1, 2, 3, 5, 6]) {
+  it("C285 단계 문단이 없는 단계(1 · 2 · 3 · 5)의 안내문에는 문단도 자리 이름도 남는 빈 줄도 없고, 골든과 낱말 수만 다르다", () => {
+    for (const level of [1, 2, 3, 5]) {
       const levelRules = talkChatRulesOf(values, { level });
       const system = talkChatSystem(chatInput({ level }), levelRules);
       expect(system, `${level}단계`).not.toContain("{LEVEL}");
@@ -765,9 +774,10 @@ describe("AC-27b 이야기 방식 안내문(spec 설계 2)", () => {
     expect(system4).not.toContain("\n\n\n");
   });
 
-  it("AC-27b 자리 값 일곱(선생님 · 성격 · 좋아하는 것 · 주제 · 단원 단어 · 단계 문단 · 말하는 범위)을 채우고 이름 자리 {NAME} 만 남긴다", () => {
+  it("AC-27b 자리 값 여덟(선생님 · 첫 줄의 아이 수준 · 성격 · 좋아하는 것 · 주제 · 단원 단어 · 단계 문단 · 말하는 범위)을 채우고 이름 자리 {NAME} 만 남긴다", () => {
     expect(CHAT_SYSTEM_SLOTS).toEqual([
       "{TEACHER}",
+      "{LEARNER}",
       "{PERSONA}",
       "{FAVORITES}",
       "{TOPIC}",
@@ -794,6 +804,9 @@ describe("AC-27b 이야기 방식 안내문(spec 설계 2)", () => {
     );
     expect(system).toMatch(/^You are Ari, an English teacher character/);
     expect(system).not.toContain("Mina");
+    expect(system).toContain(
+      "a Korean child (about 10 years old) who is just beginning English.",
+    );
     expect(system).toContain(
       "About you: You are calm and bright. Like anyone, you have favorites, so that you can answer as yourself when the child asks: you like trains and the color green. These are answers",
     );
@@ -825,25 +838,28 @@ describe("AC-27b 이야기 방식 안내문(spec 설계 2)", () => {
     expect(() => talkChatLanguageOf(2.5)).toThrow(RangeError);
   });
 
-  it("AC-27b 설정 읽기: 이야기 방식 구간(1-3 · 4-6)의 키를 그 단계 구간대로 읽고, 없거나 꼴이 틀리면 CallSettingError, 다른 구간이면 던진다", () => {
+  it("AC-27b 설정 읽기: 이야기 방식 구간(1-3 · 4-6)의 키를 그 단계 구간대로 읽고(6단계는 자기 키 — C349), 없거나 꼴이 틀리면 CallSettingError, 다른 구간이면 던진다", () => {
     expect(Object.keys(TALK_CHAT_SETTING_SCHEMAS)).toEqual([
       "talk.chat_turn_words.1-3",
       "talk.chat_turn_words.4-6",
+      "talk.chat_turn_words.6",
     ]);
     expect(talkChatRulesOf(values, { level: 1 })).toEqual({
       turnWords: values["talk.chat_turn_words.1-3"],
     });
-    // 4~6단계는 4-6 구간 키(13절 C254 (4) — 시험 설정 12)를 읽는다. 구간마다 따로 읽는지 두 값을 달리 두고 본다
+    // 4 · 5단계는 4-6 구간 키(13절 C254 (4) — 시험 설정 12)를, 6단계는 자기 키(13절 C349 (나))를 읽는다. 따로 읽는지 세 값을 달리 두고 본다
     expect(values["talk.chat_turn_words.4-6"]).toBe(12);
     const split = {
       ...values,
       "talk.chat_turn_words.1-3": 11,
       "talk.chat_turn_words.4-6": 14,
+      "talk.chat_turn_words.6": 17,
     };
     for (const level of [1, 2, 3])
       expect(talkChatRulesOf(split, { level })).toEqual({ turnWords: 11 });
-    for (const level of [4, 5, 6])
+    for (const level of [4, 5])
       expect(talkChatRulesOf(split, { level })).toEqual({ turnWords: 14 });
+    expect(talkChatRulesOf(split, { level: 6 })).toEqual({ turnWords: 17 });
     const { "talk.chat_turn_words.4-6": _gone46, ...missing46 } = values;
     expect(() => talkChatRulesOf(missing46, { level: 4 })).toThrow(
       CallSettingError,
@@ -886,7 +902,7 @@ describe("AC-27b 이야기 방식 안내문(spec 설계 2)", () => {
     ).toThrow(RangeError);
   });
 
-  it("AC-27b 단원 재료 표: 이야기 방식 주제는 3단계 단원 1 · 4단계 단원 1 에만 있고, 지금 새 방식의 글 칸은 그대로다(4단계 단원 1 은 새 방식 글이 없음)", () => {
+  it("AC-27b 단원 재료 표: 이야기 방식 주제는 3단계 단원 1 · 4단계 단원 1 · 6단계 단원 1 에만 있고, 지금 새 방식의 글 칸은 그대로다(4 · 6단계 단원 1 은 새 방식 글이 없음)", () => {
     expect(talkChatTopicOf(3, 1)).toBe(R3_TOPIC);
     expect(TALK_LEAD_TEXT_L3U1.chatTopicEn).toBe(R3_TOPIC);
     expect(talkChatTopicOf(3, 2)).toBeNull();
@@ -896,12 +912,13 @@ describe("AC-27b 이야기 방식 안내문(spec 설계 2)", () => {
       chatTopicEn: "friends and what people do",
     });
     expect(talkUnitTextOf(4, 1)).toBe(TALK_CHAT_TEXT_L4U1);
+    expect(talkUnitTextOf(6, 1)).toBe(TALK_CHAT_TEXT_L6U1);
     const topics: string[] = [];
     for (let level = 1; level <= 12; level++)
       for (let unit = 1; unit <= 5; unit++)
         if (talkChatTopicOf(level, unit) !== null)
           topics.push(`${level}-${unit}`);
-    expect(topics).toEqual(["3-1", "4-1"]);
+    expect(topics).toEqual(["3-1", "4-1", "6-1"]);
     // 새 방식의 표 읽기는 그대로: 글이 있는 단원은 3단계 단원 1 하나이고, 4단계 단원 1 은 null 이다
     expect(talkLeadTextOf(4, 1)).toBeNull();
     const leadUnits: string[] = [];

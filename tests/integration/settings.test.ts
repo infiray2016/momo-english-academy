@@ -134,6 +134,30 @@ describe("설정 읽기", () => {
     });
   });
 
+  it("설정 읽기: 규격을 optional() 로 감싼 키만 행이 없어도 되고(결과에 넣지 않음), 값이 있는데 꼴이 틀리면 똑같이 오류다(13절 C349 (나))", async () => {
+    await seedSettings(testDb.db, [entry(TIMEZONE)]);
+    const { db } = testDb;
+    const schemas = {
+      [TIMEZONE]: appTimezoneSchema,
+      [DAY_START_HOUR]: appDayStartHourSchema.optional(),
+    };
+    expect(await getSettings(schemas, { db })).toEqual({
+      [TIMEZONE]: TEST_SETTINGS[TIMEZONE].value,
+    });
+    // 모든 값을 받는 규격(z.unknown())은 감싼 것이 아니므로 빠진 행을 그대로 드러낸다
+    await expect(
+      getSetting(DAY_START_HOUR, z.unknown(), { db }),
+    ).rejects.toMatchObject({
+      name: "SettingMissingError",
+      key: DAY_START_HOUR,
+    });
+    await seedSettings(db, [entry(DAY_START_HOUR, { value: "4" })]);
+    await expect(getSettings(schemas, { db })).rejects.toMatchObject({
+      name: "SettingInvalidError",
+      key: DAY_START_HOUR,
+    });
+  });
+
   it("설정 읽기: 값이 규격에 어긋나면 SettingInvalidError 다", async () => {
     const { db } = testDb;
     await seedSettings(db, [

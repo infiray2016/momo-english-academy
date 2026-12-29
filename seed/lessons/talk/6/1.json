@@ -1,0 +1,459 @@
+{
+  "area": "talk",
+  "level": 6,
+  "unit": 1,
+  "lessons": [
+    {
+      "kind": "assigned",
+      "lessonNo": 1,
+      "variant": 1,
+      "revision": 10,
+      "correction": 0,
+      "generation": {
+        "method": "human",
+        "createdOn": "2026-12-28",
+        "note": "회화 6단계 첫 수업(13절 C346). 생성 지침 talk-6.md 없이 학습 설계자가 직접 쓰고 설계 검토(task3)를 반영함"
+      },
+      "title": "잃어버린 물건 이야기",
+      "newWords": [
+        "bone",
+        "mouse",
+        "brown",
+        "wool"
+      ],
+      "unitWords": [
+        "bone",
+        "mouse",
+        "brown",
+        "wool"
+      ],
+      "card": {
+        "topic": "잃어버린 물건을 묻고 답하기 · 분실물 센터의 큰 상자에서 모자와 장난감 찾기",
+        "targetExpressions": [
+          "My hat was brown.",
+          "They were warm wool socks.",
+          "My brown bag was on the bus.",
+          "Is it a toy mouse?",
+          "Where was your bone?"
+        ],
+        "goals": [
+          "talk-6-1-1",
+          "talk-6-1-2",
+          "talk-6-1-3"
+        ],
+        "greetingTurns": 1,
+        "greeting": {
+          "firstLine": {
+            "en": "Hi, {NAME}! How was your day?",
+            "ko": "안녕, {NAME}! 오늘 하루는 어땠어?"
+          }
+        },
+        "todayWords": [
+          {
+            "word": "bone",
+            "meaningKo": "뼈, 뼈다귀",
+            "example": "The dog's bone was in the box.",
+            "modelLine": "The dog's bone was in the box."
+          },
+          {
+            "word": "mouse",
+            "meaningKo": "쥐",
+            "example": "The toy mouse was under a chair.",
+            "modelLine": "The toy mouse was under a chair."
+          },
+          {
+            "word": "brown",
+            "meaningKo": "갈색, 갈색의",
+            "example": "The brown hat was on the bus.",
+            "modelLine": "The brown hat was on the bus."
+          },
+          {
+            "word": "wool",
+            "meaningKo": "양털, 털실",
+            "example": "It was a warm wool hat.",
+            "modelLine": "It was a warm wool hat."
+          }
+        ],
+        "required": [
+          {
+            "no": 1,
+            "en": "Let's look in the big box! What color was your hat?",
+            "ko": "큰 상자를 같이 보자! 네 모자는 무슨 색이었어?",
+            "targets": [
+              "brown"
+            ],
+            "goals": [
+              "talk-6-1-1"
+            ],
+            "ask": "first",
+            "hintKo": "내 모자는 갈색이었어.",
+            "hints": [
+              "My hat was ___.",
+              "My hat was brown."
+            ],
+            "answerExample": "My hat was brown.",
+            "easyQuestion": {
+              "en": "Was your hat new?",
+              "ko": "새 모자였어?"
+            },
+            "usablePhrases": [
+              "It was new.",
+              "It was very big."
+            ]
+          },
+          {
+            "no": 2,
+            "en": "I see two socks here. What were your socks like?",
+            "ko": "여기 양말이 두 짝 있어. 네 양말은 어떤 양말이었어?",
+            "targets": [
+              "wool"
+            ],
+            "goals": [
+              "talk-6-1-1"
+            ],
+            "ask": "first",
+            "hintKo": "따뜻한 털양말이었어.",
+            "hints": [
+              "They were warm ___ socks.",
+              "They were warm wool socks."
+            ],
+            "answerExample": "They were warm wool socks.",
+            "easyQuestion": {
+              "en": "Were your socks warm?",
+              "ko": "네 양말은 따뜻했어?"
+            },
+            "usablePhrases": [
+              "They were very soft.",
+              "They were a gift."
+            ]
+          },
+          {
+            "no": 3,
+            "en": "A bag is here. Where was your bag this morning?",
+            "ko": "여기 가방이 하나 있어. 네 가방은 오늘 아침에 어디에 있었어?",
+            "targets": [
+              "brown"
+            ],
+            "goals": [
+              "talk-6-1-2"
+            ],
+            "ask": "re_ask",
+            "hintKo": "내 갈색 가방은 버스에 있었어.",
+            "hints": [
+              "My ___ bag was on the bus.",
+              "My brown bag was on the bus."
+            ],
+            "answerExample": "My brown bag was on the bus. I was very sleepy.",
+            "easyQuestion": {
+              "en": "Was your bag on the bus?",
+              "ko": "가방이 버스에 있었어?"
+            },
+            "usablePhrases": [
+              "It was on the bus.",
+              "I was very sleepy."
+            ]
+          },
+          {
+            "no": 4,
+            "en": "A cat likes this small toy. Ask me about it!",
+            "ko": "고양이가 이 작은 장난감을 좋아해. 뭔지 물어봐!",
+            "targets": [
+              "mouse"
+            ],
+            "goals": [
+              "talk-6-1-3"
+            ],
+            "ask": "first",
+            "hintKo": "그거 장난감 쥐야?",
+            "hints": [
+              "Is it a toy ___?",
+              "Is it a toy mouse?"
+            ],
+            "answerExample": "Is it a toy mouse?",
+            "easyQuestion": {
+              "en": "Can you ask me its color?",
+              "ko": "무슨 색인지 물어볼래?"
+            },
+            "usablePhrases": [
+              "What color is it?",
+              "Is it very small?"
+            ]
+          },
+          {
+            "no": 5,
+            "en": "This was under a dog's bed. What is it?",
+            "ko": "이건 강아지 침대 밑에 있었어. 뭘까?",
+            "targets": [
+              "bone"
+            ],
+            "goals": [
+              "talk-6-1-1"
+            ],
+            "ask": "first",
+            "hintKo": "그건 강아지 뼈다귀야.",
+            "hints": [
+              "It is a dog's ___.",
+              "It is a dog's bone."
+            ],
+            "answerExample": "It is a dog's bone.",
+            "easyQuestion": {
+              "en": "Is it a snack for a dog?",
+              "ko": "강아지 간식일까?"
+            },
+            "usablePhrases": [
+              "It is a snack.",
+              "It is for a dog."
+            ]
+          },
+          {
+            "no": 6,
+            "en": "This sweater is warm and soft. Where was your sweater today?",
+            "ko": "이 스웨터는 따뜻하고 부드러워. 네 스웨터는 오늘 어디에 있었어?",
+            "targets": [
+              "wool"
+            ],
+            "goals": [
+              "talk-6-1-2"
+            ],
+            "ask": "re_ask",
+            "hintKo": "내 털 스웨터는 집에 있었어.",
+            "hints": [
+              "My ___ sweater was at home.",
+              "My wool sweater was at home."
+            ],
+            "answerExample": "My wool sweater was at home. I was very cold.",
+            "easyQuestion": {
+              "en": "Was your sweater at home?",
+              "ko": "스웨터는 집에 있었어?"
+            },
+            "usablePhrases": [
+              "It was at home.",
+              "I was very cold."
+            ]
+          }
+        ],
+        "more": [
+          {
+            "no": 1,
+            "en": "This toy is gray, and it likes cheese. Ask me!",
+            "ko": "이 장난감은 회색이고 치즈를 좋아해. 뭔지 물어봐!",
+            "targets": [
+              "mouse"
+            ],
+            "goals": [
+              "talk-6-1-3"
+            ],
+            "ask": "re_ask",
+            "hintKo": "그거 회색 쥐야?",
+            "hints": [
+              "Is it a gray ___?",
+              "Is it a gray mouse?"
+            ],
+            "answerExample": "Is it a gray mouse?",
+            "easyQuestion": {
+              "en": "Can you ask me one thing?",
+              "ko": "나한테 하나만 물어봐 줄래?"
+            },
+            "usablePhrases": [
+              "Is it an animal?",
+              "Is it big or small?"
+            ]
+          },
+          {
+            "no": 2,
+            "en": "I am a sad dog now. My snack is not here!",
+            "ko": "나는 이제 슬픈 강아지야. 내 간식이 여기 없어!",
+            "targets": [
+              "bone"
+            ],
+            "goals": [
+              "talk-6-1-3"
+            ],
+            "ask": "re_ask",
+            "hintKo": "네 뼈다귀는 어디에 있었어?",
+            "hints": [
+              "Where was your ___?",
+              "Where was your bone?"
+            ],
+            "answerExample": "Where was your bone?",
+            "easyQuestion": {
+              "en": "Can you help me?",
+              "ko": "나를 도와줄래?"
+            },
+            "usablePhrases": [
+              "Where was it?",
+              "Was it very big?"
+            ]
+          },
+          {
+            "no": 3,
+            "en": "What was in your school bag today?",
+            "ko": "오늘 네 책가방에는 뭐가 있었어?",
+            "targets": [
+              "brown"
+            ],
+            "goals": [
+              "talk-6-1-1"
+            ],
+            "ask": "re_ask",
+            "hintKo": "작은 갈색 책이 가방에 있었어.",
+            "hints": [
+              "A small ___ book was in my bag.",
+              "A small brown book was in my bag."
+            ],
+            "answerExample": "A small brown book was in my bag.",
+            "easyQuestion": {
+              "en": "Was your bag heavy?",
+              "ko": "가방이 무거웠어?"
+            },
+            "usablePhrases": [
+              "My book was in it.",
+              "It was very heavy."
+            ]
+          },
+          {
+            "no": 4,
+            "en": "I have a coat and a scarf here. Which one is yours?",
+            "ko": "여기 코트랑 목도리가 있어. 어느 게 네 거야?",
+            "targets": [
+              "wool"
+            ],
+            "goals": [
+              "talk-6-1-1"
+            ],
+            "ask": "re_ask",
+            "hintKo": "털목도리가 내 거야.",
+            "hints": [
+              "The ___ scarf is mine.",
+              "The wool scarf is mine."
+            ],
+            "answerExample": "The wool scarf is mine.",
+            "easyQuestion": {
+              "en": "Is this warm scarf yours?",
+              "ko": "이 따뜻한 목도리가 네 거야?"
+            },
+            "usablePhrases": [
+              "This is mine.",
+              "It was in my bag."
+            ]
+          },
+          {
+            "no": 5,
+            "en": "Think of your favorite toy! Where was it this morning?",
+            "ko": "가장 아끼는 장난감을 떠올려 봐! 오늘 아침에 어디에 있었어?",
+            "targets": [
+              "mouse"
+            ],
+            "goals": [
+              "talk-6-1-2"
+            ],
+            "ask": "re_ask",
+            "hintKo": "내 장난감 쥐는 침대 밑에 있었어.",
+            "hints": [
+              "My toy ___ was under my bed.",
+              "My toy mouse was under my bed."
+            ],
+            "answerExample": "My toy mouse was under my bed. It was so funny.",
+            "easyQuestion": {
+              "en": "Was it on your bed?",
+              "ko": "침대 위에 있었어?"
+            },
+            "usablePhrases": [
+              "It was under my bed.",
+              "It was in my room."
+            ]
+          }
+        ],
+        "flow": [
+          "After the first question, the teacher follows the child's answer.",
+          "The scene is a lost and found desk with a big box: a hat, socks, a small toy and a dog's snack are in it.",
+          "The teacher or the child can be the person at the desk, and they can change.",
+          "The teacher tells a little about a thing in the box and leaves the rest for the child to ask about.",
+          "The teacher brings in brown and wool when the talk reaches what a lost thing was like, and mouse and bone when the child asks about the things at the desk.",
+          "The teacher says a new word once in a clear sentence before the child uses it.",
+          "When the child talks about a thing they lost, that story comes first and the box can wait.",
+          "The scene is something to play with, not a list of questions to finish."
+        ],
+        "todayTopicsKo": [
+          "잃어버렸던 내 물건",
+          "다시 찾은 날",
+          "분실물 센터에서",
+          "선생님에게 물어보기"
+        ],
+        "closingLines": [
+          {
+            "en": "The brown hat was on the bus.",
+            "ko": "갈색 모자는 버스에 있었어."
+          },
+          {
+            "en": "It was a warm wool hat.",
+            "ko": "따뜻한 털모자였어."
+          },
+          {
+            "en": "The toy mouse was under a chair.",
+            "ko": "장난감 쥐는 의자 밑에 있었어."
+          },
+          {
+            "en": "The dog's bone was in the box.",
+            "ko": "강아지 뼈다귀는 상자 안에 있었어."
+          }
+        ],
+        "safeLines": [
+          {
+            "en": "Oh, okay!",
+            "ko": "오, 그렇구나!"
+          },
+          {
+            "en": "Oh, I see!",
+            "ko": "아, 알겠어!"
+          }
+        ],
+        "endCondition": "마무리 물음에 답하거나 그만하기를 고르면 정리로 간다.",
+        "missions": [
+          {
+            "ko": "잃어버린 물건이 무슨 색이었는지 말해요.",
+            "en": "Say what color it was.",
+            "goals": [
+              "talk-6-1-1"
+            ]
+          },
+          {
+            "ko": "잃어버린 것이 어떤 물건이었는지 말해요.",
+            "en": "Say what it was like.",
+            "goals": [
+              "talk-6-1-1"
+            ]
+          },
+          {
+            "ko": "그 물건이 어디에 있었는지 말해요.",
+            "en": "Say where it was.",
+            "goals": [
+              "talk-6-1-2"
+            ]
+          },
+          {
+            "ko": "선생님이 가진 물건이 무엇인지 물어봐요.",
+            "en": "Ask about the teacher's thing.",
+            "goals": [
+              "talk-6-1-3"
+            ]
+          }
+        ],
+        "farewell": {
+          "en": "Bye, {NAME}! Today was fun. See you soon!",
+          "ko": "안녕, {NAME}! 오늘 재미있었어. 곧 또 보자!"
+        },
+        "safetyFarewell": {
+          "en": "Bye for now, {NAME}! Let's start a new story soon!",
+          "ko": "그럼 이만 안녕, {NAME}! 곧 새 이야기를 시작하자!"
+        },
+        "praiseLines": [
+          "Wow!",
+          "Nice!",
+          "Good idea!",
+          "That was great!"
+        ]
+      }
+    }
+  ]
+}

@@ -49,6 +49,7 @@ function specAt(level: number): TalkLevelSpec {
 const spec3 = specAt(3);
 const spec5 = specAt(5);
 const spec6 = specAt(6);
+const spec7 = specAt(7);
 const spec8 = specAt(8);
 const spec10 = specAt(10);
 
@@ -100,24 +101,30 @@ describe("카드 항목 힌트(새 꼴)", () => {
     ).toEqual([]);
   });
 
-  it("AC-15h 6단계 처음 묻는 턴의 첫 단은 AI 출력과 관계없이 영어 틀이고 다시 묻는 턴은 한국어 뜻 단부터, 8단계 두 번 누르면 뜻 다음 영어 틀, 10단계는 단추가 없다", () => {
+  it("AC-15h 6단계는 처음 묻는 턴도 다시 묻는 턴도 카드의 한국어 뜻 단부터(13절 C346 (마)), 7단계 처음 묻는 턴의 첫 단은 AI 출력과 관계없이 영어 틀, 8단계 두 번 누르면 뜻 다음 영어 틀, 10단계는 단추가 없다", () => {
     const six = {
       ...item,
       usablePhrases: ["play soccer", "go swimming", "read books"],
     };
-    expect(
-      lessonHintTiersOf({
-        spec: spec6,
-        item: six,
-        // AI 출력과 관계없이(AC-15h): AI 가 뜻 단을 내도 카드 항목 턴의 첫 단은 카드 영어 틀이다
-        ai: { hintKo: "AI 뜻", hints: ["AI frame ___."], usable: [] },
-        askKind: "first",
-      })[0],
-    ).toEqual({
+    // AI 출력과 관계없이(AC-15h): AI 가 뜻 단을 내도 카드 항목 턴의 단은 카드의 글이다
+    const ai = { hintKo: "AI 뜻", hints: ["AI frame ___."], usable: [] };
+    const sixFirst = lessonHintTiersOf({
+      spec: spec6,
+      item: six,
+      ai,
+      askKind: "first",
+    });
+    expect(sixFirst.map((t) => t.kind)).toEqual(["ko", "frame", "sentence"]);
+    expect(sixFirst[0]).toEqual({ kind: "ko", text: "주말에 하는 일" });
+    expect(sixFirst[1]).toEqual({
       kind: "frame",
       text: "I ___ on the weekend.",
       usable: ["play soccer", "go swimming"],
     });
+    // 7단계 규격은 쓸 수 있는 말이 0개라 틀 단에 그 칸이 없다
+    expect(
+      lessonHintTiersOf({ spec: spec7, item: six, ai, askKind: "first" })[0],
+    ).toEqual({ kind: "frame", text: "I ___ on the weekend." });
     expect(
       lessonHintTiersOf({
         spec: spec6,

@@ -14,7 +14,7 @@ import { after } from "next/server";
 import type { LevelContext } from "@/core/ai/calls/common";
 import {
   CHAT_QUESTION_MAX,
-  CHAT_SENTENCE_MAX,
+  chatSentenceMaxOf,
   type TalkChatInput,
   talkChatTopicOf,
 } from "@/core/ai/calls/talk-chat";
@@ -671,7 +671,7 @@ async function chatTeacherTurn(
       allowed: new Set(lists.allowed.allowed),
       ...(allowedLemmaOf === undefined ? {} : { allowedLemmaOf }),
     },
-    sentenceMax: CHAT_SENTENCE_MAX,
+    sentenceMax: chatSentenceMaxOf(level),
     questionMax: CHAT_QUESTION_MAX,
     madeUpPhrases: lists.madeUp,
   };
