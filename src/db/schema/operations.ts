@@ -142,6 +142,8 @@ export const aiCalls = pgTable(
     // 실패 갈래(값 6 의 errorCode). 성공 · 거절 · 안전 상한은 비우고, 검증 실패는 읽지 못한 까닭을 적는다(2026-11-07 fix r1, 끝맺음 턴은 비움 · 읽었지만 앱이 고친 행은 비움 · 받은 1~3단계 빈 tori_en 막힘은 empty_tori_en_stuck).
     // 값은 `<갈래>` 또는 `<갈래>:<HTTP 상태>` 꼴(timeout · connection · server:529 · same_error:404 …, C63 (3))
     errorCode: text("error_code"),
+    // 응답이 실제로 나온 속도(API 의 usage.speed — standard · fast). 빠른 출력을 쓰지 않는 호출과 이 칸이 생기기 전의 행은 비어 있다
+    speed: text("speed"),
   },
   // 하루 합 질의가 호출마다 학습일로 돈다(C63 (3))
   (t) => [index("ai_calls_learning_day_idx").on(t.learningDay)],

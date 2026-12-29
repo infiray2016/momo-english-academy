@@ -31,6 +31,8 @@ export const lessonKindEnum = pgEnum("lesson_kind", [
   "remedial",
   "alphabet",
   "tori_story",
+  // 선생님이 이끄는 AI 읽기 수업(읽기 수업을 앱으로 spec 'DB 에 더하는 것' 5번 · 마이그레이션 0014 는 끝에 더하기만)
+  "tutor",
 ]);
 export const sessionKindEnum = pgEnum("session_kind", [
   "regular",
@@ -41,6 +43,8 @@ export const sessionKindEnum = pgEnum("session_kind", [
   "review",
   "level_test",
   "placement",
+  // AI 읽기 수업(마이그레이션 0014 는 끝에 더하기만)
+  "tutor",
 ]);
 export const sessionStatusEnum = pgEnum("session_status", [
   "in_progress",
@@ -121,6 +125,8 @@ export const aiPurposeEnum = pgEnum("ai_purpose", [
   "talk_chat_eval",
   // 수업 안 한국어 도움(한국어로 묻기 spec 설계 4 · 마이그레이션 0010 은 끝에 더하기만)
   "talk_ko_help",
+  // AI 읽기 수업의 한 차례(마이그레이션 0014 는 끝에 더하기만)
+  "reading_tutor",
 ]);
 /** talk_ko_helps.kind — 앱이 칸의 사실로 고친 한국어 도움 갈래(core/ai/calls/talk-ko-help TALK_KO_HELP_KINDS 와 같은 값 · 차례). */
 export const koHelpKindEnum = pgEnum("ko_help_kind", [

@@ -132,6 +132,8 @@ describe("DB 열거 값과 새 열(스키마)", () => {
       "talk_chat_eval",
       // 한국어 도움(수업 안 한국어로 묻기 묶음 4-가 · 마이그레이션 0010)도 끝에 더하기만 했다
       "talk_ko_help",
+      // AI 읽기 수업(마이그레이션 0014)도 끝에 더하기만 했다
+      "reading_tutor",
     ]);
     expect([...AI_PURPOSES]).toEqual([...aiPurposeEnum.enumValues]);
   });

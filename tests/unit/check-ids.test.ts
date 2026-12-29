@@ -61,7 +61,7 @@ const ROWS: [string, string, string, string][] = [
   [
     "ai.max_tokens.<호출>",
     "집 전체",
-    "writing_feedback 8000 · writing_check · speaking_eval · thinkout 4000 · talk_turn 1000 · talk_closing(끝맺음 턴) 2000 · probe 1 · talk_chat_hint 600 · talk_chat_eval 400 · talk_ko_help 1000",
+    "writing_feedback 8000 · writing_check · speaking_eval · thinkout 4000 · talk_turn 1000 · talk_closing(끝맺음 턴) 2000 · probe 1 · talk_chat_hint 600 · talk_chat_eval 400 · talk_ko_help 1000 · reading_tutor 8000",
     "고급",
   ],
 ];
@@ -117,6 +117,7 @@ function goodSettings(): Row[] {
     "thinkout",
     "talk_chat_hint",
     "talk_chat_eval",
+    "reading_tutor",
   ];
   const tokens: Record<string, number> = {
     writing_feedback: 8000,
@@ -130,6 +131,8 @@ function goodSettings(): Row[] {
     talk_chat_eval: 400,
     // 한국어 도움(수업 안 한국어로 묻기 spec 설계 7) — 자기 ai.model · effort · thinking 키가 없고 회화 턴 구간 값을 쓴다
     talk_ko_help: 1000,
+    // AI 읽기 수업의 한 차례(읽기 수업을 앱으로 spec 'DB 에 더하는 것' 8번)
+    reading_tutor: 8000,
   };
   return [
     ...band("unit.vocab_count", [25, 30, 30, 30], "seed"),
@@ -246,7 +249,7 @@ const rulesOf = (result: ReturnType<typeof checkIds>) =>
   result.violations.map((v) => `${v.rule} ${v.location}`);
 
 describe("식별자 대조(pnpm check:ids)", () => {
-  it("식별자 대조: 12절 표를 읽어 <구간> 넷 · <영역> 넷 · <호출>(ai.max_tokens 아홉, ai.model · effort · thinking 여섯)으로 펼친다", () => {
+  it("식별자 대조: 12절 표를 읽어 <구간> 넷 · <영역> 넷 · <호출>(ai.max_tokens 열하나, ai.model · effort · thinking 일곱)으로 펼친다", () => {
     const rows = parseSettingsTable(specText());
     expect(rows.map((r) => r.key)).toEqual(ROWS.map((r) => r[0]));
     expect(rows[0]).toMatchObject({
@@ -267,6 +270,7 @@ describe("식별자 대조(pnpm check:ids)", () => {
       "ai.model.thinkout",
       "ai.model.talk_chat_hint",
       "ai.model.talk_chat_eval",
+      "ai.model.reading_tutor",
     ]);
     expect(keys.filter((k) => k.startsWith("ai.effort."))).toEqual([
       "ai.effort.writing_feedback",
@@ -275,12 +279,13 @@ describe("식별자 대조(pnpm check:ids)", () => {
       "ai.effort.thinkout",
       "ai.effort.talk_chat_hint",
       "ai.effort.talk_chat_eval",
+      "ai.effort.reading_tutor",
     ]);
     expect(keys.filter((k) => /^ai\.thinking\.[a-z_]+$/.test(k))).toHaveLength(
-      6,
+      7,
     );
     expect(keys).toHaveLength(
-      BAND_NAMES.length * 2 + AREAS.length + AI_PURPOSES.length + 6 * 3 + 7,
+      BAND_NAMES.length * 2 + AREAS.length + AI_PURPOSES.length + 7 * 3 + 7,
     );
     // 같은 머리의 표가 둘 이상이면 모두 읽는다(검토 M-1)
     const twoTables = [
@@ -401,6 +406,7 @@ describe("식별자 대조(pnpm check:ids)", () => {
       "ai.max_tokens.talk_chat_hint": 600,
       "ai.max_tokens.talk_chat_eval": 400,
       "ai.max_tokens.talk_ko_help": 1000,
+      "ai.max_tokens.reading_tutor": 8000,
     });
     expect(parse("ai.thinking.<호출>")).toEqual({
       "ai.thinking.writing_feedback": "adaptive",
@@ -409,6 +415,7 @@ describe("식별자 대조(pnpm check:ids)", () => {
       "ai.thinking.thinkout": "adaptive",
       "ai.thinking.talk_chat_hint": "adaptive",
       "ai.thinking.talk_chat_eval": "adaptive",
+      "ai.thinking.reading_tutor": "adaptive",
     });
     expect(parse("ai.thinking.talk_turn.<구간>")).toMatchObject({
       "ai.thinking.talk_turn.1-3": "off",
@@ -433,6 +440,7 @@ describe("식별자 대조(pnpm check:ids)", () => {
       "ai.thinking.thinkout": "adaptive",
       "ai.thinking.talk_chat_hint": "off",
       "ai.thinking.talk_chat_eval": "off",
+      "ai.thinking.reading_tutor": "adaptive",
     });
     // 펼친 키에 없는 호출 이름이 묶음에 있으면 풀지 않는다(대조 안 함 — 잘못 적은 이름을 조용히 넘기지 않게)
     expect(
@@ -454,7 +462,7 @@ describe("식별자 대조(pnpm check:ids)", () => {
       "setting-default ai.thinking.talk_turn.4-6",
       "setting-default unit.vocab_count.1-3",
     ]);
-    // ai.model · ai.effort 의 <호출> 여섯은 '6.1 표'라 대조 안 함, 첫 실행 화면 키는 행이 없어 세지 않는다
+    // ai.model · ai.effort 의 <호출> 일곱은 '6.1 표'라 대조 안 함, 첫 실행 화면 키는 행이 없어 세지 않는다
     expect(result.unparsedDefaults).toEqual([
       "ai.model.writing_feedback",
       "ai.model.writing_check",
@@ -462,12 +470,14 @@ describe("식별자 대조(pnpm check:ids)", () => {
       "ai.model.thinkout",
       "ai.model.talk_chat_hint",
       "ai.model.talk_chat_eval",
+      "ai.model.reading_tutor",
       "ai.effort.writing_feedback",
       "ai.effort.writing_check",
       "ai.effort.speaking_eval",
       "ai.effort.thinkout",
       "ai.effort.talk_chat_hint",
       "ai.effort.talk_chat_eval",
+      "ai.effort.reading_tutor",
     ]);
   });
 

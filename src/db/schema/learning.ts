@@ -1,4 +1,4 @@
-// 학습 기록 테이블 14(정본 5절, plan-p03a 파일별 값 2 · 3).
+// 학습 기록 테이블 16(정본 5절, plan-p03a 파일별 값 2 · 3).
 // server-only 를 가져오지 않는다. 시각 열에 기본값을 두지 않는다(한 시계, 11절 (4-1)).
 // 프로필 쪽 행은 프로필을 따라 지우고(5.1), 시드 행을 가리키는 키는 지우기를 막는다(5절).
 import { sql } from "drizzle-orm";
@@ -6,8 +6,10 @@ import {
   bigint,
   boolean,
   check,
+  customType,
   date,
   doublePrecision,
+  index,
   integer,
   pgTable,
   smallint,
@@ -42,6 +44,18 @@ import { jsonb } from "./jsonb";
 const tstz = (name: string) =>
   timestamp(name, { withTimezone: true, mode: "date" });
 const day = (name: string) => date(name, { mode: "string" });
+/** 열쇠의 차례까지 쓴 그대로 보관하는 json 칸. jsonb 는 그 차례를 지키지 않는다. 받은 값을 다시 풀지 않는 까닭은 jsonb.ts 와 같다. */
+const json = customType<{ data: unknown; driverData: unknown }>({
+  dataType() {
+    return "json";
+  },
+  toDriver(value) {
+    return JSON.stringify(value);
+  },
+  fromDriver(value) {
+    return value;
+  },
+});
 
 export const profiles = pgTable("profiles", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -283,6 +297,87 @@ export const talkKoHelps = pgTable(
   (t) => [
     unique("talk_ko_helps_turn_seq_unique").on(t.sessionId, t.turnNo, t.seq),
     unique("talk_ko_helps_client_attempt_id_unique").on(t.clientAttemptId),
+  ],
+).enableRLS();
+
+/**
+ * AI 읽기 수업의 지금 상태(읽기 수업을 앱으로 spec 'DB 에 더하는 것' 1번). 세션 하나에 한 행이고, 요청마다 이 행을 잠그고 읽어 다음 상태를 적는다.
+ * 갈래 칸은 글이고 값은 서버의 규격이 지킨다(core/tutor/reading/shape). 닫히면 state 와 round_token 을 비운다.
+ */
+export const tutorLessons = pgTable("tutor_lessons", {
+  sessionId: uuid("session_id")
+    .primaryKey()
+    .references(() => sessions.id, { onDelete: "cascade" }),
+  profileId: profileRef(),
+  // 하던 수업은 이 행의 글을 끝까지 쓴다
+  lessonId: uuid("lesson_id")
+    .notNull()
+    .references(() => lessons.id, { onDelete: "restrict" }),
+  // child · teacher · stalled · closed
+  phase: text("phase").notNull(),
+  turnNo: smallint("turn_no").notNull(),
+  // 지금 차례의 몇 번째 부름인가
+  roundNo: smallint("round_no").notNull(),
+  // 도는 부름의 표. 둘째 거래는 이 값이 같을 때에만 응답을 적용한다
+  roundToken: uuid("round_token"),
+  roundStartedAt: tstz("round_started_at"),
+  // 마지막으로 받은 시도 id(같은 요청이 다시 오면 한 번만 받는다)
+  lastAttemptId: text("last_attempt_id"),
+  // 수업을 열 때의 부모 설정(읽기 확인의 기준 수 · 더 풀기 허용)
+  checkBase: smallint("check_base").notNull(),
+  allowMore: boolean("allow_more").notNull(),
+  // 부르는 속도(fast · standard). 빠른 출력이 거절되면 바로 standard 로 적는다
+  speed: text("speed").notNull(),
+  // 다르면 하던 수업을 잇지 않는다
+  promptKey: text("prompt_key").notNull(),
+  engineVersion: text("engine_version").notNull(),
+  // 엔진의 상태 전체
+  state: json("state"),
+  // 아이가 편 뜻(받은 순서)
+  peeks: jsonb("peeks").notNull().default([]),
+  // 닫을 때 만드는 끝 종이의 자료
+  recap: jsonb("recap"),
+  // 선생님이 기본 수업을 처음 맺은 때
+  baseDoneAt: tstz("base_done_at"),
+  closedAt: tstz("closed_at"),
+  updatedAt: tstz("updated_at").notNull(),
+}).enableRLS();
+
+/** AI 읽기 수업의 차례(spec 'DB 에 더하는 것' 2번). 공식 점수 · 숙달 · 단원 통과는 이 표를 읽지 않는다. */
+export const tutorTurns = pgTable(
+  "tutor_turns",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    sessionId: sessionRef(),
+    profileId: profileRef(),
+    turnNo: smallint("turn_no").notNull(),
+    // 기기가 만든 시도 id
+    clientAttemptId: text("client_attempt_id").notNull(),
+    // teach · check · extra_same · extra_new · ask
+    segment: text("segment").notNull(),
+    inputKind: text("input_kind").notNull(),
+    deskKind: text("desk_kind").notNull(),
+    materialId: text("material_id"),
+    sentenceId: text("sentence_id"),
+    // 추가 연습의 몇 번째 묶음인가
+    batchNo: smallint("batch_no"),
+    // 아이의 글은 이름 · 전화번호 · 주소를 가린 뒤의 것이다
+    input: jsonb("input"),
+    output: jsonb("output"),
+    // 선생님의 응답 없이 닫혔으면 그 까닭
+    noReply: text("no_reply"),
+    // 문항의 갈래(info · content · relation)와 앱이 센 결과
+    checkKind: text("check_kind"),
+    result: text("result"),
+    helped: boolean("helped"),
+    // 첫 글자가 올 때까지와 다 올 때까지의 밀리초
+    timing: jsonb("timing"),
+    createdAt: tstz("created_at").notNull(),
+  },
+  (t) => [
+    uniqueIndex("tutor_turns_session_turn_unique").on(t.sessionId, t.turnNo),
+    uniqueIndex("tutor_turns_client_attempt_id_unique").on(t.clientAttemptId),
+    index("tutor_turns_profile_created_idx").on(t.profileId, t.createdAt),
   ],
 ).enableRLS();
 

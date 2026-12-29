@@ -294,7 +294,11 @@ describe("6.1 조합 · 요청 구성", () => {
   it("6.1 첨삭 · 끝맺음 턴은 feedback 타임아웃, 나머지는 realtime", () => {
     const values = testSettingValues();
     const level = levelOfBand("4-6");
-    const expected: Record<Exclude<AiPurpose, "probe">, number> = {
+    // AI 읽기 수업(reading_tutor)의 설정 키와 시간 한도는 설정값을 더하는 묶음이 함께 더한다
+    const expected: Record<
+      Exclude<AiPurpose, "probe" | "reading_tutor">,
+      number
+    > = {
       writing_feedback: feedbackMs,
       talk_closing: feedbackMs,
       writing_check: realtimeMs,
@@ -386,12 +390,10 @@ describe("6.1 조합 · 요청 구성", () => {
   });
 
   it("AC-25g 한국어 도움 talk_ko_help 는 talk_chat_eval 뒤에 더한 목적이고, 회화 턴 구간 키 · 자기 최대 출력 · realtime 으로 푼다", () => {
-    // 열거 값은 끝에 더하기만 한다(마이그레이션 0010, plan 다시 맞춤 2026-11-17)
-    expect(AI_PURPOSES.slice(-2)).toEqual(["talk_chat_eval", "talk_ko_help"]);
-    expect(aiPurposeEnum.enumValues.slice(-2)).toEqual([
-      "talk_chat_eval",
-      "talk_ko_help",
-    ]);
+    // 열거 값은 끝에 더하기만 한다(마이그레이션 0010, plan 다시 맞춤 2026-11-17). 뒤의 reading_tutor 는 마이그레이션 0014 가 더했다
+    const last = ["talk_chat_eval", "talk_ko_help", "reading_tutor"];
+    expect(AI_PURPOSES.slice(-3)).toEqual(last);
+    expect(aiPurposeEnum.enumValues.slice(-3)).toEqual(last);
     // 아이가 기다리는 실시간 호출(첫 바이트 전 연결 오류에 1회 다시 보냄)
     expect(REALTIME_PURPOSES).toContain("talk_ko_help");
     const values = testSettingValues();

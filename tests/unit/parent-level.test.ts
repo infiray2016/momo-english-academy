@@ -253,6 +253,7 @@ describe("단원 통과 조건", () => {
       review: true,
       level_test: true,
       placement: true,
+      tutor: true,
     };
     for (const kind of Object.keys(kinds) as SessionKind[]) {
       const one = session(kind, "2026-12-01");

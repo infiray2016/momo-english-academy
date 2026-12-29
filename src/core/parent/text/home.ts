@@ -49,6 +49,7 @@ const KIND_NAME: Record<Activity["kind"], string> = {
   review: "복습",
   level_test: "평가",
   placement: "평가",
+  tutor: "AI 읽기 수업",
 };
 const STATUS_NAME: Record<ActivityStatus, string> = {
   completed: "완료",

@@ -70,6 +70,7 @@ const PURPOSE_NAME: Record<AiPurpose, string> = {
   writing_feedback: "첨삭",
   speaking_eval: "말하기 평가",
   thinkout: "생각 꺼내기",
+  reading_tutor: "AI 읽기 수업",
   probe: "상태 확인(합계에서 뺌)",
 };
 

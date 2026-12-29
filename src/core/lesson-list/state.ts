@@ -30,7 +30,8 @@ export type SessionKind =
   | "retry"
   | "review"
   | "level_test"
-  | "placement";
+  | "placement"
+  | "tutor";
 /** 이 영역 · 이 단계의 세션(서버가 고름). */
 export type SessionLite = {
   id: string;

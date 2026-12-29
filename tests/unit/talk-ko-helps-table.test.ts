@@ -147,7 +147,10 @@ describe("마이그레이션 0010(더하기만 · C225 보완 1 (5))", () => {
       readFileSync(join(DRIZZLE, `meta/${PREV}_snapshot.json`), "utf8"),
     ) as { id: string };
     expect(snap.prevId).toBe(prev.id);
-    expect(snap.enums["public.ai_purpose"]?.values).toEqual([...AI_PURPOSES]);
+    // 0010 시점의 값(talk_ko_help 까지). 뒤 마이그레이션이 더한 값은 그 스냅숏이 담는다
+    expect(snap.enums["public.ai_purpose"]?.values).toEqual(
+      AI_PURPOSES.slice(0, AI_PURPOSES.indexOf("talk_ko_help") + 1),
+    );
     expect(snap.enums["public.ko_help_kind"]?.values).toEqual([
       ...TALK_KO_HELP_KINDS,
     ]);

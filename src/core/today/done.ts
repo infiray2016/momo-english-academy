@@ -11,7 +11,8 @@ export type DoneSession = {
     | "retry"
     | "review"
     | "level_test"
-    | "placement";
+    | "placement"
+    | "tutor";
   status: "in_progress" | "completed" | "archived" | "aborted";
   /** 끝낸 학습일. 진행 중이면 비움. */
   learningDay: string | null;

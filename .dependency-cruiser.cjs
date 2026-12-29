@@ -115,6 +115,41 @@ module.exports = {
         dependencyTypesNot: ["dynamic-import"],
       },
     },
+    {
+      name: "tutor-screen-takes-contract",
+      comment:
+        "AI 읽기 수업의 화면은 약속(contract)과 화면 자료를 되돌리는 것(wire)만 가져온다. 엔진 · 수업 재료 · 안내문에는 문항의 답과 선생님만 보는 글이 있어 브라우저 묶음에 들어가지 않게 한다. 엔진은 src/core · src/server 안에서만 쓴다",
+      severity: "error",
+      from: { path: "^src/", pathNot: "^src/(core|server)/" },
+      to: {
+        path: "^src/core/tutor/",
+        pathNot: "^src/core/tutor/reading/(contract|wire)\\.ts$",
+      },
+    },
+    {
+      name: "tutor-server-not-in-components",
+      comment:
+        "AI 읽기 수업의 서버 코드(안내문 포함)는 화면 부품이 가져오지 않는다. 부품은 끝점(/api/tutor)으로만 주고받는다",
+      severity: "error",
+      from: { path: "^src/components/" },
+      to: { path: "^src/server/tutor/" },
+    },
+    {
+      name: "tutor-contract-stays-light",
+      comment:
+        "화면이 가져오는 두 파일(contract · wire)은 저희끼리만 가져온다. 다른 파일을 가져오면 그것을 거쳐 엔진이 브라우저 묶음에 들어간다",
+      severity: "error",
+      from: { path: "^src/core/tutor/reading/(contract|wire)\\.ts$" },
+      to: { pathNot: "^src/core/tutor/reading/(contract|wire)\\.ts$" },
+    },
+    {
+      name: "no-tutor-fixtures-in-app",
+      comment:
+        "AI 읽기 수업의 시험 자료(기준 버전의 수업 · 상태)는 앱 코드가 가져오지 않는다. 앱의 수업은 DB 에서만 온다",
+      severity: "error",
+      from: { path: "^src/" },
+      to: { path: "^tests/fixtures/tutor/" },
+    },
   ],
   options: {
     doNotFollow: { path: "node_modules" },

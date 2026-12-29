@@ -81,6 +81,30 @@ const FIXTURE_FILES: Record<string, string> = {
     'import { VRMUtils } from "@pixiv/three-vrm";\nexport const v = VRMUtils;\n',
   "src/app/static-avatar.tsx":
     'import { a } from "@/components/teacher/avatar-3d";\nexport const s = a;\n',
+  // AI 읽기 수업: 화면은 약속과 되돌리는 것만, 엔진 · 재료 · 서버 · 시험 자료는 못 가져온다
+  "src/core/tutor/reading/contract.ts": "export type View = string;\n",
+  "src/core/tutor/reading/wire.ts":
+    'import type { View } from "./contract";\nexport const full = (v: View) => v;\n',
+  "src/core/tutor/reading/material.ts": "export const pack = 1;\n",
+  "src/core/tutor/reading/engine.ts":
+    'import type { View } from "./contract";\nimport { pack } from "./material";\nexport const engine = (v: View) => [v, pack];\n',
+  "src/server/tutor/turn.ts":
+    'import { engine } from "@/core/tutor/reading/engine";\nexport const turn = engine;\n',
+  "src/components/tutor/good.tsx":
+    'import type { View } from "@/core/tutor/reading/contract";\nimport { full } from "@/core/tutor/reading/wire";\nexport const g = (v: View) => full(v);\n',
+  "src/components/tutor/uses-engine.tsx":
+    'import { engine } from "@/core/tutor/reading/engine";\nexport const e = engine;\n',
+  "src/components/tutor/uses-material-type.tsx":
+    'import type { pack } from "@/core/tutor/reading/material";\nexport type P = typeof pack;\n',
+  "src/components/tutor/uses-server.tsx":
+    'import { turn } from "@/server/tutor/turn";\nexport const t = turn;\n',
+  "src/app/api/tutor/route.ts":
+    'import { turn } from "@/server/tutor/turn";\nexport const POST = turn;\n',
+  "src/app/uses-tutor-material.tsx":
+    'import { pack } from "@/core/tutor/reading/material";\nexport const p = pack;\n',
+  "src/server/tutor/uses-fixture.ts":
+    'import { lesson } from "../../../tests/fixtures/tutor/lesson";\nexport const l = lesson;\n',
+  "tests/fixtures/tutor/lesson.ts": "export const lesson = 1;\n",
   "src/lib/a.ts": 'import { b } from "./b";\nexport const a = () => b;\n',
   "src/lib/b.ts": 'import { a } from "./a";\nexport const b = () => a;\n',
 };
@@ -330,6 +354,51 @@ describe("의존 규칙", () => {
     expect(dep.resolved).toBe("src/components/teacher/avatar-3d.ts");
   });
 
+  it("의존 규칙: AI 읽기 수업의 화면은 약속과 되돌리는 것만 가져오고 엔진 · 재료는 형만 가져와도 위반", () => {
+    expect(violationsFrom("src/components/tutor/good.tsx")).toEqual([]);
+    expect(
+      resolvedDependency(
+        "src/components/tutor/good.tsx",
+        "@/core/tutor/reading/wire",
+      ).resolved,
+    ).toBe("src/core/tutor/reading/wire.ts");
+    for (const source of [
+      "src/components/tutor/uses-engine.tsx",
+      "src/components/tutor/uses-material-type.tsx",
+      "src/app/uses-tutor-material.tsx",
+    ])
+      expect(violationsFrom(source), source).toEqual([
+        "tutor-screen-takes-contract",
+      ]);
+  });
+
+  it("의존 규칙: AI 읽기 수업의 서버 코드는 끝점이 쓰고 화면 부품은 못 쓴다", () => {
+    expect(violationsFrom("src/server/tutor/turn.ts")).toEqual([]);
+    expect(violationsFrom("src/app/api/tutor/route.ts")).toEqual([]);
+    expect(violationsFrom("src/components/tutor/uses-server.tsx")).toEqual([
+      "tutor-server-not-in-components",
+    ]);
+  });
+
+  it("의존 규칙: 화면이 가져오는 두 파일은 엔진과 재료를 가져오지 않는다", () => {
+    expect(violationsFrom("src/core/tutor/reading/wire.ts")).toEqual([]);
+    expect(violationsFrom("src/core/tutor/reading/engine.ts")).toEqual([]);
+    const { forbidden } = createRequire(import.meta.url)(CONFIG) as {
+      forbidden: ForbiddenRule[];
+    };
+    const rule = forbidden.find((r) => r.name === "tutor-contract-stays-light");
+    const allowed = new RegExp(rule?.to.pathNot ?? "");
+    expect(allowed.test("src/core/tutor/reading/contract.ts")).toBe(true);
+    for (const path of ["engine", "material", "shape"])
+      expect(allowed.test(`src/core/tutor/reading/${path}.ts`)).toBe(false);
+  });
+
+  it("의존 규칙: AI 읽기 수업의 시험 자료를 앱 코드가 가져오면 no-tutor-fixtures-in-app 위반", () => {
+    expect(violationsFrom("src/server/tutor/uses-fixture.ts")).toEqual([
+      "no-tutor-fixtures-in-app",
+    ]);
+  });
+
   it("의존 규칙: 서로 가져오는 두 파일은 no-circular 위반", () => {
     // dependency-cruiser 는 한 고리를 한 번만(먼저 만난 쪽에서) 보고한다.
     const circular = result.summary.violations
@@ -343,7 +412,7 @@ describe("의존 규칙", () => {
   });
 });
 
-type ForbiddenRule = { name: string; to: { path?: string } };
+type ForbiddenRule = { name: string; to: { path?: string; pathNot?: string } };
 
 describe("의존 규칙 정규식", () => {
   it("의존 규칙: 패키지 정규식이 두 경로 꼴을 받고 이름이 비슷한 다른 패키지는 안 받는다", () => {

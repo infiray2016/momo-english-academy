@@ -14,8 +14,8 @@ import { ttsCalls, ttsStatus } from "@/db/schema/tts";
 import { createDb, DbNotConfiguredError, getDb, POOL_MAX } from "@/server/db";
 import { createTestDatabase, type TestDatabase } from "./test-db";
 
-/** 5절 'Postgres 테이블은 32개다'(한국어 도움 talk_ko_helps · 읽어 주기 AI 음성 tts_calls · tts_status 포함 — C225 (1) · C255). */
-const SPEC_TABLE_COUNT = 32;
+/** 5절 'Postgres 테이블은 34개다'(한국어 도움 talk_ko_helps · 읽어 주기 AI 음성 tts_calls · tts_status · AI 읽기 수업 tutor_lessons · tutor_turns 포함 — C225 (1) · C255 · C343). */
+const SPEC_TABLE_COUNT = 34;
 const API_ROLES: string[] = ["anon", "authenticated"];
 const CHECKED_SCHEMAS: string[] = ["public", "drizzle"];
 const MIGRATIONS_DIR = join(process.cwd(), "drizzle");
@@ -72,7 +72,7 @@ async function insertProfile(): Promise<string> {
 }
 
 describe("AC-N5 DB 접근 제어", () => {
-  it("AC-N5 · AC-N32 public 의 테이블 32개가 모두 RLS 켜짐이고 스키마의 테이블 목록과 같다", async () => {
+  it("AC-N5 · AC-N32 public 의 테이블 34개가 모두 RLS 켜짐이고 스키마의 테이블 목록과 같다", async () => {
     const rows = await client<{ name: string; rls: boolean }[]>`
       SELECT c.relname AS name, c.relrowsecurity AS rls
       FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
@@ -84,6 +84,10 @@ describe("AC-N5 DB 접근 제어", () => {
     // 읽어 주기 AI 음성 표 둘(마이그레이션 0011, operations 가 다시 내보냄)도 같은 권한 · 조회 시험을 받는다(AC-N32)
     expect(schemaTableNames).toEqual(
       expect.arrayContaining(["tts_calls", "tts_status"]),
+    );
+    // AI 읽기 수업 표 둘(마이그레이션 0014)도 같다
+    expect(schemaTableNames).toEqual(
+      expect.arrayContaining(["tutor_lessons", "tutor_turns"]),
     );
     expect(rows.map((r) => r.name).sort()).toEqual(schemaTableNames);
     expect(rows.filter((r) => !r.rls).map((r) => r.name)).toEqual([]);

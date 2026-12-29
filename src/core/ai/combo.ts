@@ -23,6 +23,8 @@ export const AI_PURPOSES = [
   "talk_chat_eval",
   // 수업 안 한국어 도움(수업 안 한국어로 묻기 spec 설계 4 — 마이그레이션 0010 은 끝에 더하기만)
   "talk_ko_help",
+  // AI 읽기 수업의 한 차례(마이그레이션 0014 는 끝에 더하기만)
+  "reading_tutor",
 ] as const;
 export type AiPurpose = (typeof AI_PURPOSES)[number];
 
