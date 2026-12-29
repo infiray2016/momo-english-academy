@@ -620,6 +620,8 @@ export function SessionFrame({
   const queue = useRef<AttemptQueue | undefined>(undefined);
   const cardRef = useRef<HTMLDivElement>(null);
   const finishing = useRef(false);
+  /** 답이 '이 아이의 것이 아님'으로 돌아왔다(다른 창에서 아이를 바꿈). 홈이 새로 열리기 전에 끝내기가 쓰던 글을 지우지 않게 한다. */
+  const otherChild = useRef(false);
   // biome-ignore lint/correctness/useExhaustiveDependencies: 세션 하나에 한 번만 만든다(쪽이 다시 그려져도 같은 아이다)
   const inputs = useMemo(
     () =>
@@ -803,8 +805,10 @@ export function SessionFrame({
             (a) =>
               a.sessionId === view.sessionId && notMine.has(a.clientAttemptId),
           )
-        )
+        ) {
+          otherChild.current = true;
           openHomeAfresh();
+        }
         return out;
       },
       onlineTarget: window,
@@ -949,7 +953,7 @@ export function SessionFrame({
    * 거짓) 쓰던 글을 지우지 않고 홈을 새로 연다. 정말 없는 세션의 줄은 그 아이가 다음 수업을 열 때 지워진다.
    */
   function leaveMissing(gone = false) {
-    if (child?.several && !gone) {
+    if ((child?.several || otherChild.current) && !gone) {
       openHomeAfresh();
       return;
     }

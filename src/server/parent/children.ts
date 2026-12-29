@@ -35,6 +35,7 @@ import { currentSeedRevision } from "@/server/seed/read";
 import { getSettings, SettingMissingError } from "@/server/settings";
 
 const MAX_COUNT_KEY = "profile.max_count";
+const ASK_DAILY_KEY = "profile.ask_daily";
 const ORDER_KEY = "profile.order";
 const THROUGH_KEY = "seed.complete_through_level";
 const childIdSchema = z.uuid();
@@ -98,8 +99,9 @@ async function addChildUnsafe(
     Object.fromEntries(firstRunSettingKeys().map((k) => [k, z.unknown()])),
     { db },
   );
+  // ask_daily 는 여기서 쓰지 않는다. 아이가 둘이 되면 홈이 읽으므로, 없으면 더하기 전에 멈춘다
   const { [MAX_COUNT_KEY]: maxCount } = await getSettings(
-    { [MAX_COUNT_KEY]: countSchema },
+    { [MAX_COUNT_KEY]: countSchema, [ASK_DAILY_KEY]: z.boolean() },
     { db },
   );
   const checked = checkFirstRunInput(

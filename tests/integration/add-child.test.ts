@@ -340,7 +340,7 @@ describe("AC-K7 실패 기록에 이름이 없음(NFR-2)", () => {
     );
     await db.execute(
       sql.raw(
-        "create trigger add_child_fail before insert on profile_tracks for each row execute function add_child_fail()",
+        "create trigger add_child_fail before insert on profiles for each row execute function add_child_fail()",
       ),
     );
     const logged = vi.spyOn(console, "error").mockImplementation(() => {});
@@ -350,9 +350,7 @@ describe("AC-K7 실패 기록에 이름이 없음(NFR-2)", () => {
         reason: "unavailable",
       });
     } finally {
-      await db.execute(
-        sql.raw("drop trigger add_child_fail on profile_tracks"),
-      );
+      await db.execute(sql.raw("drop trigger add_child_fail on profiles"));
       await db.execute(sql.raw("drop function add_child_fail()"));
     }
     const text = logged.mock.calls.flat().map(String).join("\n");
@@ -361,18 +359,23 @@ describe("AC-K7 실패 기록에 이름이 없음(NFR-2)", () => {
     expect(await kids()).toBe(1);
   });
 
-  it("설정 profile.max_count 가 없으면 unavailable 이고 로그에 그 키가 남는다", async () => {
-    const where = and(eq(settings.key, MAX_KEY), isNull(settings.profileId));
-    const [row] = await db.select().from(settings).where(where);
-    await db.delete(settings).where(where);
-    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
-    try {
-      expect(await add()).toEqual({ ok: false, reason: "unavailable" });
-      expect(logged.mock.calls.flat().join("\n")).toContain(MAX_KEY);
-    } finally {
-      await db.insert(settings).values(row as NonNullable<typeof row>);
-    }
-  });
+  // ask_daily 는 아이가 둘이 된 뒤의 홈이 읽는다. 없는 채로 둘째를 더하면 홈이 열리지 않으므로 더하기 전에 본다
+  it.each([MAX_KEY, "profile.ask_daily"])(
+    "설정 %s 가 없으면 아이를 더하지 않고 로그에 그 키가 남는다",
+    async (key) => {
+      const where = and(eq(settings.key, key), isNull(settings.profileId));
+      const [row] = await db.select().from(settings).where(where);
+      await db.delete(settings).where(where);
+      const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        expect(await add()).toEqual({ ok: false, reason: "unavailable" });
+        expect(logged.mock.calls.flat().join("\n")).toContain(key);
+        expect(await kids()).toBe(1);
+      } finally {
+        await db.insert(settings).values(row as NonNullable<typeof row>);
+      }
+    },
+  );
 });
 
 describe("AC-K7 쪽", () => {

@@ -92,6 +92,18 @@ async function firstReadingLesson() {
   if (!row) throw new Error("읽기 수업 없음");
   return row;
 }
+/** 바뀐 아이의 표지를 읽지 못하는 창(표지가 늦게 닿는 틈을 흉내 낸다). */
+async function blindPage(context: BrowserContext): Promise<Page> {
+  const blind = await speechPage(context, "default-ok");
+  await blind.addInitScript((key) => {
+    const read = Storage.prototype.getItem;
+    Storage.prototype.getItem = function getItem(name: string) {
+      return name === key ? null : read.call(this, name);
+    };
+  }, CHILD_MARK_KEY);
+  return blind;
+}
+
 /** 기기에 남은 답: [세션, 아이 표시]. */
 const queued = (page: Page) =>
   page.evaluate(
@@ -271,6 +283,35 @@ test("AC-K6 끊긴 채 낸 첫째의 답과 고른 보기는 둘째가 수업을
   await expect.poll(() => queued(page)).toEqual([]);
 });
 
+test("AC-K6 두 창: 첫째의 수업을 연 채 다른 창에서 둘째로 바꾸면, 그 뒤에 낸 답은 누구에게도 적히지 않고 기기에 남아 첫째로 돌아왔을 때 저장된다", async ({
+  page,
+  context,
+}) => {
+  const { first } = await twoChildren();
+  const session = await openLessonSession(first, await firstReadingLesson());
+  await page.goto("/");
+  await choose(page, T.first);
+  const blind = await blindPage(context);
+  await blind.goto(`/session/${session}`);
+  await expect(blind.locator("[data-activity][data-hydrated]")).toHaveCount(1);
+  await blind.getByRole("button", { name: T.next }).click();
+  await expect.poll(() => savedIn(session)).toBe(1);
+
+  await page.getByRole("link", { name: T.change }).click();
+  await choose(page, T.second);
+  await expect(blind).toHaveURL(new RegExp(`/session/${session}$`));
+  await blind.getByRole("button", { name: T.next }).click();
+  await expect(board(blind, T.second)).toBeVisible();
+  expect(await savedIn(session)).toBe(1);
+  expect(await queued(blind)).toEqual([[session, first]]);
+
+  await page.goto("/who");
+  await choose(page, T.first);
+  await page.goto(`/session/${session}`);
+  await expect.poll(() => savedIn(session)).toBe(2);
+  await expect.poll(() => queued(page)).toEqual([]);
+});
+
 test("두 창: 한쪽에서 아이를 바꾸면 다른 창은 홈을 새로 열고, 표지를 읽지 못하는 창에서 누른 수업도 둘째에게 시작되지 않는다", async ({
   page,
   context,
@@ -280,14 +321,7 @@ test("두 창: 한쪽에서 아이를 바꾸면 다른 창은 홈을 새로 열�
   await choose(page, T.first);
   const stale = await speechPage(context, "default-ok");
   await stale.goto("/reading/lessons");
-  // 표지를 읽지 못하는 창(표지가 늦게 닿는 틈을 흉내 낸다)
-  const blind = await speechPage(context, "default-ok");
-  await blind.addInitScript((key) => {
-    const read = Storage.prototype.getItem;
-    Storage.prototype.getItem = function getItem(name: string) {
-      return name === key ? null : read.call(this, name);
-    };
-  }, CHILD_MARK_KEY);
+  const blind = await blindPage(context);
   await blind.goto("/reading/lessons");
   const start = blind
     .locator("[data-lesson-board][data-hydrated] [data-lesson]")
