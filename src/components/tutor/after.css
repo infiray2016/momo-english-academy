@@ -1,0 +1,437 @@
+/* ── 마친 뒤의 화면: 고르는 종이 · 질문 종이 · 부모님이 정하는 것 · 끝 종이의 갈래 ── */
+
+/* ── 마치는 쪽지: 세 선택은 너비와 높이와 글자가 같다 ── */
+.stalled-ways.after-ways {
+  display: grid;
+  flex: 1 1 100%;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: 10px 14px;
+}
+.room .after-ways > .plain-button {
+  min-height: 60px;
+  padding: 6px 10px;
+  font-size: 22px;
+}
+/* 하던 것 잇기는 덧붙이는 길이라 작게 둔다. 누르는 자리는 손가락에 넉넉하다 */
+.after-go-on {
+  min-height: 44px;
+  padding: 0 8px;
+  font-size: 19px;
+  color: var(--ink-soft);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.after-go-on:disabled {
+  color: var(--ink-off);
+}
+[data-layout="phone"] .close-slip:has(> .after-ways) {
+  gap: 6px 10px;
+}
+[data-layout="phone"] .stalled-ways.after-ways {
+  grid-auto-columns: auto;
+  grid-auto-flow: row;
+  row-gap: 8px;
+}
+[data-layout="phone"] .close-slip > .after-ways > .plain-button {
+  min-height: 48px;
+  font-size: 20px;
+}
+
+/* ── 마친 뒤의 종이 둘의 틀 ── */
+.after-paper .paper-foot {
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px 16px;
+}
+[data-layout="phone"] .after-paper .paper-foot {
+  padding: 6px 14px 12px;
+}
+.after-paper .after-back {
+  flex: none;
+  min-height: 56px;
+}
+
+/* 종이는 속의 높이만큼만 차지한다. 속이 책상보다 길면 책상의 높이까지만 늘고 속이 밀린다 */
+.pile-of-paper:has(> .after-paper) {
+  flex: 0 1 auto;
+}
+
+/* ── 더 풀 이야기를 고르는 종이 ── */
+.more-sides {
+  display: grid;
+  grid-auto-rows: 1fr;
+  gap: 24px;
+  width: 100%;
+}
+@container paper (min-width: 620px) {
+  .more-sides {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+/* 포스트잇 두 장. 권하는 쪽도 크기와 테두리가 같고, 까닭 한 줄만 더 붙는다 */
+.more-side {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  padding: 26px 22px 20px;
+  font-size: 21px;
+  line-height: 1.4;
+  text-align: left;
+  background: #fbe3a6;
+  border: var(--edge);
+  border-radius: var(--r-slip);
+  box-shadow: var(--sh-button);
+}
+.more-side:nth-child(2) {
+  background: color-mix(in srgb, var(--tape-5) 60%, white);
+}
+/* 붙여 둔 마스킹 테이프 */
+.more-side::before {
+  content: "";
+  position: absolute;
+  top: -12px;
+  left: calc(50% - 38px);
+  width: 76px;
+  height: 21px;
+  background: var(--tape-2);
+  opacity: 0.92;
+  transform: rotate(-2deg);
+}
+.more-side:nth-child(2)::before {
+  background: var(--tape-1);
+  transform: rotate(1.6deg);
+}
+.more-side > b {
+  font: 26px / 1.35 var(--name);
+}
+/* 어느 이야기인지 알리는 한 줄 */
+.more-story {
+  color: var(--ink-soft);
+}
+.more-story:lang(en) {
+  font: 400 21px / 1.4 var(--en);
+}
+.more-count {
+  padding: 1px 13px 2px;
+  background: var(--paper);
+  border-radius: 5px 9px 6px 10px;
+}
+.more-best {
+  margin-top: auto;
+}
+.more-best > em {
+  display: inline-block;
+  margin-right: 4px;
+  padding: 1px 12px 2px;
+  font: 19px / 1.4 var(--name);
+  color: var(--paper);
+  background: var(--ink);
+  border-radius: 999px;
+}
+.more-side:not(:disabled):active {
+  transform: translate(3px, 4px);
+  box-shadow: none;
+}
+.more-side:disabled {
+  color: var(--ink-soft);
+  background: #f1ede2;
+  border-color: #b3b3af;
+  border-style: dashed;
+  box-shadow: none;
+}
+.more-side:disabled::before {
+  opacity: 0.4;
+}
+[data-layout="phone"] .more-sides {
+  gap: 20px;
+}
+/* 두 쪽이 밀지 않고 함께 보이게, 이야기와 문제 수를 한 줄에 잇고 추천은 다음 줄에 둔다 */
+[data-layout="phone"] .more-side {
+  flex-flow: row wrap;
+  align-content: flex-start;
+  align-items: baseline;
+  gap: 5px 8px;
+  min-height: 0;
+  padding: 15px 15px 11px;
+  font-size: 18px;
+}
+[data-layout="phone"] .more-side > b {
+  flex: 0 0 100%;
+  font-size: 21px;
+}
+[data-layout="phone"] .more-story:lang(en) {
+  font-size: 18px;
+}
+[data-layout="phone"] .more-count {
+  padding: 0 10px 1px;
+}
+[data-layout="phone"] .more-best {
+  flex: 0 0 100%;
+  margin-top: 0;
+}
+[data-layout="phone"] .more-best > em {
+  font-size: 17px;
+}
+
+/* ── 질문 종이 ── */
+.ask-examples {
+  width: 100%;
+}
+.after-ask .paper-main {
+  grid-template:
+    "slip" auto
+    "guide" auto
+    "body" minmax(0, 1fr)
+    "foot" auto / minmax(0, 1fr);
+}
+.ask-guide {
+  grid-area: guide;
+  padding: 16px clamp(16px, 3.6cqw, 34px) 0;
+  font-size: 20px;
+  line-height: 1.4;
+  color: var(--ink-soft);
+}
+.after-ask .paper-body {
+  padding-top: 12px;
+}
+/* 카드를 밀면 안내 글 바로 아래에서 흐려지며 사라진다. 밀기 전에는 빈 자리만 덮는다 */
+.after-ask .paper-scroll::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 1;
+  height: 12px;
+  background: linear-gradient(var(--sheet) 25%, transparent);
+  pointer-events: none;
+}
+.ask-examples > ul {
+  display: grid;
+  gap: 12px 16px;
+  list-style: none;
+}
+@container paper (min-width: 620px) {
+  .ask-examples > ul {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.ask-examples li {
+  display: flex;
+  min-width: 0;
+}
+.ask-example {
+  flex: 1;
+  min-width: 0;
+  min-height: 60px;
+  padding: 9px 18px 10px;
+  font-size: 22px;
+  line-height: 1.35;
+  text-align: left;
+  overflow-wrap: anywhere;
+  background: var(--kraft);
+  border: 2px solid var(--ink);
+  border-radius: 12px 3px 14px 5px;
+  box-shadow: var(--sh-slip);
+}
+.ask-example:active {
+  background: var(--paper);
+}
+.ask-example[aria-pressed="true"] {
+  background: #fbe3a6;
+}
+.after-ask .paper-foot {
+  flex-wrap: wrap;
+  padding-top: 12px;
+  border-top: 2px dashed color-mix(in srgb, var(--ink) 18%, transparent);
+}
+.after-ask .type-row {
+  flex: 1 0 100%;
+  gap: 12px;
+}
+.after-ask textarea {
+  flex: 1;
+  min-width: 0;
+  min-height: 72px;
+  padding: 8px 16px;
+  overflow: hidden auto;
+  font-size: 23px;
+  line-height: 1.35;
+  resize: none;
+  background: var(--paper);
+  border: var(--edge);
+  border-radius: var(--r-board);
+}
+.after-ask .type-row > .ink {
+  flex: none;
+  padding-inline: 26px;
+}
+[data-layout="phone"] .ask-guide {
+  padding: 8px 14px 0;
+  font-size: 18px;
+}
+[data-layout="phone"] .ask-examples > ul {
+  gap: 9px;
+}
+[data-layout="phone"] .ask-example {
+  min-height: 48px;
+  padding: 6px 14px 7px;
+  font-size: 19px;
+}
+[data-layout="phone"] .after-ask textarea {
+  min-height: 66px;
+  padding: 5px 12px;
+  font-size: 20px;
+}
+[data-layout="phone"] .after-ask .type-row {
+  gap: 8px;
+}
+[data-layout="phone"] .after-ask .type-row > .ink {
+  padding-inline: 15px;
+  font-size: 21px;
+}
+[data-layout="phone"] .after-paper .after-back {
+  min-height: 48px;
+  font-size: 20px;
+}
+/* 전화와 가로에서 글을 적느라 자판이 올라온 동안에는 카드를 접어, 입력창과 보내기가 함께 보이게 한다. 자판을 내리면 다시 보인다 */
+[data-short]:is([data-layout="phone"], [data-layout="land"])
+  .after-paper:has([data-typing])
+  :is(.paper-scroll, .ask-guide),
+[data-short][data-layout="phone"]
+  .after-paper:has([data-typing])
+  .question-slip {
+  display: none;
+}
+/* 카드가 접히면 물음 쪽지가 입력창의 점선에 닿는다 */
+[data-short][data-layout="land"] .after-paper:has([data-typing]) .paper-foot {
+  margin-top: 12px;
+}
+[data-short][data-layout="phone"] .after-ask textarea:focus {
+  min-height: 92px;
+}
+
+/* ── 시작 화면: 부모님이 정하는 것 ── */
+/* 아이의 일이 아니라서 큰 단추 아래에 점선으로 가르고 작게 접어 둔다 */
+.parent-card {
+  width: 100%;
+  margin-top: 4px;
+  border-top: 2px dashed color-mix(in srgb, var(--ink) 22%, transparent);
+}
+.parent-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 4px 4px;
+  font-size: 18px;
+  line-height: 1.35;
+  text-align: left;
+  color: var(--ink-soft);
+}
+.parent-head > b {
+  font: 20px / 1.35 var(--name);
+  color: var(--ink);
+}
+.parent-head > .icon {
+  margin-left: auto;
+  color: var(--ink);
+}
+.parent-head[aria-expanded="true"] > .icon {
+  transform: rotate(180deg);
+}
+.parent-in:not([hidden]) {
+  display: grid;
+  gap: 18px;
+  padding: 10px 4px 4px;
+}
+.parent-choice {
+  min-width: 0;
+  border: 0;
+}
+.parent-choice > legend {
+  padding: 0;
+  font-size: 20px;
+}
+.parent-choice > p {
+  margin-top: 8px;
+  font-size: 18px;
+  line-height: 1.4;
+  color: var(--ink-soft);
+}
+.parent-ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 6px;
+}
+.start-card .parent-ways > label {
+  position: relative;
+  margin: 0;
+  font-size: 20px;
+}
+/* 고르는 동그라미는 칸 전체를 덮어 두고, 보이는 것은 그 뒤의 글이다 */
+.parent-ways input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.parent-ways span {
+  display: grid;
+  place-items: center;
+  min-width: 74px;
+  min-height: 48px;
+  padding: 4px 18px 5px;
+  line-height: 1.3;
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  border-radius: var(--r-board);
+}
+.parent-ways input:checked + span {
+  font-family: var(--name);
+  background: var(--reading);
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+.parent-ways input:focus-visible + span {
+  outline: 4px solid #2f6fb3;
+  outline-offset: 2px;
+}
+
+/* ── 끝 종이의 갈래 ── */
+/* 넓으면 두 줄로 서고, 좁으면 읽은 글 → 배우면서 → 확인 → 더 푼 것 → 질문 → 다시 볼 것의 차례로 한 줄이 된다 */
+.paper-body > .first-look.has-groups {
+  grid-template: none;
+}
+.has-groups .part {
+  order: 0;
+}
+.has-groups > .column {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+@container paper (min-width: 620px) {
+  .paper-body > .first-look.has-groups {
+    grid-template: none / minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+.part-check {
+  background: color-mix(in srgb, var(--talk) 30%, white);
+}
+.part-more {
+  background: color-mix(in srgb, var(--speaking) 24%, white);
+}
+.more-set + .more-set {
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 2px dashed color-mix(in srgb, var(--ink) 18%, transparent);
+}

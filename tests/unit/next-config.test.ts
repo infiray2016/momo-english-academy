@@ -71,8 +71,12 @@ describe("선생님 자산 캐시(next.config headers)", () => {
     for (const ext of ["vrm", "webp"] as const) {
       expect(hits(`/${teacherAssetPath("mina", sha, ext)}`), ext).toBe(true);
     }
-    // 지금 public/teachers 의 파일은 모두 해시 이름이라 붙는다
-    const files = readdirSync(`public/${TEACHER_ASSET_DIR}`);
+    // 지금 public/teachers 바로 아래의 파일은 모두 해시 이름이라 붙는다(읽기 수업의 표정 그림 폴더 mina-face 는 해시 이름이 아니다)
+    const files = readdirSync(`public/${TEACHER_ASSET_DIR}`, {
+      withFileTypes: true,
+    })
+      .filter((entry) => entry.isFile())
+      .map((entry) => entry.name);
     expect(files.length).toBeGreaterThan(0);
     for (const file of files) {
       expect(hits(`/${TEACHER_ASSET_DIR}/${file}`), file).toBe(true);
