@@ -5,7 +5,10 @@ import { probeTtsIfDue } from "@/server/tts/probe";
 import { answerTurn, tutorDeps } from "@/server/tutor";
 
 export const dynamic = "force-dynamic";
-/** 가장 긴 차례는 약 123초다(호출 60초 · 쉼 3초 · 다시 보낸 호출 60초). 배포 설정 칸이라 상수로 둔다(6.1). */
+/**
+ * 가장 긴 차례는 약 123초다(호출 60초 · 쉼 3초 · 다시 보낸 호출 60초). 설정한 시간이 길거나 거절이 늦게 와도 이 한도를 넘지 않게
+ * 부르는 쪽(src/server/tutor/call.ts 의 TURN_LIMIT_MS, 이 값과 같다)이 막는다. 배포 설정 칸이라 상수로 둔다(6.1).
+ */
 export const maxDuration = 150;
 
 export async function POST(

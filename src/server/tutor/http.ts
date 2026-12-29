@@ -28,6 +28,7 @@ const BODY_MAX_CHARS = 64 * 1024;
 const NO_CONTENT = 204;
 const FORBIDDEN = 403;
 const TOO_LARGE = 413;
+const SERVER_ERROR = 500;
 const STATUS_OF: Record<TutorRefused["code"], number> = {
   behind: 409,
   bad: 400,
@@ -45,6 +46,23 @@ const bad = (whyKo: string): TutorRefusal => ({
   type: "refused",
   body: { code: "bad", whyKo },
 });
+
+/**
+ * 끝점 넷이 모두 이것을 지난다. 속에서 던진 오류를 내보내지 않고 이름만 남긴 뒤 500 을 준다. drizzle 의 질의 오류는 글에 매개변수(아이가 쓴 글 ·
+ * 이름 · 수업의 상태)를 싣고, Next 는 던져진 오류를 그대로 로그에 찍는다.
+ * code 가 null 인 답을 화면은 '서버 안의 오류'로 알고, 넣은 것을 그대로 둔 채 다시 할 수 있게 한다(components/tutor/tutor-http.ts).
+ */
+async function guarded<T>(
+  what: string,
+  run: () => Promise<T>,
+): Promise<T | Response> {
+  try {
+    return await run();
+  } catch (error) {
+    console.error(`읽기 수업 끝점 실패(${what} · ${dbErrorTag(error)})`);
+    return json({ code: null }, SERVER_ERROR);
+  }
+}
 
 /** 같은 출처의 읽기인가. 브라우저는 같은 출처의 GET 에 Origin 을 싣지 않으므로, 실려 오면 견주고 없으면 Sec-Fetch-Site 를 본다. */
 function isSameOriginRead(request: Request): boolean {
@@ -86,8 +104,7 @@ async function bodyOf<T>(
   }
 }
 
-/** GET. pulse=1 이면 신호만, enter=1 이면 수업 화면을 새로 여는 요청이다. */
-export async function answerOpen(
+async function open(
   request: Request,
   sessionId: string,
   deps: TutorDeps,
@@ -111,15 +128,13 @@ export async function answerOpen(
   return json({ fixed, view, isResting } satisfies TutorOpen);
 }
 
-/**
- * POST turn. 받지 않은 입력에는 보통의 답을, 받은 입력에는 줄마다 JSON 하나씩(NDJSON) 흘려보낸다.
- * done 은 응답이 끊겨도 저장까지 가는 약속이다. 끝점이 after 에 넘긴다.
- */
-export async function answerTurn(
+type Turned = { response: Response; done: Promise<void> | null };
+async function turn(
   request: Request,
   sessionId: string,
   deps: TutorDeps,
-): Promise<{ response: Response; done: Promise<void> | null }> {
+): Promise<Turned> {
+  const receivedMs = deps.now().getTime();
   const only = (response: Response) => ({ response, done: null });
   const read = await bodyOf(request, deps.kit.engine.readTurn);
   if (read instanceof Response) return only(read);
@@ -143,10 +158,10 @@ export async function answerTurn(
   const done = (
     accepted.type === "seen"
       ? Promise.resolve()
-      : runRound(deps, where, accepted.round, write)
+      : runRound(deps, where, { ...accepted.round, receivedMs }, write)
   )
     .catch((error: unknown) => {
-      console.error(`읽기 수업 끝점 실패(${dbErrorTag(error)})`);
+      console.error(`읽기 수업 끝점 실패(응답 · ${dbErrorTag(error)})`);
       write({ t: "error", view: null, isResting: false });
     })
     .finally(() => {
@@ -166,8 +181,7 @@ export async function answerTurn(
   };
 }
 
-/** POST move. */
-export async function answerMove(
+async function move(
   request: Request,
   sessionId: string,
   deps: TutorDeps,
@@ -182,8 +196,7 @@ export async function answerMove(
     : json({ view: moved.view } satisfies TutorMoved);
 }
 
-/** POST peek. */
-export async function answerPeek(
+async function peek(
   request: Request,
   sessionId: string,
   deps: TutorDeps,
@@ -197,3 +210,26 @@ export async function answerPeek(
     ? refusedWith(noted)
     : new Response(null, { status: NO_CONTENT, headers: NO_STORE });
 }
+
+type Answer<T> = (
+  request: Request,
+  sessionId: string,
+  deps: TutorDeps,
+) => Promise<T>;
+/** GET. pulse=1 이면 신호만, enter=1 이면 수업 화면을 새로 여는 요청이다. */
+export const answerOpen: Answer<Response> = (...asked) =>
+  guarded("상태", () => open(...asked));
+/**
+ * POST turn. 받지 않은 입력에는 보통의 답을, 받은 입력에는 줄마다 JSON 하나씩(NDJSON) 흘려보낸다.
+ * done 은 응답이 끊겨도 저장까지 가는 약속이다. 끝점이 after 에 넘긴다.
+ */
+export const answerTurn: Answer<Turned> = async (...asked) => {
+  const got = await guarded("차례", () => turn(...asked));
+  return got instanceof Response ? { response: got, done: null } : got;
+};
+/** POST move. */
+export const answerMove: Answer<Response> = (...asked) =>
+  guarded("단추", () => move(...asked));
+/** POST peek. */
+export const answerPeek: Answer<Response> = (...asked) =>
+  guarded("뜻 열람", () => peek(...asked));

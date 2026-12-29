@@ -16,9 +16,10 @@ import type { TutorLine, TutorOpen } from "@/core/tutor/reading/contract";
 import { profiles, sessions, tutorLessons } from "@/db/schema/learning";
 import { aiStatus, settings } from "@/db/schema/operations";
 import { createDb, type Db } from "@/server/db";
+import { SAVE_GRACE_MS, TURN_LIMIT_MS } from "@/server/tutor/call";
 import { ROUND_LOST_MS } from "@/server/tutor/lesson";
 import { closeTutorLesson } from "@/server/tutor/lesson-row";
-import { errorBody } from "../fixtures/ai/fake-anthropic";
+import { consoleLimitBody, errorBody } from "../fixtures/ai/fake-anthropic";
 import { setupTalkDb, type TalkDb } from "./talk-fixture";
 import {
   answerRule,
@@ -430,6 +431,26 @@ describe("멈춘 서버와 저장 실패", () => {
     expect(await callsOf(db, sessionId)).toHaveLength(1);
   });
 
+  it("AC-R3h 저장은 되었는데 그 답을 받기 전에 끊기면, 다시 저장하지 않고 화면이 다시 읽는다", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const broken = benchOf(db, { dropTransactions: [2] });
+    broken.fake.push(answerRule(["좋아요."]));
+    const body = turnBody(sessionId);
+    const lines = await broken.turnLines(sessionId, body);
+    // 이미 옮긴 응답이라 버린 것과 같이 끝난다: 마지막 화면 줄도 error 줄도 없다
+    expect(lines.filter((l) => l.t !== "say")).toMatchObject([
+      { t: "view", view: { phase: "teacher" } },
+    ]);
+    expect(await (await broken.open(sessionId)).json()).toMatchObject({
+      view: { phase: "child", turn: 1, say: [{ ko: "좋아요." }] },
+    });
+    expect(await turnsOf(db, sessionId)).toMatchObject([
+      { turnNo: 1, clientAttemptId: body.attemptId, noReply: null },
+    ]);
+    expect(broken.fake.requests).toHaveLength(1);
+    expect(await callsOf(db, sessionId)).toHaveLength(1);
+  });
+
   it("'받지 못함'도 적지 못하면 화면 없는 error 줄이 오고, 신호로 다시 읽는다", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const broken = benchOf(db, { failTransactions: [2, 3, 4] });
@@ -497,6 +518,87 @@ describe("부르기의 실패", () => {
     expect(await callsOf(db, sessionId)).toMatchObject([
       { status: "error", errorCode: "connection:cost_unknown" },
     ]);
+  });
+
+  it("말을 화면에 옮기다 던져도 응답은 끝까지 받아 저장하고, 실패로 세지 않는다", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const clumsy = benchOf(db, {
+      kit: {
+        ...fakeKit,
+        engine: {
+          ...fakeEngine,
+          linesOf: () => {
+            throw new TypeError("말을 옮기지 못했다: 왜 울었어요?");
+          },
+        },
+      },
+    });
+    clumsy.fake.push(answerRule(["하나", "둘"], { chunks: 20 }));
+    const lines = await clumsy.turnLines(sessionId, turnBody(sessionId));
+    expect(lines.map((l) => l.t)).toEqual(["view", "view"]);
+    expect(lines.at(-1)).toMatchObject({
+      view: { phase: "child", say: [{ ko: "하나" }, { ko: "둘" }] },
+    });
+    expect(await callsOf(db, sessionId)).toMatchObject([
+      { status: "success", errorCode: null },
+    ]);
+    expect(await db.select().from(aiStatus)).toEqual([]);
+    // 조각마다 되풀이해 적지 않고, 던진 글은 적지 않는다
+    expect(error.mock.calls).toEqual([
+      ["읽기 수업의 말 흘려보내기 실패(TypeError)"],
+    ]);
+  });
+
+  describe("함수 한도", () => {
+    it("다시 보내면 한도를 넘을 만큼 늦었으면 다시 보내지 않는다", async () => {
+      bench.fake.push({ reply: { kind: "network-error" } });
+      // 60초를 쓰고도 3 + 60 + 저장 10초가 남는다
+      bench.onSend = () => bench.pass(60_000);
+      await bench.turnLines(sessionId, turnBody(sessionId));
+      expect(bench.fake.requests).toHaveLength(2);
+
+      ({ sessionId } = await openLesson(db));
+      bench.onSend = () => bench.pass(77_001);
+      const lines = await bench.turnLines(sessionId, turnBody(sessionId));
+      expect(lines.at(-1)).toMatchObject({
+        t: "error",
+        view: { phase: "stalled", pending: { why: "failed" } },
+      });
+      expect(bench.fake.requests).toHaveLength(3);
+      expect(bench.waits).toEqual([3000]);
+    });
+
+    it("설정한 시간이 한도보다 길면, 저장할 시간을 남기고 부름을 끊는다", async () => {
+      const ofTimeout = eq(settings.key, "ai.timeout_seconds.tutor");
+      const [was] = await db.select().from(settings).where(ofTimeout);
+      await db.update(settings).set({ value: 1000 }).where(ofTimeout);
+      const slowKit = {
+        ...fakeKit,
+        engine: {
+          ...fakeEngine,
+          act: (...args: Parameters<typeof fakeEngine.act>) => {
+            // 부르기 전에 이미 한도 가까이 왔다. 응답을 기다릴 시간은 0.2초 남았다
+            late.pass(TURN_LIMIT_MS - SAVE_GRACE_MS - 200);
+            return fakeEngine.act(...args);
+          },
+        },
+      };
+      const late: TutorBench = benchOf(db, { kit: slowKit });
+      try {
+        late.fake.push({ reply: { kind: "hang" } });
+        const lines = await late.turnLines(sessionId, turnBody(sessionId));
+        expect(lines.at(-1)).toMatchObject({
+          t: "error",
+          view: { phase: "stalled" },
+        });
+      } finally {
+        await db.update(settings).set({ value: was.value }).where(ofTimeout);
+      }
+      expect(late.fake.requests).toHaveLength(1);
+      expect(await callsOf(db, sessionId)).toMatchObject([
+        { errorCode: "timeout:cost_unknown" },
+      ]);
+    });
   });
 
   it("다시 보내기 전에 취소했으면 다시 보내지 않는다", async () => {
@@ -592,6 +694,9 @@ describe("AC-R9 빠른 출력", () => {
       );
       const lines = await bench.turnLines(sessionId, turnBody(sessionId));
       expect(lines.at(-1)).toMatchObject({ view: { phase: "child" } });
+      // 쉬지 않고 바로 보낸다. 화면에도 '다시 물어보고 있어요'가 나오지 않는다
+      expect(bench.waits).toEqual([]);
+      expect(lines.map((l) => l.t)).not.toContain("again");
       expect((await rowOf(db, sessionId)).speed).toBe("standard");
       await bench.turnLines(
         sessionId,
@@ -607,6 +712,92 @@ describe("AC-R9 빠른 출력", () => {
       expect(note?.consecutiveFailures ?? 0).toBe(0);
     },
   );
+
+  const refuse = (status: number, times?: number) =>
+    bench.fake.push({
+      reply: {
+        kind: "error",
+        status,
+        body: errorBody(status, "some_error", "no"),
+      },
+      ...(times === undefined ? {} : { times }),
+    });
+  const speeds = () =>
+    bench.fake.requests.map((r) => (r.body as { speed?: string }).speed);
+  const codes = async () =>
+    (await callsOf(db, sessionId)).map(({ errorCode }) => errorCode);
+
+  it("속도만 내린 것은 다시 보내기에 세지 않는다. 그 뒤의 실패에도 한 번 다시 보낸다", async () => {
+    refuse(429, 1);
+    refuse(500, 1);
+    bench.fake.push(answerRule(["하나"], { speed: "standard" }));
+    const lines = await bench.turnLines(sessionId, turnBody(sessionId));
+    expect(lines.at(-1)).toMatchObject({ view: { phase: "child" } });
+    expect(speeds()).toEqual(["fast", undefined, undefined]);
+    expect(bench.waits).toEqual([3000]);
+  });
+
+  it("거절된 뒤의 실패는 한 번만 다시 보낸다. 모두 세 번이 가장 많다", async () => {
+    refuse(429, 1);
+    refuse(500);
+    await bench.turnLines(sessionId, turnBody(sessionId));
+    expect(speeds()).toEqual(["fast", undefined, undefined]);
+    expect((await db.select().from(aiStatus))[0].consecutiveFailures).toBe(1);
+  });
+
+  it.each([400, 402, 403])(
+    "빠른 출력이 %i 로 거절되어도 보통 속도로 되면, 쉬는 중으로 가지 않고 그 수업은 보통 속도다",
+    async (status) => {
+      refuse(status, 1);
+      bench.fake.push(answerRule(["하나"], { speed: "standard" }));
+      const lines = await bench.turnLines(sessionId, turnBody(sessionId));
+      expect(lines.at(-1)).toMatchObject({ view: { phase: "child" } });
+      expect(speeds()).toEqual(["fast", undefined]);
+      expect(bench.waits).toEqual([]);
+      expect((await rowOf(db, sessionId)).speed).toBe("standard");
+      expect(await db.select().from(aiStatus)).toEqual([]);
+    },
+  );
+
+  it("보통 속도로도 403 이면 쉬는 중으로 가고, 이 수업의 속도는 그대로 둔다", async () => {
+    refuse(403);
+    const lines = await bench.turnLines(sessionId, turnBody(sessionId));
+    expect(lines.at(-1)).toMatchObject({ t: "error", isResting: true });
+    expect(speeds()).toEqual(["fast", undefined]);
+    expect(await codes()).toEqual(["account:403", "account:403"]);
+    expect((await rowOf(db, sessionId)).speed).toBe("fast");
+    expect(await db.select().from(aiStatus)).toMatchObject([
+      { resting: true, reason: "account" },
+    ]);
+  });
+
+  it("인증 오류(401)와 지출 한도는 속도와 관계없어 바로 쉬는 중으로 간다", async () => {
+    refuse(401);
+    const lines = await bench.turnLines(sessionId, turnBody(sessionId));
+    expect(lines.at(-1)).toMatchObject({ t: "error", isResting: true });
+    expect(speeds()).toEqual(["fast"]);
+
+    for (const which of ["workspace", "tier"] as const) {
+      bench = benchOf(db);
+      ({ sessionId } = await openLesson(db));
+      bench.fake.push({ reply: { kind: "error", ...consoleLimitBody(which) } });
+      await bench.turnLines(sessionId, turnBody(sessionId));
+      expect(speeds()).toEqual(["fast"]);
+      expect(await db.select().from(aiStatus)).toMatchObject([
+        { resting: true, reason: "console_limit" },
+      ]);
+    }
+  });
+
+  it("거절된 사이에 취소했으면 보통 속도로 보내지 않고, 쉬는 중으로도 가지 않는다", async () => {
+    refuse(403);
+    bench.onSend = () =>
+      bench.move(sessionId, { kind: "cancel", hold: holdOf() });
+    await bench.turnLines(sessionId, turnBody(sessionId));
+    expect(speeds()).toEqual(["fast"]);
+    expect((await rowOf(db, sessionId)).phase).toBe("stalled");
+    expect(await db.select().from(aiStatus)).toEqual([]);
+  });
 
   it("말이 나오던 중의 과부하도 속도를 내리고, 그 차례는 보관하며, 실패로 세지 않는다", async () => {
     const rule = answerRule(["하나", "둘"]);

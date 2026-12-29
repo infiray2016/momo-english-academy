@@ -515,17 +515,22 @@ export const answerRule = (
 ): FakeRule => replyRule({ say, done }, pace);
 
 const HOST = "momo.test";
-/** 몇 번째 거래를 실패시킬지 정한 DB. */
-function failing(db: Db, failTransactions: readonly number[]): Db {
+/** 몇 번째 거래를 실패시킬지 정한 DB. fail 은 시작하지 못한 것이고, drop 은 저장까지 되었는데 그 답을 받기 전에 끊긴 것이다. */
+function failing(
+  db: Db,
+  { fail, drop }: { fail: readonly number[]; drop: readonly number[] },
+): Db {
   let count = 0;
   return new Proxy(db, {
     get(target, key, self) {
       if (key !== "transaction") return Reflect.get(target, key, self);
-      return (...args: Parameters<Db["transaction"]>) => {
+      return async (...args: Parameters<Db["transaction"]>) => {
         count += 1;
-        return failTransactions.includes(count)
-          ? Promise.reject(new Error("연결이 끊겼다"))
-          : target.transaction(...args);
+        const at = count;
+        if (fail.includes(at)) throw new Error("연결이 끊겼다");
+        const result = await target.transaction(...args);
+        if (drop.includes(at)) throw new Error("저장된 뒤 연결이 끊겼다");
+        return result;
       };
     },
   });
@@ -538,22 +543,27 @@ export function benchOf(
   {
     kit = fakeKit,
     failTransactions = [],
+    dropTransactions = [],
     slimOf = (view) => view as unknown as SlimView,
   }: {
     kit?: TutorKit;
     failTransactions?: readonly number[];
+    dropTransactions?: readonly number[];
     slimOf?: TutorDeps["slimOf"];
   } = {},
 ) {
   const fake = createFakeAnthropic();
   const client = createAnthropicClient({
     env: { ANTHROPIC_API_KEY: "test-key" },
-    fetch: fake.fetch,
+    fetch: async (...args) => {
+      await bench.onSend?.();
+      return fake.fetch(...args);
+    },
   });
   const clock = { at: NOW };
   const waits: number[] = [];
   const deps: TutorDeps = {
-    db: failing(db, failTransactions),
+    db: failing(db, { fail: failTransactions, drop: dropTransactions }),
     now: () => clock.at,
     kit,
     slimOf,
@@ -585,6 +595,12 @@ export function benchOf(
     waits,
     deps,
     onWait: undefined as (() => Promise<void>) | undefined,
+    /** Claude 에 보낼 때마다, 응답이 오기 전에 하는 일(오래 걸림 · 그사이의 취소). */
+    onSend: undefined as (() => unknown) | undefined,
+    /** 시계를 돌린다. */
+    pass(ms: number) {
+      clock.at = new Date(clock.at.getTime() + ms);
+    },
     turn: (id: string, body: TutorTurnBody, headers = {}) =>
       answerTurn(post(body, headers), id, deps),
     async turnLines(id: string, body: TutorTurnBody) {

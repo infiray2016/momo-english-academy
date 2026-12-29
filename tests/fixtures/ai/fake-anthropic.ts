@@ -41,7 +41,20 @@ export type FakeReply =
       errorAfterChars?: number;
       /** 오류 이벤트의 error.type(기본 overloaded_error). */
       errorType?: string;
+    }
+  | {
+      /** 받은 요청을 읽고 정하는 응답. 서버를 띄울 때 넘긴 answerers[by] 가 응답 글의 JSON 을 만들고, 'stream' 처럼 흘린다(AI 읽기 수업의 e2e). */
+      kind: "answer";
+      by: string;
+      /** answerer 에 그대로 넘기는 값. */
+      args?: unknown;
+      chunks?: number;
+      delayMs?: number;
+      firstDelayMs?: number;
     };
+
+/** 받은 요청의 본문과 규칙의 args 로 응답 글의 JSON 을 만든다. */
+export type FakeAnswerer = (body: unknown, args: unknown) => Promise<unknown>;
 
 export type FakeRule = {
   when?: { purpose?: string; model?: string; bodyIncludes?: string };
@@ -480,7 +493,10 @@ type FakeCore = {
 
 let requestSeq = 0;
 
-function createCore(initialRules: readonly FakeRule[]): FakeCore {
+function createCore(
+  initialRules: readonly FakeRule[],
+  answerers: Readonly<Record<string, FakeAnswerer>> = {},
+): FakeCore {
   const rules: FakeRule[] = initialRules.map((r) => ({ ...r }));
   const requests: FakeRequest[] = [];
   return {
@@ -550,6 +566,25 @@ function createCore(initialRules: readonly FakeRule[]): FakeCore {
             headers: { "request-id": requestId },
             steps: streamStepsOf(reply),
           };
+        case "answer": {
+          const { by, args, kind: _, ...pace } = reply;
+          const answerer = answerers[by];
+          if (!answerer) throw new Error(`가짜에 없는 answerer: ${by}`);
+          const body = messageBody({
+            model: modelOf(request.body) ?? "",
+            json: await answerer(request.body, args),
+          });
+          const { speed = "standard" } = request.body as { speed?: string };
+          return {
+            kind: "stream",
+            headers: { "request-id": requestId },
+            steps: streamStepsOf({
+              kind: "stream",
+              body: { ...body, usage: { ...(body.usage as object), speed } },
+              ...pace,
+            }),
+          };
+        }
       }
     },
   };
@@ -690,11 +725,13 @@ export type FakeAnthropicServer = {
 export async function startFakeAnthropicServer({
   port = 0,
   rules = [],
+  answerers = {},
 }: {
   port?: number;
   rules?: readonly FakeRule[];
+  answerers?: Readonly<Record<string, FakeAnswerer>>;
 } = {}): Promise<FakeAnthropicServer> {
-  const core = createCore(rules);
+  const core = createCore(rules, answerers);
   const sendJson = (
     res: import("node:http").ServerResponse,
     status: number,
@@ -743,7 +780,14 @@ export async function startFakeAnthropicServer({
             },
             controller.signal,
           )
-          .catch(() => undefined);
+          .catch((error: unknown) => {
+            // 끊긴 것이 아니면 시험이 쓴 가짜가 잘못된 것이다. 조용히 매달리지 않게 알리고 끊는다
+            if (!controller.signal.aborted) {
+              console.error("가짜 응답을 만들지 못했다", error);
+              req.socket.destroy();
+            }
+            return undefined;
+          });
         if (outcome === undefined || res.destroyed) return;
         if (outcome.kind === "network-error") {
           req.socket.destroy();
