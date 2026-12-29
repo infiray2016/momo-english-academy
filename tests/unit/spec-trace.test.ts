@@ -123,6 +123,38 @@ describe("spec 추적", () => {
     expect(result.counts["unknown-ac"]).toBe(1);
   });
 
+  it("spec 추적: AI 읽기 수업의 꼴(AC-R1 · AC-R3a)도 뽑고, 15절에 없는 번호는 그대로 걸린다", () => {
+    const acs = parseSpecAcs(
+      [
+        "## 15. 수용 기준",
+        "",
+        "| AC | 기준 | 증명 |",
+        "|---|---|---|",
+        "| AC-R1 | 번호만 | 통합 |",
+        "| AC-R3a | 나눈 기준 | 통합 |",
+        "| AC-R3ab | 두 글자는 꼴이 아니다 | 통합 |",
+        "| AC-R20 | 두 자리 | 단위 |",
+        "",
+        "## 16. 다음 절",
+      ].join("\n"),
+    );
+    expect(acs.map((a) => a.ac)).toEqual(["AC-R1", "AC-R3a", "AC-R20"]);
+    const result = trace({
+      specAcs: acs,
+      planAcs: [],
+      testAcs: extractTestAcs(
+        "tests/unit/x.test.ts",
+        `${call("it", "AC-R3a 있는 번호")}\n${call("it", "AC-R3i 없는 번호")}`,
+      ),
+      planPath: "plan.md",
+    });
+    expect(result.violations.map((v) => [v.rule, v.ac])).toContainEqual([
+      "unknown-ac",
+      "AC-R3i",
+    ]);
+    expect(result.counts["unknown-ac"]).toBe(1);
+  });
+
   it("spec 추적: 증명 표에서 AC 행만 뽑고 '공통' 행은 뺀다", () => {
     const acs = parsePlanProofAcs(PLAN);
     expect(acs).toEqual([
