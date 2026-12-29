@@ -383,10 +383,12 @@ export function LessonBoard({
    * 누른 카드 바로 뒤의 기다림 표시 · 안내 · 오류 줄(그 카드일 때만). 격자 안에서는 한 줄 전체 칸(LESSON_ROW)이라 같은 줄 카드가 늘지
    * 않는다(fix 8b N-1 · M-8).
    */
-  const waitBelow = (key: string, className?: string) =>
+  const waitBelow = (key: string, className?: string, teacher?: string) =>
     (waiting || status || restShown) && waitAt === key ? (
       <div data-lesson-wait="" className={className ?? LESSON_ROW}>
-        {restShown ? <AiRestLine again={restAgain} /> : null}
+        {restShown ? (
+          <AiRestLine teacherName={teacher} again={restAgain} />
+        ) : null}
         {waitingSince !== undefined ? (
           <WaitHint startedAt={waitingSince} seconds={waitHintSeconds} />
         ) : null}
@@ -423,6 +425,7 @@ export function LessonBoard({
         view.hereStart?.kind === "tutor" &&
         view.hereStart.lessonId === item.lessonId,
       asksFirst: going !== undefined && !item.inProgress,
+      teacher: tutorTeacherName,
     });
   const card = (
     item: Pick<LessonItem, "lessonId" | "title" | "done"> &
@@ -434,6 +437,8 @@ export function LessonBoard({
         here: boolean;
         /** 하던 다른 수업이 있어 먼저 묻는가. */
         asksFirst: boolean;
+        /** 이 카드의 선생님. 없으면 아이가 고른 회화 선생님이다. */
+        teacher?: string;
       },
   ) => {
     const { key, here } = item;
@@ -459,7 +464,7 @@ export function LessonBoard({
                 data-ai-rest-mark=""
                 className={cn(LESSON_BADGE, LESSON_REST_BADGE)}
               >
-                {restMarkOf(teacherName)}
+                {restMarkOf(item.teacher ?? teacherName)}
               </span>
             ) : null}
             {here && !aiRest ? <HereBadge /> : null}
@@ -495,7 +500,7 @@ export function LessonBoard({
             </span>
           </span>
         </PostIt>
-        {waitBelow(key)}
+        {waitBelow(key, undefined, item.teacher)}
       </Fragment>
     );
   };
@@ -590,9 +595,10 @@ export function LessonBoard({
             <section
               data-tutor-lessons=""
               className={cn(
-                "flex flex-col gap-2",
+                // 표지(LESSON_BADGE)가 카드 위로 16px 나온다. 이름표를 덮지 않게 그보다 넓게 벌린다
+                "flex flex-col gap-6",
                 // 이름표가 없는 고정 수업의 줄이 이 묶음에 딸린 것으로 보이지 않게 선으로 가른다
-                hasFixed && "mb-4 border-b-2 border-dashed border-ink/50 pb-6",
+                hasFixed && "mb-2 border-b-2 border-dashed border-ink/50 pb-4",
               )}
             >
               <GroupLabel>

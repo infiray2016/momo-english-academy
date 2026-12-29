@@ -1,7 +1,8 @@
 // 클라이언트 묶음 비밀 검사(9절 CI 검사, AC-N4 의 P1 몫).
 // 빌드한 묶음에 Anthropic 키 꼴 · 개인 키 머리글(Google 인증 값) · DB 접속 문자열 · 서버 환경 변수 이름과 (환경에 있으면) 그 값이 없는지 본다.
+// AI 읽기 수업의 안내문과 읽기 확인의 정답 표시도 없는지 본다(읽기 수업을 앱으로 AC-R11).
 // 사용: pnpm build && pnpm check:bundle
-// 종료 코드: 0 깨끗함, 1 위반, 2 대상 파일 0개 또는 .env.example 없음.
+// 종료 코드: 0 깨끗함, 1 위반, 2 대상 파일 0개 · .env.example 없음 · 견줄 안내문이나 수업 파일 없음.
 // 출력에는 파일 · 규칙 · 변수 이름만 낸다. 키 · 값 · 접속 문자열 원문은 앞 몇 글자도 내지 않는다.
 import { type Dirent, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
@@ -25,6 +26,19 @@ export const PUBLIC_PREFIX = "NEXT_PUBLIC_";
 export const SERVER_ONLY_MARKER =
   "This module cannot be imported from a Client Component module";
 
+/** AI 읽기 수업의 안내문이 있는 폴더와 수업 파일의 폴더. */
+export const TUTOR_PROMPT_DIR = "src/server/tutor/prompts";
+export const TUTOR_LESSON_DIR = "seed/tutor";
+/** 안내문은 이만큼 이어진 글만 견준다. 이보다 짧은 토막은 화면의 문구와 겹칠 수 있다. */
+export const MIN_PROMPT_LENGTH = 24;
+/** 수업 파일에서 정답과 선생님만 보는 풀이를 적는 칸. 값은 수업마다 다르므로 칸 이름으로 찾는다. */
+export const TUTOR_ANSWER_KEYS = [
+  "answerLines",
+  "answerKey",
+  "revealsKo",
+  "whenKo",
+] as const;
+
 const ANTHROPIC_KEY = /sk-ant-[A-Za-z0-9_-]{16,}/;
 /** 개인 키 머리글(PEM — Google 서비스 계정 키 GOOGLE_TTS_KEY 의 private_key, 읽어 주기 AI 음성 plan '서버 인증 값'). */
 const PRIVATE_KEY_HEADER =
@@ -38,10 +52,14 @@ export type Rule =
   | "db-url"
   | "server-env-name"
   | "server-env-value"
-  | "server-only-marker";
+  | "server-only-marker"
+  | "tutor-prompt"
+  | "tutor-answer";
 export type Leak = { file: string; rule: Rule; name: string };
 export type BundleFile = { path: string; content: string };
 export type SecretValue = { name: string; value: string };
+/** 안내문 파일 하나와 거기서 뽑은 토막. */
+export type PromptFile = { name: string; pieces: readonly string[] };
 export type EnvSource = Record<string, string | undefined>;
 
 /** .env.example 의 '이름=' 줄 가운데 NEXT_PUBLIC_ 로 시작하지 않는 이름. */
@@ -73,13 +91,29 @@ export function collectSecretValues(
   return out;
 }
 
+/** 안내문 원문에서 견줄 토막. 채워 넣는 자리와 백틱에서 끊고, 주석은 뺀다. */
+export function promptPiecesOf(source: string): string[] {
+  const pieces = source
+    .split("\n")
+    .filter((line) => !/^\s*(?:\/\/|\/?\*)/.test(line))
+    .flatMap((line) => line.split(/\\?`|\$\{[^}]*\}|\{\{[^}]*\}\}|\\n/))
+    .map((piece) => piece.trim())
+    .filter((piece) => piece.length >= MIN_PROMPT_LENGTH)
+    .filter((piece) => /[가-힣]/.test(piece));
+  return [...new Set(pieces)];
+}
+
 function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 export function findLeaks(
   files: readonly BundleFile[],
-  opts: { names: readonly string[]; values: readonly SecretValue[] },
+  opts: {
+    names: readonly string[];
+    values: readonly SecretValue[];
+    prompts?: readonly PromptFile[];
+  },
 ): Leak[] {
   const namePatterns = opts.names.map((name) => ({
     name,
@@ -108,6 +142,13 @@ export function findLeaks(
       if (file.content.includes(value)) add("server-env-value", name);
     }
     if (file.content.includes(SERVER_ONLY_MARKER)) add("server-only-marker");
+    for (const { name, pieces } of opts.prompts ?? []) {
+      if (pieces.some((piece) => file.content.includes(piece)))
+        add("tutor-prompt", name);
+    }
+    for (const key of TUTOR_ANSWER_KEYS) {
+      if (file.content.includes(key)) add("tutor-answer", key);
+    }
   }
   return leaks;
 }
@@ -116,6 +157,8 @@ export function runCheck(input: {
   files: readonly BundleFile[];
   envExampleText: string | undefined;
   envSources: readonly EnvSource[];
+  /** 견줄 안내문과 수업 파일. 넘겼는데 비어 있으면 폴더가 옮겨진 것이므로 멈춘다. */
+  tutor?: { prompts: readonly PromptFile[]; lessons: readonly string[] };
 }): { code: 0 | 1 | 2; lines: string[] } {
   if (input.envExampleText === undefined) {
     return {
@@ -136,15 +179,31 @@ export function runCheck(input: {
       ],
     };
   }
+  const { tutor } = input;
+  const pieceCount = tutor?.prompts.flatMap((p) => p.pieces).length ?? 0;
+  const missing = tutor && [
+    ...(pieceCount === 0 ? [`${TUTOR_PROMPT_DIR} 에 견줄 안내문이 없다`] : []),
+    ...TUTOR_ANSWER_KEYS.filter(
+      (key) => !tutor.lessons.some((text) => text.includes(`"${key}"`)),
+    ).map((key) => `${TUTOR_LESSON_DIR} 의 수업 파일에 ${key} 칸이 없다`),
+  ];
+  if (missing && missing.length > 0) {
+    return { code: 2, lines: missing.map((m) => `check-bundle: ${m}`) };
+  }
   const names = parseServerEnvNames(input.envExampleText);
   const values = collectSecretValues(names, input.envSources);
-  const leaks = findLeaks(input.files, { names, values });
+  const leaks = findLeaks(input.files, {
+    names,
+    values,
+    prompts: tutor?.prompts,
+  });
   const summary = [
     `check-bundle: 파일 ${input.files.length}`,
     `static ${staticCount}`,
     `화면 파일 ${prerenderCount}`,
     `서버 변수 이름 ${names.length}`,
     `대조한 값 ${values.length}`,
+    ...(tutor ? [`안내문 토막 ${pieceCount}`] : []),
     `위반 ${leaks.length}`,
   ].join(" · ");
   return {
@@ -197,8 +256,16 @@ function main(): number {
     path,
     content: readFileSync(join(root, path), "utf8"),
   }));
+  const read = (path: string) => readFileSync(join(root, path), "utf8");
   const { code, lines } = runCheck({
     files,
+    tutor: {
+      prompts: walk(root, TUTOR_PROMPT_DIR).map((name) => ({
+        name,
+        pieces: promptPiecesOf(read(name)),
+      })),
+      lessons: walk(root, TUTOR_LESSON_DIR).map(read),
+    },
     envExampleText: readIfExists(join(root, ENV_EXAMPLE_PATH)),
     envSources,
   });

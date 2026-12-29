@@ -9,7 +9,10 @@ import {
   listTargetFiles,
   MIN_SECRET_LENGTH,
   parseServerEnvNames,
+  promptPiecesOf,
   runCheck,
+  TUTOR_ANSWER_KEYS,
+  TUTOR_PROMPT_DIR,
 } from "../../scripts/check-bundle";
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -258,5 +261,62 @@ describe("번들 검사", () => {
       ".next/static/media/font.woff2",
     ]);
     expect(listTargetFiles(join(root, "no-such-dir"))).toEqual([]);
+  });
+
+  const prompts = ["system.ts", "turn.ts"].map((file) => ({
+    name: file,
+    pieces: promptPiecesOf(
+      readFileSync(join(REPO_ROOT, TUTOR_PROMPT_DIR, file), "utf8"),
+    ),
+  }));
+  const lessons = [
+    readFileSync(join(REPO_ROOT, "seed/tutor/reading/6/5-1.json"), "utf8"),
+  ];
+
+  it("AC-R11 번들 검사: AI 읽기 수업의 안내문이 한 토막이라도 있으면 위반을 낸다", () => {
+    for (const { name, pieces } of prompts) {
+      expect(pieces.length, name).toBeGreaterThan(0);
+      for (const piece of [pieces[0], pieces.at(-1)])
+        expect(
+          findLeaks([clean(`const p="${piece}";`)], {
+            names: [],
+            values: [],
+            prompts,
+          }),
+        ).toContainEqual({
+          file: ".next/static/chunks/app.js",
+          rule: "tutor-prompt",
+          name,
+        });
+    }
+    // 채워 넣는 자리와 주석은 묶음에 그대로 나오지 않으므로 견주지 않는다
+    const long = "아이가 고른 답을 보고 한 가지만 짧게 말해 주는 선생님이다";
+    expect(
+      promptPiecesOf(`// ${long}\n${long} {{areaKo}} 짧은 글 \`${long}\``),
+    ).toEqual([long]);
+  });
+
+  it("AC-R11 번들 검사: 읽기 확인의 정답을 적은 칸이 있으면 위반을 낸다", () => {
+    for (const key of TUTOR_ANSWER_KEYS)
+      expect(
+        findLeaks([clean(`{${key}:["s1"]}`)], { names: [], values: [] }),
+      ).toEqual([
+        { file: ".next/static/chunks/app.js", rule: "tutor-answer", name: key },
+      ]);
+  });
+
+  it("AC-R11 번들 검사: 견줄 안내문이나 수업 파일이 없으면 실패한다", () => {
+    const input = {
+      files: [clean()],
+      envExampleText: ENV_EXAMPLE,
+      envSources: [],
+    };
+    expect(runCheck({ ...input, tutor: { prompts, lessons } }).code).toBe(0);
+    expect(runCheck({ ...input, tutor: { prompts: [], lessons } }).code).toBe(
+      2,
+    );
+    expect(runCheck({ ...input, tutor: { prompts, lessons: [] } }).code).toBe(
+      2,
+    );
   });
 });
