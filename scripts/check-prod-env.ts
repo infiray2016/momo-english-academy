@@ -5,9 +5,11 @@
 import { readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { sql } from "drizzle-orm";
 import postgres from "postgres";
 import { accessKeyMaterial, decodeAccessCodeHash } from "@/core/access-token";
 import { poolUrlOf } from "@/db/pool-url";
+import { createDb, POOL_MAX } from "@/server/db";
 import { accessTokenOf, readTtsCredentials } from "@/server/tts/credentials";
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -19,6 +21,8 @@ export type ProdCheck = {
 /** 바깥 서비스를 기다리는 시간(ms, 기술 값)과 시도 수. 빌드 기계의 첫 연결이 느릴 수 있다. */
 const TIMEOUT_MS = 20_000;
 const TRIES = 2;
+/** 한꺼번에 보낸 질의를 기다리는 시간(ms, 기술 값). 정상이면 1초 안에 끝난다. */
+const BURST_LIMIT_MS = 10_000;
 
 /** 저장소의 마이그레이션 수. 데이터베이스에 적용된 수가 이보다 적으면 코드가 없는 칸을 읽는다. */
 export function migrationCountOf(root: string): number {
@@ -74,6 +78,52 @@ async function databaseReady(env: Env): Promise<boolean> {
   }
 }
 
+/** 정한 시간 안에 모두 답했는가. 답이 오지 않는 일과 실패한 일을 같게 본다. */
+export async function allAnswered(
+  jobs: readonly Promise<unknown>[],
+  limitMs: number,
+): Promise<boolean> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<false>((go) => {
+    timer = setTimeout(() => go(false), limitMs);
+  });
+  const all = Promise.all(jobs).then(
+    () => true,
+    () => false,
+  );
+  try {
+    return await Promise.race([all, late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * 앱이 쓰는 연결 그대로 질의를 연결 수보다 많이 한꺼번에 보내 모두 답이 오는지 본다. 2026-12-29 에 이어 보낸 질의의 답이 오지 않아 홈이
+ * 300초 멈췄고, 질의를 하나씩 보내는 확인으로는 드러나지 않았다. 읽기만 한다.
+ */
+async function burstReady(env: Env): Promise<boolean> {
+  const url = env.DATABASE_URL?.trim();
+  if (!url) return false;
+  const db = createDb(url, { idleInTxMs: BURST_LIMIT_MS });
+  const read = () => db.execute(sql`select key from settings limit 1`);
+  try {
+    return await allAnswered(
+      [
+        ...Array.from({ length: POOL_MAX * 4 }, read),
+        ...Array.from({ length: POOL_MAX }, () =>
+          db.transaction((tx) =>
+            tx.execute(sql`select key from settings limit 1`),
+          ),
+        ),
+      ],
+      BURST_LIMIT_MS,
+    );
+  } finally {
+    void db.$client.end({ timeout: 1 }).catch(() => {});
+  }
+}
+
 async function claudeReady(env: Env): Promise<boolean> {
   const apiKey = env.ANTHROPIC_API_KEY?.trim();
   if (!apiKey) return false;
@@ -98,6 +148,7 @@ async function voiceReady(env: Env): Promise<boolean> {
 
 export const PROD_CHECKS: readonly ProdCheck[] = [
   { name: "데이터베이스 · 마이그레이션 · 설정값", run: databaseReady },
+  { name: "한꺼번에 보낸 질의", run: burstReady },
   {
     name: "가족 코드",
     run: (env) => decodeAccessCodeHash(accessKeyMaterial(env)) !== null,

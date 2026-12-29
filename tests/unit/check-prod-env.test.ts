@@ -1,6 +1,7 @@
 import { readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
+  allAnswered,
   checkProdEnv,
   migrationCountOf,
   missingKeys,
@@ -91,5 +92,20 @@ describe("운영 빌드 확인(scripts/check-prod-env.ts)", () => {
     expect(new Set(needed).size).toBe(needed.length);
     expect(missingKeys(needed, [...needed, "더.있는.키"])).toEqual([]);
     expect(missingKeys(["가", "나", "다"], ["나"])).toEqual(["가", "다"]);
+  });
+
+  it("답이 오지 않는 질의가 하나라도 있으면 정한 시간 뒤에 거짓이다", async () => {
+    const done = Promise.resolve(1);
+    const never = new Promise<never>(() => {});
+    expect(await allAnswered([done, done], 50)).toBe(true);
+    expect(await allAnswered([done, never], 50)).toBe(false);
+    expect(await allAnswered([done, Promise.reject(new Error("x"))], 50)).toBe(
+      false,
+    );
+  });
+
+  it("한꺼번에 보낸 질의를 확인 목록에 두고, 주소가 없으면 아니요다", async () => {
+    const burst = PROD_CHECKS.find((c) => c.name === "한꺼번에 보낸 질의");
+    expect(await burst?.run({})).toBe(false);
   });
 });
