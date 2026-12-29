@@ -3,6 +3,8 @@
 import { unstable_rethrow, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { FOCUS_RING, StatusLine } from "@/components/board/board";
+import { useScreenChild } from "@/components/child/screen-child";
+import { CHILD_TEXT } from "@/core/parent/text/child";
 import { eraseBlockText, TALK_TEXT } from "@/core/parent/text/talk";
 import { cn } from "@/lib/utils";
 import { eraseParentTalk } from "@/server/actions/parent-talk";
@@ -12,8 +14,16 @@ const BUTTON = cn(
   FOCUS_RING,
 );
 
+function failureText(reason: string | undefined): string {
+  if (reason === "open" || reason === "closing") return eraseBlockText(reason);
+  return reason === "other_child"
+    ? CHILD_TEXT.otherChild
+    : TALK_TEXT.eraseFailed;
+}
+
 export function EraseForm({ sessionId }: { sessionId: string }) {
   const router = useRouter();
+  const childId = useScreenChild()?.id;
   const [pending, startTransition] = useTransition();
   const [asking, setAsking] = useState(false);
   const [error, setError] = useState("");
@@ -25,7 +35,7 @@ export function EraseForm({ sessionId }: { sessionId: string }) {
     if (pending) return;
     setError("");
     startTransition(async () => {
-      const outcome = await eraseParentTalk({ sessionId }).catch(
+      const outcome = await eraseParentTalk({ sessionId }, childId).catch(
         (failure: unknown) => {
           // 부모 세션이 끝나 PIN 화면으로 가는 신호는 실패가 아니다. 그 밖(끊김 등)은 아래 안내로 둔다
           unstable_rethrow(failure);
@@ -33,12 +43,7 @@ export function EraseForm({ sessionId }: { sessionId: string }) {
         },
       );
       if (!outcome?.ok) {
-        const reason = outcome?.reason;
-        setError(
-          reason === "open" || reason === "closing"
-            ? eraseBlockText(reason)
-            : TALK_TEXT.eraseFailed,
-        );
+        setError(failureText(outcome?.reason));
         return;
       }
       // 다시 읽은 쪽에는 전문 대신 '삭제된 기록'이 있고 이 칸은 없다

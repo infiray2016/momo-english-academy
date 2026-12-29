@@ -14,6 +14,7 @@ import {
 } from "drizzle-orm";
 import { z } from "zod";
 import { type AlertView, alertViewOf } from "@/core/parent/text/alerts";
+import { householdPart } from "@/core/parent/text/usage-ai";
 import {
   DISCARD_MODE_KEY,
   type DiscardMode,
@@ -57,7 +58,37 @@ export async function countOpenAlerts({
   return row?.n ?? 0;
 }
 
-/** 확인하지 않은 알림 모두, 그 뒤 확인한 것 가운데 새것 parent.recent_items 개. */
+/** 아이마다 확인하지 않은 그 아이의 알림 수(아이 단추 줄). 집 전체 알림은 어느 아이의 것도 아니라 세지 않는다. 0 인 아이는 들지 않는다. */
+export async function countChildAlerts({
+  db,
+  children,
+}: Pick<ParentContext, "db" | "children">): Promise<
+  ReadonlyMap<string, number>
+> {
+  const rows = await db
+    .select({ childId: parentAlerts.profileId, n: count() })
+    .from(parentAlerts)
+    .where(
+      and(
+        inArray(
+          parentAlerts.profileId,
+          children.map(({ id }) => id),
+        ),
+        isNull(parentAlerts.acknowledgedAt),
+      ),
+    )
+    .groupBy(parentAlerts.profileId);
+  return new Map(
+    rows.flatMap(({ childId, n }) =>
+      childId === null ? [] : [[childId, n] as const],
+    ),
+  );
+}
+
+/**
+ * 확인하지 않은 알림 모두, 그 뒤 확인한 것 가운데 새것 parent.recent_items 개. 집 전체 알림은 어느 아이를 보든 함께 보이므로, 아이가 둘 이상이면 이름 앞에
+ * '집 전체'를 붙인다.
+ */
 export async function readAlerts(ctx: ParentContext): Promise<AlertView[]> {
   const { db, profileId, now } = ctx;
   await readAiStatus(db, now);
@@ -78,7 +109,13 @@ export async function readAlerts(ctx: ParentContext): Promise<AlertView[]> {
       .orderBy(...newestFirst)
       .limit(recent),
   ]);
-  return [...open, ...done].map((row) => alertViewOf(row, timeZone));
+  const several = ctx.children.length > 1;
+  return [...open, ...done].map((row) => {
+    const view = alertViewOf(row, timeZone);
+    return several && row.profileId === null
+      ? { ...view, title: householdPart(view.title) }
+      : view;
+  });
 }
 
 export type AcknowledgeOutcome =

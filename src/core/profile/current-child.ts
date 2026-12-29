@@ -42,6 +42,21 @@ export function currentChildOf<C extends Child>(
     : children.find(({ id }) => id === cookie?.childId);
 }
 
+/**
+ * 부모 화면이 보는 아이: 부모가 고른 아이(seenId) → 이 기기의 지금 아이 → 첫 아이. 아이 화면과 달리 고르지 않은 기기에서도 첫 아이로 연다. 목록에 없는
+ * id 는 없는 것으로 본다.
+ */
+export function parentChildOf<C extends Child>(
+  children: readonly C[],
+  { seenId, cookie }: { seenId?: string; cookie?: ChildCookie } = {},
+): C | undefined {
+  return (
+    children.find(({ id }) => id === seenId) ??
+    currentChildOf(children, cookie) ??
+    children[0]
+  );
+}
+
 /** none 집에 아이가 없다(첫 실행) · pick 누가 공부하는지 묻는다 · child 이 아이다(several 은 집에 아이가 둘 이상인가). */
 export type ChildChoice<C extends Child> =
   | { kind: "none" }

@@ -10,6 +10,8 @@ import {
   useTransition,
 } from "react";
 import { FOCUS_RING, StatusLine } from "@/components/board/board";
+import { useScreenChild } from "@/components/child/screen-child";
+import { CHILD_TEXT } from "@/core/parent/text/child";
 import { emptyCallNameText, TALK_TEXT } from "@/core/parent/text/talk";
 import { callNameOf } from "@/core/profile/call-name";
 import { NAME_MAX_LENGTH } from "@/core/profile/start";
@@ -25,6 +27,11 @@ const BUTTON = cn(
 type Status = { tone: "info" | "ok" | "error"; text: string };
 const NO_STATUS: Status = { tone: "info", text: "" };
 
+function failureText(reason: string | undefined): string {
+  if (reason === "rejected") return TEACHER_TEXT.firstRunNameRejected;
+  return reason === "other_child" ? CHILD_TEXT.otherChild : TALK_TEXT.failed;
+}
+
 export function CallNameForm({
   englishName,
   nickname,
@@ -33,6 +40,7 @@ export function CallNameForm({
   nickname: string | null;
 }) {
   const router = useRouter();
+  const childId = useScreenChild()?.id;
   const id = useId();
   const [pending, startTransition] = useTransition();
   const [draft, setDraft] = useState<string | null>(null);
@@ -55,18 +63,15 @@ export function CallNameForm({
     if (pending || draft === null) return;
     setStatus(NO_STATUS);
     startTransition(async () => {
-      const outcome = await saveParentCallName({ nickname: draft }).catch(
-        (error: unknown) => {
-          unstable_rethrow(error);
-          return null;
-        },
-      );
+      const outcome = await saveParentCallName(
+        { nickname: draft },
+        childId,
+      ).catch((error: unknown) => {
+        unstable_rethrow(error);
+        return null;
+      });
       if (!outcome?.ok) {
-        const text =
-          outcome?.reason === "rejected"
-            ? TEACHER_TEXT.firstRunNameRejected
-            : TALK_TEXT.failed;
-        setStatus({ tone: "error", text });
+        setStatus({ tone: "error", text: failureText(outcome?.reason) });
         return;
       }
       setDraft(null);

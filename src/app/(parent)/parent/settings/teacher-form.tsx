@@ -3,7 +3,9 @@
 import { unstable_rethrow, useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { FOCUS_RING, StatusLine } from "@/components/board/board";
+import { useScreenChild } from "@/components/child/screen-child";
 import { TeacherPortrait } from "@/components/teacher/teacher-portrait";
+import { CHILD_TEXT } from "@/core/parent/text/child";
 import { TALK_TEXT, teacherChangedText } from "@/core/parent/text/talk";
 import type { TeacherView } from "@/core/teacher/roster";
 import { cn } from "@/lib/utils";
@@ -23,6 +25,7 @@ export function TeacherForm({
   currentKey: string;
 }) {
   const router = useRouter();
+  const childId = useScreenChild()?.id;
   const [pending, startTransition] = useTransition();
   const [picked, setPicked] = useState(currentKey);
   const [status, setStatus] = useState<Status>(NO_STATUS);
@@ -38,7 +41,7 @@ export function TeacherForm({
     if (pending || picked === currentKey) return;
     setStatus(NO_STATUS);
     startTransition(async () => {
-      const outcome = await changeParentTeacher({ key: picked }).catch(
+      const outcome = await changeParentTeacher({ key: picked }, childId).catch(
         (error: unknown) => {
           // 부모 세션이 끝나 PIN 화면으로 가는 신호는 실패가 아니다. 그 밖(끊김 등)은 아래 안내로 둔다
           unstable_rethrow(error);
@@ -46,7 +49,11 @@ export function TeacherForm({
         },
       );
       if (!outcome?.ok) {
-        setStatus({ tone: "error", text: TALK_TEXT.failed });
+        const text =
+          outcome?.reason === "other_child"
+            ? CHILD_TEXT.otherChild
+            : TALK_TEXT.failed;
+        setStatus({ tone: "error", text });
         return;
       }
       setStatus({ tone: "ok", text: teacherChangedText(outcome.nameKo) });

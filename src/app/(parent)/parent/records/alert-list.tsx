@@ -4,6 +4,7 @@ import Link from "next/link";
 import { unstable_rethrow, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { FOCUS_RING, StatusLine } from "@/components/board/board";
+import { useScreenChild } from "@/components/child/screen-child";
 import {
   ALERT_TEXT,
   type AlertView,
@@ -11,6 +12,7 @@ import {
   DEVICE_TEXT,
   DEVICES_ID,
 } from "@/core/parent/text/alerts";
+import { CHILD_TEXT } from "@/core/parent/text/child";
 import { USAGE_AI_TEXT } from "@/core/parent/text/usage-ai";
 import { cn } from "@/lib/utils";
 import { acknowledgeParentAlert } from "@/server/actions/parent-alerts";
@@ -26,10 +28,13 @@ const LINKS = {
 
 export function AlertList({ alerts }: { alerts: readonly AlertView[] }) {
   const router = useRouter();
+  const childId = useScreenChild()?.id;
   const [pending, startTransition] = useTransition();
   const [saved, setSaved] = useState(false);
-  /** 확인을 저장하지 못한 알림. */
-  const [failedId, setFailedId] = useState<string | null>(null);
+  /** 확인을 저장하지 못한 알림과 그 까닭의 글. */
+  const [failure, setFailure] = useState<{ id: string; text: string } | null>(
+    null,
+  );
   const statusRef = useRef<HTMLDivElement>(null);
   // 하이드레이션 끝 표시(e2e 가 누르기 전에 기다린다 — PIN 화면과 같은 꼴)
   const [hydrated, setHydrated] = useState(false);
@@ -38,9 +43,9 @@ export function AlertList({ alerts }: { alerts: readonly AlertView[] }) {
   function acknowledge(id: string) {
     if (pending) return;
     setSaved(false);
-    setFailedId(null);
+    setFailure(null);
     startTransition(async () => {
-      const outcome = await acknowledgeParentAlert({ id }).catch(
+      const outcome = await acknowledgeParentAlert({ id }, childId).catch(
         (error: unknown) => {
           // 부모 세션이 끝나 PIN 화면으로 가는 신호는 실패가 아니다. 그 밖(끊김 등)은 아래 안내로 둔다
           unstable_rethrow(error);
@@ -48,7 +53,11 @@ export function AlertList({ alerts }: { alerts: readonly AlertView[] }) {
         },
       );
       if (!outcome?.ok) {
-        setFailedId(id);
+        const text =
+          outcome?.reason === "other_child"
+            ? CHILD_TEXT.otherChild
+            : ALERT_TEXT.failed;
+        setFailure({ id, text });
         return;
       }
       setSaved(true);
@@ -70,7 +79,7 @@ export function AlertList({ alerts }: { alerts: readonly AlertView[] }) {
           <AlertRow
             key={alert.id}
             alert={alert}
-            failed={alert.id === failedId}
+            failed={alert.id === failure?.id ? failure.text : null}
             pending={pending}
             onAcknowledge={() => acknowledge(alert.id)}
           />
@@ -88,7 +97,8 @@ export function AlertRow({
   onAcknowledge,
 }: {
   alert: AlertView;
-  failed: boolean;
+  /** 저장하지 못한 까닭의 글. 없으면 null. */
+  failed: string | null;
   pending: boolean;
   onAcknowledge: () => void;
 }) {
@@ -139,7 +149,7 @@ export function AlertRow({
       </div>
       {failed ? (
         <div id={failedLineId} className="basis-full">
-          <StatusLine tone="error">{ALERT_TEXT.failed}</StatusLine>
+          <StatusLine tone="error">{failed}</StatusLine>
         </div>
       ) : null}
     </li>

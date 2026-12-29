@@ -87,7 +87,7 @@ beforeEach(async () => {
   const profileId = await resetHousehold(db, 1);
   await db.delete(aiStatus);
   await db.delete(ttsCalls);
-  ctx = { db, profileId, now: NOW, today: TODAY };
+  ctx = { db, profileId, children: [], now: NOW, today: TODAY };
   const [session] = await db
     .insert(sessions)
     .values({

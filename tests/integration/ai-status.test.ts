@@ -319,6 +319,7 @@ describe("콘솔 한도", () => {
       profileId,
       now: NOW,
       today: TODAY,
+      children: [],
     });
     expect(data.rest).toMatchObject({
       reason: "console_limit",

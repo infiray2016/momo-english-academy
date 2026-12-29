@@ -5,6 +5,7 @@ import {
   childCookieText,
   currentChildOf,
   orderedChildren,
+  parentChildOf,
   parseChildCookie,
 } from "@/core/profile/current-child";
 
@@ -40,6 +41,29 @@ describe("지금 아이", () => {
     expect(currentChildOf(both, cookie(FIRST.id, YESTERDAY))).toBe(FIRST);
     expect(currentChildOf(both)).toBeUndefined();
     expect(currentChildOf(both, cookie(STRANGER))).toBeUndefined();
+  });
+});
+
+describe("부모 화면이 보는 아이", () => {
+  const both = [FIRST, SECOND];
+
+  it("AC-K8 고른 아이가 먼저이고, 고르지 않았으면 이 기기의 지금 아이이며, 둘 다 없으면 첫 아이다", () => {
+    const current = cookie(SECOND.id);
+    expect(parentChildOf(both, { seenId: FIRST.id, cookie: current })).toBe(
+      FIRST,
+    );
+    expect(parentChildOf(both, { cookie: current })).toBe(SECOND);
+    expect(parentChildOf(both)).toBe(FIRST);
+  });
+
+  it("AC-K8 목록에 없는 id 는 없는 것으로 보고, 아이가 없는 집에서는 없다", () => {
+    expect(
+      parentChildOf(both, { seenId: STRANGER, cookie: cookie(SECOND.id) }),
+    ).toBe(SECOND);
+    expect(
+      parentChildOf(both, { seenId: STRANGER, cookie: cookie(STRANGER) }),
+    ).toBe(FIRST);
+    expect(parentChildOf([])).toBeUndefined();
   });
 });
 

@@ -4,6 +4,7 @@
 import { ChevronRight } from "lucide-react";
 import { Fragment, useEffect, useState } from "react";
 import { FOCUS_RING, ICON_STROKE, StatusLine } from "@/components/board/board";
+import { useScreenChild } from "@/components/child/screen-child";
 import { Dotted } from "@/components/parent/dotted";
 import { runMicRetry } from "@/components/session/mic-blocked";
 import {
@@ -156,6 +157,8 @@ export function MicCheckView({
   ready: boolean;
   onCheck: () => void;
 }) {
+  // 알림은 기기가 아니라 보는 아이의 것이다. 아이가 둘 이상이면 이름표에 밝힌다
+  const several = useScreenChild()?.several === true;
   const status = () => {
     if (checking) return { tone: "info", text: DEVICE_TEXT.speakNow } as const;
     if (result === null) return { tone: "info", text: "" } as const;
@@ -180,7 +183,9 @@ export function MicCheckView({
         </dd>
         {lastAlert === null ? null : (
           <>
-            <dt className="text-ink-soft">{DEVICE_TEXT.lastAlert}</dt>
+            <dt className="text-ink-soft">
+              {several ? DEVICE_TEXT.childLastAlert : DEVICE_TEXT.lastAlert}
+            </dt>
             <dd data-mic-last-alert="">
               <p>
                 <Dotted text={`${lastAlert.at} · ${lastAlert.title}`} />
