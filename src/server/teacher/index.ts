@@ -18,6 +18,7 @@ import {
 import { profiles } from "@/db/schema/learning";
 import { type Db, type DbOrTx, getDb } from "@/server/db";
 import { nameForbiddenWords, readHouseholdProfile } from "@/server/profile";
+import { keepFormerNames } from "@/server/profile/former-names";
 import { loadSeedList, type SeedListOptions } from "@/server/seed-lists";
 
 /** 명단(명단 차례). 없거나 규격이 틀리면 던진다(SeedListError). */
@@ -186,7 +187,12 @@ export async function saveNicknameFor(
   const nickname = raw.trim() || null;
   return db.transaction(async (tx) => {
     const [profile] = await tx
-      .select({ teacherKey: profiles.teacherKey })
+      .select({
+        teacherKey: profiles.teacherKey,
+        displayName: profiles.displayName,
+        englishName: profiles.englishName,
+        toriNickname: profiles.toriNickname,
+      })
       .from(profiles)
       .where(eq(profiles.id, profileId))
       .for("update");
@@ -204,6 +210,7 @@ export async function saveNicknameFor(
       .update(profiles)
       .set({ toriNickname: nickname })
       .where(eq(profiles.id, profileId));
+    await keepFormerNames(tx, profileId, profile, { toriNickname: nickname });
     return { ok: true, nickname };
   });
 }

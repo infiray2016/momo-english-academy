@@ -90,6 +90,7 @@ export const TEST_SETTINGS = {
   "profile.max_count": { scope: "household", value: 3 },
   "profile.ask_daily": { scope: "household", value: true },
   "profile.order": { scope: "profile", value: 0 },
+  "profile.former_names": { scope: "profile", value: [] },
   "speech.lang": { scope: "household", value: "en-US" },
   "speech.lang_ko": { scope: "household", value: "ko-KR" },
   "speech.max_listen_seconds": { scope: "household", value: 15 },

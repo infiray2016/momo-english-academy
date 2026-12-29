@@ -1,6 +1,8 @@
 // 읽기 수업에서 아이의 이름(읽기 수업을 앱으로 AC-R12). 이름은 나갈 때에만 채우고, DB 와 Claude 에는 {NAME} 으로만 있다.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Db } from "@/server/db";
+import { editChild } from "@/server/parent/child-info";
+import { readHouseholdProfile } from "@/server/profile";
 import {
   DISPLAY_NAME,
   ENGLISH_NAME,
@@ -87,5 +89,31 @@ describe("AC-R12 이름", () => {
     expect(JSON.stringify(await turnsOf(db, sessionId))).not.toContain(
       ENGLISH_NAME,
     );
+  });
+
+  it("AC-N4 이름을 고친 뒤 앞 이름을 써도 DB 와 보내는 글에 없고, 화면에는 지금 이름만 채운다", async () => {
+    const child = await readHouseholdProfile({ db });
+    expect(
+      await editChild(
+        { childId: child?.id, displayName: "나새별", englishName: "Saebyeol" },
+        { db },
+      ),
+    ).toEqual({ ok: true });
+    bench.fake.push(answerRule(["{NAME}, 반가워요."]));
+    const lines = await bench.turnLines(
+      sessionId,
+      turnBody(sessionId, {
+        text: `나는 ${DISPLAY_NAME}, I am ${ENGLISH_NAME}.`,
+      }),
+    );
+    expect(JSON.stringify(lines)).toContain("Saebyeol, 반가워요.");
+    const kept = JSON.stringify([
+      await rowOf(db, sessionId),
+      await turnsOf(db, sessionId),
+      bench.fake.requests.map((r) => r.bodyText),
+    ]);
+    expect(kept).toContain("나는 {NAME}, I am {NAME}.");
+    for (const name of [ENGLISH_NAME, DISPLAY_NAME, "Saebyeol", "새별"])
+      expect(kept).not.toContain(name);
   });
 });

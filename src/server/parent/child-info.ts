@@ -1,5 +1,5 @@
 import "server-only";
-// '아이 정보' 칸의 서버 몫(여러 자녀 spec 설계 8, 13절 C356 — AC-K9): 한글 이름 · 영어 이름 · 아바타를 고친다. 프로필의 세 칸만 바꾸고 진도와 기록은 두며,
+// '아이 정보' 칸의 서버 몫(여러 자녀 spec 설계 8, 13절 C356 — AC-K9): 한글 이름 · 영어 이름 · 아바타를 고친다. 프로필의 세 칸만 바꾸고(이름의 앞 값은 가림에 쓰려고 남긴다, C361) 진도와 기록은 두며,
 // 형제와 겹치는지는 아이 더하기와 같은 규칙(core/profile/siblings)으로 본다. 이름은 로그에 내지 않는다(DB 오류 글에는 이름이 실릴 수 있다).
 import { eq } from "drizzle-orm";
 import { z } from "zod";
@@ -12,6 +12,7 @@ import { parentAuth } from "@/db/schema/operations";
 import { type Db, getDb } from "@/server/db";
 import { dbErrorTag } from "@/server/db/safe-error";
 import { nameForbiddenWords, readHouseholdChildren } from "@/server/profile";
+import { keepFormerNames } from "@/server/profile/former-names";
 import { rosterOf } from "@/server/teacher";
 
 export type EditChildOutcome =
@@ -60,11 +61,17 @@ export async function editChild(
       if (Object.keys(next).length === 0) return { ok: true };
       // 선생님 바꾸기(server/teacher changeTeacherFor)와 겹쳐 선생님과 같은 이름이 남지 않게 프로필 행도 잠근다
       const [profile] = await tx
-        .select({ teacherKey: profiles.teacherKey })
+        .select({
+          teacherKey: profiles.teacherKey,
+          displayName: profiles.displayName,
+          englishName: profiles.englishName,
+          toriNickname: profiles.toriNickname,
+        })
         .from(profiles)
         .where(eq(profiles.id, childId))
         .for("update");
-      const teacher = resolveTeacher(rosterOf(), profile?.teacherKey);
+      if (!profile) return { ok: false, reason: "invalid" };
+      const teacher = resolveTeacher(rosterOf(), profile.teacherKey);
       if (
         next.englishName !== undefined &&
         nameRejectionOf(next.englishName, {
@@ -93,6 +100,7 @@ export async function editChild(
       );
       if (clash) return { ok: false, reason: clash };
       await tx.update(profiles).set(next).where(eq(profiles.id, childId));
+      await keepFormerNames(tx, childId, profile, next);
       return { ok: true };
     });
   } catch (error) {

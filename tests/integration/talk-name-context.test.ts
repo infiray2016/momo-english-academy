@@ -31,8 +31,10 @@ import { runLeadOpenTurn } from "@/server/conversation/lead-turn";
 import type { TalkLessonLine } from "@/server/conversation/lesson-turn";
 import { runTalkTurnRequest, turnSettings } from "@/server/conversation/turn";
 import type { Db } from "@/server/db";
+import { editChild } from "@/server/parent/child-info";
 import { getOutputCheckLists } from "@/server/seed-lists";
 import { getSettings } from "@/server/settings";
+import { saveNicknameFor } from "@/server/teacher";
 import { chatOpenBody } from "./talk-chat-requests";
 import {
   CHAT_SYSTEM_MARK,
@@ -293,6 +295,28 @@ describe("AC-28t 이름 문맥 가림(회화 '말했다')", () => {
     expect(child?.saidWords).toEqual([word]);
     expect(await saidDaysOfWord(profileId)).toEqual([DAY]);
     expect(turnBodies().at(-1)?.bodyText ?? "").toContain(heard);
+  });
+});
+
+describe("고치기 전의 이름(13절 C361)", () => {
+  it("AC-28t 닉네임을 지우고 영어 이름을 고친 뒤 앞 이름으로 말해도 요청 본문과 아이 행에서 이름 자리이고, 단원 단어와 같은 앞 닉네임은 이름을 대는 꼴에서만 가린다", async () => {
+    const { profileId, sessionId } = await appSessionAtFirstQuestion();
+    expect(await saveNicknameFor({ db, profileId }, "")).toMatchObject({
+      ok: true,
+    });
+    expect(
+      await editChild({ childId: profileId, englishName: "Saebyeol" }, { db }),
+    ).toEqual({ ok: true });
+    h.fake.push(lessonTurnRule({ tori_en: "We can do this too!" }));
+    await say(
+      sessionId,
+      `${ENGLISH_NAME} can see the ${word}. My name is ${nickname}.`,
+    );
+    const masked = `${PLACEHOLDER_NAME} can see the ${word}. My name is ${PLACEHOLDER_NAME}.`;
+    expect((await lastChild(sessionId))?.text).toBe(masked);
+    const body = turnBodies().at(-1)?.bodyText ?? "";
+    expect(body).toContain(masked);
+    expect(body).not.toContain(ENGLISH_NAME);
   });
 });
 
