@@ -354,6 +354,9 @@ describe("수업 파일의 검사", () => {
   });
 });
 
+/** 시드를 두 번 검증하는 시험의 제한. 혼자 돌면 1초 남짓이지만, 나란히 도는 CI 에서는 기본 5초를 넘긴다. */
+const SLOW_MS = 30_000;
+
 describe("고정 수업의 셈", () => {
   // 실제 시드 전체는 한 번 보는 데 몇 초가 걸리므로, 고정 수업은 단원 하나만 남긴다
   const without = new Map(
@@ -378,6 +381,7 @@ describe("고정 수업의 셈", () => {
       expect(withLessons).toEqual(before);
       expect(before.summary.passed).toBeGreaterThan(0);
     },
+    SLOW_MS,
   );
 
   it("칸을 모으는 쪽과 풀이 검사의 대상에 들지 않는다", () => {

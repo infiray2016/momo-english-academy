@@ -928,5 +928,6 @@ describe("식별자 대조(pnpm check:ids)", () => {
         .filter((v) => v.rule === "design-color")
         .map((v) => `${v.location} ${v.detail}`),
     ).toEqual([]);
-  });
+    // 소스 전체를 읽으므로 나란히 도는 CI 에서는 기본 5초를 넘길 수 있다
+  }, 30_000);
 });
