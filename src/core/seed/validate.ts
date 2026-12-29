@@ -30,6 +30,7 @@ import {
   checkTeacherAssets,
   type TeacherAssetIo,
 } from "@/core/seed/check-teacher";
+import { checkTutorLesson, type TutorTextSize } from "@/core/seed/check-tutor";
 import {
   buildReferenceIndex,
   type ReferenceFiles,
@@ -78,6 +79,7 @@ import {
 } from "@/core/seed/schema/reference";
 import { talkCardKindOf } from "@/core/seed/schema/talk";
 import { TeachersFileSchema } from "@/core/seed/schema/teachers";
+import { parseTutorLesson, type TutorLesson } from "@/core/seed/schema/tutor";
 import {
   ALPHABET_UNIT,
   AREAS,
@@ -99,6 +101,7 @@ import {
   type SeedFileName,
   type SeedPath,
   STORIES_PER_BAND,
+  type TutorSeedPath,
   UNITS_PER_LEVEL,
   WRITING_ITEM_TYPES,
 } from "@/core/seed/structure";
@@ -518,6 +521,8 @@ export type ValidateOptions = {
   through?: number;
   /** 영역 거르기(기본 넷). */
   areas?: readonly Area[];
+  /** AI 읽기 수업을 볼 영역(기본은 areas). */
+  tutorAreas?: readonly Area[];
   /**
    * 선생님 자산 검사가 읽는 것(public/ · CREDITS.md · 해시 · 크기 상한, 6.4 자산 검사 · AC-19k). 넘기지 않으면 자산 검사를 건너뛴다.
    * 명령(scripts/seed-validate.ts)이 저장소 뿌리에서 만들어 넘긴다.
@@ -574,6 +579,15 @@ export type SeedReport = {
   unchecked: string[];
   pendingHuman: string[];
   stats: ReportStats[];
+  /** AI 읽기 수업. 고정 수업의 칸이 아니라 summary 의 칸 · 통과 · 빈 칸 · 풀이 검사에 들지 않는다(실패는 failed 에 든다). */
+  tutor: TutorReport[];
+};
+/** AI 읽기 수업 파일 하나와 그 글들의 길이. 규격이 깨진 파일이면 sizes 가 비어 있다. */
+export type TutorReport = {
+  cell: string;
+  file: string;
+  passed: boolean;
+  sizes: TutorTextSize[];
 };
 
 const REFERENCE_SCHEMAS: Record<SeedFileName, z.ZodType> = {
@@ -667,16 +681,29 @@ export type CollectedSeed = {
   levelTests: { path: string; file: LevelTestFile }[];
   placements: { path: string; file: PlacementFile }[];
   stories: { path: string; file: StoryFile }[];
+  /** AI 읽기 수업(tutorAreas 의 것만). 고정 수업의 칸(cells)에 넣지 않는다. 규격이 깨진 파일은 lesson 이 없다. */
+  tutorFiles: CollectedTutor[];
   /** 풀이 검사 기록(칸 키 → 기록). */
   records: Map<string, CheckRecord>;
 };
 
-/** 파일 묶음(seed/ 뿌리 기준 경로 → 글)을 걸어 규격 파일을 풀고 칸을 모은다. 칸 검사는 하지 않는다. */
+export type CollectedTutor = {
+  key: string;
+  path: string;
+  where: TutorSeedPath;
+  lesson?: TutorLesson;
+};
+
+/**
+ * 파일 묶음(seed/ 뿌리 기준 경로 → 글)을 걸어 규격 파일을 풀고 칸을 모은다. 칸 검사는 하지 않는다.
+ * AI 읽기 수업은 tutorAreas 를 준 때에만 모은다. 고정 수업을 적재하고 푸는 쪽은 그 파일이 있는 것을 모른다.
+ */
 export function collectCells(
   files: ReadonlyMap<string, string>,
-  options: { areas?: readonly Area[] } = {},
+  options: { areas?: readonly Area[]; tutorAreas?: readonly Area[] } = {},
 ): CollectedSeed {
   const areas = [...(options.areas ?? AREAS)];
+  const tutorAreas = options.tutorAreas ?? [];
   const errors: ReportError[] = [];
   let referenceErrors = 0;
   const error = (
@@ -708,6 +735,7 @@ export function collectCells(
   // 1) JSON 읽기 · 배치
   const json = new Map<string, unknown>();
   const brokenContent: { path: string; target: SeedPath }[] = [];
+  const tutorFiles: CollectedTutor[] = [];
   let grammarTermsJson: unknown;
   for (const [path, text] of files) {
     // 문법 용어 목록은 시드 파일 배치 밖의 선택 목록이다(델타 spec 2026-10-29 설계 7).
@@ -722,6 +750,26 @@ export function collectCells(
     const parsed = parseSeedPath(path);
     if (!parsed) {
       error("path", null, path, "", "시드 파일 배치(plan-p04a)에 없는 경로다");
+      continue;
+    }
+    if (parsed.kind === "tutor") {
+      if (!tutorAreas.includes(parsed.area)) continue;
+      const { kind, ...where } = parsed;
+      const key = cellKey({ type: kind, ...where });
+      const file: CollectedTutor = { key, path, where: parsed };
+      tutorFiles.push(file);
+      let raw: unknown;
+      try {
+        raw = JSON.parse(text);
+      } catch {
+        error("json", key, path, "", "JSON 이 아니다");
+        continue;
+      }
+      const result = parseTutorLesson(raw);
+      if (result.ok) file.lesson = result.lesson;
+      else
+        for (const issue of result.issues)
+          error("schema", key, path, issuePath("", issue.path), issue.message);
       continue;
     }
     try {
@@ -808,6 +856,7 @@ export function collectCells(
     const content =
       target.kind === "checks" ||
       target.kind === "reviews" ||
+      target.kind === "tutor" ||
       target.kind === "reference"
         ? undefined
         : target;
@@ -860,6 +909,7 @@ export function collectCells(
     levelTests: [],
     placements: [],
     stories: [],
+    tutorFiles,
     records: new Map(),
   };
 
@@ -1084,7 +1134,10 @@ export function validateSeed(
   files: ReadonlyMap<string, string>,
   options: ValidateOptions,
 ): SeedReport {
-  const seed = collectCells(files, { areas: options.areas });
+  const seed = collectCells(files, {
+    areas: options.areas,
+    tutorAreas: options.tutorAreas ?? options.areas ?? AREAS,
+  });
   const { areas, index, reference, errors, failedKeys, brokenKeys } = seed;
   if (reference.teachers && options.teacherAssets) {
     for (const i of checkTeacherAssets(
@@ -1191,6 +1244,38 @@ export function validateSeed(
   for (const { path, file } of seed.stories) {
     addIssues(checkStoryFile(file, { file: path, index }), "");
   }
+
+  // AI 읽기 수업
+  const tutorSizes = new Map<string, TutorTextSize[]>();
+  const tutorIds = new Map<string, string>();
+  for (const { key, path, where, lesson } of seed.tutorFiles) {
+    if (!lesson) continue;
+    const { kind: _, ...at } = where;
+    const { issues, sizes } = checkTutorLesson(lesson, at, {
+      file: path,
+      index,
+    });
+    addIssues(issues, "");
+    tutorSizes.set(key, sizes);
+    const same = tutorIds.get(lesson.id);
+    if (same !== undefined)
+      errors.push({
+        rule: "tutor-id",
+        cell: key,
+        file: path,
+        path: "id",
+        message: `수업의 이름 ${lesson.id} 를 ${same} 도 쓴다`,
+      });
+    tutorIds.set(lesson.id, path);
+  }
+  const tutor = seed.tutorFiles.map(
+    ({ key, path }): TutorReport => ({
+      cell: key,
+      file: path,
+      passed: !errors.some((e) => e.cell === key),
+      sizes: tutorSizes.get(key) ?? [],
+    }),
+  );
 
   // 통계 · 분포
   const stats: ReportStats[] = [];
@@ -1321,7 +1406,11 @@ export function validateSeed(
     summary: {
       cells: present.size,
       passed,
-      failed: failedCells + brokenKeys.size + otherErrors,
+      failed:
+        failedCells +
+        brokenKeys.size +
+        otherErrors +
+        tutor.filter((t) => !t.passed).length,
       empty: empty.length,
       unchecked: unchecked.length,
       pendingHuman: pendingHuman.length,
@@ -1334,6 +1423,7 @@ export function validateSeed(
     unchecked,
     pendingHuman,
     stats,
+    tutor,
   };
 }
 

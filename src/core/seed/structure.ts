@@ -130,6 +130,16 @@ export const LESSON_KINDS = [
 export type LessonKind = (typeof LESSON_KINDS)[number];
 /** 토리 이야기 행의 종류(5절 lessons '종류가 토리 이야기인 행'). */
 export const TORI_STORY_KIND = "tori_story";
+/** AI 읽기 수업 행의 종류(13절 C343). 고정 수업의 종류(LESSON_KINDS)에 넣지 않는다: 단원 틀 · 완전성 · 풀이 검사 · 수업 칸의 차례에 들지 않는다. */
+export const TUTOR_KIND = "tutor";
+/** AI 읽기 수업이 있는 영역. */
+export const TUTOR_AREAS = ["reading"] as const satisfies readonly Area[];
+export type TutorSeedArea = (typeof TUTOR_AREAS)[number];
+/**
+ * AI 읽기 수업의 개정. 시작 개정과 관계없이 가장 높은 판을 읽으므로 글을 고치면 정정만 올린다. 개정을 올리면 '시드 전체 최신 개정'이 함께
+ * 올라 고정 수업이 넘어야 할 번호가 달라진다.
+ */
+export const TUTOR_REVISION = 1;
 
 /** 처음 묻는 턴 · 다시 묻는 턴(3.3 말 표, P3a `ask_kind`). */
 export const ASK_KINDS = ["first", "re_ask"] as const;
@@ -597,6 +607,14 @@ export type LessonCell = {
   variant: number;
 };
 export type StoryCell = { type: "story"; band: Band; no: number };
+/** AI 읽기 수업 하나. 주제 변형이 없다. */
+export type TutorCell = {
+  type: "tutor";
+  area: TutorSeedArea;
+  level: number;
+  unit: number;
+  no: number;
+};
 export type LevelTestCell = {
   type: "level-test";
   area: Area;
@@ -612,13 +630,20 @@ export type PlacementCell = {
   no: number;
   spare: boolean;
 };
-export type CellRef = LessonCell | StoryCell | LevelTestCell | PlacementCell;
+export type CellRef =
+  | LessonCell
+  | StoryCell
+  | TutorCell
+  | LevelTestCell
+  | PlacementCell;
 
 const POSITIVE_INT = /^[1-9][0-9]*$/;
 const NON_NEGATIVE_INT = /^(?:0|[1-9][0-9]*)$/;
 /** 토리 이야기 칸의 비운 단원 자리와 변형(5절 lessons '단원은 비우며', 변형이 없어 1). */
 const STORY_UNIT_MARK = "-";
 const STORY_VARIANT = 1;
+/** AI 읽기 수업 칸의 변형(변형이 없어 1). */
+export const TUTOR_VARIANT = 1;
 
 function positive(text: string | undefined): number | undefined {
   return text !== undefined && POSITIVE_INT.test(text)
@@ -632,6 +657,9 @@ function nonNegative(text: string | undefined): number | undefined {
 }
 function areaOf(text: string | undefined): Area | undefined {
   return AREAS.find((a) => a === text);
+}
+function tutorAreaOf(text: string | undefined): TutorSeedArea | undefined {
+  return TUTOR_AREAS.find((a) => a === text);
 }
 function levelOf(text: string | undefined): number | undefined {
   const n = positive(text);
@@ -660,6 +688,16 @@ export function cellKey(cell: CellRef): string {
         TORI_STORY_KIND,
         cell.no,
         STORY_VARIANT,
+      ].join(":");
+    case "tutor":
+      return [
+        "lesson",
+        cell.area,
+        cell.level,
+        cell.unit,
+        TUTOR_KIND,
+        cell.no,
+        TUTOR_VARIANT,
       ].join(":");
     case "level-test":
       return ["level-test", cell.area, cell.level, cell.form, cell.no].join(
@@ -701,6 +739,18 @@ export function parseCellKey(key: string): CellRef | null {
         return null;
       }
       return { type: "story", band: band.band, no };
+    }
+    if (kindText === TUTOR_KIND) {
+      const area = tutorAreaOf(areaText);
+      const unit = positive(unitText);
+      if (
+        !area ||
+        unit === undefined ||
+        !isUnitOf(area, level, unit) ||
+        variant !== TUTOR_VARIANT
+      )
+        return null;
+      return { type: "tutor", area, level, unit, no };
     }
     const area = areaOf(areaText);
     const unit = nonNegative(unitText);
@@ -807,6 +857,15 @@ export function placementFilePath(area: PlacementArea): string {
 export function storyFilePath(band: Band): string {
   return `stories/${band}.json`;
 }
+/** AI 읽기 수업은 파일 하나가 수업 하나다. */
+export function tutorFilePath({
+  area,
+  level,
+  unit,
+  no,
+}: Omit<TutorCell, "type">): string {
+  return `tutor/${area}/${level}/${unit}-${no}.json`;
+}
 /** 풀이 검사 기록은 내용 파일 경로 앞에 `checks/` 를 붙인다. */
 export function checksFilePath(contentPath: string): string {
   return `checks/${contentPath}`;
@@ -820,9 +879,18 @@ export type SeedContentPath =
   | { kind: "level-tests"; area: Area; level: number }
   | { kind: "placement"; area: PlacementArea }
   | { kind: "stories"; band: Band };
+/** AI 읽기 수업 파일. 고정 수업의 내용 파일(SeedContentPath)이 아니라 완전성 · 풀이 검사 · 시드 보기가 보지 않는다. */
+export type TutorSeedPath = {
+  kind: "tutor";
+  area: TutorSeedArea;
+  level: number;
+  unit: number;
+  no: number;
+};
 export type SeedPath =
   | { kind: "reference"; name: SeedFileName }
   | SeedContentPath
+  | TutorSeedPath
   | { kind: "checks"; target: SeedContentPath }
   | { kind: "reviews"; area: Area; level: number };
 
@@ -858,6 +926,25 @@ function parseContentPath(parts: readonly string[]): SeedContentPath | null {
   return null;
 }
 
+function parseTutorPath(parts: readonly string[]): TutorSeedPath | null {
+  const [, areaText, levelText, fileText] = parts;
+  const match = /^([0-9]+)-([0-9]+)\.json$/.exec(fileText ?? "");
+  const area = tutorAreaOf(areaText);
+  const level = levelOf(levelText);
+  const unit = positive(match?.[1]);
+  const no = positive(match?.[2]);
+  if (
+    parts.length !== 4 ||
+    !area ||
+    level === undefined ||
+    unit === undefined ||
+    no === undefined ||
+    !isUnitOf(area, level, unit)
+  )
+    return null;
+  return { kind: "tutor", area, level, unit, no };
+}
+
 /** seed/ 뿌리 기준 경로(`/` 로 나눔)를 푼다. 배치에 없는 경로면 null. */
 export function parseSeedPath(path: string): SeedPath | null {
   const name = (Object.keys(SEED_FILES) as SeedFileName[]).find(
@@ -869,6 +956,7 @@ export function parseSeedPath(path: string): SeedPath | null {
     const target = parseContentPath(parts.slice(1));
     return target ? { kind: "checks", target } : null;
   }
+  if (parts[0] === "tutor") return parseTutorPath(parts);
   if (parts[0] === "reviews" && parts.length === 2) {
     const match = /^([a-z]+)-([1-9][0-9]*)\.json$/.exec(parts[1] ?? "");
     const area = areaOf(match?.[1]);

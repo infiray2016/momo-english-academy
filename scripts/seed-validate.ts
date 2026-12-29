@@ -134,6 +134,17 @@ function humanLines(report: SeedReport, stats: boolean): string[] {
     lines.push(`경고 ${w.file ?? "-"} ${w.rule} ${w.id} ${w.message}`);
   }
   for (const key of report.pendingHuman) lines.push(`사람 확인 ${key}`);
+  for (const t of report.tutor) {
+    const sizes = t.sizes.map(
+      ({ text, sentences, words, longestSentence }) =>
+        `${text === "main" ? "오늘 글" : `새 글 ${text}`} ${sentences}문장 ${words}단어(가장 긴 문장 ${longestSentence})`,
+    );
+    lines.push(
+      [`AI 읽기 수업 ${t.file} ${t.passed ? "통과" : "실패"}`, ...sizes].join(
+        " · ",
+      ),
+    );
+  }
   if (stats) {
     for (const s of report.stats) {
       const parts = [

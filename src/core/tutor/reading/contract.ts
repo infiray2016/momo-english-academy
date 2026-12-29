@@ -2,7 +2,8 @@
 // 이 파일은 아무것도 들여오지 않는다. 화면이 안내문과 정답 판정과 규격의 코드를 함께 끌어오지 않게 하려는 것이다.
 //
 // 길(모두 가족 접근 쿠키와 같은 출처를 확인한다. sessionId 는 LiveView.lessonId 와 같다):
-//   GET  /api/tutor/[sessionId]          → TutorOpen. 수업 화면을 열거나 돌아온 때의 상태
+//   GET  /api/tutor/[sessionId]          → TutorOpen. 다른 앱에 다녀온 때의 상태. 수업을 닫지 않는다
+//   GET  /api/tutor/[sessionId]?enter=1  → TutorOpen. 수업 화면이 처음 붙을 때 한 번만 부른다(새로 고침 포함). 기본 수업을 맺은 뒤라면 수업을 닫는다. 두 번 와도 결과가 같다
 //   GET  /api/tutor/[sessionId]?pulse=1  → TutorPulse. 돌아와서 응답을 기다리는 동안 1초마다 읽는다
 //   POST /api/tutor/[sessionId]/turn     TutorTurnBody → TutorLine 이 한 줄에 하나씩(NDJSON)
 //   POST /api/tutor/[sessionId]/move     TutorMoveBody → TutorMoved

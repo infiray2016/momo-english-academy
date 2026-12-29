@@ -1,0 +1,1551 @@
+{
+  "id": "six-fact",
+  "level": 6,
+  "unit": 5,
+  "genreKo": "비문학",
+  "titleKo": "꿀벌은 왜 바쁠까",
+  "goalKo": "꿀벌이 하는 일을 읽고, 왜 그렇게 하는지 까닭을 찾아봐요.",
+  "learnKo": "하는 일과 그 까닭을 because 로 이은 문장 읽기, 몇몇을 말하는 some 과 하나도 없음을 말하는 any",
+  "topicKo": "꿀벌이 하는 일",
+  "openKo": [
+    "오늘은 꿀벌이 하는 일을 알려 주는 글을 같이 읽어요.",
+    "작은 꿀벌이 무슨 일을 하느라 그렇게 바쁜지 따라가 봐요.",
+    "먼저 혼자 훑어봐도 되고, '계속해요'를 누르면 제가 한 문장씩 읽고 설명하면서 끝까지 같이 갈게요."
+  ],
+  "afterReadKo": "글을 끝까지 같이 읽었어요. 궁금한 것이 있으면 '질문하기'를 누르고, '계속해요'를 누르면 문제를 낼게요.",
+  "childKo": "초등 고학년쯤의 학습자. 100단어쯤의 영어 글을 혼자 읽어 본 적이 있고, 긴 문장을 뜻 덩이로 끊어 읽는 연습을 하고 있다. 쉬운 문장은 풀어 주지 않아도 된다. 그 밖에 미리 아는 것은 없으니, 아이가 하는 것을 보고 맞춘다.",
+  "newWords": [
+    {
+      "en": "honey",
+      "ko": "꿀"
+    },
+    {
+      "en": "collect",
+      "ko": "모으다"
+    },
+    {
+      "en": "fill",
+      "ko": "채우다"
+    },
+    {
+      "en": "cover",
+      "ko": "덮다"
+    },
+    {
+      "en": "lid",
+      "ko": "뚜껑"
+    },
+    {
+      "en": "clever",
+      "ko": "영리한"
+    }
+  ],
+  "elementKo": [
+    "because 바로 뒤에는 까닭이 와요. 이 글의 because 문장 넷은 모두 앞이 하는 일이나 있는 일이고, 뒤가 그 까닭이에요.",
+    "some dances 의 some 은 '어떤, 몇몇의'라는 뜻이고, aren't any flowers 의 any 는 '하나도'라는 뜻이에요.",
+    "이 글은 늘 있는 일을 말해서 지난 일 꼴을 쓰지 않아요. 벌 한 마리(she)나 춤 하나(it)의 이야기일 때는 looks, shows 처럼 s 가 붙고, 벌 여럿(bees, they)의 이야기일 때는 fill 처럼 그대로예요.",
+    "She can collect 처럼 can 바로 뒤에 오는 말에는 s 가 붙지 않아요.",
+    "She hurries home and dances 의 dances 는 '춤을 춘다'이고, some dances 의 dances 는 '춤들'이에요. s 가 붙은 까닭이 서로 달라요.",
+    "이 글의 it 은 모두 앞에서 말한 것 하나를 다시 가리켜요. it is a map 의 it 은 춤이고, dry it 의 it 은 즙이에요. 꿀벌을 she 라고 한 것은, 꽃에서 즙을 모으는 꿀벌이 모두 암컷이기 때문이에요."
+  ],
+  "callKo": ["춤 문장은", "겨울 문장은"],
+  "story": {
+    "title": "Busy Bees",
+    "icon": "🐝",
+    "paragraphs": [
+      ["s1", "s2", "s3"],
+      ["s4", "s5", "s6", "s7", "s8"],
+      ["s9", "s10", "s11", "s12", "s13", "s14"]
+    ],
+    "sentences": [
+      {
+        "id": "s1",
+        "en": "A bee flies out on a warm morning.",
+        "ko": "따뜻한 아침에 꿀벌 한 마리가 밖으로 날아가요.",
+        "chunks": [
+          ["A bee flies out", "꿀벌 한 마리가 밖으로 날아가요"],
+          ["on a warm morning.", "따뜻한 아침에"]
+        ],
+        "teachKo": [
+          "flies out 은 '밖으로 날아가요'예요. fly 끝의 y 를 알파벳 i 로 바꾸고 es 를 붙였어요. 벌 한 마리의 이야기라서 그래요."
+        ]
+      },
+      {
+        "id": "s2",
+        "en": "She looks for flowers because they have sweet juice.",
+        "ko": "꿀벌은 꽃을 찾아다녀요. 꽃에 달콤한 즙이 있거든요.",
+        "chunks": [
+          ["She looks for flowers", "꿀벌은 꽃을 찾아다녀요"],
+          [
+            "because they have sweet juice.",
+            "왜냐하면 꽃에 달콤한 즙이 있거든요"
+          ]
+        ],
+        "teachKo": [
+          "She 는 앞 문장의 꿀벌이에요. looks for 는 묶어서 '찾아다녀요'라는 뜻이에요.",
+          "because 앞에서 한 번 끊어요. 뒤가 찾아다니는 까닭이에요. 여기 they 는 꿀벌이 아니라 꽃들이에요."
+        ]
+      },
+      {
+        "id": "s3",
+        "en": "She can collect juice from fifty flowers in one trip!",
+        "ko": "꿀벌은 한 번 나가서 꽃 쉰 송이의 즙을 모을 수 있어요!",
+        "chunks": [
+          ["She can collect juice", "꿀벌은 즙을 모을 수 있어요"],
+          ["from fifty flowers", "꽃 쉰 송이에서"],
+          ["in one trip!", "한 번 나갔을 때"]
+        ],
+        "teachKo": [
+          "can 은 '~할 수 있어요'예요. can 바로 뒤에 오는 collect 에는 s 를 붙이지 않아요.",
+          "collect 는 '모으다', in one trip 은 '한 번 나갔다 오는 동안'이라는 뜻이에요."
+        ]
+      },
+      {
+        "id": "s4",
+        "en": "She hurries home and dances for the other bees.",
+        "ko": "꿀벌은 서둘러 집에 돌아와 다른 벌들 앞에서 춤을 춰요.",
+        "chunks": [
+          ["She hurries home", "꿀벌은 서둘러 집에 돌아와요"],
+          [
+            "and dances for the other bees.",
+            "그리고 다른 벌들 앞에서 춤을 춰요"
+          ]
+        ],
+        "teachKo": [
+          "한 문장에 하는 일이 둘이에요. hurries home 은 '서둘러 집에 와요', dances 는 '춤을 춰요'예요.",
+          "the other bees 는 '다른 벌들'이에요."
+        ]
+      },
+      {
+        "id": "s5",
+        "en": "The dance looks funny, but it is a map.",
+        "ko": "그 춤은 우스워 보이지만, 사실은 지도예요.",
+        "chunks": [
+          ["The dance looks funny,", "그 춤은 우스워 보여요"],
+          ["but it is a map.", "그런데 사실은 지도예요"]
+        ],
+        "teachKo": [
+          "looks 뒤에 funny 가 오면 '우스워 보여요'라는 뜻이에요. '보다'가 아니라 '~하게 보이다'예요.",
+          "but 뒤의 it 은 앞에서 말한 그 춤이에요."
+        ]
+      },
+      {
+        "id": "s6",
+        "en": "It shows the way to the flowers.",
+        "ko": "춤은 꽃으로 가는 길을 알려 줘요.",
+        "teachKo": [
+          "It 도 그 춤을 가리켜요. shows 는 '알려 줘요'예요.",
+          "the way to the flowers 는 '꽃으로 가는 길'이에요. way 가 '길'이라는 뜻이에요."
+        ]
+      },
+      {
+        "id": "s7",
+        "en": "Some dances are long because the flowers are far away.",
+        "ko": "어떤 춤은 길어요. 꽃이 멀리 있거든요.",
+        "chunks": [
+          ["Some dances are long", "어떤 춤은 길어요"],
+          ["because the flowers are far away.", "왜냐하면 꽃이 멀리 있거든요"]
+        ],
+        "teachKo": [
+          "Some dances 는 '어떤 춤들'이에요. dance 에 s 가 붙어서 춤이 여럿이에요.",
+          "because 뒤가 그 까닭이에요. far away 는 '멀리'라는 뜻이에요."
+        ]
+      },
+      {
+        "id": "s8",
+        "en": "Soon, the other bees fly there, too.",
+        "ko": "곧 다른 벌들도 그곳으로 날아가요.",
+        "teachKo": [
+          "벌 여럿의 이야기라서 fly 에 아무것도 붙지 않았어요.",
+          "there 는 '그곳으로'예요. 그곳이 어디인지는 앞 문장들에서 찾아봐요. too 는 '~도'예요."
+        ]
+      },
+      {
+        "id": "s9",
+        "en": "At home, the bees fill small rooms with the juice.",
+        "ko": "집에서 벌들은 작은 방들을 그 즙으로 채워요.",
+        "chunks": [
+          ["At home,", "집에서"],
+          ["the bees fill small rooms", "벌들은 작은 방들을 채워요"],
+          ["with the juice.", "그 즙으로"]
+        ],
+        "teachKo": [
+          "fill 은 '채우다'예요. 무엇으로 채우는지는 with 뒤에 나와요.",
+          "small rooms 는 사람의 방이 아니라 벌집에 있는 작은 칸들이에요."
+        ]
+      },
+      {
+        "id": "s10",
+        "en": "The juice isn't honey because it has too much water.",
+        "ko": "그 즙은 꿀이 아니에요. 물이 너무 많거든요.",
+        "chunks": [
+          ["The juice isn't honey", "그 즙은 꿀이 아니에요"],
+          ["because it has too much water.", "왜냐하면 물이 너무 많거든요"]
+        ],
+        "teachKo": [
+          "isn't 는 is not 을 줄인 말이에요. 아직은 꿀이 아니라는 거예요.",
+          "because 뒤가 그 까닭이에요. too much 는 '너무 많은'이고, it 은 그 즙이에요."
+        ]
+      },
+      {
+        "id": "s11",
+        "en": "They dry it with their wings, and it becomes honey.",
+        "ko": "벌들이 날개로 즙을 말리면, 즙은 꿀이 돼요.",
+        "chunks": [
+          ["They dry it with their wings,", "벌들은 날개로 즙을 말려요"],
+          ["and it becomes honey.", "그러면 즙은 꿀이 돼요"]
+        ],
+        "teachKo": [
+          "They 는 벌들이고, it 은 둘 다 앞에서 말한 즙이에요.",
+          "with their wings 는 '날개로', becomes 는 '~이 돼요'라는 뜻이에요."
+        ]
+      },
+      {
+        "id": "s12",
+        "en": "They cover the honey with a lid and save it.",
+        "ko": "벌들은 꿀에 뚜껑을 덮어서 모아 둬요.",
+        "chunks": [
+          ["They cover the honey with a lid", "벌들은 꿀에 뚜껑을 덮어요"],
+          ["and save it.", "그리고 모아 둬요"]
+        ],
+        "teachKo": [
+          "cover 는 '덮다', lid 는 '뚜껑'이에요.",
+          "save 는 여기서 '모아 두다'라는 뜻이에요. 마지막의 it 은 그 꿀이에요."
+        ]
+      },
+      {
+        "id": "s13",
+        "en": "In the cold winter, there aren't any flowers.",
+        "ko": "추운 겨울에는 꽃이 하나도 없어요.",
+        "chunks": [
+          ["In the cold winter,", "추운 겨울에는"],
+          ["there aren't any flowers.", "꽃이 하나도 없어요"]
+        ],
+        "teachKo": [
+          "there aren't any 는 묶어서 '하나도 없어요'라는 뜻이에요.",
+          "flowers 처럼 여럿을 말하는 꼴이라서, isn't 가 아니라 aren't 를 썼어요."
+        ]
+      },
+      {
+        "id": "s14",
+        "en": "But the clever bees aren't hungry because they have honey.",
+        "ko": "하지만 영리한 벌들은 배고프지 않아요. 꿀이 있거든요.",
+        "chunks": [
+          [
+            "But the clever bees aren't hungry",
+            "하지만 영리한 벌들은 배고프지 않아요"
+          ],
+          ["because they have honey.", "왜냐하면 꿀이 있거든요"]
+        ],
+        "teachKo": [
+          "But 은 앞 문장과 반대되는 말이 온다는 신호예요. clever 는 '영리한'이에요.",
+          "aren't hungry 는 '배고프지 않아요'고, because 뒤에 그 까닭이 나와요."
+        ]
+      }
+    ],
+    "glossary": [
+      {
+        "en": "bee",
+        "ko": "꿀벌",
+        "forms": ["bees"]
+      },
+      {
+        "en": "fly out",
+        "ko": "밖으로 날아가다",
+        "forms": ["flies out"]
+      },
+      {
+        "en": "fly",
+        "ko": "날다"
+      },
+      {
+        "en": "warm",
+        "ko": "따뜻한"
+      },
+      {
+        "en": "morning",
+        "ko": "아침"
+      },
+      {
+        "en": "look for",
+        "ko": "~을 찾아다니다",
+        "forms": ["looks for"]
+      },
+      {
+        "en": "flower",
+        "ko": "꽃",
+        "forms": ["flowers"]
+      },
+      {
+        "en": "because",
+        "ko": "왜냐하면"
+      },
+      {
+        "en": "sweet",
+        "ko": "달콤한"
+      },
+      {
+        "en": "juice",
+        "ko": "즙, 주스"
+      },
+      {
+        "en": "have",
+        "ko": "가지고 있다",
+        "forms": ["has"]
+      },
+      {
+        "en": "collect",
+        "ko": "모으다"
+      },
+      {
+        "en": "fifty",
+        "ko": "쉰, 50"
+      },
+      {
+        "en": "one",
+        "ko": "하나의"
+      },
+      {
+        "en": "trip",
+        "ko": "한 번 나갔다 오는 길, 여행"
+      },
+      {
+        "en": "can",
+        "ko": "~할 수 있다"
+      },
+      {
+        "en": "hurry",
+        "ko": "서두르다",
+        "forms": ["hurries"]
+      },
+      {
+        "en": "home",
+        "ko": "집, 집으로"
+      },
+      {
+        "en": "dance",
+        "ko": "춤, 춤추다",
+        "forms": ["dances"]
+      },
+      {
+        "en": "other",
+        "ko": "다른"
+      },
+      {
+        "en": "look",
+        "ko": "~하게 보이다",
+        "forms": ["looks"]
+      },
+      {
+        "en": "funny",
+        "ko": "우스운"
+      },
+      {
+        "en": "but",
+        "ko": "그런데, 하지만"
+      },
+      {
+        "en": "map",
+        "ko": "지도"
+      },
+      {
+        "en": "show",
+        "ko": "보여 주다, 알려 주다",
+        "forms": ["shows"]
+      },
+      {
+        "en": "way",
+        "ko": "길"
+      },
+      {
+        "en": "some",
+        "ko": "어떤, 몇몇의"
+      },
+      {
+        "en": "long",
+        "ko": "긴"
+      },
+      {
+        "en": "far away",
+        "ko": "멀리"
+      },
+      {
+        "en": "soon",
+        "ko": "곧"
+      },
+      {
+        "en": "there",
+        "ko": "그곳으로"
+      },
+      {
+        "en": "too",
+        "ko": "~도"
+      },
+      {
+        "en": "fill",
+        "ko": "채우다"
+      },
+      {
+        "en": "small",
+        "ko": "작은"
+      },
+      {
+        "en": "room",
+        "ko": "방(여기서는 벌집의 작은 칸)",
+        "forms": ["rooms"]
+      },
+      {
+        "en": "isn't",
+        "ko": "~이 아니다"
+      },
+      {
+        "en": "honey",
+        "ko": "꿀"
+      },
+      {
+        "en": "too much",
+        "ko": "너무 많은"
+      },
+      {
+        "en": "water",
+        "ko": "물"
+      },
+      {
+        "en": "dry",
+        "ko": "말리다"
+      },
+      {
+        "en": "become",
+        "ko": "~이 되다",
+        "forms": ["becomes"]
+      },
+      {
+        "en": "wing",
+        "ko": "날개",
+        "forms": ["wings"]
+      },
+      {
+        "en": "cover",
+        "ko": "덮다"
+      },
+      {
+        "en": "lid",
+        "ko": "뚜껑"
+      },
+      {
+        "en": "save",
+        "ko": "모아 두다, 아끼다"
+      },
+      {
+        "en": "cold",
+        "ko": "추운"
+      },
+      {
+        "en": "winter",
+        "ko": "겨울"
+      },
+      {
+        "en": "there aren't any",
+        "ko": "하나도 없다"
+      },
+      {
+        "en": "aren't",
+        "ko": "~이 아니다, ~하지 않다"
+      },
+      {
+        "en": "clever",
+        "ko": "영리한"
+      },
+      {
+        "en": "hungry",
+        "ko": "배고픈"
+      }
+    ]
+  },
+  "notes": [
+    {
+      "id": "g1",
+      "nameKo": "까닭을 알려 주는 because",
+      "whenKo": "아이가 because 를 물었거나, because 로 이어진 긴 문장에서 무엇이 까닭인지 헷갈려할 때. 오늘 글의 두 문장으로 보여 준다",
+      "linesKo": [
+        "because 앞까지 먼저 읽으면 무슨 일인지 알 수 있어요.",
+        "because 뒤에는 '왜?'의 답이 있어요. '왜냐하면 ~거든요'라고 읽으면 돼요."
+      ],
+      "examples": [
+        {
+          "en": "She looks for flowers because they have sweet juice.",
+          "ko": "꿀벌은 꽃을 찾아다녀요. 꽃에 달콤한 즙이 있거든요."
+        },
+        {
+          "en": "The juice isn't honey because it has too much water.",
+          "ko": "그 즙은 꿀이 아니에요. 물이 너무 많거든요."
+        }
+      ]
+    },
+    {
+      "id": "g2",
+      "nameKo": "some 과 any",
+      "whenKo": "아이가 some 이나 any 를 물었거나, aren't any 를 '조금 있다'로 읽었을 때",
+      "linesKo": [
+        "some dances 는 '어떤 춤들은'이에요. 모두가 아니라 몇몇을 말해요.",
+        "aren't any flowers 는 '꽃이 하나도 없다'예요. aren't 와 any 를 묶어서 읽어요."
+      ],
+      "examples": [
+        {
+          "en": "Some dances are long because the flowers are far away.",
+          "ko": "어떤 춤은 길어요. 꽃이 멀리 있거든요."
+        },
+        {
+          "en": "In the cold winter, there aren't any flowers.",
+          "ko": "추운 겨울에는 꽃이 하나도 없어요."
+        }
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "id": "c1",
+      "kind": "find",
+      "nameKo": "정보 찾기",
+      "demand": "info",
+      "askEn": "How many flowers can a bee visit in one trip? Find the sentence.",
+      "askKo": "꿀벌은 한 번 나가서 꽃을 몇 송이나 찾아갈 수 있나요? 알려 주는 문장을 찾아요.",
+      "answerLines": ["s3"],
+      "answerKey": "how-many",
+      "tells": [],
+      "cuesKo": ["쉰", "50", "오십"],
+      "whenKo": "읽기 확인의 정보 찾기로 쓸 수 있다. visit 이라는 말은 이 글에 없고 collect juice from 으로 적혀 있다."
+    },
+    {
+      "id": "c2",
+      "kind": "find",
+      "nameKo": "정보 찾기",
+      "demand": "info",
+      "askEn": "How does the juice become honey? Find the sentence.",
+      "askKo": "즙은 어떻게 꿀이 되나요? 알려 주는 문장을 찾아요.",
+      "answerLines": ["s11"],
+      "answerKey": "juice-to-honey",
+      "tells": ["wants-juice"],
+      "cuesKo": ["날개", "말려", "말리"],
+      "revealsKo": ["날개로", "말려", "말리"],
+      "whenKo": "읽기 확인의 정보 찾기로 쓸 수 있다. s10 은 꿀이 아닌 까닭이고, 즙이 꿀이 되는 일은 s11 이다. it 이 즙이라는 것도 알아야 한다. 물음에 즙이 나오므로 c3 도 쓰려면 c3 을 먼저 쓴다."
+    },
+    {
+      "id": "c3",
+      "kind": "choose",
+      "nameKo": "내용 이해하기",
+      "demand": "content",
+      "askEn": "What does the bee want from the flowers?",
+      "askKo": "꿀벌이 꽃에서 얻으려는 것은 무엇인가요?",
+      "options": [
+        "some honey",
+        "some cold water",
+        "a warm home",
+        "some sweet juice"
+      ],
+      "answer": "some sweet juice",
+      "answerLines": ["s2", "s3"],
+      "answerKey": "wants-juice",
+      "tells": [],
+      "cuesKo": ["즙"],
+      "revealsKo": [
+        "달콤한 즙",
+        "꽃의 즙",
+        "꽃에 있는 즙",
+        "꽃에서 즙",
+        "즙을 모",
+        "즙을 찾",
+        "즙을 얻"
+      ],
+      "whenKo": "읽기 확인의 내용 이해로 쓸 수 있다. 꽃에 있는 것은 꿀이 아니라 달콤한 즙이다. 꿀은 집에서 만든다."
+    },
+    {
+      "id": "c4",
+      "kind": "choose",
+      "nameKo": "내용 이해하기",
+      "demand": "content",
+      "askEn": "How do the other bees find the flowers?",
+      "askKo": "다른 벌들은 꽃을 어떻게 찾아가나요?",
+      "options": [
+        "They learn the way from a dance.",
+        "They look at a paper map.",
+        "They listen to a song.",
+        "They smell the honey at home."
+      ],
+      "answer": "They learn the way from a dance.",
+      "answerLines": ["s4", "s5", "s6"],
+      "answerKey": "dance-is-map",
+      "tells": ["where-is-there"],
+      "cuesKo": ["춤"],
+      "revealsKo": [
+        "춤을 보고",
+        "춤으로 길",
+        "춤으로 꽃",
+        "춤으로 알",
+        "춤으로 말",
+        "춤이 길을",
+        "춤이 알려",
+        "춤은 지도",
+        "춤이 지도",
+        "길을 알려"
+      ],
+      "whenKo": "읽기 확인의 내용 이해로 쓸 수 있다. 춤을 춘다는 것과 그 춤이 길을 알려 준다는 것을 이어야 한다. map 은 종이 지도가 아니다."
+    },
+    {
+      "id": "c5",
+      "kind": "choose",
+      "nameKo": "내용 이해하기",
+      "demand": "content",
+      "askEn": "Why do the bees use their wings at home?",
+      "askKo": "벌들은 왜 집에서 날개를 쓰나요?",
+      "options": [
+        "The juice is too sweet.",
+        "The juice has too much water.",
+        "The rooms don't have any lids.",
+        "The other bees are hungry."
+      ],
+      "answer": "The juice has too much water.",
+      "answerLines": ["s10", "s11"],
+      "answerKey": "too-much-water",
+      "tells": ["juice-to-honey", "wants-juice"],
+      "cuesKo": ["물이 너무 많", "물이 많", "물기"],
+      "whenKo": "읽기 확인의 내용 이해로 쓸 수 있다. 물이 너무 많다는 문장과 날개로 말린다는 문장을 이어야 한다. 물음에 날개가 나오므로 c2 도 쓰려면 c2 를 먼저 쓴다. 보기에 즙이 나오므로 c3 도 쓰려면 c3 을 먼저 쓴다."
+    },
+    {
+      "id": "c6",
+      "kind": "choose",
+      "nameKo": "까닭 알기",
+      "demand": "relation",
+      "askEn": "Why do the bees save their honey?",
+      "askKo": "벌들은 왜 꿀을 모아 두나요?",
+      "options": [
+        "There isn't any water in winter.",
+        "The flowers need some honey.",
+        "There aren't any flowers in winter.",
+        "The honey isn't sweet in spring."
+      ],
+      "answer": "There aren't any flowers in winter.",
+      "answerLines": ["s12", "s13"],
+      "answerKey": "why-save",
+      "tells": [],
+      "cuesKo": ["겨울", "꽃이 없"],
+      "revealsKo": [
+        "꽃이 없",
+        "꽃이 하나도",
+        "겨울에 먹",
+        "겨울에 배고프",
+        "겨울을 준비",
+        "겨울 준비",
+        "겨울을 위"
+      ],
+      "whenKo": "읽기 확인의 관계와 추론으로 쓸 수 있다. 꿀을 모아 둔다는 문장에는 까닭이 없어서 겨울 이야기와 이어야 한다."
+    },
+    {
+      "id": "c7",
+      "kind": "choose",
+      "nameKo": "일의 차례 알기",
+      "demand": "relation",
+      "askEn": "What happens first?",
+      "askKo": "보기 가운데 가장 먼저 일어나는 일은 무엇인가요?",
+      "options": [
+        "The bees fill small rooms.",
+        "The bees cover the rooms.",
+        "The bees eat their honey.",
+        "The other bees fly out."
+      ],
+      "answer": "The other bees fly out.",
+      "answerLines": ["s8"],
+      "answerKey": "first",
+      "tells": [],
+      "cuesKo": ["다른 벌들이 꽃", "다른 벌들이 먼저", "다른 벌들이 날아"],
+      "whenKo": "읽기 확인의 관계와 추론으로 쓸 수 있다. 보기 넷이 모두 글에 나온 일이고, 그 가운데 가장 먼저 일어나는 일을 묻는다."
+    },
+    {
+      "id": "c8",
+      "kind": "choose",
+      "nameKo": "미루어 알기",
+      "demand": "relation",
+      "askEn": "What does a short dance tell the bees?",
+      "askKo": "짧은 춤은 벌들에게 무엇을 알려 줄까요?",
+      "options": [
+        "The flowers are near.",
+        "The flowers are far away.",
+        "The bee is very tired.",
+        "There aren't any flowers."
+      ],
+      "answer": "The flowers are near.",
+      "answerLines": ["s7"],
+      "answerKey": "short-dance",
+      "tells": ["dances-differ", "dance-is-map"],
+      "cuesKo": ["가까"],
+      "revealsKo": [
+        "짧은 춤",
+        "꽃이 가까",
+        "가까우면",
+        "가까울 때",
+        "가까이 있으면",
+        "가까운 꽃"
+      ],
+      "whenKo": "읽기 확인의 관계와 추론으로 쓸 수 있다. 글에는 긴 춤만 나온다. 긴 춤이 먼 꽃을 뜻한다는 것에서 짧은 춤을 미루어 안다. 물음에서 춤이 벌들에게 무엇을 알려 준다는 것을 알 수 있으므로 c4 도 쓰려면 c4 를 먼저 쓴다."
+    },
+    {
+      "id": "c9",
+      "kind": "choose",
+      "nameKo": "전체 이야기 알기",
+      "demand": "relation",
+      "askEn": "What is this about?",
+      "askKo": "무엇에 대한 글인가요?",
+      "options": [
+        "the bees' dance for their friends",
+        "the bees' trip to the flowers",
+        "the bees' plan for the cold winter",
+        "the bees' hungry days in winter"
+      ],
+      "answer": "the bees' plan for the cold winter",
+      "answerLines": [],
+      "answerKey": "main-idea",
+      "tells": ["why-save", "dance-is-map"],
+      "cuesKo": ["겨울을 준비", "겨울 준비", "겨울을 위"],
+      "whenKo": "읽기 확인의 관계와 추론으로 쓸 수 있다. 글 전체를 묻는다. 춤과 꽃 여행은 글의 한 부분이고, 벌들은 겨울에 배고프지 않다. 꽃에서 모은 것을 꿀로 만들어 두는 까닭이 겨울이라는 것까지 이어야 한다. 보기에 겨울 준비가 나오므로 c6 도 쓰려면 c6 을 먼저 쓴다. 보기에 친구들에게 추는 춤이 나오므로 c4 도 쓰려면 c4 를 먼저 쓴다."
+    }
+  ],
+  "more": [
+    {
+      "id": "p1",
+      "kind": "choose",
+      "nameKo": "정보 찾기",
+      "demand": "info",
+      "askEn": "When does the bee fly out?",
+      "askKo": "꿀벌은 언제 밖으로 날아가나요?",
+      "options": [
+        "on a cold night",
+        "on a warm morning",
+        "on a windy afternoon",
+        "in the cold winter"
+      ],
+      "answer": "on a warm morning",
+      "answerLines": ["s1"],
+      "answerKey": "when-out",
+      "tells": [],
+      "cuesKo": ["아침"],
+      "revealsKo": [
+        "따뜻한 아침",
+        "아침에 나가",
+        "아침에 날아",
+        "아침에 밖",
+        "아침에 꿀벌"
+      ],
+      "whenKo": "오늘 글의 더 풀기에 쓴다. 글에서 때를 찾는다."
+    },
+    {
+      "id": "p2",
+      "kind": "choose",
+      "nameKo": "내용 이해하기",
+      "demand": "content",
+      "askEn": "Where does the bee dance?",
+      "askKo": "꿀벌은 어디에서 춤을 추나요?",
+      "options": ["on a flower", "near the lake", "at home", "over the trees"],
+      "answer": "at home",
+      "answerLines": ["s4"],
+      "answerKey": "dance-place",
+      "tells": ["dance-is-map"],
+      "cuesKo": ["집에서", "집에 돌아", "집으로", "벌집"],
+      "revealsKo": [
+        "집에서 춤",
+        "집에 와서 춤",
+        "집에 돌아와 춤",
+        "집에 돌아와서 춤",
+        "집에 돌아온 뒤에 춤",
+        "벌집에서 춤"
+      ],
+      "whenKo": "오늘 글의 더 풀기에 쓴다. 꽃 위에서 춤춘다고 짐작하기 쉽지만, 글에서는 집에 돌아온 뒤에 춘다."
+    },
+    {
+      "id": "p3",
+      "kind": "choose",
+      "nameKo": "가리키는 말 알기",
+      "demand": "relation",
+      "askEn": "Soon, the other bees fly there, too. Where is \"there\"?",
+      "askKo": "Soon, the other bees fly there, too 에서 there 는 어디인가요?",
+      "options": [
+        "at their home",
+        "in the small rooms",
+        "at the lake",
+        "at the flowers"
+      ],
+      "answer": "at the flowers",
+      "answerLines": ["s6", "s7", "s8"],
+      "answerKey": "where-is-there",
+      "tells": [],
+      "cuesKo": ["꽃이 있는", "꽃으로", "꽃에", "꽃밭"],
+      "revealsKo": [
+        "꽃으로 가",
+        "꽃으로 날아",
+        "꽃이 있는 곳으로",
+        "꽃이 있는 곳에",
+        "꽃밭으로",
+        "거기는 꽃",
+        "그곳은 꽃",
+        "there 는 꽃"
+      ],
+      "whenKo": "오늘 글의 더 풀기에 쓴다. 앞의 두 문장과 이어야 there 가 어디인지 알 수 있다. 바로 다음 문장에 집과 작은 방이 나와서 헷갈리기 쉽다."
+    },
+    {
+      "id": "p4",
+      "kind": "find",
+      "nameKo": "정보 찾기",
+      "demand": "info",
+      "askEn": "Are all bee dances the same? Find the sentence.",
+      "askKo": "꿀벌의 춤은 모두 같나요? 알려 주는 문장을 찾아요.",
+      "answerLines": ["s7"],
+      "answerKey": "dances-differ",
+      "tells": ["dance-is-map"],
+      "cuesKo": ["긴 춤", "춤은 길", "길어요"],
+      "revealsKo": [
+        "긴 춤",
+        "짧은 춤",
+        "춤은 길어",
+        "춤이 길어",
+        "춤이 모두 같",
+        "춤이 다 같"
+      ],
+      "whenKo": "오늘 글의 더 풀기에 쓴다. some 이 모두가 아니라 몇몇이라는 뜻임을 알고 찾는다."
+    }
+  ],
+  "newStories": [
+    {
+      "id": "n1",
+      "genreKo": "이야기",
+      "aboutKo": "할아버지와 호숫가에 간 날",
+      "story": {
+        "title": "Grandfather's Hat",
+        "icon": "🎩",
+        "paragraphs": [["s1", "s2", "s3", "s4"], ["s5", "s6", "s7", "s8"]],
+        "sentences": [
+          {
+            "id": "s1",
+            "en": "Last Saturday, Grandfather and I walked by the lake.",
+            "ko": "지난 토요일에 할아버지와 나는 호숫가를 걸었어요.",
+            "chunks": [
+              ["Last Saturday,", "지난 토요일에"],
+              ["Grandfather and I walked", "할아버지와 나는 걸었어요"],
+              ["by the lake.", "호숫가를"]
+            ],
+            "teachKo": [
+              "walk 는 '걷다'예요. 지난 일이라서 ed 가 붙어 walked 가 됐어요.",
+              "by the lake 의 by 는 '~ 옆에서'예요. 호수 옆이니까 '호숫가'가 돼요."
+            ]
+          },
+          {
+            "id": "s2",
+            "en": "It was windy, and his hat landed on the water!",
+            "ko": "바람이 불었고, 할아버지의 모자가 물 위에 내려앉았어요!",
+            "chunks": [
+              ["It was windy,", "바람이 불었어요"],
+              [
+                "and his hat landed on the water!",
+                "그리고 할아버지의 모자가 물 위에 내려앉았어요!"
+              ]
+            ],
+            "teachKo": [
+              "windy 는 '바람이 부는'이에요. 날씨를 말할 때는 이렇게 It 으로 시작해요.",
+              "his 는 할아버지를 가리켜요. landed 는 '내려앉았어요'예요."
+            ]
+          },
+          {
+            "id": "s3",
+            "en": "He was sad because it was a birthday present.",
+            "ko": "할아버지는 슬펐어요. 그 모자는 생일 선물이었거든요.",
+            "chunks": [
+              ["He was sad", "할아버지는 슬펐어요"],
+              [
+                "because it was a birthday present.",
+                "왜냐하면 그 모자는 생일 선물이었거든요"
+              ]
+            ],
+            "teachKo": [
+              "because 앞에서 끊어요. 앞은 할아버지의 마음이고, 뒤가 그 까닭이에요.",
+              "여기 it 은 그 모자예요. present 는 '선물'이라는 뜻이에요."
+            ]
+          },
+          {
+            "id": "s4",
+            "en": "There weren't any boats on the lake.",
+            "ko": "호수에는 배가 하나도 없었어요.",
+            "teachKo": [
+              "There weren't any 는 묶어서 '하나도 없었어요'라는 뜻이에요.",
+              "boats 처럼 여럿을 말하는 꼴이라서, wasn't 가 아니라 weren't 를 썼어요."
+            ]
+          },
+          {
+            "id": "s5",
+            "en": "Soon, a small duck climbed into the hat.",
+            "ko": "곧 작은 오리 한 마리가 모자 안으로 올라탔어요.",
+            "chunks": [
+              ["Soon,", "곧"],
+              [
+                "a small duck climbed into the hat.",
+                "작은 오리 한 마리가 모자 안으로 올라탔어요"
+              ]
+            ],
+            "teachKo": [
+              "climbed into 는 '~ 안으로 올라탔어요'예요. into 가 '안으로'라는 뜻이에요."
+            ]
+          },
+          {
+            "id": "s6",
+            "en": "The wind pushed the hat like a little boat.",
+            "ko": "바람이 모자를 작은 배처럼 밀어 주었어요.",
+            "chunks": [
+              ["The wind pushed the hat", "바람이 모자를 밀어 주었어요"],
+              ["like a little boat.", "작은 배처럼"]
+            ],
+            "teachKo": [
+              "push 는 '밀다'예요. 여기에 ed 가 붙어서 pushed 가 됐어요.",
+              "여기 like 는 '좋아하다'가 아니라 '~처럼'이에요. like a little boat 는 '작은 배처럼'이고요."
+            ]
+          },
+          {
+            "id": "s7",
+            "en": "It stopped near our feet, and the duck jumped out.",
+            "ko": "모자가 우리 발 가까이에 멈췄고, 오리는 밖으로 뛰어나갔어요.",
+            "chunks": [
+              ["It stopped near our feet,", "모자가 우리 발 가까이에 멈췄어요"],
+              ["and the duck jumped out.", "그리고 오리는 밖으로 뛰어나갔어요"]
+            ],
+            "teachKo": [
+              "It 은 그 모자예요. near our feet 는 '우리 발 가까이에'예요. feet 는 발이 여럿일 때 쓰는 말이에요.",
+              "jumped out 은 '밖으로 뛰어나갔어요'라는 뜻이에요."
+            ]
+          },
+          {
+            "id": "s8",
+            "en": "\"Thank you, Captain!\" Grandfather shouted, and we laughed.",
+            "ko": "\"고마워요, 선장님!\" 할아버지가 소리쳤고, 우리는 웃었어요.",
+            "chunks": [
+              ["\"Thank you, Captain!\"", "\"고마워요, 선장님!\""],
+              ["Grandfather shouted,", "할아버지가 소리쳤어요"],
+              ["and we laughed.", "그리고 우리는 웃었어요"]
+            ],
+            "teachKo": [
+              "Captain 은 '선장님'이에요. 할아버지가 누구를 보고 한 말인지 생각해 봐요.",
+              "shouted 와 laughed 는 둘 다 ed 가 붙은, 지난 일을 말하는 꼴이에요."
+            ]
+          }
+        ],
+        "glossary": [
+          {
+            "en": "last",
+            "ko": "지난"
+          },
+          {
+            "en": "grandfather",
+            "ko": "할아버지"
+          },
+          {
+            "en": "walk",
+            "ko": "걷다",
+            "forms": ["walked"]
+          },
+          {
+            "en": "by",
+            "ko": "~ 옆에서"
+          },
+          {
+            "en": "lake",
+            "ko": "호수"
+          },
+          {
+            "en": "windy",
+            "ko": "바람 부는"
+          },
+          {
+            "en": "hat",
+            "ko": "모자"
+          },
+          {
+            "en": "land",
+            "ko": "내려앉다, 착륙하다",
+            "forms": ["landed"]
+          },
+          {
+            "en": "water",
+            "ko": "물"
+          },
+          {
+            "en": "sad",
+            "ko": "슬픈"
+          },
+          {
+            "en": "because",
+            "ko": "왜냐하면"
+          },
+          {
+            "en": "was",
+            "ko": "~였다, 있었다"
+          },
+          {
+            "en": "birthday",
+            "ko": "생일"
+          },
+          {
+            "en": "present",
+            "ko": "선물"
+          },
+          {
+            "en": "there weren't any",
+            "ko": "하나도 없었다"
+          },
+          {
+            "en": "boat",
+            "ko": "배",
+            "forms": ["boats"]
+          },
+          {
+            "en": "soon",
+            "ko": "곧"
+          },
+          {
+            "en": "small",
+            "ko": "작은"
+          },
+          {
+            "en": "duck",
+            "ko": "오리"
+          },
+          {
+            "en": "climb",
+            "ko": "올라타다, 오르다",
+            "forms": ["climbed"]
+          },
+          {
+            "en": "into",
+            "ko": "~ 안으로"
+          },
+          {
+            "en": "wind",
+            "ko": "바람"
+          },
+          {
+            "en": "push",
+            "ko": "밀다",
+            "forms": ["pushed"]
+          },
+          {
+            "en": "like",
+            "ko": "~처럼"
+          },
+          {
+            "en": "little",
+            "ko": "작은"
+          },
+          {
+            "en": "stop",
+            "ko": "멈추다",
+            "forms": ["stopped"]
+          },
+          {
+            "en": "near",
+            "ko": "가까이에"
+          },
+          {
+            "en": "foot",
+            "ko": "발",
+            "forms": ["feet"]
+          },
+          {
+            "en": "jump out",
+            "ko": "밖으로 뛰어나가다",
+            "forms": ["jumped out"]
+          },
+          {
+            "en": "thank",
+            "ko": "고마워하다"
+          },
+          {
+            "en": "captain",
+            "ko": "선장"
+          },
+          {
+            "en": "shout",
+            "ko": "소리치다",
+            "forms": ["shouted"]
+          },
+          {
+            "en": "laugh",
+            "ko": "웃다",
+            "forms": ["laughed"]
+          },
+          {
+            "en": "Saturday",
+            "ko": "토요일"
+          }
+        ]
+      },
+      "items": [
+        {
+          "id": "n1a",
+          "kind": "find",
+          "nameKo": "정보 찾기",
+          "demand": "info",
+          "askEn": "Why was the hat special to Grandfather? Find the sentence.",
+          "askKo": "그 모자는 할아버지에게 왜 특별했나요? 알려 주는 문장을 찾아요.",
+          "answerLines": ["s3"],
+          "answerKey": "n1-why-special",
+          "tells": [],
+          "cuesKo": ["선물"],
+          "whenKo": "새 글의 정보 찾기. special 이라는 말은 글에 없고, He 가 할아버지이고 it 이 모자라는 것을 알아야 찾을 수 있다."
+        },
+        {
+          "id": "n1b",
+          "kind": "choose",
+          "nameKo": "미루어 알기",
+          "demand": "relation",
+          "askEn": "Who was the captain?",
+          "askKo": "선장님은 누구였나요?",
+          "options": [
+            "the duck",
+            "Grandfather",
+            "the writer",
+            "a man on a boat"
+          ],
+          "answer": "the duck",
+          "answerLines": ["s5", "s6", "s8"],
+          "answerKey": "n1-captain",
+          "tells": [],
+          "cuesKo": ["오리"],
+          "whenKo": "새 글의 미루어 알기. 배처럼 움직인 모자에 누가 탔는지와 할아버지의 말을 이어야 한다."
+        },
+        {
+          "id": "n1c",
+          "kind": "choose",
+          "nameKo": "내용 이해하기",
+          "demand": "content",
+          "askEn": "What pushed the hat back?",
+          "askKo": "무엇이 모자를 호숫가로 밀어 주었나요?",
+          "options": ["Grandfather", "the duck", "a small boat", "the wind"],
+          "answer": "the wind",
+          "answerLines": ["s6", "s7"],
+          "answerKey": "n1-wind",
+          "tells": [],
+          "cuesKo": ["바람"],
+          "whenKo": "새 글의 내용 이해. 모자가 발 가까이로 돌아온 까닭을 앞 문장에서 찾는다."
+        },
+        {
+          "id": "n1d",
+          "kind": "choose",
+          "nameKo": "일의 차례 알기",
+          "demand": "relation",
+          "askEn": "What happened last?",
+          "askKo": "보기 가운데 가장 나중에 일어난 일은 무엇인가요?",
+          "options": [
+            "Grandfather was sad.",
+            "Grandfather laughed.",
+            "The hat landed on the water.",
+            "The hat was near their feet."
+          ],
+          "answer": "Grandfather laughed.",
+          "answerLines": ["s8"],
+          "answerKey": "n1-last",
+          "tells": [],
+          "cuesKo": ["할아버지가 웃", "할아버지는 웃", "모두 웃"],
+          "whenKo": "새 글의 일의 차례."
+        }
+      ]
+    },
+    {
+      "id": "n2",
+      "genreKo": "비문학",
+      "aboutKo": "박쥐 이야기",
+      "story": {
+        "title": "Bats",
+        "icon": "🦇",
+        "paragraphs": [
+          ["s1", "s2", "s3"],
+          ["s4", "s5", "s6", "s7", "s8", "s9"]
+        ],
+        "sentences": [
+          {
+            "id": "s1",
+            "en": "Bats have wings, but they aren't birds.",
+            "ko": "박쥐는 날개가 있지만, 새가 아니에요.",
+            "teachKo": [
+              "aren't 는 are not 을 줄인 말이에요.",
+              "but 뒤에는 뜻밖의 말이 와요. 날개가 있는데도 새는 아니라는 거예요."
+            ]
+          },
+          {
+            "id": "s2",
+            "en": "A baby bat drinks its mother's milk.",
+            "ko": "아기 박쥐는 엄마의 젖을 먹어요.",
+            "teachKo": [
+              "its 는 '그것의'예요. 여기서는 '아기 박쥐의'라는 뜻이에요.",
+              "milk 는 '우유'라는 뜻도 있지만, 여기서는 엄마의 젖이에요."
+            ]
+          },
+          {
+            "id": "s3",
+            "en": "All day, many bats hang by their feet and sleep.",
+            "ko": "낮 내내 많은 박쥐가 발로 매달려서 자요.",
+            "chunks": [
+              ["All day,", "낮 내내"],
+              ["many bats hang by their feet", "많은 박쥐가 발로 매달려요"],
+              ["and sleep.", "그리고 자요"]
+            ],
+            "teachKo": [
+              "All day 는 여기서 '낮 내내'예요. hang 은 '매달리다'라는 뜻이고요.",
+              "by their feet 는 '발로'예요. and 가 매달리는 일과 자는 일을 이어 줘요."
+            ]
+          },
+          {
+            "id": "s4",
+            "en": "At night, they fly out and hunt insects.",
+            "ko": "밤에는 밖으로 날아가서 곤충을 사냥해요.",
+            "chunks": [
+              ["At night,", "밤에는"],
+              ["they fly out", "박쥐들이 밖으로 날아가요"],
+              ["and hunt insects.", "그리고 곤충을 사냥해요"]
+            ],
+            "teachKo": [
+              "At night 는 '밤에'예요. 앞 문장의 All day 와 짝이 되는 말이에요.",
+              "hunt 는 '사냥하다', insects 는 '곤충들'이에요."
+            ]
+          },
+          {
+            "id": "s5",
+            "en": "It is very dark, but bats have good ears.",
+            "ko": "아주 어둡지만, 박쥐는 귀가 좋아요.",
+            "chunks": [
+              ["It is very dark,", "아주 어두워요"],
+              ["but bats have good ears.", "그렇지만 박쥐는 귀가 좋아요"]
+            ],
+            "teachKo": [
+              "여기 It 은 '그것'이라는 뜻이 아니에요. 어둡다거나 춥다고 말할 때 문장 맨 앞에 쓰는 말이에요.",
+              "have good ears 는 '귀가 좋아요', 그러니까 잘 듣는다는 뜻이에요."
+            ]
+          },
+          {
+            "id": "s6",
+            "en": "They make short sounds, and the sounds hit an insect.",
+            "ko": "박쥐가 짧은 소리를 내면, 그 소리가 곤충에 부딪혀요.",
+            "chunks": [
+              ["They make short sounds,", "박쥐는 짧은 소리를 내요"],
+              [
+                "and the sounds hit an insect.",
+                "그리고 그 소리가 곤충에 부딪혀요"
+              ]
+            ],
+            "teachKo": [
+              "make sounds 는 '소리를 내다'예요. make 가 여기서는 '만들다'가 아니에요.",
+              "hit 은 '부딪히다'라는 뜻이에요."
+            ]
+          },
+          {
+            "id": "s7",
+            "en": "The sounds return, and the bats hear them.",
+            "ko": "소리가 되돌아오면, 박쥐가 그 소리를 들어요.",
+            "chunks": [
+              ["The sounds return,", "소리가 되돌아와요"],
+              ["and the bats hear them.", "그리고 박쥐가 그 소리를 들어요"]
+            ],
+            "teachKo": [
+              "return 은 '되돌아오다'예요. 부딪힌 소리가 다시 오는 거예요.",
+              "them 은 그 소리들을 가리켜요."
+            ]
+          },
+          {
+            "id": "s8",
+            "en": "Now they can find the insect in the dark.",
+            "ko": "이제 박쥐는 어둠 속에서 곤충을 찾을 수 있어요.",
+            "chunks": [
+              [
+                "Now they can find the insect",
+                "이제 박쥐는 곤충을 찾을 수 있어요"
+              ],
+              ["in the dark.", "어둠 속에서"]
+            ],
+            "teachKo": [
+              "Now 는 '이제'예요. 앞 문장의 일이 있고 난 다음이라는 말이에요.",
+              "find 는 '찾다', in the dark 는 '어둠 속에서'예요."
+            ]
+          },
+          {
+            "id": "s9",
+            "en": "We usually can't hear the sounds because they're too high.",
+            "ko": "우리는 보통 그 소리를 듣지 못해요. 소리가 너무 높거든요.",
+            "chunks": [
+              [
+                "We usually can't hear the sounds",
+                "우리는 보통 그 소리를 듣지 못해요"
+              ],
+              ["because they're too high.", "왜냐하면 소리가 너무 높거든요"]
+            ],
+            "teachKo": [
+              "usually 는 '보통'이에요. can't hear 는 '들을 수 없어요'고요.",
+              "because 뒤가 그 까닭이에요. they're 는 they are 를 줄인 말이고, 여기 high 는 소리가 높다는 뜻이에요."
+            ]
+          }
+        ],
+        "glossary": [
+          {
+            "en": "bat",
+            "ko": "박쥐",
+            "forms": ["bats"]
+          },
+          {
+            "en": "have",
+            "ko": "가지고 있다"
+          },
+          {
+            "en": "wing",
+            "ko": "날개",
+            "forms": ["wings"]
+          },
+          {
+            "en": "but",
+            "ko": "그런데, 하지만"
+          },
+          {
+            "en": "aren't",
+            "ko": "~이 아니다"
+          },
+          {
+            "en": "bird",
+            "ko": "새",
+            "forms": ["birds"]
+          },
+          {
+            "en": "baby",
+            "ko": "아기"
+          },
+          {
+            "en": "drink",
+            "ko": "마시다",
+            "forms": ["drinks"]
+          },
+          {
+            "en": "mother",
+            "ko": "엄마",
+            "forms": ["mother's"]
+          },
+          {
+            "en": "milk",
+            "ko": "젖, 우유"
+          },
+          {
+            "en": "all day",
+            "ko": "낮 내내, 하루 종일"
+          },
+          {
+            "en": "many",
+            "ko": "많은"
+          },
+          {
+            "en": "hang",
+            "ko": "매달리다"
+          },
+          {
+            "en": "by",
+            "ko": "~로"
+          },
+          {
+            "en": "foot",
+            "ko": "발",
+            "forms": ["feet"]
+          },
+          {
+            "en": "sleep",
+            "ko": "자다"
+          },
+          {
+            "en": "night",
+            "ko": "밤"
+          },
+          {
+            "en": "fly out",
+            "ko": "밖으로 날아가다"
+          },
+          {
+            "en": "hunt",
+            "ko": "사냥하다"
+          },
+          {
+            "en": "insect",
+            "ko": "곤충",
+            "forms": ["insects"]
+          },
+          {
+            "en": "dark",
+            "ko": "어두운, 어둠"
+          },
+          {
+            "en": "very",
+            "ko": "아주"
+          },
+          {
+            "en": "good",
+            "ko": "좋은"
+          },
+          {
+            "en": "ear",
+            "ko": "귀",
+            "forms": ["ears"]
+          },
+          {
+            "en": "make",
+            "ko": "(소리를) 내다, 만들다"
+          },
+          {
+            "en": "short",
+            "ko": "짧은"
+          },
+          {
+            "en": "sound",
+            "ko": "소리",
+            "forms": ["sounds"]
+          },
+          {
+            "en": "hit",
+            "ko": "부딪히다, 치다"
+          },
+          {
+            "en": "return",
+            "ko": "되돌아오다"
+          },
+          {
+            "en": "hear",
+            "ko": "듣다"
+          },
+          {
+            "en": "them",
+            "ko": "그것들을"
+          },
+          {
+            "en": "now",
+            "ko": "이제"
+          },
+          {
+            "en": "can",
+            "ko": "~할 수 있다"
+          },
+          {
+            "en": "find",
+            "ko": "찾다"
+          },
+          {
+            "en": "usually",
+            "ko": "보통"
+          },
+          {
+            "en": "can't",
+            "ko": "~할 수 없다"
+          },
+          {
+            "en": "because",
+            "ko": "왜냐하면"
+          },
+          {
+            "en": "they're",
+            "ko": "they are 를 줄인 말"
+          },
+          {
+            "en": "too",
+            "ko": "너무"
+          },
+          {
+            "en": "high",
+            "ko": "높은"
+          }
+        ]
+      },
+      "items": [
+        {
+          "id": "n2a",
+          "kind": "find",
+          "nameKo": "정보 찾기",
+          "demand": "info",
+          "askEn": "How do bats sleep in the day? Find the sentence.",
+          "askKo": "박쥐는 낮에 어떻게 자나요? 알려 주는 문장을 찾아요.",
+          "answerLines": ["s3"],
+          "answerKey": "n2-sleep",
+          "tells": [],
+          "cuesKo": ["매달려", "매달리"],
+          "whenKo": "새 글의 정보 찾기."
+        },
+        {
+          "id": "n2b",
+          "kind": "choose",
+          "nameKo": "까닭 알기",
+          "demand": "relation",
+          "askEn": "Why do bats make short sounds?",
+          "askKo": "박쥐는 왜 짧은 소리를 내나요?",
+          "options": [
+            "They want to sleep.",
+            "They are afraid of the dark.",
+            "They want to find insects.",
+            "They want to sing like birds."
+          ],
+          "answer": "They want to find insects.",
+          "answerLines": ["s6", "s7", "s8"],
+          "answerKey": "n2-why-sound",
+          "tells": [],
+          "cuesKo": ["곤충을 찾", "먹이를 찾"],
+          "whenKo": "새 글의 까닭 알기. 세 문장을 이어야 한다."
+        },
+        {
+          "id": "n2c",
+          "kind": "choose",
+          "nameKo": "내용 이해하기",
+          "demand": "content",
+          "askEn": "Why can't we hear the bats' sounds?",
+          "askKo": "우리는 왜 박쥐의 소리를 듣지 못하나요?",
+          "options": [
+            "The sounds are too short.",
+            "The sounds are too high.",
+            "The bats are too far away.",
+            "The night is too dark."
+          ],
+          "answer": "The sounds are too high.",
+          "answerLines": ["s9"],
+          "answerKey": "n2-high",
+          "tells": [],
+          "cuesKo": ["높아", "높거", "높은"],
+          "whenKo": "새 글의 내용 이해. 소리가 짧다는 것은 글에 있지만 듣지 못하는 까닭은 아니다."
+        },
+        {
+          "id": "n2d",
+          "kind": "choose",
+          "nameKo": "전체 이야기 알기",
+          "demand": "relation",
+          "askEn": "What is this about?",
+          "askKo": "무엇에 대한 글인가요?",
+          "options": [
+            "a clever animal in the dark",
+            "an animal with strong wings",
+            "a baby animal and its mother",
+            "a sleepy animal in the day"
+          ],
+          "answer": "a clever animal in the dark",
+          "answerLines": [],
+          "answerKey": "n2-main",
+          "tells": [],
+          "cuesKo": ["영리한 동물", "어둠 속의 동물"],
+          "whenKo": "새 글 전체를 묻는다."
+        }
+      ]
+    }
+  ],
+  "askCardsKo": [
+    "collect는 무슨 뜻이에요?",
+    "마지막 문장을 다시 읽어 주세요.",
+    "because는 언제 쓰는 말이에요?",
+    "오늘 읽은 글을 더 쉽게 설명해 주세요.",
+    "aren't any는 무슨 뜻이에요?",
+    "새 낱말이 들어간 다른 문장도 보여 주세요.",
+    "dances에는 왜 s가 붙어요?",
+    "긴 문장은 어디에서 끊어 읽어요?"
+  ],
+  "askIn": "en",
+  "revision": 1,
+  "correction": 0
+}

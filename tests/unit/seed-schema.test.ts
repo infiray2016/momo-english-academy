@@ -79,6 +79,7 @@ import {
   TALK_GREETING_TURNS,
   UNITS_PER_LEVEL,
 } from "@/core/seed/structure";
+import { PackSchema } from "@/core/tutor/reading/material";
 import {
   defaultSettings,
   lessonSamples,
@@ -1109,6 +1110,8 @@ describe("시드 규격(schema)", () => {
           return CheckFileSchema;
         case "reviews":
           return ReviewFileSchema;
+        case "tutor":
+          return PackSchema;
       }
     };
     for (const file of files) {

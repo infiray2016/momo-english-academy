@@ -1,0 +1,455 @@
+{
+  "id": "test-four-morning",
+  "level": 4,
+  "unit": 1,
+  "genreKo": "이야기",
+  "titleKo": "형의 아침(시험용)",
+  "goalKo": "형의 아침 이야기를 읽고, 누가 무엇을 하는지 알아봐요.",
+  "learnKo": "한 사람이 하는 일을 말하는 문장 읽기",
+  "topicKo": "형의 아침",
+  "openKo": [
+    "오늘은 형의 아침 이야기를 같이 읽어 볼 거예요. 고양이도 한 번 나와요.",
+    "먼저 혼자 훑어봐도 되고, '계속해요'를 누르면 제가 한 문장씩 읽고 설명하면서 끝까지 같이 갈게요."
+  ],
+  "afterReadKo": "글을 끝까지 같이 읽었어요. 궁금한 것이 있으면 '질문하기'를 누르고, '계속해요'를 누르면 문제를 낼게요.",
+  "childKo": "시험용 수업의 학습자. 짧은 영어 문장을 읽어 본 적이 있다.",
+  "newWords": [
+    {
+      "en": "wake",
+      "ko": "일어나다"
+    },
+    {
+      "en": "early",
+      "ko": "일찍"
+    },
+    {
+      "en": "arrive",
+      "ko": "도착하다"
+    }
+  ],
+  "elementKo": [
+    "나와 너 말고 다른 한 사람이 하는 일을 말할 때는 drinks 처럼 s 가 붙어요."
+  ],
+  "callKo": ["형 문장은", "고양이 문장은"],
+  "story": {
+    "title": "My Brother's Morning",
+    "paragraphs": [
+      ["s1", "s2", "s3", "s4", "s5", "s6", "s7"],
+      ["s8", "s9", "s10", "s11", "s12"]
+    ],
+    "sentences": [
+      {
+        "id": "s1",
+        "en": "My brother wakes up early.",
+        "ko": "우리 형은 일찍 일어나요.",
+        "teachKo": ["wakes up 은 '일어나요'예요.", "early 는 '일찍'이에요."]
+      },
+      {
+        "id": "s2",
+        "en": "I drink juice.",
+        "ko": "나는 주스를 마셔요.",
+        "teachKo": ["내가 마실 때는 drink 그대로예요."]
+      },
+      {
+        "id": "s3",
+        "en": "My brother drinks milk.",
+        "ko": "우리 형은 우유를 마셔요.",
+        "teachKo": [
+          "형은 나도 너도 아닌 다른 한 사람이라, 형이 마실 때는 s 가 붙어서 drinks 예요."
+        ]
+      },
+      {
+        "id": "s4",
+        "en": "He eats an egg, too.",
+        "ko": "형은 달걀도 먹어요.",
+        "teachKo": ["He 는 앞에 나온 형이에요.", "too 는 '~도'라는 뜻이에요."]
+      },
+      {
+        "id": "s5",
+        "en": "He takes the bus to school.",
+        "ko": "형은 버스를 타고 학교에 가요.",
+        "teachKo": ["takes the bus 는 '버스를 탄다'예요."]
+      },
+      {
+        "id": "s6",
+        "en": "He arrives at school early.",
+        "ko": "형은 학교에 일찍 도착해요.",
+        "teachKo": ["arrives 는 '도착해요'예요."]
+      },
+      {
+        "id": "s7",
+        "en": "My cat sleeps on his bed.",
+        "ko": "우리 고양이는 형 침대에서 자요.",
+        "teachKo": ["his bed 는 '형의 침대'예요."]
+      },
+      {
+        "id": "s8",
+        "en": "Dad reads books.",
+        "ko": "아빠는 책을 읽어요.",
+        "teachKo": ["reads 는 '읽어요'예요."]
+      },
+      {
+        "id": "s9",
+        "en": "Mom sings in the car.",
+        "ko": "엄마는 차에서 노래해요.",
+        "teachKo": ["in the car 는 '차에서'예요."]
+      },
+      {
+        "id": "s10",
+        "en": "My dog runs fast.",
+        "ko": "우리 개는 빨리 달려요.",
+        "teachKo": ["fast 는 '빨리'예요."]
+      },
+      {
+        "id": "s11",
+        "en": "My cat drinks milk.",
+        "ko": "우리 고양이는 우유를 마셔요.",
+        "teachKo": ["고양이 한 마리가 마실 때도 s 가 붙어서 drinks 예요."]
+      },
+      {
+        "id": "s12",
+        "en": "My brother takes the bus early.",
+        "ko": "우리 형은 일찍 버스를 타요.",
+        "teachKo": [
+          "takes the bus 뒤에 early 가 붙어 '일찍 버스를 탄다'가 돼요."
+        ]
+      }
+    ],
+    "glossary": [
+      {
+        "en": "wake up",
+        "ko": "일어나다",
+        "forms": ["wakes up"]
+      },
+      {
+        "en": "early",
+        "ko": "일찍"
+      },
+      {
+        "en": "drink",
+        "ko": "마시다",
+        "forms": ["drinks"]
+      },
+      {
+        "en": "too",
+        "ko": "~도"
+      },
+      {
+        "en": "take",
+        "ko": "타다",
+        "forms": ["takes"]
+      },
+      {
+        "en": "arrive",
+        "ko": "도착하다",
+        "forms": ["arrives"]
+      }
+    ]
+  },
+  "notes": [
+    {
+      "id": "g1",
+      "nameKo": "잠깐 보는 종이",
+      "whenKo": "아이가 drinks 에 왜 s 가 붙는지 물었을 때. 오늘 글의 두 문장만 견준다",
+      "linesKo": [
+        "내가 마실 때는 drink 그대로예요.",
+        "형은 나도 너도 아닌 다른 한 사람이라, 형이 마실 때는 s 가 붙어서 drinks 예요."
+      ],
+      "examples": [
+        {
+          "en": "I drink juice.",
+          "ko": "나는 주스를 마셔요."
+        },
+        {
+          "en": "My brother drinks milk.",
+          "ko": "우리 형은 우유를 마셔요."
+        }
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "id": "c1",
+      "kind": "find",
+      "nameKo": "정보 찾기",
+      "demand": "info",
+      "askKo": "고양이가 어디에서 자는지 알려 주는 문장을 찾아 눌러요.",
+      "answerLines": ["s7"],
+      "answerKey": "cat-bed",
+      "tells": [],
+      "cuesKo": ["침대"],
+      "whenKo": "읽기 확인의 정보 찾기로 쓸 수 있다."
+    },
+    {
+      "id": "c2",
+      "kind": "choose",
+      "nameKo": "내용 이해하기",
+      "demand": "content",
+      "askKo": "형은 학교에 어떻게 가나요?",
+      "answerLines": ["s5"],
+      "answerKey": "bus",
+      "tells": [],
+      "cuesKo": ["버스"],
+      "whenKo": "읽기 확인의 내용 이해로 쓸 수 있다.",
+      "options": ["걸어서", "버스를 타고", "자동차로", "자전거로"],
+      "answer": "버스를 타고"
+    },
+    {
+      "id": "c3",
+      "kind": "choose",
+      "nameKo": "가리키는 말 알기",
+      "demand": "relation",
+      "askKo": "글에서 누가 달걀을 먹나요?",
+      "answerLines": ["s4"],
+      "answerKey": "egg",
+      "tells": [],
+      "cuesKo": ["형이 먹", "형은 달걀"],
+      "whenKo": "읽기 확인의 관계와 추론으로 쓸 수 있다.",
+      "options": ["우리 형", "나", "우리 고양이", "우리 아빠"],
+      "answer": "우리 형"
+    },
+    {
+      "id": "c4",
+      "kind": "choose",
+      "nameKo": "내용 이해하기",
+      "demand": "content",
+      "askKo": "형은 무엇을 마시나요?",
+      "answerLines": ["s3"],
+      "answerKey": "milk",
+      "tells": [],
+      "cuesKo": ["우유"],
+      "whenKo": "읽기 확인의 내용 이해로 쓸 수 있다.",
+      "options": ["주스", "물", "우유", "차"],
+      "answer": "우유"
+    },
+    {
+      "id": "c5",
+      "kind": "find",
+      "nameKo": "정보 찾기",
+      "demand": "info",
+      "askKo": "글을 쓴 아이가 무엇을 하는지 알려 주는 문장을 찾아 눌러요.",
+      "answerLines": ["s2"],
+      "answerKey": "writer",
+      "tells": [],
+      "cuesKo": ["주스"],
+      "whenKo": "읽기 확인의 정보 찾기로 쓸 수 있다."
+    },
+    {
+      "id": "c6",
+      "kind": "choose",
+      "nameKo": "미루어 알기",
+      "demand": "relation",
+      "askKo": "글을 보면 형은 아침에 어떤가요?",
+      "answerLines": ["s1", "s6"],
+      "answerKey": "diligent",
+      "tells": [],
+      "cuesKo": ["부지런"],
+      "whenKo": "읽기 확인의 관계와 추론으로 쓸 수 있다.",
+      "options": [
+        "부지런해요",
+        "늦잠을 자요",
+        "학교에 늦어요",
+        "아침을 안 먹어요"
+      ],
+      "answer": "부지런해요"
+    },
+    {
+      "id": "c7",
+      "kind": "choose",
+      "nameKo": "가리키는 말 알기",
+      "demand": "relation",
+      "askKo": "고양이가 자는 침대는 누구의 침대인가요?",
+      "answerLines": ["s7"],
+      "answerKey": "bed-owner",
+      "tells": ["cat-bed"],
+      "cuesKo": ["형 침대", "형의 침대"],
+      "whenKo": "읽기 확인의 관계와 추론으로 쓸 수 있다.",
+      "options": [
+        "글을 쓴 아이 침대",
+        "우리 고양이 침대",
+        "엄마 침대",
+        "우리 형 침대"
+      ],
+      "answer": "우리 형 침대"
+    }
+  ],
+  "more": [
+    {
+      "id": "p1",
+      "kind": "find",
+      "nameKo": "정보 찾기",
+      "demand": "info",
+      "askKo": "형이 학교에 늦지 않는다는 것을 알려 주는 문장을 찾아 눌러요.",
+      "answerLines": ["s6"],
+      "answerKey": "not-late",
+      "tells": ["diligent"],
+      "cuesKo": ["도착"],
+      "whenKo": "읽기 확인의 정보 찾기로 쓸 수 있다."
+    },
+    {
+      "id": "p2",
+      "kind": "choose",
+      "nameKo": "문장 이어 보기",
+      "demand": "relation",
+      "askKo": "글에서 형도 하고 글을 쓴 아이도 하는 일은 무엇인가요?",
+      "answerLines": ["s2", "s3"],
+      "answerKey": "both",
+      "tells": ["egg", "writer"],
+      "cuesKo": ["마셔", "마시"],
+      "whenKo": "읽기 확인의 관계와 추론으로 쓸 수 있다.",
+      "options": [
+        "무언가를 마셔요",
+        "달걀을 먹어요",
+        "책을 읽어요",
+        "노래를 해요"
+      ],
+      "answer": "무언가를 마셔요"
+    }
+  ],
+  "newStories": [
+    {
+      "id": "n1",
+      "genreKo": "이야기",
+      "aboutKo": "피아노를 치는 아빠 이야기",
+      "story": {
+        "title": "My Dad's Piano",
+        "paragraphs": [["s1", "s2", "s3", "s4"]],
+        "sentences": [
+          {
+            "id": "s1",
+            "en": "My dad plays the piano in the evening.",
+            "ko": "우리 아빠는 저녁에 피아노를 쳐요.",
+            "teachKo": ["plays the piano 는 '피아노를 쳐요'예요."]
+          },
+          {
+            "id": "s2",
+            "en": "He sings well, too.",
+            "ko": "아빠는 노래도 잘해요.",
+            "teachKo": ["He 는 앞에 나온 아빠예요."]
+          },
+          {
+            "id": "s3",
+            "en": "I sit on the floor and listen.",
+            "ko": "나는 바닥에 앉아서 들어요.",
+            "teachKo": ["on the floor 는 '바닥에'예요."]
+          },
+          {
+            "id": "s4",
+            "en": "He looks at me and smiles.",
+            "ko": "아빠는 나를 보고 웃어요.",
+            "teachKo": ["looks at me 는 '나를 봐요'예요."]
+          }
+        ],
+        "glossary": [
+          {
+            "en": "evening",
+            "ko": "저녁"
+          },
+          {
+            "en": "sing",
+            "ko": "노래하다",
+            "forms": ["sings"]
+          },
+          {
+            "en": "well",
+            "ko": "잘"
+          },
+          {
+            "en": "too",
+            "ko": "~도"
+          },
+          {
+            "en": "floor",
+            "ko": "바닥"
+          },
+          {
+            "en": "listen",
+            "ko": "듣다"
+          },
+          {
+            "en": "look at",
+            "ko": "~을 보다",
+            "forms": ["looks at"]
+          },
+          {
+            "en": "smile",
+            "ko": "웃다",
+            "forms": ["smiles"]
+          }
+        ]
+      },
+      "items": [
+        {
+          "id": "n1a",
+          "kind": "find",
+          "nameKo": "정보 찾기",
+          "demand": "info",
+          "askKo": "아빠가 언제 피아노를 치는지 알려 주는 문장을 찾아 눌러요.",
+          "answerLines": ["s1"],
+          "answerKey": "n1-evening",
+          "tells": [],
+          "cuesKo": ["저녁"],
+          "whenKo": "읽기 확인의 정보 찾기로 쓸 수 있다."
+        },
+        {
+          "id": "n1b",
+          "kind": "choose",
+          "nameKo": "가리키는 말 알기",
+          "demand": "relation",
+          "askKo": "아빠는 피아노 말고 또 무엇을 잘하나요?",
+          "answerLines": ["s2"],
+          "answerKey": "n1-sing",
+          "tells": [],
+          "cuesKo": ["노래"],
+          "whenKo": "읽기 확인의 관계와 추론으로 쓸 수 있다.",
+          "options": ["노래하기", "춤추기", "그림 그리기", "요리하기"],
+          "answer": "노래하기"
+        },
+        {
+          "id": "n1c",
+          "kind": "choose",
+          "nameKo": "내용 이해하기",
+          "demand": "content",
+          "askKo": "글을 쓴 아이는 어디에 앉아 있나요?",
+          "answerLines": ["s3"],
+          "answerKey": "n1-floor",
+          "tells": [],
+          "cuesKo": ["바닥"],
+          "whenKo": "읽기 확인의 내용 이해로 쓸 수 있다.",
+          "options": ["의자에", "소파에", "바닥에", "침대에"],
+          "answer": "바닥에"
+        },
+        {
+          "id": "n1d",
+          "kind": "choose",
+          "nameKo": "가리키는 말 알기",
+          "demand": "relation",
+          "askKo": "아이를 보고 웃는 사람은 누구인가요?",
+          "answerLines": ["s4"],
+          "answerKey": "n1-smiler",
+          "tells": [],
+          "cuesKo": ["아빠가 웃", "아빠는 웃", "아빠가 아이를 보고"],
+          "whenKo": "읽기 확인의 관계와 추론으로 쓸 수 있다.",
+          "options": [
+            "글을 쓴 아이",
+            "아이의 엄마",
+            "아이의 아빠",
+            "아빠의 친구"
+          ],
+          "answer": "아이의 아빠"
+        }
+      ]
+    }
+  ],
+  "askCardsKo": [
+    "wakes up은 무슨 뜻이에요?",
+    "마지막 문장을 다시 읽어 주세요.",
+    "왜 drinks에는 s가 붙어요?",
+    "오늘 배운 것을 더 쉽게 설명해 주세요.",
+    "He는 누구를 가리켜요?",
+    "새 낱말이 들어간 다른 문장도 보여 주세요."
+  ],
+  "askIn": "ko",
+  "revision": 1,
+  "correction": 0
+}

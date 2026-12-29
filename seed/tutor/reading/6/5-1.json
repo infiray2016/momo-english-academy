@@ -1,0 +1,1571 @@
+{
+  "id": "six-story",
+  "level": 6,
+  "unit": 5,
+  "genreKo": "이야기",
+  "titleKo": "부엌의 하얀 고양이",
+  "goalKo": "지난 일을 읽고, 왜 그런 일이 생겼는지 까닭을 찾아봐요.",
+  "learnKo": "일어난 일과 그 까닭을 because 로 이은 문장 읽기, 있고 없음을 말하는 some 과 any",
+  "topicKo": "일요일에 부엌에서 생긴 일",
+  "openKo": [
+    "오늘은 어느 일요일에 부엌에서 생긴 일을 같이 읽어요.",
+    "부엌에 하얀 고양이가 있었대요. 어떻게 된 일일까요?",
+    "먼저 혼자 훑어봐도 되고, '계속해요'를 누르면 제가 한 문장씩 읽고 설명하면서 끝까지 같이 갈게요."
+  ],
+  "afterReadKo": "글을 끝까지 같이 읽었어요. 궁금한 것이 있으면 '질문하기'를 누르고, '계속해요'를 누르면 문제를 낼게요.",
+  "childKo": "초등 고학년쯤의 학습자. 100단어쯤의 영어 글을 혼자 읽어 본 적이 있고, 긴 문장을 뜻 덩이로 끊어 읽는 연습을 하고 있다. 쉬운 문장은 풀어 주지 않아도 된다. 그 밖에 미리 아는 것은 없으니, 아이가 하는 것을 보고 맞춘다.",
+  "newWords": [
+    {
+      "en": "flour",
+      "ko": "밀가루"
+    },
+    {
+      "en": "sugar",
+      "ko": "설탕"
+    },
+    {
+      "en": "oil",
+      "ko": "기름"
+    },
+    {
+      "en": "grocery",
+      "ko": "식료품, 먹을거리"
+    },
+    {
+      "en": "sound",
+      "ko": "소리"
+    },
+    {
+      "en": "brown",
+      "ko": "갈색인"
+    }
+  ],
+  "elementKo": [
+    "because 바로 뒤에는 까닭이 와요. 이 글의 because 문장 셋은 모두 앞이 일어난 일이고, 뒤가 그 까닭이에요.",
+    "opened, laughed 는 open, laugh 끝에 ed 가 붙어서 지난 일을 말하는 꼴이에요. hurry 는 y 를 i 로 바꿔서 hurried, drop 은 p 를 한 번 더 써서 dropped 가 돼요.",
+    "surprised 와 worried 도 ed 로 끝나지만, 이 글에서는 '놀란', '걱정하는'이라는 마음을 나타내는 말이에요.",
+    "was 와 were 는 '~였어요'나 '있었어요'라는 뜻이고, 지난 일을 말할 때 써요.",
+    "wasn't 는 was not 을 줄인 말이에요. any 가 wasn't 와 함께 나오면 '하나도 없었다'는 뜻이고, wasn't in any room 은 '어느 방에도 없었다'예요.",
+    "some oil 의 some 은 '조금, 얼마쯤'이라는 뜻이에요."
+  ],
+  "callKo": ["아빠 문장은", "하얀 고양이 문장은"],
+  "story": {
+    "title": "The White Cat",
+    "icon": "🐈",
+    "paragraphs": [
+      ["s1", "s2", "s3", "s4"],
+      ["s5", "s6", "s7", "s8", "s9"],
+      ["s10", "s11", "s12", "s13", "s14"]
+    ],
+    "sentences": [
+      {
+        "id": "s1",
+        "en": "Last Sunday, Dad wanted to make doughnuts for us.",
+        "ko": "지난 일요일에 아빠는 우리에게 도넛을 만들어 주고 싶어 했어요.",
+        "chunks": [
+          ["Last Sunday,", "지난 일요일에"],
+          ["Dad wanted to make doughnuts", "아빠는 도넛을 만들고 싶어 했어요"],
+          ["for us.", "우리에게 주려고"]
+        ],
+        "teachKo": [
+          "wanted to make 는 '만들고 싶어 했어요'예요. want 에 ed 가 붙어서 지난 일이 됐어요.",
+          "for us 는 '우리에게 주려고'라는 뜻이에요."
+        ]
+      },
+      {
+        "id": "s2",
+        "en": "He opened a bag of flour on the kitchen table.",
+        "ko": "아빠는 부엌 식탁에서 밀가루 봉지를 열었어요.",
+        "chunks": [
+          ["He opened a bag of flour", "아빠는 밀가루 봉지를 열었어요"],
+          ["on the kitchen table.", "부엌 식탁에서"]
+        ],
+        "teachKo": [
+          "여기 He 는 앞 문장의 Dad, 아빠예요. a bag of flour 는 '밀가루 한 봉지'고요.",
+          "opened 도 open 에 ed 가 붙은, 지난 일을 말하는 꼴이에요."
+        ]
+      },
+      {
+        "id": "s3",
+        "en": "There was some sugar, but there wasn't any oil.",
+        "ko": "설탕은 조금 있었지만, 기름은 하나도 없었어요.",
+        "chunks": [
+          ["There was some sugar,", "설탕은 조금 있었어요"],
+          ["but there wasn't any oil.", "그런데 기름은 하나도 없었어요"]
+        ],
+        "teachKo": [
+          "but 앞에서 한 번 끊어 읽어요. but 뒤에는 앞과 반대되는 말이 와요.",
+          "some 은 '조금'이고, wasn't any 는 묶어서 '하나도 없었어요'라는 뜻이에요."
+        ]
+      },
+      {
+        "id": "s4",
+        "en": "Dad hurried to the grocery store.",
+        "ko": "아빠는 식료품 가게로 서둘러 갔어요.",
+        "teachKo": [
+          "hurry 는 '서두르다'예요. 지난 일이라서 끝의 y 를 알파벳 i 로 바꾸고 ed 를 붙여 hurried 가 됐어요.",
+          "grocery store 는 먹을거리를 파는 가게예요."
+        ]
+      },
+      {
+        "id": "s5",
+        "en": "Soon, there was a loud sound in the kitchen.",
+        "ko": "곧 부엌에서 큰 소리가 났어요.",
+        "chunks": [
+          ["Soon,", "곧"],
+          ["there was a loud sound", "큰 소리가 났어요"],
+          ["in the kitchen.", "부엌에서"]
+        ],
+        "teachKo": [
+          "Soon 은 '곧'이에요. 앞의 일이 있고 얼마 지나지 않았다는 말이에요.",
+          "there was 는 '~이 있었어요'예요. 큰 소리가 있었다는 말이니까, '큰 소리가 났어요'라는 뜻이 돼요."
+        ]
+      },
+      {
+        "id": "s6",
+        "en": "My brother and I opened the door.",
+        "ko": "형과 나는 문을 열었어요.",
+        "teachKo": [
+          "My brother and I 는 '형과 나'예요. 여기서 '나'는 이 글을 쓴 아이예요."
+        ]
+      },
+      {
+        "id": "s7",
+        "en": "A white cat was on the table!",
+        "ko": "식탁 위에 하얀 고양이가 있었어요!",
+        "teachKo": [
+          "on the table 은 '식탁 위에'예요.",
+          "여기 was 는 '~였어요'가 아니라 '있었어요'라는 뜻이에요."
+        ]
+      },
+      {
+        "id": "s8",
+        "en": "We were surprised because our cat was brown.",
+        "ko": "우리는 놀랐어요. 우리 고양이는 갈색이었거든요.",
+        "chunks": [
+          ["We were surprised", "우리는 놀랐어요"],
+          [
+            "because our cat was brown.",
+            "왜냐하면 우리 고양이는 갈색이었거든요"
+          ]
+        ],
+        "teachKo": [
+          "because 앞에서 한 번 끊어요. 앞은 일어난 일이에요. surprised 는 '놀란'이라는 마음이고요.",
+          "because 뒤에는 왜 놀랐는지, 그 까닭이 와요. 그래서 뜻이 '~거든요'로 끝나요."
+        ]
+      },
+      {
+        "id": "s9",
+        "en": "\"We have two cats now!\" my brother shouted.",
+        "ko": "\"이제 우리 고양이가 두 마리야!\" 형이 소리쳤어요.",
+        "chunks": [
+          ["\"We have two cats now!\"", "\"이제 우리 고양이가 두 마리야!\""],
+          ["my brother shouted.", "형이 소리쳤어요"]
+        ],
+        "teachKo": [
+          "따옴표 안은 형이 한 말 그대로예요. now 는 '이제'고요.",
+          "shout 는 '소리치다'예요. 여기에 ed 가 붙어서 shouted 가 됐어요."
+        ]
+      },
+      {
+        "id": "s10",
+        "en": "I was worried because our cat wasn't in any room.",
+        "ko": "나는 걱정이 됐어요. 우리 고양이가 어느 방에도 없었거든요.",
+        "chunks": [
+          ["I was worried", "나는 걱정이 됐어요"],
+          [
+            "because our cat wasn't in any room.",
+            "왜냐하면 우리 고양이가 어느 방에도 없었거든요"
+          ]
+        ],
+        "teachKo": [
+          "이번에도 because 앞에서 끊어요. worried 는 '걱정하는'이라는 마음이고, 뒤에 그 까닭이 나와요.",
+          "wasn't in any room 은 묶어서 '어느 방에도 없었어요'라는 뜻이에요."
+        ]
+      },
+      {
+        "id": "s11",
+        "en": "My brother picked up the white cat and brushed her.",
+        "ko": "형은 하얀 고양이를 안아 들고 털을 빗어 주었어요.",
+        "chunks": [
+          [
+            "My brother picked up the white cat",
+            "형은 하얀 고양이를 안아 들었어요"
+          ],
+          ["and brushed her.", "그리고 털을 빗어 주었어요"]
+        ],
+        "teachKo": [
+          "picked up 은 '안아 들었어요', brushed 는 '빗어 주었어요'예요. and 가 두 가지 일을 이어 줘요.",
+          "her 는 앞에 나온 하얀 고양이를 다시 가리켜요."
+        ]
+      },
+      {
+        "id": "s12",
+        "en": "Flour dropped to the floor, and her back was brown!",
+        "ko": "밀가루가 바닥에 떨어졌고, 고양이의 등은 갈색이었어요!",
+        "chunks": [
+          ["Flour dropped to the floor,", "밀가루가 바닥에 떨어졌어요"],
+          ["and her back was brown!", "그리고 고양이의 등은 갈색이었어요!"]
+        ],
+        "teachKo": [
+          "drop 은 '떨어지다'예요. 지난 일이라서 끝의 알파벳 p 를 한 번 더 쓰고 ed 를 붙여 dropped 가 됐어요.",
+          "her back 의 back 은 '등'이에요. 하얀 고양이였는데, 어떻게 된 일일까요?"
+        ]
+      },
+      {
+        "id": "s13",
+        "en": "Dad returned with some oil, but there wasn't any flour.",
+        "ko": "아빠가 기름을 가지고 돌아왔지만, 밀가루가 하나도 없었어요.",
+        "chunks": [
+          ["Dad returned with some oil,", "아빠가 기름을 가지고 돌아왔어요"],
+          ["but there wasn't any flour.", "그런데 밀가루가 하나도 없었어요"]
+        ],
+        "teachKo": [
+          "returned 는 '돌아왔어요'예요. with some oil 은 '기름을 가지고'라는 뜻이고요.",
+          "but 뒤에 wasn't any 가 또 나왔어요. 이번에는 무엇이 하나도 없었는지 바로 뒤의 낱말을 봐요."
+        ]
+      },
+      {
+        "id": "s14",
+        "en": "He laughed because there was flour on our cat's nose.",
+        "ko": "아빠는 웃었어요. 우리 고양이 코에 밀가루가 묻어 있었거든요.",
+        "chunks": [
+          ["He laughed", "아빠는 웃었어요"],
+          ["because there was flour", "왜냐하면 밀가루가 묻어 있었거든요"],
+          ["on our cat's nose.", "우리 고양이의 코에"]
+        ],
+        "teachKo": [
+          "He 는 막 돌아온 아빠예요. laughed 는 laugh 에 ed 가 붙어서 '웃었어요'가 됐어요.",
+          "because 뒤에 까닭이 나와요. our cat's 는 '우리 고양이의'라는 뜻이에요."
+        ]
+      }
+    ],
+    "glossary": [
+      {
+        "en": "last",
+        "ko": "지난"
+      },
+      {
+        "en": "want to",
+        "ko": "~하고 싶다",
+        "forms": ["wanted to"]
+      },
+      {
+        "en": "make",
+        "ko": "만들다"
+      },
+      {
+        "en": "doughnut",
+        "ko": "도넛",
+        "forms": ["doughnuts"]
+      },
+      {
+        "en": "open",
+        "ko": "열다",
+        "forms": ["opened"]
+      },
+      {
+        "en": "a bag of",
+        "ko": "~ 한 봉지"
+      },
+      {
+        "en": "flour",
+        "ko": "밀가루"
+      },
+      {
+        "en": "kitchen",
+        "ko": "부엌"
+      },
+      {
+        "en": "table",
+        "ko": "식탁"
+      },
+      {
+        "en": "there was",
+        "ko": "~이 있었다"
+      },
+      {
+        "en": "there wasn't any",
+        "ko": "하나도 없었다"
+      },
+      {
+        "en": "some",
+        "ko": "조금, 몇 개"
+      },
+      {
+        "en": "sugar",
+        "ko": "설탕"
+      },
+      {
+        "en": "but",
+        "ko": "그런데, 하지만"
+      },
+      {
+        "en": "any",
+        "ko": "하나도, 어느 ~도(not 과 함께 쓸 때)"
+      },
+      {
+        "en": "oil",
+        "ko": "기름"
+      },
+      {
+        "en": "hurry",
+        "ko": "서두르다",
+        "forms": ["hurried"]
+      },
+      {
+        "en": "grocery store",
+        "ko": "식료품 가게, 먹을거리를 파는 가게"
+      },
+      {
+        "en": "soon",
+        "ko": "곧"
+      },
+      {
+        "en": "loud",
+        "ko": "(소리가) 큰"
+      },
+      {
+        "en": "sound",
+        "ko": "소리"
+      },
+      {
+        "en": "brother",
+        "ko": "형, 남자 형제"
+      },
+      {
+        "en": "door",
+        "ko": "문"
+      },
+      {
+        "en": "white",
+        "ko": "하얀"
+      },
+      {
+        "en": "surprised",
+        "ko": "놀란"
+      },
+      {
+        "en": "because",
+        "ko": "왜냐하면"
+      },
+      {
+        "en": "was",
+        "ko": "~였다, 있었다"
+      },
+      {
+        "en": "were",
+        "ko": "~였다, 있었다(여럿일 때)"
+      },
+      {
+        "en": "wasn't",
+        "ko": "~이 아니었다, 없었다"
+      },
+      {
+        "en": "brown",
+        "ko": "갈색인"
+      },
+      {
+        "en": "have",
+        "ko": "있다, 가지고 있다"
+      },
+      {
+        "en": "two",
+        "ko": "둘"
+      },
+      {
+        "en": "now",
+        "ko": "이제, 지금"
+      },
+      {
+        "en": "shout",
+        "ko": "소리치다",
+        "forms": ["shouted"]
+      },
+      {
+        "en": "worried",
+        "ko": "걱정하는"
+      },
+      {
+        "en": "room",
+        "ko": "방"
+      },
+      {
+        "en": "pick up",
+        "ko": "들어 올리다",
+        "forms": ["picked up"]
+      },
+      {
+        "en": "cat",
+        "ko": "고양이",
+        "forms": ["cats"]
+      },
+      {
+        "en": "brush",
+        "ko": "빗어 주다, 솔질하다",
+        "forms": ["brushed"]
+      },
+      {
+        "en": "drop",
+        "ko": "떨어지다",
+        "forms": ["dropped"]
+      },
+      {
+        "en": "floor",
+        "ko": "바닥"
+      },
+      {
+        "en": "back",
+        "ko": "등"
+      },
+      {
+        "en": "return",
+        "ko": "돌아오다",
+        "forms": ["returned"]
+      },
+      {
+        "en": "laugh",
+        "ko": "웃다",
+        "forms": ["laughed"]
+      },
+      {
+        "en": "nose",
+        "ko": "코"
+      },
+      {
+        "en": "Dad",
+        "ko": "아빠"
+      },
+      {
+        "en": "us",
+        "ko": "우리에게, 우리를"
+      },
+      {
+        "en": "Sunday",
+        "ko": "일요일"
+      }
+    ]
+  },
+  "notes": [
+    {
+      "id": "g1",
+      "nameKo": "까닭을 알려 주는 because",
+      "whenKo": "아이가 because 를 물었거나, because 로 이어진 긴 문장에서 무엇이 까닭인지 헷갈려할 때. 오늘 글의 두 문장으로 보여 준다",
+      "linesKo": [
+        "because 앞까지 먼저 읽으면 무슨 일이 있었는지 알 수 있어요.",
+        "because 뒤에는 '왜?'의 답이 있어요. '왜냐하면 ~거든요'라고 읽으면 돼요."
+      ],
+      "examples": [
+        {
+          "en": "We were surprised because our cat was brown.",
+          "ko": "우리는 놀랐어요. 우리 고양이는 갈색이었거든요."
+        },
+        {
+          "en": "I was worried because our cat wasn't in any room.",
+          "ko": "나는 걱정이 됐어요. 우리 고양이가 어느 방에도 없었거든요."
+        }
+      ]
+    },
+    {
+      "id": "g2",
+      "nameKo": "지난 일을 말하는 꼴",
+      "whenKo": "아이가 opened 나 was 의 꼴을 물었거나, 지난 일을 지금 일로 읽었을 때",
+      "linesKo": [
+        "open 은 '열다', opened 는 '열었다'예요. 끝에 ed 가 붙어서 지난 일이 됐어요.",
+        "was 와 were 는 '~였다, 있었다'예요. we 처럼 여럿이면 were 를 써요."
+      ],
+      "examples": [
+        {
+          "en": "My brother and I opened the door.",
+          "ko": "형과 나는 문을 열었어요."
+        },
+        {
+          "en": "A white cat was on the table!",
+          "ko": "식탁 위에 하얀 고양이가 있었어요!"
+        },
+        {
+          "en": "We were surprised because our cat was brown.",
+          "ko": "우리는 놀랐어요. 우리 고양이는 갈색이었거든요."
+        }
+      ]
+    }
+  ],
+  "checks": [
+    {
+      "id": "c1",
+      "kind": "find",
+      "nameKo": "정보 찾기",
+      "demand": "info",
+      "askEn": "What was Dad's plan on Sunday? Find the sentence.",
+      "askKo": "일요일에 아빠의 계획은 무엇이었나요? 알려 주는 문장을 찾아요.",
+      "answerLines": ["s1"],
+      "answerKey": "dad-plan",
+      "tells": [],
+      "cuesKo": ["도넛"],
+      "revealsKo": ["도넛을 만들", "도넛 만들", "도넛을 해 주"],
+      "whenKo": "읽기 확인의 정보 찾기로 쓸 수 있다. plan 이라는 말은 글에 없고 wanted to 로 적혀 있다."
+    },
+    {
+      "id": "c2",
+      "kind": "find",
+      "nameKo": "정보 찾기",
+      "demand": "info",
+      "askEn": "What was the brother's idea about the white cat? Find the sentence.",
+      "askKo": "형은 하얀 고양이를 보고 어떻게 생각했나요? 알려 주는 문장을 찾아요.",
+      "answerLines": ["s9"],
+      "answerKey": "new-cat-idea",
+      "tells": [],
+      "cuesKo": ["두 마리", "한 마리 더", "새 고양이"],
+      "whenKo": "읽기 확인의 정보 찾기로 쓸 수 있다. 형이 한 말에서 형의 생각을 알아야 찾을 수 있다."
+    },
+    {
+      "id": "c3",
+      "kind": "choose",
+      "nameKo": "까닭 알기",
+      "demand": "relation",
+      "askEn": "Why was Dad at the grocery store?",
+      "askKo": "아빠는 왜 식료품 가게에 갔나요?",
+      "options": [
+        "There wasn't any sugar.",
+        "There wasn't any flour.",
+        "There wasn't any oil.",
+        "There wasn't any cat food."
+      ],
+      "answer": "There wasn't any oil.",
+      "answerLines": ["s3", "s4"],
+      "answerKey": "why-store",
+      "tells": [],
+      "cuesKo": ["기름"],
+      "revealsKo": [
+        "기름이 없",
+        "기름은 없",
+        "기름도 없",
+        "기름이 하나도",
+        "기름은 하나도",
+        "기름을 사",
+        "기름 사러",
+        "기름이 필요"
+      ],
+      "whenKo": "읽기 확인의 관계와 추론으로 쓸 수 있다. 가게로 간 문장에는 까닭이 없어서 바로 앞 문장과 이어야 한다. 밀가루가 없는 것은 이야기의 끝에 생긴 일이다."
+    },
+    {
+      "id": "c4",
+      "kind": "choose",
+      "nameKo": "내용 이해하기",
+      "demand": "content",
+      "askEn": "Why was the brother surprised?",
+      "askKo": "형은 왜 놀랐나요?",
+      "options": [
+        "Their cat wasn't white.",
+        "Dad was home again.",
+        "The white cat was hungry.",
+        "There was flour on the table."
+      ],
+      "answer": "Their cat wasn't white.",
+      "answerLines": ["s7", "s8"],
+      "answerKey": "why-surprised",
+      "tells": [],
+      "cuesKo": ["갈색", "하얗지 않", "하얀색이 아니"],
+      "revealsKo": [
+        "고양이는 갈색",
+        "고양이가 갈색",
+        "갈색 고양이",
+        "하얗지 않",
+        "하얀색이 아니",
+        "하얀 고양이가 아니"
+      ],
+      "whenKo": "읽기 확인의 내용 이해로 쓸 수 있다. 하얀 고양이가 있었다는 문장과 우리 고양이가 갈색이라는 문장을 이어야 한다."
+    },
+    {
+      "id": "c5",
+      "kind": "choose",
+      "nameKo": "내용 이해하기",
+      "demand": "content",
+      "askEn": "Why was the writer worried?",
+      "askKo": "글을 쓴 아이는 왜 걱정했나요?",
+      "options": [
+        "The white cat was very sick.",
+        "The brown cat wasn't in any room.",
+        "There was a loud sound.",
+        "Dad was late for lunch."
+      ],
+      "answer": "The brown cat wasn't in any room.",
+      "answerLines": ["s8", "s10"],
+      "answerKey": "why-worried",
+      "tells": ["why-surprised"],
+      "cuesKo": [
+        "갈색 고양이",
+        "고양이가 없",
+        "고양이가 안 보",
+        "고양이가 보이지 않",
+        "고양이가 사라"
+      ],
+      "revealsKo": [
+        "고양이가 없",
+        "고양이가 안 보",
+        "고양이가 보이지 않",
+        "고양이가 사라",
+        "고양이가 어느 방에도",
+        "고양이는 어느 방에도",
+        "고양이가 아무 데도",
+        "고양이가 어디에도",
+        "고양이는 어디에도"
+      ],
+      "whenKo": "읽기 확인의 내용 이해로 쓸 수 있다. 글의 I 가 글을 쓴 아이이고 our cat 이 갈색 고양이라는 것을 이어야 한다. 보기에 갈색 고양이가 나오므로 c4 도 쓰려면 c4 를 먼저 쓴다."
+    },
+    {
+      "id": "c6",
+      "kind": "choose",
+      "nameKo": "내용 이해하기",
+      "demand": "content",
+      "askEn": "What was on the white cat?",
+      "askKo": "하얀 고양이의 몸에는 무엇이 묻어 있었나요?",
+      "options": ["some oil", "some sugar", "some cream", "some flour"],
+      "answer": "some flour",
+      "answerLines": ["s11", "s12"],
+      "answerKey": "on-the-cat",
+      "tells": ["who-is-white-cat", "what-sound"],
+      "cuesKo": ["밀가루"],
+      "revealsKo": [
+        "밀가루가 묻",
+        "밀가루를 묻",
+        "밀가루를 뒤집어",
+        "밀가루를 덮어",
+        "밀가루투성이",
+        "밀가루가 바닥에",
+        "하얗게 만든 건 밀가루",
+        "하얀색은 밀가루",
+        "하얀 건 밀가루",
+        "하얀 것은 밀가루"
+      ],
+      "whenKo": "읽기 확인의 내용 이해로 쓸 수 있다. 빗어 준 문장과 밀가루가 떨어진 문장을 이어야 한다. 답에서 하얀 고양이에게 밀가루가 묻은 것을 알 수 있으므로 c8 도 쓰려면 c8 을 먼저 쓴다."
+    },
+    {
+      "id": "c7",
+      "kind": "choose",
+      "nameKo": "일의 차례 알기",
+      "demand": "relation",
+      "askEn": "What happened first?",
+      "askKo": "보기 가운데 가장 먼저 일어난 일은 무엇인가요?",
+      "options": [
+        "The brother brushed a cat.",
+        "Dad hurried to the store.",
+        "There was a loud sound.",
+        "The kitchen door opened."
+      ],
+      "answer": "Dad hurried to the store.",
+      "answerLines": ["s4"],
+      "answerKey": "first",
+      "tells": [],
+      "cuesKo": [
+        "가장 먼저 가게",
+        "가장 먼저 아빠",
+        "가장 먼저 일어난 일은 아빠",
+        "제일 먼저 가게",
+        "제일 먼저 아빠",
+        "맨 처음 아빠",
+        "간 게 가장 먼저",
+        "간 게 제일 먼저",
+        "간 게 맨 처음",
+        "아빠가 먼저"
+      ],
+      "whenKo": "읽기 확인의 관계와 추론으로 쓸 수 있다. 보기 넷이 모두 글에 나온 일이고, 그 가운데 가장 먼저 일어난 일을 묻는다."
+    },
+    {
+      "id": "c8",
+      "kind": "choose",
+      "nameKo": "미루어 알기",
+      "demand": "relation",
+      "askEn": "Who was the white cat?",
+      "askKo": "하얀 고양이는 누구였나요?",
+      "options": [
+        "a cat from the store",
+        "a friend's white cat",
+        "the family's brown cat",
+        "a new cat for the kids"
+      ],
+      "answer": "the family's brown cat",
+      "answerLines": ["s8", "s12", "s14"],
+      "answerKey": "who-is-white-cat",
+      "tells": ["why-surprised"],
+      "cuesKo": [
+        "갈색 고양이",
+        "가족의 고양이",
+        "우리 고양이였",
+        "우리 고양이예요",
+        "같은 고양이",
+        "원래 있던 고양이",
+        "키우던 고양이"
+      ],
+      "revealsKo": [
+        "갈색 고양이였",
+        "갈색 고양이예요",
+        "우리 고양이였",
+        "우리 고양이예요",
+        "가족의 고양이였",
+        "가족의 고양이예요",
+        "같은 고양이",
+        "원래 있던 고양이",
+        "키우던 고양이",
+        "고양이가 밀가루를"
+      ],
+      "whenKo": "읽기 확인의 관계와 추론으로 쓸 수 있다. 글에 바로 적혀 있지 않아서, 등이 갈색이었다는 것과 우리 고양이가 갈색이라는 것을 이어 미루어 안다. 보기에 갈색 고양이가 나오므로 c4 도 쓰려면 c4 를 먼저 쓴다."
+    },
+    {
+      "id": "c9",
+      "kind": "choose",
+      "nameKo": "전체 이야기 알기",
+      "demand": "relation",
+      "askEn": "What is the story about?",
+      "askKo": "무엇에 대한 이야기인가요?",
+      "options": [
+        "a cat and a bag of flour",
+        "two cats and their new home",
+        "a trip to the grocery store",
+        "a birthday with some doughnuts"
+      ],
+      "answer": "a cat and a bag of flour",
+      "answerLines": [],
+      "answerKey": "main-idea",
+      "tells": ["on-the-cat", "who-is-white-cat", "what-sound"],
+      "cuesKo": ["밀가루"],
+      "revealsKo": [
+        "고양이와 밀가루",
+        "밀가루와 고양이",
+        "고양이가 밀가루",
+        "밀가루를 뒤집어"
+      ],
+      "whenKo": "읽기 확인의 관계와 추론으로 쓸 수 있다. 글 전체를 묻는다. 보기에서 하얀 고양이의 비밀을 알 수 있으므로 c6 과 c8 도 쓰려면 그 둘을 먼저 쓴다."
+    }
+  ],
+  "more": [
+    {
+      "id": "p1",
+      "kind": "choose",
+      "nameKo": "내용 이해하기",
+      "demand": "content",
+      "askEn": "What was the problem at the end?",
+      "askKo": "이야기의 끝에는 무엇이 문제였나요?",
+      "options": [
+        "There was flour, but there wasn't any oil.",
+        "There was sugar, but there wasn't any oil.",
+        "There was flour, but there wasn't any sugar.",
+        "There was oil, but there wasn't any flour."
+      ],
+      "answer": "There was oil, but there wasn't any flour.",
+      "answerLines": ["s13"],
+      "answerKey": "end-problem",
+      "tells": ["why-store"],
+      "cuesKo": ["밀가루"],
+      "revealsKo": [
+        "밀가루가 없",
+        "밀가루는 없",
+        "밀가루도 없",
+        "밀가루가 하나도",
+        "밀가루는 하나도",
+        "밀가루가 모자라"
+      ],
+      "whenKo": "오늘 글의 더 풀기에 쓴다. 처음에 없던 것과 끝에 없던 것을 가려야 한다."
+    },
+    {
+      "id": "p2",
+      "kind": "choose",
+      "nameKo": "까닭 알기",
+      "demand": "relation",
+      "askEn": "What was funny to Dad?",
+      "askKo": "아빠는 무엇을 보고 웃었나요?",
+      "options": [
+        "the cat's back",
+        "the cat's nose",
+        "the loud sound",
+        "the brother's brush"
+      ],
+      "answer": "the cat's nose",
+      "answerLines": ["s14"],
+      "answerKey": "why-laughed",
+      "tells": [],
+      "cuesKo": ["고양이 코", "코에", "하얀 코"],
+      "whenKo": "오늘 글의 더 풀기에 쓴다. He 가 아빠라는 것과 because 뒤의 까닭을 함께 읽어야 한다."
+    },
+    {
+      "id": "p3",
+      "kind": "choose",
+      "nameKo": "미루어 알기",
+      "demand": "relation",
+      "askEn": "What was the loud sound?",
+      "askKo": "그 큰 소리는 무슨 소리였을까요?",
+      "options": [
+        "Dad at the kitchen door",
+        "the brother and his brush",
+        "the cat and the flour bag",
+        "some oil on the floor"
+      ],
+      "answer": "the cat and the flour bag",
+      "answerLines": ["s2", "s5", "s7"],
+      "answerKey": "what-sound",
+      "tells": ["on-the-cat", "who-is-white-cat", "main-idea"],
+      "cuesKo": ["고양이가 밀가루", "밀가루 봉지"],
+      "revealsKo": [
+        "고양이가 밀가루",
+        "고양이가 봉지",
+        "밀가루 봉지가 떨어",
+        "밀가루 봉지를 떨어",
+        "밀가루 봉지가 넘어",
+        "밀가루 봉지를 넘어",
+        "밀가루 봉지를 건드",
+        "밀가루 봉지를 쏟",
+        "밀가루 봉지를 엎",
+        "밀가루 봉지 소리"
+      ],
+      "whenKo": "오늘 글의 더 풀기에 쓴다. 글에 바로 적혀 있지 않아서, 식탁 위의 밀가루와 식탁 위의 고양이를 이어 미루어 안다."
+    },
+    {
+      "id": "p4",
+      "kind": "find",
+      "nameKo": "정보 찾기",
+      "demand": "info",
+      "askEn": "Was the white cat's back really white? Find the sentence.",
+      "askKo": "하얀 고양이의 등은 정말 하얀색이었나요? 알려 주는 문장을 찾아요.",
+      "answerLines": ["s12"],
+      "answerKey": "not-really-white",
+      "tells": ["who-is-white-cat"],
+      "cuesKo": ["갈색", "등이"],
+      "revealsKo": [
+        "등은 갈색",
+        "등이 갈색",
+        "등도 갈색",
+        "갈색 등",
+        "갈색이 나",
+        "진짜 털 색",
+        "하얗지 않",
+        "하얀색이 아니"
+      ],
+      "whenKo": "오늘 글의 더 풀기에 쓴다. 뜻으로 미루어 문장을 찾는다. s8 은 우리 고양이의 색을 말할 뿐이고, 하얀 고양이의 털이 갈색이었다는 것은 s12 에 있다."
+    }
+  ],
+  "newStories": [
+    {
+      "id": "n1",
+      "genreKo": "이야기",
+      "aboutKo": "월요일에 학교가 끝난 뒤 생긴 일",
+      "story": {
+        "title": "After School",
+        "icon": "☂️",
+        "paragraphs": [
+          ["s1", "s2", "s3", "s4"],
+          ["s5", "s6", "s7", "s8", "s9"]
+        ],
+        "sentences": [
+          {
+            "id": "s1",
+            "en": "Last Monday, it rained a lot after school.",
+            "ko": "지난 월요일, 학교가 끝난 뒤에 비가 많이 왔어요.",
+            "chunks": [
+              ["Last Monday,", "지난 월요일에"],
+              ["it rained a lot", "비가 많이 왔어요"],
+              ["after school.", "학교가 끝난 뒤에"]
+            ],
+            "teachKo": [
+              "여기 it 은 '그것'이 아니라 날씨를 말할 때 쓰는 말이에요. rain 은 '비가 오다'인데, 지난 일이라서 ed 가 붙었어요.",
+              "a lot 은 '많이', after school 은 '학교가 끝난 뒤에'라는 뜻이에요."
+            ]
+          },
+          {
+            "id": "s2",
+            "en": "I picked up a yellow umbrella and hurried home.",
+            "ko": "나는 노란 우산을 집어 들고 서둘러 집에 갔어요.",
+            "chunks": [
+              [
+                "I picked up a yellow umbrella",
+                "나는 노란 우산을 집어 들었어요"
+              ],
+              ["and hurried home.", "그리고 서둘러 집에 갔어요"]
+            ],
+            "teachKo": [
+              "picked up 은 '집어 들었어요'예요.",
+              "hurried home 은 '서둘러 집에 갔어요'예요. hurry 끝의 y 를 알파벳 i 로 바꾸고 ed 를 붙였어요."
+            ]
+          },
+          {
+            "id": "s3",
+            "en": "At home, I looked at the umbrella again.",
+            "ko": "집에서 나는 그 우산을 다시 보았어요.",
+            "chunks": [
+              ["At home,", "집에서"],
+              [
+                "I looked at the umbrella again.",
+                "나는 그 우산을 다시 보았어요"
+              ]
+            ],
+            "teachKo": [
+              "look at 은 '~을 보다'예요. look 에 ed 가 붙어서 '보았어요'가 됐어요. again 은 '다시'예요."
+            ]
+          },
+          {
+            "id": "s4",
+            "en": "There was a name on it, but it wasn't mine.",
+            "ko": "우산에 이름이 있었는데, 내 이름이 아니었어요.",
+            "chunks": [
+              ["There was a name on it,", "우산에 이름이 있었어요"],
+              ["but it wasn't mine.", "그런데 내 이름이 아니었어요"]
+            ],
+            "teachKo": [
+              "on it 의 it 은 그 우산이에요. 우산에 이름이 적혀 있었다는 말이에요.",
+              "but 뒤의 it 은 우산이 아니라 그 이름이에요. mine 은 '내 것'인데, 여기서는 '내 이름'이라는 뜻이에요."
+            ]
+          },
+          {
+            "id": "s5",
+            "en": "It was my classmate Meg's umbrella.",
+            "ko": "그것은 우리 반 친구 메그의 우산이었어요.",
+            "teachKo": [
+              "classmate 는 '반 친구'예요.",
+              "Meg's 는 '메그의'라는 뜻이에요. 누구의 것인지 알려 주는 말이에요."
+            ]
+          },
+          {
+            "id": "s6",
+            "en": "I returned to school because Meg needed her umbrella.",
+            "ko": "나는 학교로 돌아갔어요. 메그에게 우산이 필요했거든요.",
+            "chunks": [
+              ["I returned to school", "나는 학교로 돌아갔어요"],
+              [
+                "because Meg needed her umbrella.",
+                "왜냐하면 메그에게 우산이 필요했거든요"
+              ]
+            ],
+            "teachKo": [
+              "returned to school 은 '학교로 돌아갔어요'예요.",
+              "because 뒤가 그 까닭이에요. needed 는 '필요했어요', her 는 메그를 가리켜요."
+            ]
+          },
+          {
+            "id": "s7",
+            "en": "Meg was at the door with another yellow umbrella.",
+            "ko": "메그는 다른 노란 우산을 들고 문 앞에 있었어요.",
+            "chunks": [
+              ["Meg was at the door", "메그는 문 앞에 있었어요"],
+              ["with another yellow umbrella.", "다른 노란 우산을 들고"]
+            ],
+            "teachKo": [
+              "at the door 는 '문 앞에'예요. with 는 '~을 가지고'라는 뜻이고요.",
+              "another 는 '또 하나의'라는 말이에요. 노란 우산이 하나 더 나온 거예요."
+            ]
+          },
+          {
+            "id": "s8",
+            "en": "\"Is this yours?\" she asked.",
+            "ko": "\"이거 네 거야?\" 메그가 물었어요.",
+            "teachKo": [
+              "yours 는 '네 것'이에요. 앞에 나온 mine, '내 것'과 짝이 되는 말이에요.",
+              "ask 는 '묻다'예요. 여기에 ed 가 붙어서 asked 가 됐어요. she 는 메그예요."
+            ]
+          },
+          {
+            "id": "s9",
+            "en": "We laughed and walked home together.",
+            "ko": "우리는 웃으면서 함께 집으로 걸어갔어요.",
+            "teachKo": [
+              "laughed 와 walked 는 둘 다 ed 가 붙은, 지난 일을 말하는 꼴이에요. and 가 두 가지 일을 이어 줘요.",
+              "together 는 '함께'라는 뜻이에요."
+            ]
+          }
+        ],
+        "glossary": [
+          {
+            "en": "last",
+            "ko": "지난"
+          },
+          {
+            "en": "rain",
+            "ko": "비가 오다",
+            "forms": ["rained"]
+          },
+          {
+            "en": "a lot",
+            "ko": "많이"
+          },
+          {
+            "en": "after school",
+            "ko": "학교가 끝난 뒤에"
+          },
+          {
+            "en": "pick up",
+            "ko": "집어 들다",
+            "forms": ["picked up"]
+          },
+          {
+            "en": "yellow",
+            "ko": "노란"
+          },
+          {
+            "en": "umbrella",
+            "ko": "우산"
+          },
+          {
+            "en": "hurry",
+            "ko": "서두르다",
+            "forms": ["hurried"]
+          },
+          {
+            "en": "home",
+            "ko": "집, 집으로"
+          },
+          {
+            "en": "look at",
+            "ko": "~을 보다",
+            "forms": ["looked at"]
+          },
+          {
+            "en": "again",
+            "ko": "다시"
+          },
+          {
+            "en": "there was",
+            "ko": "~이 있었다"
+          },
+          {
+            "en": "name",
+            "ko": "이름"
+          },
+          {
+            "en": "but",
+            "ko": "그런데, 하지만"
+          },
+          {
+            "en": "was",
+            "ko": "~였다, 있었다"
+          },
+          {
+            "en": "wasn't",
+            "ko": "~이 아니었다"
+          },
+          {
+            "en": "mine",
+            "ko": "내 것"
+          },
+          {
+            "en": "classmate",
+            "ko": "반 친구"
+          },
+          {
+            "en": "return",
+            "ko": "돌아가다",
+            "forms": ["returned"]
+          },
+          {
+            "en": "school",
+            "ko": "학교"
+          },
+          {
+            "en": "because",
+            "ko": "왜냐하면"
+          },
+          {
+            "en": "need",
+            "ko": "필요하다",
+            "forms": ["needed"]
+          },
+          {
+            "en": "door",
+            "ko": "문"
+          },
+          {
+            "en": "another",
+            "ko": "또 하나의, 다른"
+          },
+          {
+            "en": "yours",
+            "ko": "네 것"
+          },
+          {
+            "en": "ask",
+            "ko": "묻다",
+            "forms": ["asked"]
+          },
+          {
+            "en": "laugh",
+            "ko": "웃다",
+            "forms": ["laughed"]
+          },
+          {
+            "en": "walk",
+            "ko": "걷다",
+            "forms": ["walked"]
+          },
+          {
+            "en": "together",
+            "ko": "함께"
+          },
+          {
+            "en": "Monday",
+            "ko": "월요일"
+          },
+          {
+            "en": "Meg",
+            "ko": "메그(친구 이름)",
+            "forms": ["Meg's"]
+          }
+        ]
+      },
+      "items": [
+        {
+          "id": "n1a",
+          "kind": "find",
+          "nameKo": "정보 찾기",
+          "demand": "info",
+          "askEn": "How was the weather? Find the sentence.",
+          "askKo": "날씨는 어땠나요? 알려 주는 문장을 찾아요.",
+          "answerLines": ["s1"],
+          "answerKey": "n1-weather",
+          "tells": [],
+          "cuesKo": ["비가"],
+          "whenKo": "새 글의 정보 찾기. weather 라는 말은 글에 없다."
+        },
+        {
+          "id": "n1b",
+          "kind": "choose",
+          "nameKo": "까닭 알기",
+          "demand": "relation",
+          "askEn": "Why was the writer at school again?",
+          "askKo": "글을 쓴 아이는 왜 다시 학교에 갔나요?",
+          "options": [
+            "Meg's name was on the door.",
+            "Meg was at the writer's home.",
+            "The writer's name was on the umbrella.",
+            "Meg's umbrella was at the writer's home."
+          ],
+          "answer": "Meg's umbrella was at the writer's home.",
+          "answerLines": ["s5", "s6"],
+          "answerKey": "n1-why-back",
+          "tells": ["n1-meg-hand", "n1-main"],
+          "cuesKo": [
+            "우산이 필요",
+            "우산을 돌려",
+            "우산을 가져다",
+            "메그의 우산"
+          ],
+          "whenKo": "새 글의 까닭 알기. 우산에 적힌 이름과, 메그에게 우산이 필요했다는 까닭을 이어야 한다."
+        },
+        {
+          "id": "n1c",
+          "kind": "choose",
+          "nameKo": "미루어 알기",
+          "demand": "relation",
+          "askEn": "What was in Meg's hand?",
+          "askKo": "메그의 손에는 무엇이 있었나요?",
+          "options": [
+            "the writer's umbrella",
+            "Meg's yellow umbrella",
+            "the teacher's umbrella",
+            "the writer's homework"
+          ],
+          "answer": "the writer's umbrella",
+          "answerLines": ["s7", "s8"],
+          "answerKey": "n1-meg-hand",
+          "tells": ["n1-why-back", "n1-main"],
+          "cuesKo": ["아이의 우산", "네 우산", "글을 쓴 아이 우산"],
+          "whenKo": "새 글의 미루어 알기. 메그가 든 다른 노란 우산과 메그의 말을 이어야 한다."
+        },
+        {
+          "id": "n1d",
+          "kind": "choose",
+          "nameKo": "전체 이야기 알기",
+          "demand": "relation",
+          "askEn": "What is the story about?",
+          "askKo": "무엇에 대한 이야기인가요?",
+          "options": [
+            "a rainy day at home",
+            "two classmates and their umbrellas",
+            "a new umbrella from Mom",
+            "a long walk with a teacher"
+          ],
+          "answer": "two classmates and their umbrellas",
+          "answerLines": [],
+          "answerKey": "n1-main",
+          "tells": [],
+          "cuesKo": ["우산이 바뀐", "우산을 바꿔", "두 친구"],
+          "whenKo": "새 글 전체를 묻는다."
+        }
+      ]
+    },
+    {
+      "id": "n2",
+      "genreKo": "비문학",
+      "aboutKo": "코끼리의 코 이야기",
+      "story": {
+        "title": "An Elephant's Nose",
+        "icon": "🐘",
+        "paragraphs": [
+          ["s1", "s2", "s3"],
+          ["s4", "s5", "s6"],
+          ["s7", "s8", "s9"]
+        ],
+        "sentences": [
+          {
+            "id": "s1",
+            "en": "An elephant's nose is long, strong, and very busy.",
+            "ko": "코끼리의 코는 길고, 힘세고, 아주 바빠요.",
+            "chunks": [
+              [
+                "An elephant's nose is long, strong,",
+                "코끼리의 코는 길고, 힘세고"
+              ],
+              ["and very busy.", "아주 바빠요"]
+            ],
+            "teachKo": [
+              "An elephant's nose 는 '코끼리의 코'예요.",
+              "long, strong, busy 세 낱말이 모두 코가 어떤지 말해 줘요. and 는 마지막 말 앞에만 썼어요."
+            ]
+          },
+          {
+            "id": "s2",
+            "en": "It can smell food from far away.",
+            "ko": "그 코는 멀리 있는 먹이의 냄새를 맡을 수 있어요.",
+            "teachKo": [
+              "It 은 코끼리의 코예요. can smell 은 '냄새를 맡을 수 있어요'라는 뜻이에요.",
+              "from far away 는 '멀리서'예요."
+            ]
+          },
+          {
+            "id": "s3",
+            "en": "It can also pick up a very small fruit.",
+            "ko": "아주 작은 열매를 집어 올릴 수도 있어요.",
+            "chunks": [
+              ["It can also pick up", "그 코는 집어 올릴 수도 있어요"],
+              ["a very small fruit.", "아주 작은 열매를"]
+            ],
+            "teachKo": [
+              "also 는 '또한, ~도'예요. 앞의 말에 하나를 더 보탤 때 써요.",
+              "pick up 은 '집어 올리다'라는 뜻이에요."
+            ]
+          },
+          {
+            "id": "s4",
+            "en": "On a hot day, the elephant fills it with water.",
+            "ko": "더운 날, 코끼리는 코를 물로 채워요.",
+            "chunks": [
+              ["On a hot day,", "더운 날에"],
+              ["the elephant fills it", "코끼리는 코를 채워요"],
+              ["with water.", "물로"]
+            ],
+            "teachKo": [
+              "fill 은 '채우다'예요. 코끼리 한 마리의 이야기라서 s 가 붙어 fills 가 됐어요.",
+              "it 은 코예요. 무엇으로 채우는지는 with 뒤에 나와요."
+            ]
+          },
+          {
+            "id": "s5",
+            "en": "But the nose doesn't drink the water!",
+            "ko": "하지만 코가 물을 마시는 것은 아니에요!",
+            "teachKo": [
+              "But 은 '하지만'이에요. 앞의 말을 듣고 짐작한 것과 다른 말이 나와요.",
+              "doesn't 는 '~하지 않아요'예요. 그 뒤에 오는 drink 에는 s 를 붙이지 않아요."
+            ]
+          },
+          {
+            "id": "s6",
+            "en": "The elephant puts the water in its mouth.",
+            "ko": "코끼리는 그 물을 입에 넣어요.",
+            "chunks": [
+              ["The elephant puts the water", "코끼리는 그 물을 넣어요"],
+              ["in its mouth.", "입에"]
+            ],
+            "teachKo": [
+              "put 은 '넣다'예요. 여기서도 s 가 붙었어요.",
+              "its 는 '그것의'예요. 여기서는 '코끼리의'라는 뜻이에요."
+            ]
+          },
+          {
+            "id": "s7",
+            "en": "The elephant also covers its back with sand.",
+            "ko": "코끼리는 등을 모래로 덮기도 해요.",
+            "chunks": [
+              [
+                "The elephant also covers its back",
+                "코끼리는 등을 덮기도 해요"
+              ],
+              ["with sand.", "모래로"]
+            ],
+            "teachKo": [
+              "also 가 또 나왔어요. 코끼리가 하는 일이 하나 더 있다는 말이에요.",
+              "cover 는 '덮다'예요. 무엇으로 덮는지는 with 뒤의 sand, '모래'예요."
+            ]
+          },
+          {
+            "id": "s8",
+            "en": "It needs sand because the sun can burn its skin.",
+            "ko": "코끼리에게는 모래가 필요해요. 해가 피부를 태울 수 있거든요.",
+            "chunks": [
+              ["It needs sand", "코끼리에게는 모래가 필요해요"],
+              [
+                "because the sun can burn its skin.",
+                "왜냐하면 해가 피부를 태울 수 있거든요"
+              ]
+            ],
+            "teachKo": [
+              "여기 It 은 코가 아니라 코끼리예요. because 앞에서 끊어요. 앞은 모래가 필요하다는 말이고, 뒤가 그 까닭이에요.",
+              "burn its skin 은 '피부를 태우다'라는 뜻이에요."
+            ]
+          },
+          {
+            "id": "s9",
+            "en": "Baby elephants can't use their noses well at first.",
+            "ko": "아기 코끼리는 처음에는 코를 잘 쓰지 못해요.",
+            "chunks": [
+              [
+                "Baby elephants can't use their noses well",
+                "아기 코끼리는 코를 잘 쓰지 못해요"
+              ],
+              ["at first.", "처음에는"]
+            ],
+            "teachKo": [
+              "can't 는 cannot 을 줄인 말이에요. '~할 수 없어요'라는 뜻이에요.",
+              "use 는 '쓰다', well 은 '잘', at first 는 '처음에는'이에요."
+            ]
+          }
+        ],
+        "glossary": [
+          {
+            "en": "elephant",
+            "ko": "코끼리",
+            "forms": ["elephants"]
+          },
+          {
+            "en": "nose",
+            "ko": "코",
+            "forms": ["noses"]
+          },
+          {
+            "en": "long",
+            "ko": "긴"
+          },
+          {
+            "en": "strong",
+            "ko": "힘센"
+          },
+          {
+            "en": "very",
+            "ko": "아주"
+          },
+          {
+            "en": "busy",
+            "ko": "바쁜"
+          },
+          {
+            "en": "smell",
+            "ko": "냄새를 맡다"
+          },
+          {
+            "en": "food",
+            "ko": "먹이, 음식"
+          },
+          {
+            "en": "far away",
+            "ko": "멀리"
+          },
+          {
+            "en": "also",
+            "ko": "또한, ~도"
+          },
+          {
+            "en": "pick up",
+            "ko": "집어 올리다"
+          },
+          {
+            "en": "small",
+            "ko": "작은"
+          },
+          {
+            "en": "fruit",
+            "ko": "열매, 과일"
+          },
+          {
+            "en": "hot",
+            "ko": "더운"
+          },
+          {
+            "en": "day",
+            "ko": "날"
+          },
+          {
+            "en": "fill",
+            "ko": "채우다",
+            "forms": ["fills"]
+          },
+          {
+            "en": "water",
+            "ko": "물"
+          },
+          {
+            "en": "but",
+            "ko": "하지만"
+          },
+          {
+            "en": "doesn't",
+            "ko": "~하지 않다"
+          },
+          {
+            "en": "can",
+            "ko": "~할 수 있다"
+          },
+          {
+            "en": "can't",
+            "ko": "~할 수 없다"
+          },
+          {
+            "en": "drink",
+            "ko": "마시다"
+          },
+          {
+            "en": "put",
+            "ko": "넣다, 놓다",
+            "forms": ["puts"]
+          },
+          {
+            "en": "mouth",
+            "ko": "입"
+          },
+          {
+            "en": "cover",
+            "ko": "덮다",
+            "forms": ["covers"]
+          },
+          {
+            "en": "back",
+            "ko": "등"
+          },
+          {
+            "en": "sand",
+            "ko": "모래"
+          },
+          {
+            "en": "need",
+            "ko": "필요하다",
+            "forms": ["needs"]
+          },
+          {
+            "en": "because",
+            "ko": "왜냐하면"
+          },
+          {
+            "en": "sun",
+            "ko": "해"
+          },
+          {
+            "en": "burn",
+            "ko": "태우다"
+          },
+          {
+            "en": "skin",
+            "ko": "피부"
+          },
+          {
+            "en": "baby",
+            "ko": "아기"
+          },
+          {
+            "en": "use",
+            "ko": "쓰다"
+          },
+          {
+            "en": "well",
+            "ko": "잘"
+          },
+          {
+            "en": "at first",
+            "ko": "처음에는"
+          }
+        ]
+      },
+      "items": [
+        {
+          "id": "n2a",
+          "kind": "find",
+          "nameKo": "정보 찾기",
+          "demand": "info",
+          "askEn": "Can young elephants use their noses well? Find the sentence.",
+          "askKo": "어린 코끼리는 코를 잘 쓸 수 있나요? 알려 주는 문장을 찾아요.",
+          "answerLines": ["s9"],
+          "answerKey": "n2-baby",
+          "tells": [],
+          "cuesKo": ["아기", "처음에는"],
+          "whenKo": "새 글의 정보 찾기. young 과 baby 가 같은 뜻으로 이어진다."
+        },
+        {
+          "id": "n2b",
+          "kind": "choose",
+          "nameKo": "까닭 알기",
+          "demand": "relation",
+          "askEn": "Why do elephants put sand on their backs?",
+          "askKo": "코끼리는 왜 등에 모래를 올리나요?",
+          "options": [
+            "They are cold at night.",
+            "There is some food in the sand.",
+            "The sun is too hot for their skin.",
+            "They want to look big."
+          ],
+          "answer": "The sun is too hot for their skin.",
+          "answerLines": ["s7", "s8"],
+          "answerKey": "n2-sand",
+          "tells": [],
+          "cuesKo": ["해가 뜨", "해가 너무", "햇볕", "햇빛", "피부"],
+          "whenKo": "새 글의 까닭 알기. 두 문장을 이어야 한다."
+        },
+        {
+          "id": "n2c",
+          "kind": "choose",
+          "nameKo": "내용 이해하기",
+          "demand": "content",
+          "askEn": "How does an elephant drink?",
+          "askKo": "코끼리는 물을 어떻게 마시나요?",
+          "options": [
+            "Its nose puts water in its mouth.",
+            "Its nose drinks all the water.",
+            "It drinks water from the wet sand.",
+            "It waits for some rain."
+          ],
+          "answer": "Its nose puts water in its mouth.",
+          "answerLines": ["s4", "s5", "s6"],
+          "answerKey": "n2-drink",
+          "tells": [],
+          "cuesKo": ["입에 넣", "입으로"],
+          "whenKo": "새 글의 내용 이해. 세 문장을 이어야 한다. it 이 코인지 코끼리인지도 가려야 한다."
+        },
+        {
+          "id": "n2d",
+          "kind": "choose",
+          "nameKo": "전체 이야기 알기",
+          "demand": "relation",
+          "askEn": "What is this about?",
+          "askKo": "무엇에 대한 글인가요?",
+          "options": [
+            "an elephant's nose on a hot day",
+            "the noses of baby elephants",
+            "an elephant's nose and its food",
+            "the many jobs of an elephant's nose"
+          ],
+          "answer": "the many jobs of an elephant's nose",
+          "answerLines": [],
+          "answerKey": "n2-main",
+          "tells": [],
+          "cuesKo": ["여러 가지 일", "많은 일", "하는 일이 많"],
+          "whenKo": "새 글 전체를 묻는다. 틀린 보기 셋은 글의 한 부분에만 나온 말이다."
+        }
+      ]
+    }
+  ],
+  "askCardsKo": [
+    "hurried는 무슨 뜻이에요?",
+    "마지막 문장을 다시 읽어 주세요.",
+    "because는 언제 쓰는 말이에요?",
+    "오늘 읽은 이야기를 더 쉽게 설명해 주세요.",
+    "wasn't any는 무슨 뜻이에요?",
+    "새 낱말이 들어간 다른 문장도 보여 주세요.",
+    "opened에는 왜 ed가 붙어요?",
+    "긴 문장은 어디에서 끊어 읽어요?"
+  ],
+  "askIn": "en",
+  "revision": 1,
+  "correction": 0
+}

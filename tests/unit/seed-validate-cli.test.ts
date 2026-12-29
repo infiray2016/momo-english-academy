@@ -169,6 +169,7 @@ describe("명령 seed:validate", () => {
         "unchecked",
         "pendingHuman",
         "stats",
+        "tutor",
       ].sort(),
     );
     expect(report.version).toBe(1);

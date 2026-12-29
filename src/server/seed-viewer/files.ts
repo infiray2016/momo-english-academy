@@ -203,6 +203,9 @@ export function reviewPathOf(key: string): string | null {
       return reviewFilePath(cell.area, cell.level);
     case "story":
       return reviewFilePath("talk" satisfies Area, bandInfo(cell.band).first);
+    // 시드 보기는 AI 읽기 수업을 보이지 않는다
+    case "tutor":
+      return null;
   }
 }
 

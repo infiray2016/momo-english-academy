@@ -24,6 +24,11 @@ on:
         type: boolean
         required: true
         default: false
+      tutor_only:
+        description: "AI 읽기 수업(seed/tutor)만 넣기 — 마이그레이션을 돌리지 않고 설정과 다른 표도 고치지 않는다. 위의 단계 · 영역 입력은 쓰지 않고, reference_only · partial 과 함께 못 켬"
+        type: boolean
+        required: true
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -56,6 +61,7 @@ jobs:
             exit 1
           fi
       - name: migrate
+        if: ${{ !inputs.tutor_only }}
         env:
           MIGRATION_DATABASE_URL: ${{ secrets.DEV_MIGRATION_DATABASE_URL }}
         run: pnpm db:migrate
@@ -63,12 +69,17 @@ jobs:
         # 일부 받기는 단계 env 로만 받는다(작업 수준 env 는 세 입력, 시험 ci-workflows 그대로)
         env:
           PARTIAL: ${{ inputs.partial }}
+          TUTOR_ONLY: ${{ inputs.tutor_only }}
         run: |
           if [ "$REFERENCE_ONLY" = "true" ] && [ "$PARTIAL" = "true" ]; then
             echo "::error::reference_only 와 partial 은 함께 켤 수 없다"
             exit 1
           fi
-          if [ "$REFERENCE_ONLY" = "true" ]; then
+          if [ "$TUTOR_ONLY" = "true" ] && [ "$REFERENCE_ONLY$PARTIAL" != "falsefalse" ]; then
+            echo "::error::tutor_only 는 reference_only · partial 과 함께 켤 수 없다"
+            exit 1
+          fi
+          if [ "$TUTOR_ONLY" = "true" ] || [ "$REFERENCE_ONLY" = "true" ]; then
             pnpm seed:validate
           elif [ "$PARTIAL" = "true" ]; then
             pnpm seed:validate --areas "$AREAS"
@@ -79,8 +90,11 @@ jobs:
         env:
           MIGRATION_DATABASE_URL: ${{ secrets.DEV_MIGRATION_DATABASE_URL }}
           PARTIAL: ${{ inputs.partial }}
+          TUTOR_ONLY: ${{ inputs.tutor_only }}
         run: |
-          if [ "$REFERENCE_ONLY" = "true" ]; then
+          if [ "$TUTOR_ONLY" = "true" ]; then
+            pnpm seed:load --tutor-only
+          elif [ "$REFERENCE_ONLY" = "true" ]; then
             pnpm seed:load --reference-only --complete-through "$THROUGH"
           elif [ "$PARTIAL" = "true" ]; then
             pnpm seed:load --complete-through "$THROUGH" --areas "$AREAS" --partial

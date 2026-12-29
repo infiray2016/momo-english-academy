@@ -43,9 +43,14 @@ import {
   type PlacementArea,
   parseCellKey,
   SEED_FILES,
+  TUTOR_AREAS,
+  TUTOR_KIND,
+  TUTOR_VARIANT,
+  type TutorSeedArea,
 } from "@/core/seed/structure";
 import {
   type CollectedCell,
+  type CollectedTutor,
   canonicalJson,
   cellHash,
   collectCells,
@@ -110,6 +115,12 @@ export type LoadOptions = {
    * 검증 오류 · 사람 확인 남음 · 풀이 검사 안 됨 · 판 규칙 위반은 그대로 막는다. 운영 적재(main.yml)는 쓰지 않는다(AC-7a, C160).
    */
   partial?: boolean;
+  /**
+   * AI 읽기 수업(lessons 의 종류 tutor 행)만 넣는다. 설정 · 규격 · 낱말 · 그림 · 단가 · 고정 수업은 읽어서 견주지도 고치지도 않는다.
+   * 반대로 이 값이 없는 적재는 AI 읽기 수업을 넣지 않는다. 앱이 이미 쓰는 DB 에 수업만 더하는 길이라 둘을 섞지 않는다.
+   * areas · referenceOnly · partial · completeThrough 는 보지 않는다.
+   */
+  tutorOnly?: boolean;
   /** 계획 · 검사만 하고 되돌린다. */
   dryRun?: boolean;
   /** 한 시계 값(settings_history.changed_at · 단가 고르기 학습일). */
@@ -140,6 +151,8 @@ export type LoadReport = {
   referenceOnly: boolean;
   /** 개발 일부 받기였는지(--partial). */
   partial: boolean;
+  /** AI 읽기 수업만 넣는 적재였는지(--tutor-only). */
+  tutorOnly: boolean;
   /** 검증 전에 거부하면 null. */
   validation: { code: 0 | 1; summary: SeedReport["summary"] } | null;
   /** DB 를 읽기 전에 거부하면 null. */
@@ -464,6 +477,43 @@ export function buildIncoming(
   return { rows, payloads, violations, unitGoalBases };
 }
 
+/** AI 읽기 수업 파일을 넣을 lessons 행으로 바꾼다. */
+function tutorIncoming(
+  files: readonly CollectedTutor[],
+): Pick<Incoming, "rows" | "payloads"> {
+  const { rows, payloads } = buildIncoming([], [], []);
+  for (const { key, where, lesson } of files) {
+    if (!lesson)
+      throw new SeedLoadInvariantError(
+        `검증을 넘었는데 수업을 읽지 못했다: ${key}`,
+      );
+    const version = versionOf(lesson);
+    rows.push({
+      table: "lessons",
+      cell: key,
+      ...version,
+      hash: cellHash(key, lesson),
+    });
+    payloads.lessons.set(key, {
+      area: where.area,
+      level: where.level,
+      unit: where.unit,
+      kind: TUTOR_KIND,
+      lessonNo: where.no,
+      topicVariant: TUTOR_VARIANT,
+      listTitle: lesson.titleKo,
+      content: lesson,
+      newWords: lesson.newWords.map(({ en }) => en),
+      // 단원 통과에 들지 않는 수업이라 단원 단어를 적지 않는다
+      unitWords: [],
+      // 수업 파일에 생성 기록의 칸이 없다. 비울 수 없는 열이라 빈 객체를 둔다
+      generation: {},
+      ...version,
+    });
+  }
+  return { rows, payloads };
+}
+
 /** 목표 채움 판정의 DB 행 열쇠(칸 · 판). */
 export function unitGoalKeyOf(
   row: Pick<VersionRow, "cell" | "revision" | "correction">,
@@ -594,15 +644,24 @@ async function readVersionRows(
           `lessons 행의 단원 · 변형이 비었다(${row.area} ${row.level} ${row.kind} ${row.lessonNo})`,
         );
       }
-      cell = cellKey({
-        type: "lesson",
-        area: row.area,
-        level: row.level,
-        unit: row.unit,
-        kind: row.kind as LessonKind,
-        lessonNo: row.lessonNo,
-        variant: row.topicVariant,
-      });
+      cell =
+        row.kind === TUTOR_KIND
+          ? cellKey({
+              type: "tutor",
+              area: row.area as TutorSeedArea,
+              level: row.level,
+              unit: row.unit,
+              no: row.lessonNo,
+            })
+          : cellKey({
+              type: "lesson",
+              area: row.area,
+              level: row.level,
+              unit: row.unit,
+              kind: row.kind as LessonKind,
+              lessonNo: row.lessonNo,
+              variant: row.topicVariant,
+            });
     }
     out.push({
       table: "lessons",
@@ -950,6 +1009,66 @@ function validationViolations(report: SeedReport): LoadViolation[] {
   return out;
 }
 
+const versionViolationsOf = (plan: VersionPlan): LoadViolation[] =>
+  plan.violations.map(({ rule, table, cell, message }) => ({
+    rule,
+    table,
+    cell,
+    message,
+  }));
+const insertedOf = (plan: VersionPlan): LoadReport["inserted"] =>
+  plan.insert.map(({ table, cell, revision, correction }) => ({
+    table,
+    cell,
+    revision,
+    correction,
+  }));
+const lockLoads = (tx: Tx) =>
+  tx.execute(
+    sql`select pg_advisory_xact_lock(hashtext(${SEED_LOAD_LOCK_KEY}))`,
+  );
+
+/** AI 읽기 수업만 적재한다(LoadOptions.tutorOnly). 쓰는 표는 lessons 하나다. */
+async function loadTutorLessons(
+  db: Db,
+  { files, dryRun }: Pick<LoadOptions, "files" | "dryRun">,
+  report: LoadReport,
+): Promise<LoadReport> {
+  const only = { areas: [], tutorAreas: TUTOR_AREAS };
+  const validation = validateSeed(files, { mode: "pr", ...only });
+  const code = exitCodeOf(validation);
+  report.validation = { code, summary: validation.summary };
+  if (code !== 0)
+    return { ...report, violations: validationViolations(validation) };
+  const incoming = tutorIncoming(collectCells(files, only).tutorFiles);
+  return db.transaction(async (tx) => {
+    await lockLoads(tx);
+    const plan = planVersionRows(
+      incoming.rows,
+      (await readVersionRows(tx)).rows,
+    );
+    const { latestBefore: before, latestAfter: after } = plan;
+    if (plan.violations.length > 0)
+      throw new RollbackWith({
+        ...report,
+        latestRevision: { before, after: before },
+        violations: versionViolationsOf(plan),
+      });
+    const counts = zeroCounts();
+    counts.cells.inserted.lessons = plan.insert.length;
+    counts.cells.skipped.lessons = plan.skip.length;
+    const planned: LoadReport = {
+      ...report,
+      latestRevision: { before, after },
+      counts,
+      inserted: insertedOf(plan),
+    };
+    if (dryRun) throw new RollbackWith({ ...planned, outcome: "dry-run" });
+    await insertSeedRows(tx, plan, incoming.payloads);
+    return { ...planned, outcome: "loaded" as const };
+  });
+}
+
 /**
  * 시드를 적재한다(5절). 검증 → 계획 → 조합 · 관계 검사 → 한 트랜잭션에 넣기 → 보고.
  * 거부 · 미리 돌림은 트랜잭션을 되돌리고 보고를 돌려준다. DB 오류는 그대로 던진다(트랜잭션은 되돌아간다).
@@ -968,10 +1087,14 @@ export async function loadSeedWithKeys(
 ): Promise<LoadResult> {
   const settingKeys: SettingKeyNames = { kept: [], orphans: [] };
   const result = (report: LoadReport): LoadResult => ({ report, settingKeys });
-  const referenceOnly = options.referenceOnly ?? false;
-  const partial = options.partial ?? false;
-  const areas: Area[] = referenceOnly ? [] : [...(options.areas ?? AREAS)];
-  const through = options.completeThrough ?? throughOfSettings(options.files);
+  const tutorOnly = options.tutorOnly ?? false;
+  const referenceOnly = !tutorOnly && (options.referenceOnly ?? false);
+  const partial = !tutorOnly && (options.partial ?? false);
+  const areas: Area[] =
+    tutorOnly || referenceOnly ? [] : [...(options.areas ?? AREAS)];
+  const through = tutorOnly
+    ? undefined
+    : (options.completeThrough ?? throughOfSettings(options.files));
   const report: LoadReport = {
     version: 1,
     outcome: "refused",
@@ -979,12 +1102,21 @@ export async function loadSeedWithKeys(
     areas,
     referenceOnly,
     partial,
+    tutorOnly,
     validation: null,
     latestRevision: null,
     counts: zeroCounts(),
     violations: [],
     inserted: [],
   };
+  if (tutorOnly) {
+    try {
+      return result(await loadTutorLessons(db, options, report));
+    } catch (error) {
+      if (error instanceof RollbackWith) return result(error.report);
+      throw error;
+    }
+  }
   if (through === undefined || !isLevel(through)) {
     report.violations.push({
       rule: "settings-incomplete",
@@ -999,6 +1131,8 @@ export async function loadSeedWithKeys(
     mode: "complete",
     through,
     areas,
+    // 넣지 않는 것은 보지 않는다. AI 읽기 수업의 잘못이 고정 수업의 적재를 막지 않는다
+    tutorAreas: [],
   });
   const code = loadValidationCode(validation, partial);
   report.validation = { code, summary: validation.summary };
@@ -1054,9 +1188,7 @@ export async function loadSeedWithKeys(
   try {
     return result(
       await db.transaction(async (tx) => {
-        await tx.execute(
-          sql`select pg_advisory_xact_lock(hashtext(${SEED_LOAD_LOCK_KEY}))`,
-        );
+        await lockLoads(tx);
         // 3) 읽기
         const read = await readVersionRows(tx);
         // 목표 채움(T-87): 같은 판에 goals 만 뒤늦게 더해진 단원 규격 행은 거부하지 않고 goals 만 채운다
@@ -1165,12 +1297,7 @@ export async function loadSeedWithKeys(
         // 5) 검사
         const violations: LoadViolation[] = [
           ...incoming.violations,
-          ...versionPlan.violations.map((v) => ({
-            rule: v.rule,
-            table: v.table,
-            cell: v.cell,
-            message: v.message,
-          })),
+          ...versionViolationsOf(versionPlan),
           ...settingsPlan.violations.map((v) => ({
             rule: v.rule,
             table: "settings",
@@ -1232,12 +1359,7 @@ export async function loadSeedWithKeys(
           ...report,
           latestRevision: { before: latest, after: versionPlan.latestAfter },
           counts,
-          inserted: versionPlan.insert.map((r) => ({
-            table: r.table,
-            cell: r.cell,
-            revision: r.revision,
-            correction: r.correction,
-          })),
+          inserted: insertedOf(versionPlan),
         };
         if (options.dryRun) {
           throw new RollbackWith({ ...planned, outcome: "dry-run" });

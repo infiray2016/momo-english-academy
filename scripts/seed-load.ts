@@ -1,5 +1,7 @@
 // 시드 적재 명령(plan-p07a 파일별 값 5, 5절 적재 · 11절 (4-1) · 13절 C68 (1) · (5)).
 // 사용: pnpm seed:load [--root <폴더>] [--complete-through <n>] [--areas <영역,…>] [--reference-only | --partial] [--dry-run] [--json]
+//       pnpm seed:load --tutor-only [--root <폴더>] [--dry-run] [--json]
+// --tutor-only: AI 읽기 수업(seed/tutor)만 lessons 에 넣는다. 설정과 다른 표는 건드리지 않는다. 이 인자가 없는 적재는 AI 읽기 수업을 넣지 않는다.
 // --partial: 개발 일부 받기(회화 plan 정한 것 15) — 완전성 빈 칸은 보고만 하고 넣는다. 검증 오류 · 판 규칙 위반은 그대로 거부. 운영 적재는 쓰지 않는다.
 // 띄우기: node --conditions=react-server --import tsx — server-only 를 빈 모듈로 풀어 src/server/{db,clock,seed} 를 가져온다.
 // 접속 문자열은 MIGRATION_DATABASE_URL(세션 풀러 — 마이그레이션과 같은 배치 작업 접속, 긴 트랜잭션 하나).
@@ -44,6 +46,8 @@ export type LoadCliArgs = {
   referenceOnly: boolean;
   /** 개발 일부 받기(--reference-only 와 함께 못 쓴다). */
   partial: boolean;
+  /** AI 읽기 수업만(--root · --dry-run · --json 과만 함께 쓴다). */
+  tutorOnly: boolean;
   dryRun: boolean;
   json: boolean;
 };
@@ -58,6 +62,7 @@ export function parseArgs(argv: readonly string[]): ParsedLoadArgs {
     areasGiven: false,
     referenceOnly: false,
     partial: false,
+    tutorOnly: false,
     dryRun: false,
     json: false,
   };
@@ -108,6 +113,9 @@ export function parseArgs(argv: readonly string[]): ParsedLoadArgs {
       case "--partial":
         args.partial = true;
         break;
+      case "--tutor-only":
+        args.tutorOnly = true;
+        break;
       case "--dry-run":
         args.dryRun = true;
         break;
@@ -117,6 +125,19 @@ export function parseArgs(argv: readonly string[]): ParsedLoadArgs {
       default:
         return { ok: false, error: `모르는 인자: ${arg}` };
     }
+  }
+  if (
+    args.tutorOnly &&
+    (args.referenceOnly ||
+      args.partial ||
+      args.areasGiven ||
+      args.completeThrough !== undefined)
+  ) {
+    return {
+      ok: false,
+      error:
+        "--tutor-only 는 --root · --dry-run · --json 과만 함께 쓴다(고정 수업의 적재와 따로 돌린다)",
+    };
   }
   if (args.referenceOnly && args.completeThrough === undefined) {
     return {
@@ -192,6 +213,9 @@ function humanLines(report: LoadReport, keys: SettingKeyNames): string[] {
       `seed-validate: 칸 ${s.cells} · 통과 ${s.passed} · 실패 ${s.failed} · 빈 칸 ${s.empty} · 풀이 검사 안 됨 ${s.unchecked} · 사람 확인 ${s.pendingHuman} · 경고 ${s.warnings} · 규격 파일 오류 ${s.referenceErrors}`,
     );
   }
+  if (report.tutorOnly)
+    for (const { cell, revision, correction } of report.inserted)
+      lines.push(`AI 읽기 수업 ${cell} ${revision}.${correction}`);
   for (const v of report.violations) {
     lines.push(
       `${v.rule} ${v.table ?? "-"} ${v.cell ?? v.key ?? "-"} ${v.message}`,
@@ -205,9 +229,10 @@ function humanLines(report: LoadReport, keys: SettingKeyNames): string[] {
   if (report.validation && report.validation.code !== 0) {
     const areas = report.referenceOnly ? [] : report.areas;
     // 일부 받기는 완전성 빈 칸을 막지 않으므로 다시 볼 명령도 --complete-through 없이(dev-load partial 의 검증과 같음, 회화 묶음 1 · 2 검토 M-1)
-    const through = report.partial
-      ? ""
-      : ` --complete-through ${report.completeThrough ?? "settings"}`;
+    const through =
+      report.partial || report.tutorOnly
+        ? ""
+        : ` --complete-through ${report.completeThrough ?? "settings"}`;
     lines.push(
       `다시 볼 명령: pnpm seed:validate${through}${areas.length > 0 ? ` --areas ${areas.join(",")}` : ""}`,
     );
@@ -279,9 +304,10 @@ export async function runSeedLoad(
       ...(args.completeThrough !== undefined
         ? { completeThrough: args.completeThrough }
         : {}),
-      ...(args.referenceOnly ? {} : { areas: args.areas }),
+      ...(args.referenceOnly || args.tutorOnly ? {} : { areas: args.areas }),
       referenceOnly: args.referenceOnly,
       partial: args.partial,
+      tutorOnly: args.tutorOnly,
       dryRun: args.dryRun,
       now: deps.now(),
     });

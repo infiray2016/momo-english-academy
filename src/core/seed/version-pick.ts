@@ -145,13 +145,16 @@ function isSpecCell(cell: string): boolean {
 
 /**
  * 칸이 속한 묶음(판 적재 규칙 new-cell-in-open-group): 수업 → 단원, 토리 이야기 → 구간,
- * 단계 평가 문항 · 회화 평가 카드 장 → 벌, 배치 문항 → 영역 · 벌, 규격 행 → 그 칸 자신. 꼴을 모르는 칸은 던진다.
+ * 단계 평가 문항 · 회화 평가 카드 장 → 벌, 배치 문항 → 영역 · 벌, 규격 행 · AI 읽기 수업 → 그 칸 자신. 꼴을 모르는 칸은 던진다.
  */
 export function cellGroupOf(cell: string): string {
   if (isSpecCell(cell)) return cell;
   const ref = parseCellKey(cell);
   if (!ref) throw new RangeError(`칸 키 꼴을 모른다: ${cell}`);
   switch (ref.type) {
+    // 시작 개정과 관계없이 가장 높은 판을 읽는다. 고정 수업의 단원과 묶으면 수업을 더할 때마다 DB 의 가장 큰 개정을 넘는 번호를 적어야 한다
+    case "tutor":
+      return cell;
     case "lesson":
       return ["lesson", ref.area, ref.level, ref.unit].join(":");
     case "story":
