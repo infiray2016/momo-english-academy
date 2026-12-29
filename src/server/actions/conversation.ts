@@ -28,6 +28,7 @@ import {
   type TalkLessonView,
   type WrapOutcome,
 } from "@/server/conversation";
+import { isOtherChild } from "@/server/profile";
 
 const schedule = (task: () => Promise<void>) => after(task);
 
@@ -39,9 +40,13 @@ export async function talkClosingStatus(
   return closingStatus(input, { now });
 }
 
-/** 한 번 안내를 보았다(처음 회화 안내 · '막히면 눌러요' — 프로필마다 한 번, 회17). */
-export async function markTalkNotice(input: unknown): Promise<{ ok: boolean }> {
+/** 한 번 안내를 보았다(처음 회화 안내 · '막히면 눌러요' — 프로필마다 한 번, 회17). childId(화면이 그려진 아이)가 지금 아이와 다르면 적지 않는다. */
+export async function markTalkNotice(
+  input: unknown,
+  childId?: unknown,
+): Promise<{ ok: boolean }> {
   await requireAccess();
+  if (await isOtherChild(childId)) return { ok: false };
   return markNotice(input, { now });
 }
 

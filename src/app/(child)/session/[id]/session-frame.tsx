@@ -68,6 +68,7 @@ import {
   SmallButton,
   StatusLine,
 } from "@/components/board/board";
+import { useScreenChild } from "@/components/child/screen-child";
 import { ActivityProgress } from "@/components/session/activity-progress";
 import { AiRest, useAiRestRetry } from "@/components/session/ai-rest";
 import { FamilyBoard } from "@/components/session/family-board";
@@ -147,6 +148,7 @@ import {
 import { MicReopenGuide } from "@/components/speech/mic-reopen";
 import { TeacherChoice } from "@/components/teacher/teacher-choice";
 import type { ClientListen } from "@/core/conversation/client-listen";
+import type { ScreenChild } from "@/core/profile/current-child";
 import {
   INPUT_VERSION,
   type OutcomeContext,
@@ -193,6 +195,7 @@ import { speakRateOf } from "@/core/speech/pace";
 import type { TeacherView } from "@/core/teacher/roster";
 import { afterGuidedCheck, guidedSpareItemsOf } from "@/core/writing/guided";
 import { type AttemptQueue, createAttemptQueue } from "@/lib/attempt-queue";
+import { openHomeAfresh } from "@/lib/child-mark";
 import {
   markMicNoticeSeen,
   markMicUnavailable,
@@ -578,8 +581,16 @@ function TogetherSlot({
   );
 }
 
-export function SessionFrame({ view }: { view: SessionView }) {
+/** child: 이 쪽이 그려진 아이(쪽이 view 와 함께 읽음). 기기에 남는 답과 쓰던 입력의 표시가 된다. 없으면 표시를 붙이지 않는다. */
+export function SessionFrame({
+  view,
+  child,
+}: {
+  view: SessionView;
+  child?: ScreenChild;
+}) {
   const router = useRouter();
+  const screenChild = useScreenChild();
   const [current, setCurrent] = useState(view.current);
   const [finals, setFinals] = useState<ReadonlySet<number>>(
     () => new Set(view.finals),
@@ -609,10 +620,12 @@ export function SessionFrame({ view }: { view: SessionView }) {
   const queue = useRef<AttemptQueue | undefined>(undefined);
   const cardRef = useRef<HTMLDivElement>(null);
   const finishing = useRef(false);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 세션 하나에 한 번만 만든다(쪽이 다시 그려져도 같은 아이다)
   const inputs = useMemo(
     () =>
       createSessionInputStore(
         typeof window === "undefined" ? undefined : storageOrUndefined(),
+        child,
       ),
     [],
   );
@@ -740,11 +753,10 @@ export function SessionFrame({ view }: { view: SessionView }) {
     kind: "mic_unavailable" | "mic_stalled" | "speech_silent",
     code: string,
   ) {
-    void reportSessionMic({
-      kind,
-      code: code || kind,
-      browser: readDeviceVerdict().name,
-    }).catch(() => {});
+    void reportSessionMic(
+      { kind, code: code || kind, browser: readDeviceVerdict().name },
+      screenChild?.id,
+    ).catch(() => {});
   }
 
   /** 인식 결과를 셈에 넣는다(7절 오류 행 · C22). 막힌 판정이면 안내 · 알림, 판정을 조각에 돌려준다. */
@@ -780,10 +792,20 @@ export function SessionFrame({ view }: { view: SessionView }) {
   useEffect(() => {
     const created = createAttemptQueue({
       storage: storageOrUndefined(),
+      child,
       send: async (batch) => {
         const out = await saveAttempts(batch);
         if (!out.ok) throw new Error(out.reason);
-        return { accepted: out.accepted, rejected: out.rejected };
+        // 이 수업의 답이 지금 아이의 것이 아니면 다른 창에서 아이를 바꾼 뒤다. 답은 기기에 남고, 그 아이로 돌아오면 다시 보낸다
+        const notMine = new Set(out.notMine);
+        if (
+          batch.some(
+            (a) =>
+              a.sessionId === view.sessionId && notMine.has(a.clientAttemptId),
+          )
+        )
+          openHomeAfresh();
+        return out;
       },
       onlineTarget: window,
     });
@@ -922,6 +944,19 @@ export function SessionFrame({ view }: { view: SessionView }) {
       view.keyPictures[key] ?? { meaningKo: key, catalogued: false },
   };
 
+  /**
+   * 서버가 이 세션을 열어 주지 않아 떠난다. 집에 아이가 여럿이면 형제로 바뀐 때에도 없는 세션이라는 답이 오므로, 닫힌 것이 확실하지 않으면(gone 이
+   * 거짓) 쓰던 글을 지우지 않고 홈을 새로 연다. 정말 없는 세션의 줄은 그 아이가 다음 수업을 열 때 지워진다.
+   */
+  function leaveMissing(gone = false) {
+    if (child?.several && !gone) {
+      openHomeAfresh();
+      return;
+    }
+    inputs.clear(view.sessionId);
+    router.push(`/${view.area}/lessons`);
+  }
+
   async function finish() {
     if (finishing.current) return;
     finishing.current = true;
@@ -963,8 +998,7 @@ export function SessionFrame({ view }: { view: SessionView }) {
         !out.ok &&
         ["not_found", "closed", "invalid", "no_profile"].includes(out.reason)
       ) {
-        inputs.clear(view.sessionId);
-        router.push(`/${view.area}/lessons`);
+        leaveMissing(out.reason === "closed" || out.reason === "invalid");
         return;
       }
       setStatus(navigator.onLine ? TEXT.failed : TEXT.offline);
@@ -1509,10 +1543,7 @@ export function SessionFrame({ view }: { view: SessionView }) {
           })
         }
         onResting={() => setResting(true)}
-        onLeave={() => {
-          inputs.clear(view.sessionId);
-          router.push(`/${view.area}/lessons`);
-        }}
+        onLeave={() => leaveMissing()}
         onDone={(sentences, fixed, checked) => {
           // 짝의 끝 시도도 서버 액션이 저장했다(내 문장 듣기는 혼자 쓴 문장 그대로)
           if (spare) {
@@ -1607,10 +1638,7 @@ export function SessionFrame({ view }: { view: SessionView }) {
           advance();
         }}
         onResting={() => setResting(true)}
-        onLeave={() => {
-          inputs.clear(view.sessionId);
-          router.push(`/${view.area}/lessons`);
-        }}
+        onLeave={() => leaveMissing()}
       />
     );
   } else if (
@@ -1677,10 +1705,7 @@ export function SessionFrame({ view }: { view: SessionView }) {
           }
           return out;
         }}
-        onLeave={() => {
-          inputs.clear(view.sessionId);
-          router.push(`/${view.area}/lessons`);
-        }}
+        onLeave={() => leaveMissing()}
       />
     );
   } else if (view.area === "writing" && view.rewrite && activity) {
@@ -1721,10 +1746,7 @@ export function SessionFrame({ view }: { view: SessionView }) {
             setRewritten({ text, modelAnswer });
             advance();
           }}
-          onLeave={() => {
-            inputs.clear(view.sessionId);
-            router.push(`/${view.area}/lessons`);
-          }}
+          onLeave={() => leaveMissing()}
         />
       );
     } else if (activity.kind === "model-answer" && rewritten?.modelAnswer) {

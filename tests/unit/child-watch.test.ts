@@ -12,6 +12,9 @@ vi.mock("react", async (importOriginal) => ({
   },
 }));
 
+const watch = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/child-mark", () => ({ watchChildMark: watch }));
+
 import { ChildWatch } from "@/app/(child)/child-watch";
 
 const send = vi.fn<typeof fetch>();
@@ -41,7 +44,19 @@ describe("지금 아이를 적는 끝점을 부르는 때", () => {
       ["/api/child/remember", { method: "POST" }],
     ]);
     // 값이 그대로면 화면을 다시 그려도 효과가 다시 돌지 않는다
-    expect(effects.list.map((e) => e.deps)).toEqual([[true]]);
+    expect(effects.list.map((e) => e.deps)).toEqual([
+      [true],
+      [undefined, false],
+    ]);
+    expect(watch).not.toHaveBeenCalled();
+  });
+
+  it("화면이 그려진 아이를 알면 기기 표지와 견준다(낡은 창이면 홈을 새로 여는 일은 child-queue 시험이 본다)", async () => {
+    const child = { id: "11111111-1111-4111-8111-111111111111", several: true };
+    expect(ChildWatch({ remember: false, child })).toBeNull();
+    for (const { run } of effects.list) run();
+    expect(watch.mock.calls).toEqual([[child]]);
+    expect(send).not.toHaveBeenCalled();
   });
 
   it("이미 적혀 있으면 부르지 않는다", async () => {

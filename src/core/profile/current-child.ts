@@ -22,6 +22,16 @@ export function parseChildCookie(
 
 type Child = { id: string };
 
+/** 화면이 그려진 아이. several 은 집에 아이가 둘 이상인가. */
+export type ScreenChild = { id: string; several: boolean };
+
+/** 화면이 그려진 아이와 지금 아이가 달라 아무것도 하지 않았다는 답. 화면은 홈을 새로 연다. */
+export type OtherChildRefusal = { ok: false; reason: "other_child" };
+export const OTHER_CHILD: OtherChildRefusal = {
+  ok: false,
+  reason: "other_child",
+};
+
 /** 지금 아이. 둘 이상인데 쿠키가 없거나 목록에 없는 id 면 없다. 고른 학습일은 보지 않는다(수업 도중에 날이 바뀌어도 그 아이다). */
 export function currentChildOf<C extends Child>(
   children: readonly C[],

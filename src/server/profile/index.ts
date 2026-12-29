@@ -15,6 +15,7 @@ import {
   childChoiceOf,
   currentChildOf,
   orderedChildren,
+  type ScreenChild,
 } from "@/core/profile/current-child";
 import { nameRejectionOf } from "@/core/profile/name-check";
 import {
@@ -137,25 +138,53 @@ export async function readChildChoice({
   });
 }
 
-/** 이 기기에 적어야 할 지금 아이. 이미 적혀 있거나 정할 수 없으면(아이가 없음 · 여럿인데 고르지 않음) 없다. */
-async function childToRemember(
-  db: DbOrTx,
+/** 지금 아이와 집에 아이가 둘 이상인지(화면에 넘길 값). 정할 수 없으면 없다. */
+function screenChildOf(
+  children: readonly HouseholdProfile[],
   cookie: ChildCookie | undefined,
-): Promise<string | undefined> {
-  const child = currentChildOf(await householdRows(db), cookie);
-  return child?.id === cookie?.childId ? undefined : child?.id;
+): ScreenChild | undefined {
+  const child = currentChildOf(children, cookie);
+  return child && { id: child.id, several: children.length > 1 };
 }
 
-/** 아이 화면의 틀이 화면에 '지금 아이를 적으라'고 알릴지. 읽지 못하면 알리지 않는다(화면을 막지 않는다). */
-export async function shouldRememberChild({
-  db,
-}: ProfileReadOptions = {}): Promise<boolean> {
+/** 이 쪽이 그려질 아이. readHouseholdProfile 과 같은 아이다. */
+export async function readScreenChild({
+  db = getDb(),
+}: ProfileReadOptions = {}): Promise<ScreenChild | undefined> {
+  const children = await householdRows(db);
+  return screenChildOf(
+    children,
+    children.length > 1 ? await readChildCookie() : undefined,
+  );
+}
+
+/**
+ * 화면이 그려진 아이(요청이 함께 보낸 id)가 지금 아이와 다른가. 다른 창에서 아이를 바꾼 뒤 낡은 창에서 누른 것이므로 부르는 쪽은 아무것도 하지 않고
+ * 거절한다. id 가 없으면 견주지 않고, 지금 아이가 없으면 부르는 쪽의 '프로필 없음'에 맡긴다.
+ */
+export async function isOtherChild(
+  screenChildId: unknown,
+  options: ProfileReadOptions = {},
+): Promise<boolean> {
+  if (typeof screenChildId !== "string") return false;
+  const child = await readHouseholdProfile(options);
+  return child !== undefined && child.id !== screenChildId;
+}
+
+/** 아이 화면의 틀이 쓸 값: 화면이 그려진 아이와, 이 기기에 그 아이를 적으라고 알릴지. 읽지 못하면 둘 다 없다(화면을 막지 않는다). */
+export async function readChildFrame({ db }: ProfileReadOptions = {}): Promise<{
+  remember: boolean;
+  child?: ScreenChild;
+}> {
   const cookie = await readChildCookie();
   try {
-    return (await childToRemember(db ?? getDb(), cookie)) !== undefined;
+    const child = screenChildOf(await householdRows(db ?? getDb()), cookie);
+    return child
+      ? { remember: child.id !== cookie?.childId, child }
+      : { remember: false };
   } catch (error) {
     console.error(`지금 아이 확인 실패(${dbErrorTag(error)})`);
-    return false;
+    return { remember: false };
   }
 }
 
@@ -171,8 +200,9 @@ export async function rememberCurrentChild({
   const cookie = await readChildCookie();
   try {
     const db = given ?? getDb();
-    const childId = await childToRemember(db, cookie);
-    if (childId) await giveChildCookie(childId, { db, now });
+    const child = currentChildOf(await householdRows(db), cookie);
+    if (child && child.id !== cookie?.childId)
+      await giveChildCookie(child.id, { db, now });
   } catch (error) {
     console.error(`지금 아이 적기 실패(${dbErrorTag(error)})`);
   }

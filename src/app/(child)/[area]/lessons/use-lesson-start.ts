@@ -18,8 +18,11 @@
 // 소리 없는 발화를 하지 않음). 영역을 넘기지 않은 쪽(홈 · 결과)은 지금 그대로다.
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
+import { useScreenChild } from "@/components/child/screen-child";
+import type { ScreenChild } from "@/core/profile/current-child";
 import type { Area } from "@/core/seed/structure";
 import { createAttemptQueue } from "@/lib/attempt-queue";
+import { openHomeAfresh } from "@/lib/child-mark";
 import { unlockSpeechInDocument } from "@/lib/speech/unlock";
 import { saveAttempts, startLesson } from "@/server/actions/session";
 
@@ -28,8 +31,8 @@ export { LESSON_START_TEXT } from "@/components/session/lesson-start-text";
 
 import { LESSON_START_TEXT } from "@/components/session/lesson-start-text";
 
-/** 이 기기에 남은 시도를 서버로 보낸다(닿지 않아도 막지 않음 — 다음에 다시). */
-export async function flushAttempts(): Promise<void> {
+/** 이 기기에 남은 시도를 서버로 보낸다(닿지 않아도 막지 않음 — 다음에 다시). child: 지금 아이(형제가 남긴 답은 보내지 않는다). */
+export async function flushAttempts(child?: ScreenChild): Promise<void> {
   let storage: Storage | undefined;
   try {
     storage = window.localStorage;
@@ -38,10 +41,11 @@ export async function flushAttempts(): Promise<void> {
   }
   const queue = createAttemptQueue({
     storage,
+    child,
     send: async (batch) => {
       const out = await saveAttempts(batch);
       if (!out.ok) throw new Error(out.reason);
-      return { accepted: out.accepted, rejected: out.rejected };
+      return out;
     },
   });
   try {
@@ -76,6 +80,7 @@ export function useLessonStart(
   area?: Area,
 ) {
   const router = useRouter();
+  const screenChild = useScreenChild();
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
   /** 확인을 기다리는 수업(쪽지가 열린 동안). */
@@ -117,8 +122,16 @@ export function useLessonStart(
       waitHintSeconds[0] * MS_PER_SECOND,
     );
     try {
-      await flushAttempts().catch(() => {});
-      const out = await startLesson({ lessonId, confirmAbort });
+      await flushAttempts(screenChild).catch(() => {});
+      const out = await startLesson(
+        { lessonId, confirmAbort },
+        screenChild?.id,
+      );
+      // 다른 창에서 아이를 바꾼 뒤의 낡은 화면이다. 서버는 아무것도 열지 않았다
+      if (!out.ok && out.reason === "other_child") {
+        openHomeAfresh();
+        return;
+      }
       const rest = restAfterStartOf(
         restedLesson.current,
         lessonId,

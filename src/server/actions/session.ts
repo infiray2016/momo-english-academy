@@ -6,6 +6,10 @@
 // 설정(micCheckSpeech — 3절 R-10, 막힘 판과 같은 확인).
 import { z } from "zod";
 import {
+  OTHER_CHILD,
+  type OtherChildRefusal,
+} from "@/core/profile/current-child";
+import {
   SPEECH_SETTING_KEYS,
   type SpeechSettings,
   speechSettingsFrom,
@@ -17,7 +21,7 @@ import {
 } from "@/server/alerts/device";
 import { now } from "@/server/clock";
 import { getDb } from "@/server/db";
-import { readHouseholdProfile } from "@/server/profile";
+import { isOtherChild, readHouseholdProfile } from "@/server/profile";
 import {
   type FinishOutcome,
   finishLessonSession,
@@ -31,9 +35,16 @@ import { aiRestingToday } from "@/server/session/ai-gate";
 import { getSettings } from "@/server/settings";
 import { startLessonAfterFeedback } from "@/server/writing";
 
-/** 수업 시작(재판정 · 하던 수업이 있으면 확인 · 이어 하기 · 첨삭이 오면 둘째 세션 · 대기면 한 번 더 부름). 쿠키를 쓰지 않는다(쪽이 다시 그려져 소리가 끊긴다). */
-export async function startLesson(input: unknown): Promise<StartOutcome> {
+/**
+ * 수업 시작(재판정 · 하던 수업이 있으면 확인 · 이어 하기 · 첨삭이 오면 둘째 세션 · 대기면 한 번 더 부름). 쿠키를 쓰지 않는다(쪽이 다시 그려져 소리가 끊긴다).
+ * childId 는 화면이 그려진 아이다 — 지금 아이와 다르면 열지 않는다.
+ */
+export async function startLesson(
+  input: unknown,
+  childId?: unknown,
+): Promise<StartOutcome | OtherChildRefusal> {
   await requireAccess();
+  if (await isOtherChild(childId)) return OTHER_CHILD;
   return startLessonAfterFeedback(input, { now });
 }
 
@@ -55,11 +66,13 @@ export async function finishSession(input: unknown): Promise<FinishOutcome> {
   return finishLessonSession(input, { now });
 }
 
-/** 말하기 세션 도중 기기 알림(마이크를 쓸 수 없음 · 마이크가 멈춤 · 말소리가 들어오지 않음 — 코드 · 브라우저 이름만). */
+/** 말하기 세션 도중 기기 알림(마이크를 쓸 수 없음 · 마이크가 멈춤 · 말소리가 들어오지 않음 — 코드 · 브라우저 이름만). childId 는 화면이 그려진 아이다. */
 export async function reportSessionMic(
   input: unknown,
-): Promise<DeviceAlertOutcome> {
+  childId?: unknown,
+): Promise<DeviceAlertOutcome | OtherChildRefusal> {
   await requireAccess();
+  if (await isOtherChild(childId)) return OTHER_CHILD;
   return recordDeviceAlert(input, { now });
 }
 

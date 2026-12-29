@@ -156,9 +156,9 @@ import { readHome } from "@/server/home";
 import { readLessonList } from "@/server/lesson-list";
 import {
   hasHouseholdProfile,
+  readChildFrame,
   readHouseholdChildren,
   readHouseholdProfile,
-  shouldRememberChild,
 } from "@/server/profile";
 import { loadSessionView } from "@/server/session";
 import { loadResultView } from "@/server/session/result";
@@ -519,7 +519,7 @@ describe("지금 아이를 적는 끝점(고침 1 I-1 · M-2)", () => {
   it("DB 를 읽지 못하면 알리지도 적지도 않고, 화면과 끝점은 오류 없이 답한다", async () => {
     stage.db = {};
     try {
-      expect(await shouldRememberChild()).toBe(false);
+      expect(await readChildFrame()).toEqual({ remember: false });
       expect((await remember()).status).toBe(204);
     } finally {
       stage.db = db;

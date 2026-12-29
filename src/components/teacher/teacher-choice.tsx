@@ -25,10 +25,12 @@ import {
   SmallButton,
   StatusLine,
 } from "@/components/board/board";
+import { useScreenChild } from "@/components/child/screen-child";
 import { TTS_PRESSED_CLASS } from "@/components/conversation/tori";
 import { ttsMarkOf } from "@/core/conversation/tts-turn";
 import { TEACHER_TEXT } from "@/core/teacher/name";
 import type { TeacherView } from "@/core/teacher/roster";
+import { openHomeAfresh } from "@/lib/child-mark";
 import type { SpeakOptions, SpeechPort } from "@/lib/speech/types";
 import { cn } from "@/lib/utils";
 import { chooseTeacher } from "@/server/actions/teacher";
@@ -84,6 +86,7 @@ export function TeacherChoice({
   /** AI 음성 몫(켠 기기에서만 회화 틀이 넘긴다). 없으면 지금 그대로다. */
   tts?: TeacherChoiceTts | undefined;
 }) {
+  const screenChild = useScreenChild();
   const [chosenKey, setChosenKey] = useState<string | null>(null);
   /** AI 음성: 누른 '인사 듣기'의 후보 키(소리 시작까지 눌린 표시 — 켜지 않은 기기는 늘 없음). */
   const [greeting, setGreeting] = useState<string | null>(null);
@@ -124,7 +127,14 @@ export function TeacherChoice({
     if (!chosen || busy) return;
     setBusy(true);
     speech?.cancelSpeaking();
-    const out = await chooseTeacher({ key: chosen.key }).catch(() => undefined);
+    const out = await chooseTeacher({ key: chosen.key }, screenChild?.id).catch(
+      () => undefined,
+    );
+    // 다른 창에서 아이를 바꾼 뒤의 낡은 화면이다. 서버는 아무것도 적지 않았다
+    if (out?.ok === false && out.reason === "other_child") {
+      openHomeAfresh();
+      return;
+    }
     if (out?.ok || (out && out.reason === "already")) {
       // 다시 읽는 동안 단추를 잠가 둔다(틀이 새 자료로 다시 그려짐)
       onChosen();

@@ -319,7 +319,9 @@ vi.mock("@/server/settings", () => ({
   },
 }));
 // 지금 아이를 적을지 읽는 것도 같은 틀에서 나란히 기다린다(여러 자녀 고침 1 — 값은 tests/integration/two-children.test.ts 가 본다)
-vi.mock("@/server/profile", () => ({ shouldRememberChild: async () => false }));
+vi.mock("@/server/profile", () => ({
+  readChildFrame: async () => ({ remember: false }),
+}));
 vi.mock("server-only", () => ({}));
 vi.mock("client-only", () => ({}));
 

@@ -23,6 +23,7 @@ import {
   SmallLink,
   StatusLine,
 } from "@/components/board/board";
+import { useScreenChild } from "@/components/child/screen-child";
 import { AiRestLine } from "@/components/session/ai-rest";
 import { WaitHint } from "@/components/session/wait-hint";
 import { useTeacherName } from "@/components/teacher/teacher-provider";
@@ -310,8 +311,10 @@ export function LessonBoard({
   const [hydrated, setHydrated] = useState(false);
   useEffect(() => setHydrated(true), []);
   // 목록이 열리면 이 기기에 남은 시도를 보낸다(쓰던 초고가 다른 수업 고르기 전에 서버에 닿게 — plan-p11b 위험 3)
+  const screenChild = useScreenChild();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 목록이 열릴 때 한 번만 보낸다
   useEffect(() => {
-    void flushAttempts().catch(() => {});
+    void flushAttempts(screenChild).catch(() => {});
   }, []);
   const going = view.top.find((t) => t.kind === "resume");
   const goingRef = going?.kind === "resume" ? going.ref : undefined;

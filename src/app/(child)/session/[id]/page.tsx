@@ -25,7 +25,7 @@ import {
   readTalkSessionArea,
   type TalkLessonView,
 } from "@/server/conversation";
-import { readHouseholdProfile } from "@/server/profile";
+import { readScreenChild } from "@/server/profile";
 import { loadSessionView, readSessionPlace } from "@/server/session";
 import { loadTalkTtsView, type TalkTtsView } from "@/server/tts/config";
 import { SessionFrame } from "./session-frame";
@@ -35,8 +35,8 @@ export default async function SessionPage(props: PageProps<"/session/[id]">) {
   await requireAccess();
   const { id } = await props.params;
   await connection();
-  const profile = await readHouseholdProfile();
-  if (!profile) redirect("/first-run");
+  const child = await readScreenChild();
+  if (!child) redirect("/first-run");
   const area = await readTalkSessionArea({ sessionId: id });
   if (area?.area === "talk") {
     // 회화 자료와 AI 음성 자료를 나란히 읽는다(off 에서도 DB 왕복이 늘지 않게 — 검토 rev-ma M-7)
@@ -59,7 +59,7 @@ export default async function SessionPage(props: PageProps<"/session/[id]">) {
   if (!view) {
     go(sessionDestinationOf(id, await readSessionPlace({ sessionId: id })));
   }
-  return <SessionFrame view={view} />;
+  return <SessionFrame view={view} child={child} />;
 }
 
 /**

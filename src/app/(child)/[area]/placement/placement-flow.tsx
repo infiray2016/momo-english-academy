@@ -29,6 +29,7 @@ import {
   SmallLink,
   StatusLine,
 } from "@/components/board/board";
+import { useScreenChild } from "@/components/child/screen-child";
 import { FamilyBoard } from "@/components/session/family-board";
 import {
   MicBlockedPanel,
@@ -44,6 +45,7 @@ import type { Answer } from "@/core/answer/check";
 import { answerShapeOf } from "@/core/answer/display";
 import type { PlacementArea } from "@/core/seed/structure";
 import { TEACHER_TEXT } from "@/core/teacher/name";
+import { openHomeAfresh } from "@/lib/child-mark";
 import {
   clearMicState,
   markMicNoticeSeen,
@@ -136,6 +138,7 @@ export function PlacementFlow({
   config: PlacementConfig;
 }) {
   const router = useRouter();
+  const screenChild = useScreenChild();
   const [screen, setScreen] = useState<PlacementScreen>(initial);
   const [port, setPort] = useState<SpeechPort | undefined>();
   const [mic, setMic] = useState<MicGate>(
@@ -193,13 +196,14 @@ export function PlacementFlow({
     setBusy(true);
     setStatus("");
     try {
-      const out = await startPlacement(area);
+      const out = await startPlacement(area, screenChild?.id);
       if (out.ok) {
         setScreen(out.screen);
         return;
       }
       if (out.reason === "not_pending") router.replace(`/${area}/lessons`);
       else if (out.reason === "no_profile") router.replace("/first-run");
+      else if (out.reason === "other_child") openHomeAfresh();
       else failMessage();
     } catch {
       failMessage();
@@ -253,19 +257,17 @@ export function PlacementFlow({
     const browser = readDeviceVerdict().name;
     if (problem.kind === "unavailable") {
       markMicUnavailable(problem.code);
-      void reportPlacementMic({
-        kind: "mic_unavailable",
-        code: problem.code,
-        browser,
-      }).catch(() => undefined);
+      void reportPlacementMic(
+        { kind: "mic_unavailable", code: problem.code, browser },
+        screenChild?.id,
+      ).catch(() => undefined);
       setBlocked("needsMic");
       return;
     }
-    void reportPlacementMic({
-      kind: "mic_stalled",
-      code: problem.code,
-      browser,
-    }).catch(() => undefined);
+    void reportPlacementMic(
+      { kind: "mic_stalled", code: problem.code, browser },
+      screenChild?.id,
+    ).catch(() => undefined);
     setBlocked("stalled");
   }
 

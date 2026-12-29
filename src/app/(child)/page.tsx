@@ -7,11 +7,10 @@
 // 값이 1 이상일 때만, 첫 사용 홈의 위 띠에 0 이 없다) · 부모 꼬리표(kraft). 연속 학습 일수는 P12 가 streakDays 로 넘기면 같은 조각이 그린다.
 // 띠 왼쪽 얼굴 자리는 마스코트 그림이 정해진 뒤 채운다(그 전에는 두지 않음).
 // 회화 카드 작은 초상(R-8): 집 선생님(householdTeacher — 고르기 전 null 이면 글자 동그라미 '선')을 카드 조각에 넘긴다.
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { after, connection } from "next/server";
 import { z } from "zod";
-import { ChildScreen, FOCUS_RING, PaperBand } from "@/components/board/board";
+import { ChildScreen, PaperBand } from "@/components/board/board";
 import { requireAccess } from "@/server/access/guard";
 import { now } from "@/server/clock";
 import { readHome } from "@/server/home";
@@ -19,9 +18,10 @@ import { runEntryWork } from "@/server/parent/entry";
 import { readChildChoice } from "@/server/profile";
 import { getSettings } from "@/server/settings";
 import { householdTeacher } from "@/server/teacher";
-import { ChildSwitch } from "./child-switch";
+import { ChildSwitch, SwitchBand } from "./child-switch";
 import { FeedbackNote, HomeBandChips, HomeCards } from "./home-cards";
 import { HomeNotice } from "./home-notice";
+import { ParentMenu } from "./parent-menu";
 
 export default async function HomePage() {
   // 관문(proxy)에만 기대지 않고 DB 를 읽기 전에 접근 쿠키를 확인한다(13절 C247 보완 1)
@@ -50,33 +50,19 @@ export default async function HomePage() {
     : undefined;
   return (
     <ChildScreen>
-      <PaperBand
-        heading
-        title={`${home.displayName}의 공부 보드`}
-        right={
-          <>
-            <ChildSwitch several={choice.several} />
-            <HomeBandChips starTotal={home.starTotal} />
-            {/* 부모 메뉴: PIN 화면으로 가는 링크(부모 화면 1차 묶음 0). 아이가 홈을 열 때 미리 받지 않는다. 점은 먹색 — 목업 #8A6134 는 꼬리표 바탕 대비 2.7:1 이라 3:1 을 넘게(화면 검토 H-M4). 꼬리표는 kraft 종이 · 종이 테(시안 ② 띠 .parent) */}
-            <Link
-              href="/parent"
-              prefetch={false}
-              data-parent-info=""
-              data-parent-menu=""
-              className={`flex min-h-11 -rotate-3 items-center gap-2 rounded-md border-(length:--paper-edge) border-ink bg-kraft px-4 text-lg text-ink ${FOCUS_RING}`}
-            >
-              {home.parentDot ? (
-                <span
-                  data-parent-dot=""
-                  aria-hidden
-                  className="size-3 rounded-full bg-ink"
-                />
-              ) : null}
-              부모
-            </Link>
-          </>
-        }
-      />
+      <SwitchBand several={choice.several}>
+        <PaperBand
+          heading
+          title={`${home.displayName}의 공부 보드`}
+          right={
+            <>
+              <ChildSwitch several={choice.several} />
+              <HomeBandChips starTotal={home.starTotal} />
+              <ParentMenu dot={home.parentDot} />
+            </>
+          }
+        />
+      </SwitchBand>
       <HomeNotice profileId={profileId} />
       {home.feedbackReady && waitHintSeconds ? (
         <FeedbackNote

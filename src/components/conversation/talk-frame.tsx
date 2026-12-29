@@ -55,6 +55,7 @@ import {
   SmallButton,
   StatusLine,
 } from "@/components/board/board";
+import { useScreenChild } from "@/components/child/screen-child";
 import { AiRest, useAiRestRetry } from "@/components/session/ai-rest";
 import {
   MicBlockedPanel,
@@ -1820,6 +1821,7 @@ function TalkLessonFrameBody({
   tts: TalkTtsView | null;
 }) {
   const router = useRouter();
+  const screenChild = useScreenChild();
   const teacherName = view.teacher?.nameKo;
   const lowLevel = view.spec.band === TALK_LOW_BAND;
   const koMeaning = view.spec.koMeaning;
@@ -2983,11 +2985,14 @@ function TalkLessonFrameBody({
       kind: "mic_unavailable" | "mic_stalled" | "speech_silent",
       c: string,
     ) =>
-      void reportSessionMic({
-        kind,
-        code: c || kind,
-        browser: readDeviceVerdict().name,
-      }).catch(() => {});
+      void reportSessionMic(
+        {
+          kind,
+          code: c || kind,
+          browser: readDeviceVerdict().name,
+        },
+        screenChild?.id,
+      ).catch(() => {});
     if (step.verdict === "mic-unavailable") {
       markMicUnavailable(code);
       report("mic_unavailable", code);
@@ -3066,11 +3071,14 @@ function TalkLessonFrameBody({
     setAfter(lessonAfterEndOf(n, chat));
     if (n.silentBlocked) {
       // 들리지 않음으로 닫힌 자리가 speech.silent_items_max 번 이어짐(7절 막힘 화면 · 부모 알림 — C22, 셈은 서버)
-      void reportSessionMic({
-        kind: "speech_silent",
-        code: "no-speech",
-        browser: readDeviceVerdict().name,
-      }).catch(() => {});
+      void reportSessionMic(
+        {
+          kind: "speech_silent",
+          code: "no-speech",
+          browser: readDeviceVerdict().name,
+        },
+        screenChild?.id,
+      ).catch(() => {});
       setBlocked("silent");
     }
   }
@@ -3875,7 +3883,10 @@ function TalkLessonFrameBody({
           if (koTipMarked.current) return;
           koTipMarked.current = true;
           setKoTipUnseen(false);
-          void markTalkNotice({ kind: "talk_ko_ask_tip" }).catch(() => {});
+          void markTalkNotice(
+            { kind: "talk_ko_ask_tip" },
+            screenChild?.id,
+          ).catch(() => {});
         },
       }
     : undefined;
@@ -4048,7 +4059,9 @@ function TalkLessonFrameBody({
           speech?.unlockFromGesture();
           setStarted(true);
           if (introFirst)
-            void markTalkNotice({ kind: "talk_intro" }).catch(() => {});
+            void markTalkNotice({ kind: "talk_intro" }, screenChild?.id).catch(
+              () => {},
+            );
         }}
       />
     );
@@ -4213,9 +4226,10 @@ function TalkLessonFrameBody({
                   if (answerTipMarked.current) return;
                   answerTipMarked.current = true;
                   setAnswerTipTurn(turnKey);
-                  void markTalkNotice({ kind: "talk_answer_tip" }).catch(
-                    () => {},
-                  );
+                  void markTalkNotice(
+                    { kind: "talk_answer_tip" },
+                    screenChild?.id,
+                  ).catch(() => {});
                 }}
                 onFirstDrawn={() => listenLog.turnAt("g", performance.now())}
                 onAllTyped={(done) => {
@@ -4318,9 +4332,10 @@ function TalkLessonFrameBody({
                   onNudgeShown={() => {
                     if (nudgeMarked.current) return;
                     nudgeMarked.current = true;
-                    void markTalkNotice({ kind: "talk_hint_nudge" }).catch(
-                      () => {},
-                    );
+                    void markTalkNotice(
+                      { kind: "talk_hint_nudge" },
+                      screenChild?.id,
+                    ).catch(() => {});
                   }}
                   onSpeech={onSpeech}
                   onHintListen={() => queue.cancel()}
