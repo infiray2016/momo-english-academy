@@ -52,9 +52,9 @@ import {
 import { TEACHER_TEXT } from "@/core/teacher/name";
 import type { TtsMode } from "@/core/tts/settings";
 import {
-  clearMicState,
   isIpad,
   markMicUnavailable,
+  markMicWorking,
   readDeviceVerdict,
 } from "@/lib/mic-state";
 import {
@@ -301,7 +301,7 @@ export function FirstRunFlow({ view }: { view: FirstRunView }) {
     setMicStatus("checking");
     const result = await port.checkMicrophone();
     if (result.ok) {
-      clearMicState();
+      markMicWorking();
       setMic({ result: "ok" });
       setMicStatus("ok");
       return;

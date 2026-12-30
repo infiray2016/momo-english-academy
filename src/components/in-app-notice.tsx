@@ -1,19 +1,19 @@
 "use client";
 
-// 앱 안 브라우저(카카오톡 · 네이버 등)로 연 때의 안내 띠(13절 C364). 말하기 · 회화는 마이크가 있어야 하는데 앱 안 브라우저는 마이크를 내주지
-// 않으므로 기기의 브라우저로 옮긴다. 카카오톡은 들어오자마자 한 번 저절로 옮기고, 다른 앱은 단추로 옮긴다. 화면을 막지 않는다(닫을 수 있음).
+// 메신저(카카오톡 · LINE) 안에서 연 때의 안내 띠(13절 C364). 말하기 · 회화는 마이크가 있어야 하므로 기기의 브라우저로 옮긴다. 카카오톡은
+// 들어오자마자 한 번 저절로 옮기고, LINE 은 단추로 옮긴다. 화면을 막지 않는다(닫을 수 있음). 네이버 같은 다른 앱에는 띠를 두지 않는다 —
+// 마이크가 되는지 먼저 써 보고, 안 될 때 막힘 판이 다른 브라우저를 권한다.
 // 모든 쪽에 실리므로 기기 판정과 React 만 가져온다. 접근 코드를 넣기 전 화면에서도 돈다.
 import { useEffect, useState } from "react";
 import {
   type InAppBrowser,
   inAppBrowserOf,
-  OPEN_OUTSIDE_TEXT,
   outsideUrlOf,
 } from "@/core/speech/in-app";
 
 export const IN_APP_TEXT = {
   title: "말하기와 회화는 여기에서 마이크를 쓸 수 없어요",
-  /** 카카오톡은 그 기기에 정해 둔 브라우저로 연다. */
+  /** 카카오톡 · LINE 은 그 기기에 정해 둔 브라우저로 연다. */
   openDefault: "브라우저로 열기",
   copy: "주소 복사",
   copied: "복사했어요. Safari 나 Chrome 에 붙여 넣어 주세요",
@@ -57,7 +57,8 @@ export function InAppNotice() {
       navigator.userAgent,
       navigator.maxTouchPoints,
     );
-    if (browser === null || readMark() === "closed") return;
+    if (browser === null || browser.app === "other" || readMark() === "closed")
+      return;
     const url = outsideUrlOf(browser, window.location.href);
     setFound({ browser, url });
     // 표시를 남길 수 없으면 쪽마다 되풀이해 옮기게 되므로 단추로만 옮긴다
@@ -89,9 +90,7 @@ export function InAppNotice() {
               }}
               className={`${BUTTON} flex items-center bg-ink text-paper`}
             >
-              {browser.app === "kakaotalk" || browser.app === "line"
-                ? IN_APP_TEXT.openDefault
-                : OPEN_OUTSIDE_TEXT[browser.os]}
+              {IN_APP_TEXT.openDefault}
             </a>
           )}
           <button

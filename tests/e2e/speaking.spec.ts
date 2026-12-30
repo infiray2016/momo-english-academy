@@ -4,6 +4,7 @@
 // 녹음하지 않는다(브라우저 인식만). 화면 검토 사진은 E2E_PHOTOS 때만.
 import type { BrowserContext, Page } from "@playwright/test";
 import { and, eq, gte } from "drizzle-orm";
+import { MIC_NOTICE_TEXT } from "../../src/components/session/mic-notice";
 import { matchRate } from "../../src/core/speech/match-rate";
 import type {
   RecognitionRun,
@@ -798,4 +799,29 @@ test("AC-N3 network 오류는 '인터넷이 끊겼어요. 연결되면 다시 �
   await speak(page);
   await expect(page.getByText(T.good)).toBeVisible();
   await page.close();
+});
+
+test.describe("처음 들어온 브라우저의 마이크 확인(C364)", () => {
+  test.use({ micChecked: false });
+
+  test("AC-5c 말하기 수업은 첫 활동보다 먼저 마이크를 확인하고, 되면 그 활동부터 시작한다", async ({
+    context,
+  }) => {
+    const { profileId } = await insertHousehold({
+      startLevels: { speaking: 1 },
+    });
+    const { page } = await openSession(
+      context,
+      [said("hello")],
+      profileId,
+      await devLesson(),
+    );
+    const notice = page.locator("[data-mic-notice]");
+    await expect(notice).toHaveAttribute("data-mic-notice", "ask");
+    await page.locator("[data-mic-check]").click();
+    await expect(notice).toHaveAttribute("data-mic-notice", "ok");
+    await page.getByRole("button", { name: MIC_NOTICE_TEXT.go }).click();
+    await pastPreview(page, { notice: false });
+    await expect(speakButton(page)).toBeVisible();
+  });
 });

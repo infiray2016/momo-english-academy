@@ -7,6 +7,7 @@
 // 회화 턴은 가짜 Anthropic SSE. 시험 숫자(감시 상한 · 건너뜀 안내 초 · 재시도 수)는 시험용 설정에서 읽는다. 녹음하지 않는다.
 import type { BrowserContext, Page } from "@playwright/test";
 import { and, eq } from "drizzle-orm";
+import { MIC_NOTICE_TEXT } from "../../src/components/session/mic-notice";
 import type { TalkLesson } from "../../src/core/seed/schema/lesson";
 import { bandOf } from "../../src/core/seed/structure";
 import { MIC_HELP_LINE } from "../../src/core/speech/mic-help";
@@ -36,6 +37,7 @@ import { pushFakeAi, resetFakeAi } from "./fake-ai";
 import { expect, loadSpeechScript, speechPage, test } from "./fixtures";
 import { insertHousehold } from "./household";
 import { E2E_LESSON_NO, insertSampleLesson } from "./lessons";
+import { photo } from "./photos";
 import {
   failingRun,
   greetingTalkLesson,
@@ -784,5 +786,80 @@ test.describe("말하기 — 소리를 들려주지 못함(N-19 · AC-23a (5))",
         },
         score: null,
       });
+  });
+});
+
+test.describe("처음 들어온 브라우저의 마이크 확인(C364)", () => {
+  test.setTimeout(LONG);
+  test.use({ micChecked: false });
+
+  const notice = (page: Page) => page.locator("[data-mic-notice]");
+  const checkMic = (page: Page) => page.locator("[data-mic-check]").click();
+  const enter = async (page: Page) => {
+    await page.getByRole("button", { name: T.start }).click();
+    await expect(notice(page)).toHaveAttribute("data-mic-notice", "ask");
+    await expect(notice(page)).toContainText(MIC_NOTICE_TEXT.guide);
+  };
+
+  test("AC-5c 회화에 들어가면 허용을 묻고 한마디가 들려야 '잘 돼요'가 되며, 다음에는 묻지 않는다", async ({
+    context,
+  }) => {
+    const { page } = await openTalk(context, talkScript([soundRun]));
+    await enter(page);
+    await photo(page, "mic-notice-ask");
+    await checkMic(page);
+    await expect(notice(page)).toContainText(MIC_NOTICE_TEXT.ok, {
+      timeout: WAIT_MS,
+    });
+    await photo(page, "mic-notice-ok");
+    await page.getByRole("button", { name: MIC_NOTICE_TEXT.go }).click();
+    await expect(childSpeak(page)).toBeVisible({ timeout: WAIT_MS });
+    await page.reload();
+    await page.getByRole("button", { name: T.start }).click();
+    await expect(childSpeak(page)).toBeVisible({ timeout: WAIT_MS });
+    await expect(notice(page)).toHaveCount(0);
+  });
+
+  test("AC-5c 허용하지 않으면 막힘 화면이 켜는 길을 알리고, 켜고 다시 확인하면 수업으로 간다", async ({
+    context,
+  }) => {
+    const { page } = await openTalk(
+      context,
+      talkScript([failingRun("not-allowed", 100), soundRun]),
+    );
+    await enter(page);
+    await checkMic(page);
+    await expect(page.getByText(T.needsMic)).toBeVisible({ timeout: WAIT_MS });
+    await expect(page.locator("[data-mic-help]")).toHaveText(
+      MIC_HELP_LINE.safari,
+    );
+    await page.getByRole("button", { name: T.retry }).click();
+    // 확인이 되었으므로 안내만 남는다
+    await expect(notice(page)).toHaveAttribute("data-mic-notice", "checked", {
+      timeout: WAIT_MS,
+    });
+    await page.getByRole("button", { name: T.micOk }).click();
+    await expect(childSpeak(page)).toBeVisible({ timeout: WAIT_MS });
+  });
+
+  test("AC-5c 소리가 들리지 않으면 한 번 더 할 수 있고, 그냥 시작할 수도 있다", async ({
+    context,
+  }) => {
+    const { page } = await openTalk(
+      context,
+      talkScript([failingRun("no-speech", 100), failingRun("no-speech", 100)]),
+    );
+    await enter(page);
+    await checkMic(page);
+    await expect(notice(page)).toContainText(MIC_NOTICE_TEXT.notHeard, {
+      timeout: WAIT_MS,
+    });
+    await photo(page, "mic-notice-not-heard");
+    await page.getByRole("button", { name: T.retry }).click();
+    await expect(notice(page)).toHaveAttribute("data-mic-notice", "not-heard", {
+      timeout: WAIT_MS,
+    });
+    await page.getByRole("button", { name: MIC_NOTICE_TEXT.skip }).click();
+    await expect(childSpeak(page)).toBeVisible({ timeout: WAIT_MS });
   });
 });

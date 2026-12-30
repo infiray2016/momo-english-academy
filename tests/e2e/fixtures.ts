@@ -27,6 +27,7 @@ import {
   parseSpeechScript,
   type SpeechScript,
 } from "../../src/core/speech/script";
+import { MIC_CHECKED_KEY } from "../../src/lib/mic-state";
 import { installFakeWebSpeech } from "../../src/lib/speech/fake-web-speech";
 import { addAccessCookie } from "./access-cookie";
 
@@ -72,6 +73,8 @@ export type Webgl = "off" | "on";
 export type E2eOptions = {
   speechScript: SpeechScript;
   webgl: Webgl;
+  /** 이 브라우저에서 마이크를 이미 확인했는가(기본 참 — 거짓이면 수업에 들어갈 때 확인 화면이 먼저 나온다, C364). */
+  micChecked: boolean;
   /** 시험 동안의 speech.discard_mode(없으면 DB 를 건드리지 않는다). */
   discardMode: DiscardMode | undefined;
 };
@@ -79,10 +82,22 @@ export type E2eOptions = {
 export const test = base.extend<E2eOptions>({
   speechScript: [loadSpeechScript("default-ok"), { option: true }],
   webgl: ["off", { option: true }],
+  micChecked: [true, { option: true }],
   discardMode: [undefined, { option: true }],
-  context: async ({ context, baseURL, webgl, discardMode }, use) => {
+  context: async (
+    { context, baseURL, webgl, micChecked, discardMode },
+    use,
+  ) => {
     await addAccessCookie(context, baseURL);
     if (webgl === "off") await context.addInitScript(disableWebgl);
+    if (micChecked)
+      await context.addInitScript((key) => {
+        try {
+          localStorage.setItem(key, "e2e");
+        } catch {
+          // 저장소가 없는 쪽(about:blank)
+        }
+      }, MIC_CHECKED_KEY);
     if (discardMode === undefined) {
       await use(context);
       return;

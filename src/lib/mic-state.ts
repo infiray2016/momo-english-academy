@@ -63,6 +63,28 @@ export function clearMicState(): void {
   }
 }
 
+/** 이 브라우저에서 마이크로 소리가 들어오는 것을 확인한 표시(13절 C364). */
+export const MIC_CHECKED_KEY = "momo.mic-checked.v1";
+
+/** 이 브라우저에서 마이크를 확인했는가(저장소를 못 쓰면 확인하지 않은 것으로). */
+export function micChecked(): boolean {
+  try {
+    return (storage()?.getItem(MIC_CHECKED_KEY) ?? null) !== null;
+  } catch {
+    return false;
+  }
+}
+
+/** 마이크 확인이 됨: '쓸 수 없음'을 지우고 확인한 표시를 남긴다(첫 실행 · 단계 찾기 · 막힘 판 · 부모 화면 · 처음 마이크 안내가 같이 쓴다). */
+export function markMicWorking(): void {
+  clearMicState();
+  try {
+    storage()?.setItem(MIC_CHECKED_KEY, new Date().toISOString());
+  } catch {
+    // 저장할 수 없으면 다음에 다시 확인한다
+  }
+}
+
 /** 이 브라우저의 기기 판정(렌더 뒤 · 누름 처리 안에서만 부른다 — window 를 읽는다). 사실 모으기는 음성 접점과 한 벌. */
 export function readDeviceVerdict(): DeviceVerdict {
   return describeDevice(deviceFacts());

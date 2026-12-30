@@ -61,13 +61,13 @@ import {
   MicBlockedPanel,
   useIpadSafari,
 } from "@/components/session/mic-blocked";
+import { MicNotice } from "@/components/session/mic-notice";
 import {
   SOUND_TRACK_START,
   type SoundTrack,
   soundRetryStepOf,
   soundTrackOf,
 } from "@/components/session/sound-retry";
-import { MicNotice } from "@/components/session/speaking";
 import { MicReopenGuide } from "@/components/speech/mic-reopen";
 import { TeacherChoice } from "@/components/teacher/teacher-choice";
 import { useTeacherLayer } from "@/components/teacher/teacher-layer";
@@ -4185,11 +4185,13 @@ function TalkLessonFrameBody({
   } else if (!noticeSeen) {
     body = (
       <MicNotice
+        speech={speech}
         onOk={() => {
           speech?.unlockFromGesture();
           markMicNoticeSeen();
           setNoticeSeen(true);
         }}
+        onUnavailable={(code) => onSpeech({ type: "error", code })}
       />
     );
   } else if (stage === "closing" && wrap) {

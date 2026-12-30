@@ -77,6 +77,7 @@ import {
   MicBlockedPanel,
   useIpadSafari,
 } from "@/components/session/mic-blocked";
+import { MicNotice } from "@/components/session/mic-notice";
 import {
   PassageActivity,
   type PassageInput,
@@ -95,7 +96,6 @@ import {
   type JudgedQuestionInput,
   ListeningActivity,
   type ListeningInput,
-  MicNotice,
   QuestionAnswerActivity,
   type QuestionAnswerInput,
   RepeatActivity,
@@ -199,6 +199,7 @@ import { openHomeAfresh } from "@/lib/child-mark";
 import {
   markMicNoticeSeen,
   markMicUnavailable,
+  micChecked,
   micNoticeSeen,
   micUsable,
   readDeviceVerdict,
@@ -717,6 +718,8 @@ export function SessionFrame({
   /** 문장 틀 수업: 혼자 확인의 문장마다 판정(서버 화면 자료 또는 방금 받은 것 — 짝에 낼 문장을 고른다). */
   const [guidedCorrect, setGuidedCorrect] = useState(view.guided?.correct);
   const [noticeSeen, setNoticeSeen] = useState(true);
+  /** 말하기 수업을 연 이 브라우저가 마이크를 아직 확인하지 않았는가 — 참이면 첫 활동보다 먼저 확인한다(13절 C364). */
+  const [micUnchecked, setMicUnchecked] = useState(false);
   /** 쓰기 6~12: 생각 꺼내기 결과(초고 화면이 씀 — 서버 화면 자료 또는 방금 끝낸 턴). */
   const [thinkoutResult, setThinkoutResult] = useState(
     view.composition?.thinkout ?? null,
@@ -748,6 +751,9 @@ export function SessionFrame({
     if (view.area === "reading") return;
     if (view.area === "speaking" && !micUsable()) setBlocked("needsMic");
     setNoticeSeen(micNoticeSeen());
+    setMicUnchecked(
+      view.area === "speaking" && !micNoticeSeen() && !micChecked(),
+    );
   }, []);
 
   /** 기기 알림(코드 · 브라우저 이름만 — 인식 글 없음). 닿지 않아도 화면은 그대로 막힌 안내다. */
@@ -1229,10 +1235,21 @@ export function SessionFrame({
   };
   const micNotice = (
     <MicNotice
+      speech={speech}
       onOk={() => {
         speech?.unlockFromGesture();
         markMicNoticeSeen();
         setNoticeSeen(true);
+        setMicUnchecked(false);
+      }}
+      onUnavailable={(code) => {
+        if (view.area === "speaking") {
+          onSpeech({ type: "error", code });
+          return;
+        }
+        // 쓰기는 막지 않고 그 활동만 건너뛴다
+        markMicUnavailable(code);
+        complete({ skipped: "no_mic" });
       }}
     />
   );
@@ -1270,7 +1287,10 @@ export function SessionFrame({
         onLineEnd,
       }
     : undefined;
-  if (teaching && teachLesson && activity?.kind === "today") {
+  if (micUnchecked) {
+    ownButtons = true;
+    body = micNotice;
+  } else if (teaching && teachLesson && activity?.kind === "today") {
     ownButtons = true;
     body = (
       <TodayScreen
@@ -1764,13 +1784,7 @@ export function SessionFrame({
     } else if (activity.kind === "own-speak" && rewritten) {
       ownButtons = true;
       body = !noticeSeen ? (
-        <MicNotice
-          onOk={() => {
-            speech?.unlockFromGesture();
-            markMicNoticeSeen();
-            setNoticeSeen(true);
-          }}
-        />
+        micNotice
       ) : (
         <OwnRepeatActivity
           sentences={sentencesOf(rewritten.text)}
@@ -1798,13 +1812,7 @@ export function SessionFrame({
     ownButtons = true;
     body =
       !noticeSeen && ownSentences && ownSentences.length > 0 ? (
-        <MicNotice
-          onOk={() => {
-            speech?.unlockFromGesture();
-            markMicNoticeSeen();
-            setNoticeSeen(true);
-          }}
-        />
+        micNotice
       ) : ownSentences && ownSentences.length > 0 ? (
         <OwnRepeatActivity
           sentences={ownSentences}

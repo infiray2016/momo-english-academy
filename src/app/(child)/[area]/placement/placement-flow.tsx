@@ -47,9 +47,9 @@ import type { PlacementArea } from "@/core/seed/structure";
 import { TEACHER_TEXT } from "@/core/teacher/name";
 import { openHomeAfresh } from "@/lib/child-mark";
 import {
-  clearMicState,
   markMicNoticeSeen,
   markMicUnavailable,
+  markMicWorking,
   micNoticeSeen,
   micUsable,
   readDeviceVerdict,
@@ -280,7 +280,7 @@ export function PlacementFlow({
     const result = await port.checkMicrophone();
     setBusy(false);
     if (result.ok) {
-      clearMicState();
+      markMicWorking();
       markMicNoticeSeen();
       setMic("ready");
       if (screen.kind === "ready") await begin();

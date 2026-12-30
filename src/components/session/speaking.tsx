@@ -256,18 +256,6 @@ function useSkipNotice(noticeMs: number) {
   return { skipping, skipThen };
 }
 
-/** 처음 마이크를 쓸 때 기기마다 한 번(P10 MIC_NOTICE_KEY 를 같이 씀 — 틀이 본 표시를 남김). */
-export function MicNotice({ onOk }: { onOk: () => void }) {
-  return (
-    <div data-mic-notice="" className="flex flex-col items-center gap-8 py-6">
-      <p className="text-center font-heading text-[28px] leading-snug">
-        {SPEAKING_TEXT.micNotice}
-      </p>
-      <BigButton onClick={onOk}>{SPEAKING_TEXT.micOk}</BigButton>
-    </div>
-  );
-}
-
 /**
  * 인식 글 한 줄(정본 4절 '인식 결과 표시' · AC-23f): 따라 말하기 · 질문 답이 같이 쓰고 다음 활동까지 남긴다(틀린 낱말 표시 없음). 표지 data-heard.
  * 가르치고 라-3 이 AI 질문 · 같이 해 보기 말하기 화면을 다시 만들 때도 이 줄(같은 표지)을 다음 문항까지 둔다(L-33).

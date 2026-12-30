@@ -33,8 +33,8 @@ import {
 } from "@/core/speech/in-app";
 import { type MicHelp, micHelpOf } from "@/core/speech/mic-help";
 import {
-  clearMicState,
   markMicUnavailable,
+  markMicWorking,
   readDeviceVerdict,
   readMicState,
 } from "@/lib/mic-state";
@@ -61,7 +61,7 @@ export function micRetryNextOf(
 export async function runMicRetry({
   kind,
   speech,
-  clear = clearMicState,
+  clear = markMicWorking,
   mark = markMicUnavailable,
   onRecovered,
 }: {
@@ -113,7 +113,9 @@ export function useIpadSafari(): boolean {
 function useMicHelp(
   kind: MicBlockedKind,
   checking: boolean,
-): (MicHelp & { open?: { href: string; text: string } }) | undefined {
+):
+  | (MicHelp & { open?: { href: string; text: string; host: string } })
+  | undefined {
   const [help, setHelp] = useState<ReturnType<typeof useMicHelp>>();
   useEffect(() => {
     if (checking) return;
@@ -142,6 +144,7 @@ function useMicHelp(
         : {
             open: {
               href,
+              host: window.location.host,
               // 카카오톡 · LINE 은 그 기기에 정해 둔 브라우저로 연다
               text: OPEN_OUTSIDE_TEXT[
                 inApp === null || inApp.app === "other" ? os : "other"
@@ -151,6 +154,45 @@ function useMicHelp(
     });
   }, [kind, checking]);
   return help;
+}
+
+/** 이 기기에서 할 일 한 줄. 다른 브라우저로 열어야 하면 여는 단추와, 열리지 않을 때 넣을 주소를 함께 둔다(막힘 판 · 처음 마이크 안내). */
+export function MicHelpLines({
+  kind,
+  checking = false,
+}: {
+  kind: MicBlockedKind;
+  checking?: boolean;
+}) {
+  const help = useMicHelp(kind, checking);
+  if (!help) return null;
+  return (
+    <>
+      <p
+        data-mic-help=""
+        className={cn("text-center break-keep", CHILD_SIZE.guide)}
+      >
+        {help.line}
+      </p>
+      {help.open ? (
+        <>
+          <a
+            data-mic-open-outside=""
+            href={help.open.href}
+            className={cn(
+              CHILD_SIZE.target,
+              "inline-flex items-center justify-center rounded-button border-2 border-ink bg-paper px-8 font-heading text-[22px] text-ink shadow-button",
+            )}
+          >
+            {help.open.text}
+          </a>
+          <p className={cn("text-center break-keep", CHILD_SIZE.guide)}>
+            열리지 않으면 그 브라우저에 {help.open.host} 를 넣어 주세요
+          </p>
+        </>
+      ) : null}
+    </>
+  );
 }
 
 /** 막힘 안내 글(첫 줄 큰 글 · 둘째 줄 안내 20px — 아이패드 사파리면 무음 모드 줄). 단추는 막힘 판(MicBlockedPanel)이 둔다. */
@@ -200,7 +242,6 @@ export function MicBlockedPanel({
   fill?: boolean;
 }) {
   const [checking, setChecking] = useState(false);
-  const help = useMicHelp(kind, checking);
   const { speech } = retry;
   const order = stuckButtonsOf("blocked");
   const retryButton = (size: "big" | "small") => {
@@ -256,26 +297,7 @@ export function MicBlockedPanel({
       )}
     >
       <MicBlockedText kind={kind} ipadSafari={ipadSafari} />
-      {help ? (
-        <p
-          data-mic-help=""
-          className={cn("text-center break-keep", CHILD_SIZE.guide)}
-        >
-          {help.line}
-        </p>
-      ) : null}
-      {help?.open ? (
-        <a
-          data-mic-open-outside=""
-          href={help.open.href}
-          className={cn(
-            CHILD_SIZE.target,
-            "inline-flex items-center justify-center rounded-button border-2 border-ink bg-paper px-8 font-heading text-[22px] text-ink shadow-button",
-          )}
-        >
-          {help.open.text}
-        </a>
-      ) : null}
+      <MicHelpLines kind={kind} checking={checking} />
       {button(order.big, "big")}
       {checking ? (
         <p data-mic-retry-speak="" role="status" className={CHILD_SIZE.guide}>

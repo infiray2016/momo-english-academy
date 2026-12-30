@@ -65,3 +65,27 @@ test("AC-5c 보통 브라우저에는 띠가 없다", async ({ page }) => {
   await expect(page.locator("[data-home-cards][data-hydrated]")).toHaveCount(1);
   await expect(page.locator("[data-in-app-notice]")).toHaveCount(0);
 });
+
+test("AC-5c 네이버 앱에서는 마이크를 먼저 써 보므로 띠가 없고 네 카드가 열려 있다", async ({
+  browser,
+  baseURL,
+}) => {
+  await insertHousehold({
+    startLevels: { reading: 1, writing: 1, speaking: 1, talk: 1 },
+  });
+  const context = await browser.newContext({
+    baseURL,
+    userAgent:
+      "Mozilla/5.0 (Linux; Android 14; K; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/143.0.0.0 Mobile Safari/537.36 NAVER(inapp; search; 2000; 12.0.0)",
+  });
+  await addAccessCookie(context, baseURL);
+  const page = await speechPage(context, "default-ok");
+  await page.goto("/");
+  await expect(page.locator("[data-home-cards][data-hydrated]")).toHaveCount(1);
+  for (const area of ["speaking", "talk"])
+    await expect(
+      page.locator(`a[href="/${area}/lessons"]`).first(),
+    ).toBeVisible();
+  await expect(page.locator("[data-in-app-notice]")).toHaveCount(0);
+  await context.close();
+});
