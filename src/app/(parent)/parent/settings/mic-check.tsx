@@ -1,6 +1,6 @@
 "use client";
 // 마이크 행(부모 화면 1차 묶음 사 · 정본 03 '마이크' 행 · 7절 '마이크를 쓸 수 없음' 행, AC-5c · AC-24d). 이 브라우저에 저장된 상태를 보이고, '마이크 다시
-// 확인'은 아이 화면의 '다시 해 볼래요'와 같은 확인(runMicRetry)이다. 되면 저장된 '쓸 수 없음'이 지워져 홈의 말하기 · 회화 카드가 열린다.
+// 확인'은 아이 화면의 '다시 해 볼래요'와 같은 확인(runMicRetry)이다. 되면 저장된 '쓸 수 없음'이 지워져 말하기 · 회화가 바로 열린다.
 import { ChevronRight } from "lucide-react";
 import { Fragment, useEffect, useState } from "react";
 import { FOCUS_RING, ICON_STROKE, StatusLine } from "@/components/board/board";
@@ -47,7 +47,7 @@ export type RecheckResult = { ok: true } | { ok: false; code: string | null };
 
 /**
  * 다시 확인 한 번. 확인이 되고 이 브라우저를 쓸 수 있으면 ok 다. '마이크를 쓸 수 없음' 갈래로 안 되면 첫 실행처럼 이 브라우저에 그 까닭을 남겨
- * 홈의 말하기 · 회화 카드가 닫힌다. 누름 처리 안에서 부른다.
+ * 말하기 · 회화에 들어갈 때 다시 묻는다(C364). 누름 처리 안에서 부른다.
  */
 export async function recheckMic({
   speech,
@@ -68,14 +68,12 @@ export async function recheckMic({
       ...speech,
       checkMicrophone: async () => {
         const check = await speech.checkMicrophone();
-        if (!check.ok) {
-          result = { ok: false, code: check.code };
-          if (check.group === "mic-unavailable") mark(check.code);
-        }
+        if (!check.ok) result = { ok: false, code: check.code };
         return check;
       },
     },
     ...(clear ? { clear } : {}),
+    mark,
     onRecovered: () => {
       if (usable()) result = { ok: true };
     },

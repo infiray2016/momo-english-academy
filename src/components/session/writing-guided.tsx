@@ -633,7 +633,7 @@ export function OwnRepeatActivity({
     counters.current = step.state;
     const stop = ownRepeatStopOf(step.verdict);
     if (stop) {
-      // 마이크를 쓸 수 없음은 기기 상태로 남긴다(홈의 말하기 · 회화 카드가 안다 — 검토 review-p11-5-code M-1, 7절)
+      // 마이크를 쓸 수 없음은 기기 상태로 남긴다(말하기 · 회화에 들어갈 때 묻는다 — 검토 review-p11-5-code M-1, 7절)
       if (stop.markDevice)
         markMicUnavailable(event.type === "error" ? event.code : "");
       finish({ ...withHeard(), skipped: "no_mic" });

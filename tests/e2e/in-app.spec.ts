@@ -42,6 +42,15 @@ test("AC-5c 카카오톡 안에서 열면 브라우저로 여는 띠가 보이�
       page.locator(`a[href="/${area}/lessons"]`).first(),
     ).toBeVisible();
 
+  // 휴대폰 너비에서도 띠가 화면 안에 있고, 맨 아래 카드는 넘기면 띠 위로 올라온다
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(notice).toBeInViewport({ ratio: 1 });
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  const last = await page.locator('a[href="/talk/lessons"]').boundingBox();
+  const bar = await notice.boundingBox();
+  expect((last?.y ?? 0) + (last?.height ?? 0)).toBeLessThanOrEqual(bar?.y ?? 0);
+  await page.screenshot({ path: "test-results/in-app-phone.png" });
+
   await notice.getByRole("button", { name: IN_APP_TEXT.close }).click();
   await expect(notice).toHaveCount(0);
   await page.reload();

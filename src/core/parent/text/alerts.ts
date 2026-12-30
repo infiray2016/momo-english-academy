@@ -46,7 +46,8 @@ export const DEVICE_TEXT = {
   /** 막힌 기록이 없다는 것은 마이크가 된다는 확인이 아니다. */
   noTrouble: "사용 불가 기록 없음",
   unsupported: "이 브라우저에서 사용 불가",
-  supported: "iPad 는 Safari, 그 밖의 기기는 Chrome 이나 Edge 에서 사용 가능",
+  supported:
+    "iPad · iPhone 은 Safari, 그 밖의 기기는 Chrome 이나 Edge 에서 사용 가능",
   recheck: "마이크 다시 확인",
   speakNow: "아무 말이나 한마디 해 주세요",
   recheckOk: "마이크 확인됨",

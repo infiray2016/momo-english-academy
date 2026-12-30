@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { InAppNotice } from "@/components/in-app-notice";
 import { inAppBrowserOf, outsideUrlOf } from "@/core/speech/in-app";
-import { MIC_HELP_LINE, micHelpLineOf } from "@/core/speech/mic-help";
+import { MIC_HELP_LINE, micHelpOf } from "@/core/speech/mic-help";
 
 const IOS =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko)";
@@ -66,45 +66,70 @@ describe("앱 안 브라우저에서 기기의 브라우저로(C364)", () => {
   });
 });
 
-describe("마이크를 켜는 길 한 줄(C364)", () => {
-  const ok = (name: string) => ({ name, verdict: "ok" as const });
-  it("AC-5c 기기와 까닭에 맞는 길을 하나만 보인다", () => {
-    const line = (name: string, code?: string, inApp = false) =>
-      micHelpLineOf(ok(name), code, inApp);
-    expect(line("iPad Safari 27.0", "not-allowed")).toBe(MIC_HELP_LINE.safari);
-    expect(line("iPad Chrome 143", "not-allowed")).toBe(
-      MIC_HELP_LINE.iosApp("Chrome"),
+describe("마이크가 막혔을 때 할 일 한 줄(C364)", () => {
+  const help = (
+    name: string,
+    code?: string,
+    over: Partial<{
+      kind: "needsMic" | "stalled" | "silent";
+      inApp: boolean;
+      verdict: "ok" | "no-api";
+    }> = {},
+  ) => {
+    const { kind = "needsMic", inApp = false, verdict = "ok" } = over;
+    return micHelpOf({ name, verdict }, { kind, code, inApp });
+  };
+  const here = (line: string) => ({ line, elsewhere: false });
+  const safari = { line: MIC_HELP_LINE.openSafari, elsewhere: true };
+  const chrome = { line: MIC_HELP_LINE.openChrome, elsewhere: true };
+
+  it("AC-5c 켜면 되는 기기에는 까닭에 맞는 길을 하나만 보인다", () => {
+    expect(help("iPad Safari 27.0", "not-allowed")).toEqual(
+      here(MIC_HELP_LINE.safari),
     );
-    expect(line("iPad Safari 27.0", "service-not-allowed")).toBe(
-      MIC_HELP_LINE.dictation,
+    expect(help("iPad Chrome 143", "not-allowed")).toEqual(
+      here(MIC_HELP_LINE.iosApp("Chrome")),
     );
-    expect(line("Android Chrome 143", "not-allowed")).toBe(
-      MIC_HELP_LINE.address,
+    for (const code of ["service-not-allowed", "dictation-disabled"])
+      expect(help("iPhone Safari 27.0", code)).toEqual(
+        here(MIC_HELP_LINE.dictation),
+      );
+    for (const name of [
+      "Android Chrome 143",
+      "Android Samsung Internet 24",
+      "Windows Edge 143",
+    ])
+      expect(help(name, "not-allowed")).toEqual(here(MIC_HELP_LINE.address));
+    expect(help("Windows Chrome 143", "audio-capture")).toEqual(
+      here(MIC_HELP_LINE.connect),
     );
-    expect(line("Windows Edge 143", "service-not-allowed")).toBe(
-      MIC_HELP_LINE.address,
-    );
-    expect(line("Windows Chrome 143", "audio-capture")).toBe(
-      MIC_HELP_LINE.connect,
-    );
-    // 까닭을 모르면 줄을 두지 않는다
-    expect(line("iPad Safari 27.0")).toBeUndefined();
-    expect(line("iPad Safari 27.0", "stalled")).toBeUndefined();
   });
 
-  it("AC-5c 인식 API 가 없거나 앱 안 화면이면 되는 브라우저를 알린다", () => {
+  it("AC-5c 그 브라우저로는 되지 않으면 되는 브라우저를 알린다", () => {
     expect(
-      micHelpLineOf(
-        { name: "Windows Firefox 150", verdict: "no-api" },
-        undefined,
-        false,
-      ),
-    ).toBe(MIC_HELP_LINE.openChrome);
-    expect(micHelpLineOf(ok("iPhone KakaoTalk 10"), undefined, true)).toBe(
-      MIC_HELP_LINE.openSafari,
+      help("Windows Firefox 150", undefined, { verdict: "no-api" }),
+    ).toEqual(chrome);
+    expect(help("iPhone KakaoTalk 10", undefined, { inApp: true })).toEqual(
+      safari,
     );
+    // 마이크는 허용했는데 음성 인식을 내주지 않는 브라우저
+    for (const code of ["service-not-allowed", "language-not-supported"])
+      expect(help("Android Samsung Internet 24", code)).toEqual(chrome);
     expect(
-      micHelpLineOf(ok("iPhone 기타 브라우저"), "service-not-allowed", false),
-    ).toBe(MIC_HELP_LINE.openSafari);
+      help("Android Samsung Internet 24", undefined, { kind: "stalled" }),
+    ).toEqual(chrome);
+    expect(help("iPhone 기타 브라우저", "service-not-allowed")).toEqual(safari);
+  });
+
+  it("AC-5c 할 일을 모르거나 이미 되는 브라우저면 줄을 두지 않는다", () => {
+    expect(help("iPad Safari 27.0")).toBeUndefined();
+    expect(
+      help("Android Chrome 143", "language-not-supported"),
+    ).toBeUndefined();
+    for (const name of ["iPad Safari 27.0", "Android Chrome 143"])
+      expect(help(name, undefined, { kind: "stalled" })).toBeUndefined();
+    expect(
+      help("Android Samsung Internet 24", "x", { kind: "silent" }),
+    ).toBeUndefined();
   });
 });

@@ -357,7 +357,7 @@ describe("검토 A fix 1", () => {
     expect(hintTierStateOf("I'm nine.", false)).toBe("text");
   });
 
-  it("M-5 U4-5 막힘 화면 다시 해 보기: 마이크가 되면 저장된 '쓸 수 없음'을 지우고 같은 자리로, 안 되면 아무것도 하지 않는다", async () => {
+  it("M-5 U4-5 막힘 화면 다시 해 보기: 마이크가 되면 저장된 '쓸 수 없음'을 지우고 같은 자리로, 안 되면 '쓸 수 없음' 갈래의 새 까닭만 남긴다(C364)", async () => {
     const run = async (check: MicrophoneCheck) => {
       const calls: string[] = [];
       const speech = {
@@ -371,6 +371,7 @@ describe("검토 A fix 1", () => {
         kind: "stalled",
         speech,
         clear: () => calls.push("clear"),
+        mark: (code) => calls.push(`mark ${code}`),
         onRecovered: () => calls.push("recovered"),
       });
       return calls;
@@ -382,8 +383,17 @@ describe("검토 A fix 1", () => {
       "recovered",
     ]);
     expect(
-      await run({ ok: false, code: "not-allowed", group: "mic-unavailable" }),
-    ).toEqual(["unlock", "check"]);
+      await run({
+        ok: false,
+        code: "service-not-allowed",
+        group: "mic-unavailable",
+      }),
+    ).toEqual(["unlock", "check", "mark service-not-allowed"]);
+    // 소리가 들어오지 않은 것은 기기 상태가 아니다
+    expect(await run({ ok: false, code: "timeout", group: "retry" })).toEqual([
+      "unlock",
+      "check",
+    ]);
   });
 
   it("M-8 배치 막힘 화면 다시 해 보기: 마이크 안내 전(판정 전)에 막혔다 풀리면 첫 안내를 봤는지에 따라 안내 · 준비로, 이미 지났으면 그대로다", () => {

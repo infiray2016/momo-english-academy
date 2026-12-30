@@ -9,6 +9,7 @@ import type { BrowserContext, Page } from "@playwright/test";
 import { and, eq } from "drizzle-orm";
 import type { TalkLesson } from "../../src/core/seed/schema/lesson";
 import { bandOf } from "../../src/core/seed/structure";
+import { MIC_HELP_LINE } from "../../src/core/speech/mic-help";
 import type {
   RecognitionRun,
   SpeechScript,
@@ -423,6 +424,10 @@ test.describe("막힘 화면 '다시 해 볼래요'(U6-1 · U4-5 · R6)", () => 
     await expect(
       page.locator('[data-blocked] [data-button-size="small"]'),
     ).toHaveText(T.home);
+    // 이 기기에서 켜는 길 한 줄(C364)
+    await expect(page.locator("[data-mic-help]")).toHaveText(
+      MIC_HELP_LINE.safari,
+    );
     // 첫 확인은 안 됨 → 같은 막힘 화면
     await retry.click();
     await expect(retry).toBeEnabled({ timeout: WAIT_MS });
@@ -436,6 +441,23 @@ test.describe("막힘 화면 '다시 해 볼래요'(U6-1 · U4-5 · R6)", () => 
     expect(
       await page.evaluate((key) => localStorage.getItem(key), MIC_STATE_KEY),
     ).toBeNull();
+  });
+
+  test("AC-5c 음성 인식 기능이 없는 브라우저로 회화에 들어가면 막힘 화면이 되는 브라우저를 알린다(C364)", async ({
+    context,
+  }) => {
+    const { page } = await openTalk(
+      context,
+      loadSpeechScript("no-recognition-api"),
+    );
+    await expect(page.getByText(T.needsMic)).toBeVisible();
+    await expect(page.locator("[data-mic-help]")).toHaveText(
+      MIC_HELP_LINE.openSafari,
+    );
+    const retry = page.getByRole("button", { name: T.retry });
+    await retry.click();
+    await expect(retry).toBeEnabled({ timeout: WAIT_MS });
+    await expect(page.getByText(T.needsMic)).toBeVisible();
   });
 
   test("U4-5 M-3 회화 짧은 준비 쪽지 둘째 낱말에서 막혔다가 '다시 해 볼래요'로 풀리면 첫 낱말이 아니라 둘째 낱말부터 이어진다", async ({

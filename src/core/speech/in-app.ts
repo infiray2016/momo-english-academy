@@ -12,6 +12,23 @@ export type InAppBrowser = {
   os: "ios" | "android" | "other";
 };
 
+/** 기기의 브라우저로 여는 단추의 글(안내 띠와 막힘 판이 같이 쓴다). */
+export const OPEN_OUTSIDE_TEXT: Record<InAppBrowser["os"], string> = {
+  ios: "Safari 로 열기",
+  android: "Chrome 으로 열기",
+  other: "브라우저로 열기",
+};
+
+/** 이 기기의 갈래. */
+export function osOf(
+  userAgent: string,
+  maxTouchPoints: number,
+): InAppBrowser["os"] {
+  const platform = platformOf(userAgent, maxTouchPoints);
+  if (platform === "iPad" || platform === "iPhone") return "ios";
+  return platform === "Android" ? "android" : "other";
+}
+
 const APPS = new Map<string, InAppBrowser["app"]>([
   ["KakaoTalk", "kakaotalk"],
   ["LINE", "line"],
@@ -24,15 +41,9 @@ export function inAppBrowserOf(
 ): InAppBrowser | null {
   const browser = browserOf(userAgent);
   if (browser.kind !== "in-app") return null;
-  const platform = platformOf(userAgent, maxTouchPoints);
   return {
     app: APPS.get(browser.name) ?? "other",
-    os:
-      platform === "iPad" || platform === "iPhone"
-        ? "ios"
-        : platform === "Android"
-          ? "android"
-          : "other",
+    os: osOf(userAgent, maxTouchPoints),
   };
 }
 

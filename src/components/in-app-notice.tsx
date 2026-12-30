@@ -7,17 +7,19 @@ import { useEffect, useState } from "react";
 import {
   type InAppBrowser,
   inAppBrowserOf,
+  OPEN_OUTSIDE_TEXT,
   outsideUrlOf,
 } from "@/core/speech/in-app";
 
 export const IN_APP_TEXT = {
   title: "말하기와 회화는 여기에서 마이크를 쓸 수 없어요",
-  open: { ios: "Safari 로 열기", android: "Chrome 으로 열기", other: "열기" },
   /** 카카오톡은 그 기기에 정해 둔 브라우저로 연다. */
   openDefault: "브라우저로 열기",
   copy: "주소 복사",
   copied: "복사했어요. Safari 나 Chrome 에 붙여 넣어 주세요",
-  copyFailed: "복사하지 못했어요",
+  /** 복사가 안 되는 앱에서는 주소를 글로 보인다(옮기는 단추도 안 될 때의 마지막 길). */
+  copyFailed: (href: string) =>
+    `Safari 나 Chrome 에 이 주소를 넣어 주세요: ${href}`,
   close: "닫기",
 } as const;
 
@@ -70,58 +72,65 @@ export function InAppNotice() {
   /** 옮기는 주소는 누를 때의 쪽으로 다시 만든다(이 띠는 쪽을 옮겨도 남는다). */
   const fresh = () => outsideUrlOf(browser, window.location.href);
   return (
-    <aside
-      data-in-app-notice={browser.app}
-      className="fixed inset-x-0 bottom-0 z-50 flex flex-col items-center gap-3 border-t-2 border-ink-soft bg-paper px-6 py-4 text-ink"
-    >
-      <p className="text-center text-xl break-keep">{IN_APP_TEXT.title}</p>
-      <div className="flex flex-wrap justify-center gap-3">
-        {url === null ? null : (
-          <a
-            href={url}
-            onClick={(event) => {
-              event.currentTarget.href = fresh() ?? url;
+    <>
+      {/* 띠가 덮는 만큼 쪽 끝을 늘려, 맨 아래 단추도 넘겨서 누를 수 있게 한다 */}
+      <div aria-hidden className="h-48 max-sm:h-72" />
+      <aside
+        data-in-app-notice={browser.app}
+        className="fixed inset-x-0 bottom-0 z-50 flex flex-col items-center gap-3 border-t-2 border-ink-soft bg-paper px-6 py-4 text-ink"
+      >
+        <p className="text-center text-xl break-keep">{IN_APP_TEXT.title}</p>
+        <div className="flex flex-wrap justify-center gap-3">
+          {url === null ? null : (
+            <a
+              href={url}
+              onClick={(event) => {
+                event.currentTarget.href = fresh() ?? url;
+              }}
+              className={`${BUTTON} flex items-center bg-ink text-paper`}
+            >
+              {browser.app === "kakaotalk" || browser.app === "line"
+                ? IN_APP_TEXT.openDefault
+                : OPEN_OUTSIDE_TEXT[browser.os]}
+            </a>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              const copying = navigator.clipboard?.writeText(
+                window.location.href,
+              );
+              if (copying === undefined) {
+                setStatus(IN_APP_TEXT.copyFailed(window.location.href));
+                return;
+              }
+              copying.then(
+                () => setStatus(IN_APP_TEXT.copied),
+                () => setStatus(IN_APP_TEXT.copyFailed(window.location.href)),
+              );
             }}
-            className={`${BUTTON} flex items-center bg-ink text-paper`}
+            className={`${BUTTON} border-2 border-ink-soft bg-paper`}
           >
-            {browser.app === "kakaotalk" || browser.app === "line"
-              ? IN_APP_TEXT.openDefault
-              : IN_APP_TEXT.open[browser.os]}
-          </a>
-        )}
-        <button
-          type="button"
-          onClick={() => {
-            const copying = navigator.clipboard?.writeText(
-              window.location.href,
-            );
-            if (copying === undefined) {
-              setStatus(IN_APP_TEXT.copyFailed);
-              return;
-            }
-            copying.then(
-              () => setStatus(IN_APP_TEXT.copied),
-              () => setStatus(IN_APP_TEXT.copyFailed),
-            );
-          }}
-          className={`${BUTTON} border-2 border-ink-soft bg-paper`}
+            {IN_APP_TEXT.copy}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              writeMark("closed");
+              setFound(undefined);
+            }}
+            className={`${BUTTON} border-2 border-ink-soft bg-paper`}
+          >
+            {IN_APP_TEXT.close}
+          </button>
+        </div>
+        <p
+          role="status"
+          className="max-w-full break-all text-center text-lg empty:hidden"
         >
-          {IN_APP_TEXT.copy}
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            writeMark("closed");
-            setFound(undefined);
-          }}
-          className={`${BUTTON} border-2 border-ink-soft bg-paper`}
-        >
-          {IN_APP_TEXT.close}
-        </button>
-      </div>
-      <p role="status" className="text-center text-lg empty:hidden">
-        {status}
-      </p>
-    </aside>
+          {status}
+        </p>
+      </aside>
+    </>
   );
 }

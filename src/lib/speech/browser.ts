@@ -1133,7 +1133,9 @@ export function createBrowserSpeech(options: BrowserSpeechOptions): SpeechPort {
       recognition.onsoundstart = () => finish({ ok: true });
       recognition.onspeechstart = () => finish({ ok: true });
       recognition.onresult = () => finish({ ok: true });
-      recognition.onerror = (event) => fail(event.error);
+      // 듣기와 같은 코드로 읽는다(iPad 의 받아쓰기 꺼짐은 aborted 로 온다)
+      recognition.onerror = (event) =>
+        fail(recognitionErrorCodeOf(event.error, event.message));
       let opened: ReturnType<typeof countSession> | undefined;
       recognition.onend = () => {
         opened?.ended();

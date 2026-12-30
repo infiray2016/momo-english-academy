@@ -1,5 +1,5 @@
-// 마이크가 꺼져 있을 때 그 기기에서 켜는 길 한 줄(13절 C364, 순수 함수). 막힘 판이 '마이크가 필요해요' 아래에 보인다. 부모 화면의 긴 길
-// (core/parent/text/alerts 의 MIC_HELP)과 같은 메뉴 이름을 쓴다.
+// 마이크가 막혔을 때 그 기기에서 할 일 한 줄(13절 C364, 순수 함수). 막힘 판이 막힘 이름 아래에 보인다. 켜면 되는 기기에는 켜는 길을, 그
+// 브라우저로는 되지 않는 기기에는 되는 브라우저를 알린다. 메뉴 이름은 부모 화면의 긴 길(core/parent/text/alerts 의 MIC_HELP)과 같다.
 import type { DeviceVerdict } from "./device";
 
 export const MIC_HELP_LINE = {
@@ -14,34 +14,58 @@ export const MIC_HELP_LINE = {
   connect: "마이크가 연결되어 있는지 봐 주세요",
 } as const;
 
-/** Siri · 받아쓰기가 꺼져 있을 때의 코드(뒤엣것은 앱이 붙인다). */
-const DICTATION_CODES = ["service-not-allowed", "dictation-disabled"];
+export type MicHelp = {
+  line: string;
+  /** 이 브라우저로는 되지 않아 다른 브라우저로 열어야 하는가(여는 단추를 함께 둔다). */
+  elsewhere: boolean;
+};
+
+const here = (line: string): MicHelp => ({ line, elsewhere: false });
 
 /**
- * 켜는 길 한 줄. code 는 이 브라우저에 남은 까닭(없으면 undefined), inApp 은 앱 안 브라우저인가. 까닭을 모르면 undefined(줄을 두지 않는다).
+ * 할 일 한 줄. kind 는 막힘 이름, code 는 이 브라우저에 남은 까닭(없으면 undefined), inApp 은 앱 안 브라우저인가. 할 일을 모르면 undefined.
  */
-export function micHelpLineOf(
-  verdict: Pick<DeviceVerdict, "name" | "verdict">,
-  code: string | undefined,
-  inApp: boolean,
-): string | undefined {
-  const ios = /^(iPad|iPhone)( |$)/.test(verdict.name);
-  if (verdict.verdict !== "ok" || inApp || code === "no-api") {
-    return ios ? MIC_HELP_LINE.openSafari : MIC_HELP_LINE.openChrome;
+export function micHelpOf(
+  { name, verdict }: Pick<DeviceVerdict, "name" | "verdict">,
+  {
+    kind,
+    code,
+    inApp,
+  }: {
+    kind: "needsMic" | "stalled" | "silent";
+    code: string | undefined;
+    inApp: boolean;
+  },
+): MicHelp | undefined {
+  if (kind === "silent") return undefined;
+  const ios = /^(iPad|iPhone)( |$)/.test(name);
+  const elsewhere: MicHelp = {
+    line: ios ? MIC_HELP_LINE.openSafari : MIC_HELP_LINE.openChrome,
+    elsewhere: true,
+  };
+  // 음성 인식이 되는 것으로 알려진 브라우저. 여기서는 다른 브라우저를 권하지 않는다
+  const known =
+    !inApp && (ios ? / (Safari|Chrome)\b/ : / (Chrome|Edge)\b/).test(name);
+  if (verdict !== "ok" || inApp) return elsewhere;
+  if (kind === "stalled") return known ? undefined : elsewhere;
+  switch (code) {
+    case "not-allowed": {
+      if (!ios) return here(MIC_HELP_LINE.address);
+      const app = / (Chrome|Edge|Firefox|Whale|Opera)\b/.exec(name)?.[1];
+      if (app !== undefined) return here(MIC_HELP_LINE.iosApp(app));
+      return known ? here(MIC_HELP_LINE.safari) : elsewhere;
+    }
+    case "service-not-allowed":
+    // Siri · 받아쓰기가 꺼진 iPad 에서 앱이 붙이는 코드
+    case "dictation-disabled":
+      if (!known) return elsewhere;
+      return here(ios ? MIC_HELP_LINE.dictation : MIC_HELP_LINE.address);
+    case "audio-capture":
+      return here(MIC_HELP_LINE.connect);
+    case "no-api":
+    case "language-not-supported":
+      return known ? undefined : elsewhere;
+    default:
+      return undefined;
   }
-  if (code === undefined) return undefined;
-  if (code === "audio-capture") return MIC_HELP_LINE.connect;
-  // 앱 안 화면이나 홈 화면에 더한 앱은 브라우저 이름을 밝히지 않는다. 여기서는 받아쓰기를 켜도 되지 않는다
-  if (ios && verdict.name.includes("기타 브라우저")) {
-    return MIC_HELP_LINE.openSafari;
-  }
-  if (ios && DICTATION_CODES.includes(code)) return MIC_HELP_LINE.dictation;
-  if (code !== "not-allowed" && code !== "service-not-allowed") {
-    return undefined;
-  }
-  if (!ios) return MIC_HELP_LINE.address;
-  const app = /^(?:iPad|iPhone) (Chrome|Edge|Firefox|Whale|Opera)\b/.exec(
-    verdict.name,
-  )?.[1];
-  return app === undefined ? MIC_HELP_LINE.safari : MIC_HELP_LINE.iosApp(app);
 }

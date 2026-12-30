@@ -25,10 +25,16 @@ import {
   stuckButtonsOf,
 } from "@/components/session/stuck-buttons";
 import { isIpadSafari } from "@/core/speech/device";
-import { inAppBrowserOf } from "@/core/speech/in-app";
-import { micHelpLineOf } from "@/core/speech/mic-help";
+import {
+  inAppBrowserOf,
+  OPEN_OUTSIDE_TEXT,
+  osOf,
+  outsideUrlOf,
+} from "@/core/speech/in-app";
+import { type MicHelp, micHelpOf } from "@/core/speech/mic-help";
 import {
   clearMicState,
+  markMicUnavailable,
   readDeviceVerdict,
   readMicState,
 } from "@/lib/mic-state";
@@ -49,21 +55,25 @@ export function micRetryNextOf(
 
 /**
  * 다시 해 보기 한 번(검토 A M-5 — 단추와 떼어 시험한다): 누름 처리 안에서 잠금을 풀고 마이크를 다시 확인한다. 되면 저장된 '쓸 수 없음'을
- * 지우고(clear) 같은 자리로(onRecovered), 안 되면 아무것도 하지 않는다(같은 막힘 화면).
+ * 지우고(clear) 같은 자리로(onRecovered), 안 되면 같은 막힘 화면이다. 안 된 까닭이 '쓸 수 없음' 갈래면 새 까닭으로 바꿔 남긴다(mark, C364 —
+ * 하나를 켠 뒤 다른 것이 꺼져 있으면 할 일 한 줄도 따라 바뀌게).
  */
 export async function runMicRetry({
   kind,
   speech,
   clear = clearMicState,
+  mark = markMicUnavailable,
   onRecovered,
 }: {
   kind: MicBlockedKind;
   speech: SpeechPort;
   clear?: () => void;
+  mark?: (code: string) => void;
   onRecovered: () => void;
 }): Promise<void> {
   speech.unlockFromGesture();
   const check = await speech.checkMicrophone();
+  if (!check.ok && check.group === "mic-unavailable") mark(check.code);
   if (micRetryNextOf(kind, check) !== undefined) return;
   clear();
   onRecovered();
@@ -97,22 +107,46 @@ export function useIpadSafari(): boolean {
   return ipadSafari;
 }
 
-/** 이 기기에서 마이크를 켜는 길 한 줄(13절 C364). 렌더 뒤에 읽고, 마이크가 꺼진 막힘에만 있다. */
-function useMicHelpLine(kind: MicBlockedKind): string | undefined {
-  const [line, setLine] = useState<string | undefined>();
+/** 이 기기에서 할 일 한 줄과 다른 브라우저로 여는 주소(13절 C364). 렌더 뒤에 읽고, 다시 확인이 끝날 때마다 다시 읽는다. */
+function useMicHelp(
+  kind: MicBlockedKind,
+  checking: boolean,
+): (MicHelp & { open?: { href: string; text: string } }) | undefined {
+  const [help, setHelp] = useState<ReturnType<typeof useMicHelp>>();
   useEffect(() => {
-    setLine(
-      kind === "needsMic"
-        ? micHelpLineOf(
-            readDeviceVerdict(),
-            readMicState()?.code,
-            inAppBrowserOf(navigator.userAgent, navigator.maxTouchPoints) !==
-              null,
-          )
-        : undefined,
+    if (checking) return;
+    const { userAgent, maxTouchPoints } = navigator;
+    const inApp = inAppBrowserOf(userAgent, maxTouchPoints);
+    const found = micHelpOf(readDeviceVerdict(), {
+      kind,
+      code: readMicState()?.code,
+      inApp: inApp !== null,
+    });
+    if (found?.elsewhere !== true) {
+      setHelp(found);
+      return;
+    }
+    const os = osOf(userAgent, maxTouchPoints);
+    const href = outsideUrlOf(
+      inApp ?? { app: "other", os },
+      window.location.href,
     );
-  }, [kind]);
-  return line;
+    setHelp({
+      ...found,
+      ...(href === null
+        ? {}
+        : {
+            open: {
+              href,
+              // 카카오톡 · LINE 은 그 기기에 정해 둔 브라우저로 연다
+              text: OPEN_OUTSIDE_TEXT[
+                inApp === null || inApp.app === "other" ? os : "other"
+              ],
+            },
+          }),
+    });
+  }, [kind, checking]);
+  return help;
 }
 
 /** 막힘 안내 글(첫 줄 큰 글 · 둘째 줄 안내 20px — 아이패드 사파리면 무음 모드 줄). 단추는 막힘 판(MicBlockedPanel)이 둔다. */
@@ -162,7 +196,7 @@ export function MicBlockedPanel({
   fill?: boolean;
 }) {
   const [checking, setChecking] = useState(false);
-  const helpLine = useMicHelpLine(kind);
+  const help = useMicHelp(kind, checking);
   const { speech } = retry;
   const order = stuckButtonsOf("blocked");
   const retryButton = (size: "big" | "small") => {
@@ -218,13 +252,25 @@ export function MicBlockedPanel({
       )}
     >
       <MicBlockedText kind={kind} ipadSafari={ipadSafari} />
-      {helpLine ? (
+      {help ? (
         <p
           data-mic-help=""
           className={cn("text-center break-keep", CHILD_SIZE.guide)}
         >
-          {helpLine}
+          {help.line}
         </p>
+      ) : null}
+      {help?.open ? (
+        <a
+          data-mic-open-outside=""
+          href={help.open.href}
+          className={cn(
+            CHILD_SIZE.target,
+            "inline-flex items-center justify-center rounded-button border-2 border-ink bg-paper px-8 font-heading text-[22px] text-ink shadow-button",
+          )}
+        >
+          {help.open.text}
+        </a>
       ) : null}
       {button(order.big, "big")}
       {checking ? (
