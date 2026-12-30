@@ -25,7 +25,6 @@ import {
   ConfirmSheet,
   ICON_STROKE,
   PostIt,
-  SmallButton,
   StatusLine,
   type Tilt,
 } from "@/components/board/board";
@@ -34,7 +33,6 @@ import {
   type AiRestRetryResult,
   aiRestTroubleOf,
   runAiRestRetry,
-  troubleTextOf,
 } from "@/components/session/ai-rest";
 import { WaitHint } from "@/components/session/wait-hint";
 import { TeacherPortrait } from "@/components/teacher/teacher-portrait";
@@ -255,7 +253,7 @@ function ActionPill({ card }: { card: HomeCard }) {
   ) : (
     <span
       aria-hidden
-      className="flex min-h-14 items-center justify-center rounded-button bg-ink font-heading text-2xl text-paper shadow-button"
+      className="flex min-h-14 items-center justify-center rounded-button bg-ink px-2 text-center font-heading text-2xl text-paper shadow-button max-sm:py-2 max-sm:text-xl max-sm:leading-tight"
     >
       {card.area === "talk" ? TEXT.chooseStory : TEXT.start}
     </span>

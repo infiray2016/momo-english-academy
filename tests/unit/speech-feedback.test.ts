@@ -389,6 +389,10 @@ describe("검토 A fix 1", () => {
         group: "mic-unavailable",
       }),
     ).toEqual(["unlock", "check", "mark service-not-allowed"]);
+    // 인식 기능이 없는 것은 남기지 않고 부를 때마다 다시 본다
+    expect(
+      await run({ ok: false, code: "no-api", group: "mic-unavailable" }),
+    ).toEqual(["unlock", "check"]);
     // 소리가 들어오지 않은 것은 기기 상태가 아니다
     expect(await run({ ok: false, code: "timeout", group: "retry" })).toEqual([
       "unlock",

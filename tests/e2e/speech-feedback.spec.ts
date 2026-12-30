@@ -399,7 +399,7 @@ test.describe("막힘 화면 '다시 해 볼래요'(U6-1 · U4-5 · R6)", () => 
   }) => {
     const { page } = await openTalk(
       context,
-      talkScript([failingRun("not-allowed", 100), soundRun]),
+      talkScript([failingRun("service-not-allowed", 100), soundRun]),
       {
         beforeGoto: async (p) => {
           await p.addInitScript((key) => {
@@ -428,8 +428,12 @@ test.describe("막힘 화면 '다시 해 볼래요'(U6-1 · U4-5 · R6)", () => 
     await expect(page.locator("[data-mic-help]")).toHaveText(
       MIC_HELP_LINE.safari,
     );
-    // 첫 확인은 안 됨 → 같은 막힘 화면
+    // 첫 확인은 다른 까닭으로 안 됨 → 같은 막힘 화면에서 할 일 한 줄만 바뀐다
     await retry.click();
+    await expect(page.locator("[data-mic-help]")).toHaveText(
+      MIC_HELP_LINE.dictation,
+      { timeout: WAIT_MS },
+    );
     await expect(retry).toBeEnabled({ timeout: WAIT_MS });
     await expect(page.getByText(T.needsMic)).toBeVisible();
     await expect(page.locator("[data-talk-start]")).toHaveCount(0);

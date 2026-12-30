@@ -73,7 +73,9 @@ export async function runMicRetry({
 }): Promise<void> {
   speech.unlockFromGesture();
   const check = await speech.checkMicrophone();
-  if (!check.ok && check.group === "mic-unavailable") mark(check.code);
+  // 인식 기능이 없는 것은 남기지 않는다(부를 때마다 다시 판정한다 — lib/mic-state)
+  if (!check.ok && check.group === "mic-unavailable" && check.code !== "no-api")
+    mark(check.code);
   if (micRetryNextOf(kind, check) !== undefined) return;
   clear();
   onRecovered();
@@ -117,9 +119,11 @@ function useMicHelp(
     if (checking) return;
     const { userAgent, maxTouchPoints } = navigator;
     const inApp = inAppBrowserOf(userAgent, maxTouchPoints);
+    // 다른 막힘에서 다시 확인하다 '쓸 수 없음'으로 갈렸으면 그 까닭의 할 일을 보인다
+    const code = readMicState()?.code;
     const found = micHelpOf(readDeviceVerdict(), {
-      kind,
-      code: readMicState()?.code,
+      kind: code === undefined ? kind : "needsMic",
+      code,
       inApp: inApp !== null,
     });
     if (found?.elsewhere !== true) {
