@@ -127,7 +127,7 @@ describe("홈 카드", () => {
       card({ area: "writing", aiRest: true }),
       card({ area: "speaking" }),
     ];
-    expect(startHereAreaOf(cards, true)).toBe("speaking");
+    expect(startHereAreaOf(cards)).toBe("speaking");
   });
 
   it("표지는 누르면 보이는 안내의 첫 문장이다", () => {

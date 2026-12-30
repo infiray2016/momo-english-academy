@@ -110,24 +110,17 @@ describe("홈 첫 사용 꼴(C166 R7)", () => {
     expect(writing).toContain(HOME_TEXT.todayNotYet);
   });
 
-  it("U2-2 '여기부터 해요' 표지는 오늘 할 것이 남은 앞 영역 하나에만 붙고, 마이크 판정 전 · 닫힌 말하기 · 회화와 말하기를 기다리는 회화에는 붙지 않는다", () => {
+  it("U2-2 '여기부터 해요' 표지는 오늘 할 것이 남은 앞 영역 하나에만 붙고, 말하기를 기다리는 회화에는 붙지 않는다", () => {
     const cards = (over: Partial<Record<string, Partial<HomeCard>>>) =>
       (["reading", "writing", "speaking", "talk"] as const).map((area) =>
         progressCard({ area, ...over[area] }),
       );
     const done = { today: { done: true, newLessonDone: true } };
-    expect(startHereAreaOf(cards({}), true)).toBe("reading");
-    expect(startHereAreaOf(cards({ reading: done }), true)).toBe("writing");
-    expect(startHereAreaOf(cards({ reading: done, writing: done }), true)).toBe(
+    expect(startHereAreaOf(cards({}))).toBe("reading");
+    expect(startHereAreaOf(cards({ reading: done }))).toBe("writing");
+    expect(startHereAreaOf(cards({ reading: done, writing: done }))).toBe(
       "speaking",
     );
-    // 마이크 판정 전 · 쓸 수 없는 기기의 말하기 · 회화는 고르지 않는다
-    expect(
-      startHereAreaOf(cards({ reading: done, writing: done }), undefined),
-    ).toBeUndefined();
-    expect(
-      startHereAreaOf(cards({ reading: done, writing: done }), false),
-    ).toBeUndefined();
     // 말하기 배치 전 회화 카드는 말하기 배치로 가므로 고르지 않는다
     expect(
       startHereAreaOf(
@@ -137,18 +130,16 @@ describe("홈 첫 사용 꼴(C166 R7)", () => {
           speaking: done,
           talk: { gate: "needs_speaking" },
         }),
-        true,
       ),
     ).toBeUndefined();
     // 배치 전 카드도 할 것이 정해진 영역이다
-    expect(
-      startHereAreaOf(cards({ reading: { gate: "placement" } }), true),
-    ).toBe("reading");
+    expect(startHereAreaOf(cards({ reading: { gate: "placement" } }))).toBe(
+      "reading",
+    );
     // 다 했으면 없음
     expect(
       startHereAreaOf(
         cards({ reading: done, writing: done, speaking: done, talk: done }),
-        true,
       ),
     ).toBeUndefined();
     const html = renderToStaticMarkup(

@@ -12,9 +12,9 @@ export type DeviceFacts = {
 };
 
 export type DeviceVerdict = {
-  /** ok: 인식을 쓴다. no-api · not-listed · insecure: '마이크를 쓸 수 없음'(7절). */
-  verdict: "ok" | "no-api" | "not-listed" | "insecure";
-  /** 7절 표의 지원 줄(Windows · macOS 의 Chrome · Edge, Android Chrome, iPad Safari)인가. */
+  /** ok: 인식을 쓴다. no-api · insecure: '마이크를 쓸 수 없음'(7절). 브라우저 이름으로는 막지 않는다(C364). */
+  verdict: "ok" | "no-api" | "insecure";
+  /** 7절 표의 지원 줄(Windows · macOS 의 Chrome · Edge, Android Chrome, iPad 의 Safari · Chrome)인가. 기록에만 쓴다. */
   listed: boolean;
   synthesis: boolean;
   /** 알림에 적을 '<기기> <브라우저> <판>'. 예 'iPad Safari 26.1'. */
@@ -28,12 +28,16 @@ type BrowserKind =
   | "firefox"
   | "in-app"
   | "other";
-type Browser = { name: string; kind: BrowserKind; version: string | undefined };
+export type Browser = {
+  name: string;
+  kind: BrowserKind;
+  version: string | undefined;
+};
 
 // iPadOS 13 부터 iPad Safari 는 데스크톱(Macintosh) UA 를 보낸다. 터치 점이 이만큼 이상이면 iPad 로 본다.
 const IPAD_MIN_TOUCH_POINTS = 2;
 
-function platformOf(ua: string, maxTouchPoints: number): string {
+export function platformOf(ua: string, maxTouchPoints: number): string {
   if (/\biPad\b/.test(ua)) return "iPad";
   if (/\b(iPhone|iPod)\b/.test(ua)) return "iPhone";
   if (/\bAndroid\b/.test(ua)) return "Android";
@@ -86,7 +90,7 @@ const BROWSERS: readonly {
   },
 ];
 
-function browserOf(ua: string): Browser {
+export function browserOf(ua: string): Browser {
   for (const { pattern, name, kind } of BROWSERS) {
     const match = pattern.exec(ua);
     if (match === null) continue;
@@ -103,25 +107,18 @@ function isListed(platform: string, browser: Browser): boolean {
     return browser.kind === "chrome" || browser.kind === "edge";
   }
   if (platform === "Android") return browser.kind === "chrome";
-  if (platform === "iPad") return browser.kind === "safari";
+  if (platform === "iPad") {
+    return browser.kind === "safari" || browser.kind === "chrome";
+  }
   return false;
 }
 
-function verdictOf(
-  facts: DeviceFacts,
-  platform: string,
-  browser: Browser,
-): DeviceVerdict["verdict"] {
+function verdictOf(facts: DeviceFacts): DeviceVerdict["verdict"] {
   if (!facts.isSecureContext) return "insecure";
   if (!facts.hasStandardRecognition && !facts.hasWebkitRecognition) {
     return "no-api";
   }
-  if (browser.kind === "firefox" || browser.kind === "in-app") {
-    return "not-listed";
-  }
-  if (platform === "iPad" && browser.kind !== "safari") return "not-listed";
-  // 7절 표 밖의 다른 브라우저는 인식 API 가 있으면 쓴다(listed 거짓으로 남김, C53).
-  // iPadOS 최소 판은 막지 않고 이름의 판으로만 남긴다.
+  // 인식 API 가 있으면 어느 브라우저든 써 본다(C364). 표 밖은 listed 거짓으로, 판은 이름으로만 남긴다.
   return "ok";
 }
 
@@ -132,7 +129,7 @@ export function describeDevice(facts: DeviceFacts): DeviceVerdict {
     .filter((part) => part !== undefined && part !== "")
     .join(" ");
   return {
-    verdict: verdictOf(facts, platform, browser),
+    verdict: verdictOf(facts),
     listed: isListed(platform, browser),
     synthesis: facts.hasSynthesis,
     name,

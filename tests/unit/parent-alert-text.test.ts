@@ -391,7 +391,7 @@ describe("기기 칸의 마이크", () => {
   });
 
   it("AC-5c 음성 인식이 없는 브라우저에는 쓸 수 있는 브라우저를 알리고, 단추는 그대로 있다", () => {
-    for (const kind of ["no-api", "not-listed", "insecure"] as const)
+    for (const kind of ["no-api", "insecure"] as const)
       expect(
         micStateLines({ verdict: kind, stored: null, timeZone: TZ })[0],
       ).toBe(DEVICE_TEXT.unsupported);

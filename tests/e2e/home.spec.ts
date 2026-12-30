@@ -37,13 +37,11 @@ const T = {
   firstLesson: "첫 수업을 해 봐요",
   startHere: "여기부터 해요",
   needsSpeaking: "말하기에서 단계를 찾으면 회화 선생님을 만날 수 있어요",
-  needsMic: "마이크가 필요해요. 부모님께 말해 주세요",
   todayDone: "오늘 다 했어요",
   todayNotYet: "오늘 아직이에요",
   start: "시작!",
   chooseStory: "이야기 고르기",
   findLevelHint: "단계를 몰라도 돼요. 짧은 문제로 찾아요",
-  micRecheck: "마이크를 켰으면 여기를 눌러 다시 확인해요",
   placementStart: /^처음이라 내게 맞는 단계를 찾아요/,
 } as const;
 const AREAS = ["reading", "writing", "speaking", "talk"] as const;
@@ -387,27 +385,14 @@ test("AC-23h 홈 사진(가로 · 세로)은 시안 ② 홈 구성이다: 책상
 test.describe("인식 API 없음", () => {
   test.use({ speechScript: loadSpeechScript("no-recognition-api") });
 
-  test("AC-5c 음성 인식 API 가 없는 브라우저와 마이크 권한을 거부한 기기에서 홈을 열면 말하기 · 회화 카드에 '마이크가 필요해요. 부모님께 말해 주세요'가 보이고 눌리지 않으며 읽기 · 쓰기 카드는 열린다", async ({
+  test("AC-5c 음성 인식 API 가 없는 브라우저와 마이크 권한을 거부한 기기에서도 홈의 네 카드가 모두 열려 있다(C364)", async ({
     page,
     context,
   }) => {
     await insertHousehold({
       startLevels: { reading: 1, writing: 1, speaking: 1, talk: 1 },
     });
-    await page.goto("/");
-    for (const area of ["speaking", "talk"]) {
-      await expect(card(page, area)).toContainText(T.needsMic);
-      await expect(card(page, area)).toHaveAttribute("aria-disabled", "true");
-      await expect(card(page, area)).not.toHaveAttribute("href", /.*/);
-    }
-    for (const area of ["reading", "writing"]) {
-      await expect(card(page, area)).toHaveAttribute(
-        "href",
-        `/${area}/lessons`,
-      );
-    }
     // 마이크 권한을 거부한 기기: 인식 API 는 있으나 이 브라우저에 '쓸 수 없음'이 저장됨
-    // 새 쪽에도 인식 API 가 있는 가짜를 넣어 닫힘 까닭을 저장된 '쓸 수 없음' 하나로 고정한다(검토 review-p10-3-code I-1)
     const denied = await speechPage(context, "default-ok");
     await denied.addInitScript((key) => {
       localStorage.setItem(
@@ -419,33 +404,23 @@ test.describe("인식 API 없음", () => {
         }),
       );
     }, MIC_STATE_KEY);
-    await denied.goto("/");
-    await expect(card(denied, "speaking")).toContainText(T.needsMic);
-    // 1-가 임시 되돌리기: 닫힌 말하기 카드 아래 '다시 확인'을 누르면 저장된 '쓸 수 없음'을 지우고 다시 판정해 카드가 열린다
-    // (인식 API 가 있는 기기 — 요청자 프리뷰 2026-10-18, 1-나 부모 화면 '마이크 다시 확인'이 대신할 때까지)
-    await denied.getByRole("button", { name: T.micRecheck }).click();
-    await expect(card(denied, "speaking")).toHaveAttribute(
-      "href",
-      "/speaking/lessons",
-    );
-    await expect(card(denied, "talk")).not.toContainText(T.needsMic);
-    expect(
-      await denied.evaluate((key) => localStorage.getItem(key), MIC_STATE_KEY),
-    ).toBeNull();
-    await expect(
-      denied.getByRole("button", { name: T.micRecheck }),
-    ).toHaveCount(0);
+    for (const device of [page, denied]) {
+      await device.goto("/");
+      for (const area of AREAS)
+        await expect(card(device, area)).toHaveAttribute(
+          "href",
+          `/${area}/lessons`,
+        );
+    }
   });
 });
 
 test.describe("audio-capture 한 번", () => {
   test.use({ speechScript: loadSpeechScript("audio-capture") });
 
-  test("AC-5c 말하기 배치 전이어도 회화 카드에 같은 문구가 보이고 audio-capture 한 번으로는 닫히지 않으며 인식 API 가 없던 기기는 홈 진입마다 다시 확인한다", async ({
+  test("AC-5c 말하기 배치 전이어도 회화 카드가 열리고, audio-capture 한 번으로는 기기 상태가 남지 않으며, 권한을 거부한 기기에서도 단계 찾기로 갈 수 있다", async ({
     page,
     context,
-    browser,
-    baseURL,
   }) => {
     // (1) audio-capture 한 번: 말하기를 고른 첫 실행의 '마이크 확인'이 audio-capture 로 실패해도 기기 상태로 남지 않아
     //     홈의 말하기 · 회화 카드가 열린다(검토 I-1 — 대본 audio-capture.json)
@@ -491,7 +466,7 @@ test.describe("audio-capture 한 번", () => {
     );
     await expect(card(page, "talk")).toHaveAttribute("href", "/talk/lessons");
 
-    // (2) 권한 거부가 저장된 기기: 배치 전이어도 말하기 · 회화 카드는 마이크 문구가 먼저(4절 '이 행이 배치 평가 전 행보다 먼저')
+    // (2) 권한 거부가 저장된 기기: 배치 전 카드도 닫히지 않는다(C364 — 마이크는 들어간 뒤에 묻는다)
     await resetHousehold();
     await insertHousehold();
     const denied = await speechPage(context, "default-ok");
@@ -506,25 +481,16 @@ test.describe("audio-capture 한 번", () => {
       );
     }, MIC_STATE_KEY);
     await denied.goto("/");
-    await expect(card(denied, "talk")).toContainText(T.needsMic);
-    await expect(card(denied, "talk")).not.toContainText(T.needsSpeaking);
-    await expect(card(denied, "speaking")).toContainText(T.needsMic);
-    await expect(card(denied, "reading")).toContainText(T.findLevel);
-
-    // (3) 인식 API 가 없던 기기는 저장하지 않고 홈 진입마다 다시 판정한다: 없을 때 닫히고, 생긴 뒤 들어오면 열린다
-    const noApi = await browser.newContext({ baseURL });
-    await addAccessCookie(noApi, baseURL);
-    const first = await speechPage(noApi, "no-recognition-api");
-    await first.goto("/");
-    await expect(card(first, "speaking")).toContainText(T.needsMic);
-    expect(
-      await first.evaluate((key) => localStorage.getItem(key), MIC_STATE_KEY),
-    ).toBeNull();
-    const second = await speechPage(noApi, "default-ok");
-    await second.goto("/");
-    await expect(card(second, "speaking")).toContainText(T.findLevel);
-    await expect(card(second, "speaking")).not.toContainText(T.needsMic);
-    await noApi.close();
+    await expect(card(denied, "talk")).toContainText(T.needsSpeaking);
+    await expect(card(denied, "talk")).toHaveAttribute(
+      "href",
+      "/speaking/placement",
+    );
+    await expect(card(denied, "speaking")).toContainText(T.findLevel);
+    await expect(card(denied, "speaking")).toHaveAttribute(
+      "href",
+      "/speaking/placement",
+    );
   });
 });
 

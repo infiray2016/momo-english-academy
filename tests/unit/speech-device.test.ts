@@ -83,39 +83,40 @@ describe("기기 판정(7절 브라우저 표 · C53)", () => {
     expect(old).toMatchObject({ verdict: "ok", name: "iPad Safari 16.6" });
   });
 
-  it("기기 판정: iPad 의 Chrome(CriOS) · 인앱 브라우저는 not-listed", () => {
+  it("AC-5c 기기 판정: 인식 API 가 있으면 어느 브라우저든 ok 다(iPad 의 Chrome · 앱 안 브라우저 · Firefox, C364)", () => {
     expect(
       describeDevice(facts(UA.chromeIosDesktop, { maxTouchPoints: 5 })),
-    ).toMatchObject({ verdict: "not-listed", listed: false });
+    ).toMatchObject({ verdict: "ok", listed: true });
     expect(describeDevice(facts(UA.chromeIpad, { maxTouchPoints: 5 }))).toEqual(
       {
-        verdict: "not-listed",
-        listed: false,
+        verdict: "ok",
+        listed: true,
         synthesis: true,
         name: "iPad Chrome 56",
       },
     );
+    // 표 밖 브라우저는 listed 만 거짓이다
     expect(
       describeDevice(facts(UA.kakaoIpad, { maxTouchPoints: 5 })),
-    ).toMatchObject({ verdict: "not-listed", name: "iPad KakaoTalk 10" });
-    // 인앱 브라우저는 기기와 관계없이 not-listed.
-    expect(describeDevice(facts(UA.kakaoAndroid))).toMatchObject({
-      verdict: "not-listed",
+    ).toMatchObject({
+      verdict: "ok",
       listed: false,
+      name: "iPad KakaoTalk 10",
     });
-    expect(describeDevice(facts(UA.naverIphone))).toMatchObject({
-      verdict: "not-listed",
-      listed: false,
-    });
-  });
-
-  it("기기 판정: Firefox 는 not-listed, 인식 API 가 없으면 no-api", () => {
+    for (const ua of [UA.kakaoAndroid, UA.naverIphone, UA.iphoneSafari])
+      expect(describeDevice(facts(ua))).toMatchObject({
+        verdict: "ok",
+        listed: false,
+      });
     expect(describeDevice(facts(UA.firefoxWindows))).toEqual({
-      verdict: "not-listed",
+      verdict: "ok",
       listed: false,
       synthesis: true,
       name: "Windows Firefox 47",
     });
+  });
+
+  it("기기 판정: 인식 API 가 없으면 no-api", () => {
     const noApi = {
       hasStandardRecognition: false,
       hasWebkitRecognition: false,

@@ -1,0 +1,58 @@
+// 앱 안 브라우저(카카오톡)로 연 때(13절 C364): 안내 띠가 보이고, 카드는 막히지 않으며, 닫으면 그 창에서는 다시 보이지 않는다.
+// 카카오톡 앱이 없는 시험 기계에서는 옮기는 주소가 열리지 않으므로 주소와 표시만 본다.
+import { IN_APP_KEY, IN_APP_TEXT } from "../../src/components/in-app-notice";
+import { addAccessCookie } from "./access-cookie";
+import { closeE2eDb, resetHousehold } from "./db";
+import { expect, speechPage, test } from "./fixtures";
+import { insertHousehold } from "./household";
+import { photo } from "./photos";
+
+test.beforeEach(resetHousehold);
+test.afterAll(closeE2eDb);
+
+const KAKAO =
+  "Mozilla/5.0 (Linux; Android 14; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36 KAKAOTALK 11.0.0";
+
+test("AC-5c 카카오톡 안에서 열면 브라우저로 여는 띠가 보이고 네 카드는 열려 있으며, 닫으면 다시 보이지 않는다", async ({
+  browser,
+  baseURL,
+}) => {
+  await insertHousehold({
+    startLevels: { reading: 1, writing: 1, speaking: 1, talk: 1 },
+  });
+  const context = await browser.newContext({ baseURL, userAgent: KAKAO });
+  await addAccessCookie(context, baseURL);
+  const page = await speechPage(context, "default-ok");
+  await page.goto("/");
+  const notice = page.locator('[data-in-app-notice="kakaotalk"]');
+  await expect(notice).toContainText(IN_APP_TEXT.title);
+  await expect(
+    notice.getByRole("link", { name: IN_APP_TEXT.openDefault }),
+  ).toHaveAttribute(
+    "href",
+    `kakaotalk://web/openExternal?url=${encodeURIComponent(page.url())}`,
+  );
+  // 저절로 옮기기는 이 창에서 한 번이다
+  expect(
+    await page.evaluate((key) => sessionStorage.getItem(key), IN_APP_KEY),
+  ).toBe("opened");
+  await photo(page, "in-app-notice");
+  for (const area of ["reading", "writing", "speaking", "talk"])
+    await expect(
+      page.locator(`a[href="/${area}/lessons"]`).first(),
+    ).toBeVisible();
+
+  await notice.getByRole("button", { name: IN_APP_TEXT.close }).click();
+  await expect(notice).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator("[data-home-cards][data-hydrated]")).toHaveCount(1);
+  await expect(notice).toHaveCount(0);
+  await context.close();
+});
+
+test("AC-5c 보통 브라우저에는 띠가 없다", async ({ page }) => {
+  await insertHousehold();
+  await page.goto("/");
+  await expect(page.locator("[data-home-cards][data-hydrated]")).toHaveCount(1);
+  await expect(page.locator("[data-in-app-notice]")).toHaveCount(0);
+});

@@ -17,7 +17,6 @@ import {
   LESSON_START_TEXT,
   restAfterStartOf,
 } from "@/app/(child)/[area]/lessons/use-lesson-start";
-import { micRecheckPressOf } from "@/app/(child)/home-cards";
 import {
   perceivedWaitOf,
   TALK_TEXT,
@@ -290,19 +289,6 @@ describe("쉼 다시 확인 액션 recheckAiRest", () => {
     expect(await recheckAiRest()).toEqual({ resting: false });
     expect(resting).not.toHaveBeenCalled();
   });
-
-  it("R-10 micCheckSpeech: 접근 확인 뒤 음성 설정을 돌려준다(홈 닫힌 카드의 다시 확인이 막힘 판과 같은 확인을 하게)", async () => {
-    const { testSettingValues } = await import("../fixtures/settings");
-    const values = testSettingValues();
-    vi.doMock("@/server/settings", () => ({
-      getSettings: async (schemas: Record<string, unknown>) =>
-        Object.fromEntries(Object.keys(schemas).map((k) => [k, values[k]])),
-    }));
-    const { micCheckSpeech } = await import("@/server/actions/session");
-    const speech = await micCheckSpeech();
-    expect(access).toHaveBeenCalledTimes(1);
-    expect(speech.lang).toBe(values["speech.lang"]);
-  });
 });
 
 // ── fix 1(코드 검토 0-가 M1 · M2 · M3 · M5) ──
@@ -332,12 +318,6 @@ describe("fix 1 돌아갈 길 보정", () => {
     expect(html).toContain("data-ai-rest-trouble");
     expect(html).toContain(LESSON_START_TEXT.offline);
     expect(html).not.toContain(AI_REST_TEXT.still);
-  });
-
-  it("M3 홈 다시 확인 줄: 음성 설정을 읽었으면 마이크 확인, 읽기에 실패했으면 누를 때 다시 읽고, 읽는 중이면 기다린다", () => {
-    expect(micRecheckPressOf("ready")).toBe("check");
-    expect(micRecheckPressOf("failed")).toBe("reload");
-    expect(micRecheckPressOf("loading")).toBe("wait");
   });
 
   it("M5 회화 쉼 풀림: 멈춘 턴을 꺼내고 말을 멈춘 때를 비워, 다시 보낸 턴의 체감 대기에 쉼 시간이 들어가지 않는다", () => {

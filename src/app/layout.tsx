@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Fredoka, Gowun_Dodum, Jua } from "next/font/google";
 import { DocBoundaryGuard } from "@/components/doc-boundary-guard";
+import { InAppNotice } from "@/components/in-app-notice";
 import "./globals.css";
 
 // 문서 경계 지킴 조각 하나(iPad AI 음성 켜기 spec 설계 6 (3) · plan 묶음 바): 범위 설정에서 회화를 그린 문서가 그 회화 세션 길을 떠나면
@@ -41,6 +42,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body>
         <DocBoundaryGuard />
         {children}
+        <InAppNotice />
       </body>
     </html>
   );

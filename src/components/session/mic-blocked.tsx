@@ -25,7 +25,13 @@ import {
   stuckButtonsOf,
 } from "@/components/session/stuck-buttons";
 import { isIpadSafari } from "@/core/speech/device";
-import { clearMicState, readDeviceVerdict } from "@/lib/mic-state";
+import { inAppBrowserOf } from "@/core/speech/in-app";
+import { micHelpLineOf } from "@/core/speech/mic-help";
+import {
+  clearMicState,
+  readDeviceVerdict,
+  readMicState,
+} from "@/lib/mic-state";
 import type { MicrophoneCheck, SpeechPort } from "@/lib/speech/types";
 import { cn } from "@/lib/utils";
 
@@ -91,6 +97,24 @@ export function useIpadSafari(): boolean {
   return ipadSafari;
 }
 
+/** 이 기기에서 마이크를 켜는 길 한 줄(13절 C364). 렌더 뒤에 읽고, 마이크가 꺼진 막힘에만 있다. */
+function useMicHelpLine(kind: MicBlockedKind): string | undefined {
+  const [line, setLine] = useState<string | undefined>();
+  useEffect(() => {
+    setLine(
+      kind === "needsMic"
+        ? micHelpLineOf(
+            readDeviceVerdict(),
+            readMicState()?.code,
+            inAppBrowserOf(navigator.userAgent, navigator.maxTouchPoints) !==
+              null,
+          )
+        : undefined,
+    );
+  }, [kind]);
+  return line;
+}
+
 /** 막힘 안내 글(첫 줄 큰 글 · 둘째 줄 안내 20px — 아이패드 사파리면 무음 모드 줄). 단추는 막힘 판(MicBlockedPanel)이 둔다. */
 export function MicBlockedText({
   kind,
@@ -138,6 +162,7 @@ export function MicBlockedPanel({
   fill?: boolean;
 }) {
   const [checking, setChecking] = useState(false);
+  const helpLine = useMicHelpLine(kind);
   const { speech } = retry;
   const order = stuckButtonsOf("blocked");
   const retryButton = (size: "big" | "small") => {
@@ -193,6 +218,14 @@ export function MicBlockedPanel({
       )}
     >
       <MicBlockedText kind={kind} ipadSafari={ipadSafari} />
+      {helpLine ? (
+        <p
+          data-mic-help=""
+          className={cn("text-center break-keep", CHILD_SIZE.guide)}
+        >
+          {helpLine}
+        </p>
+      ) : null}
       {button(order.big, "big")}
       {checking ? (
         <p data-mic-retry-speak="" role="status" className={CHILD_SIZE.guide}>

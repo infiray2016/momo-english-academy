@@ -488,12 +488,9 @@ describe("홈 카드", () => {
     const done = { today: { done: true, newLessonDone: true } };
     const talk = card("talk", { empty: true });
     const cards = [card("reading", { empty: true }), card("writing"), talk];
-    expect(startHereAreaOf(cards, true)).toBe("writing");
+    expect(startHereAreaOf(cards)).toBe("writing");
     expect(
-      startHereAreaOf(
-        [card("reading", done), card("writing", done), talk],
-        true,
-      ),
+      startHereAreaOf([card("reading", done), card("writing", done), talk]),
     ).toBeUndefined();
   });
 });

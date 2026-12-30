@@ -166,7 +166,7 @@ test("마이크 행을 불러오지 못하면 그 자리에만 알리고, 다시
   await expect(page.locator('[data-mic-row="ready"]')).toHaveCount(1);
 });
 
-test("AC-5c 막힌 기기에서 '마이크 다시 확인'이 되면 홈의 말하기 · 회화 카드가 열린다", async ({
+test("AC-5c 막힌 기기에서 '마이크 다시 확인'이 되면 '사용 불가' 기록이 지워진다. 홈의 말하기 · 회화 카드는 앞뒤로 열려 있다(C364)", async ({
   page,
 }) => {
   const { pin } = await insertHousehold({
@@ -174,7 +174,9 @@ test("AC-5c 막힌 기기에서 '마이크 다시 확인'이 되면 홈의 말�
   });
   await blockMic(page);
   await page.goto("/");
-  await expect(page.locator('a[href="/speaking/lessons"]')).toHaveCount(0);
+  await expect(
+    page.locator('a[href="/speaking/lessons"]').first(),
+  ).toBeVisible();
 
   await openTab(page, pin, "settings");
   const row = page.locator('[data-mic-row="ready"]');
@@ -198,7 +200,7 @@ test("AC-5c 막힌 기기에서 '마이크 다시 확인'이 되면 홈의 말�
 
 test.describe("권한 거부", () => {
   test.use({ speechScript: loadSpeechScript("not-allowed") });
-  test("AC-5c 권한을 거부하면 까닭과 할 일을 알리고, 이 기기가 '사용 불가'로 남아 홈의 말하기 카드가 닫힌다", async ({
+  test("AC-5c 권한을 거부하면 까닭과 할 일을 알리고, 이 기기가 '사용 불가'로 남는다. 홈의 말하기 카드는 열려 있다(C364)", async ({
     page,
   }) => {
     const { pin } = await insertHousehold({ startLevels: { speaking: 1 } });
@@ -220,7 +222,9 @@ test.describe("권한 거부", () => {
     ).toContain("not-allowed");
     await page.goto("/");
     await expect(page.locator("[data-parent-menu]")).toBeVisible();
-    await expect(page.locator('a[href="/speaking/lessons"]')).toHaveCount(0);
+    await expect(
+      page.locator('a[href="/speaking/lessons"]').first(),
+    ).toBeVisible();
   });
 });
 

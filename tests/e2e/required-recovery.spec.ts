@@ -28,7 +28,6 @@ import type {
 } from "../../src/core/speech/script";
 import { lessons } from "../../src/db/schema/content";
 import { attempts, sessions, talkTurns } from "../../src/db/schema/learning";
-import { MIC_STATE_KEY } from "../../src/lib/mic-state";
 import { TEST_SETTINGS } from "../fixtures/settings";
 import {
   closeE2eDb,
@@ -692,50 +691,6 @@ test.describe("필수 경로 나 — 목록 · 홈은 화면을 떠나지 않는
         expectNoHome(watch);
       },
     );
-  });
-
-  test("AC-23g N-10 홈 닫힌 말하기 카드: 다시 확인 줄은 막힘 판과 같은 마이크 확인이라 안 되면 닫힌 채, 되면 저장된 '쓸 수 없음'을 지우고 카드가 열리며 홈을 다시 읽지 않는다", async ({
-    context,
-  }) => {
-    await insertHousehold({
-      startLevels: { reading: 1, writing: 1, speaking: 1, talk: 1 },
-    });
-    const page = await speechPage(
-      context,
-      runsScript([failingRun("not-allowed"), SOUND_RUN]),
-    );
-    await page.addInitScript((key) => {
-      localStorage.setItem(
-        key,
-        JSON.stringify({
-          state: "unavailable",
-          code: "not-allowed",
-          at: "2026-10-29T00:00:00Z",
-        }),
-      );
-    }, MIC_STATE_KEY);
-    await page.goto("/");
-    const speaking = page
-      .locator("a, button")
-      .filter({ has: page.locator('[data-home-card="speaking"]') });
-    await expect(speaking).toContainText(T.needsMic);
-    const watch = watchHomeRequests(page);
-    const recheck = page.locator("[data-mic-recheck]");
-    await expect(recheck).toBeEnabled({ timeout: WAIT_MS });
-    // 첫 확인은 안 됨 → 닫힌 채
-    await recheck.click();
-    await expect(recheck).toBeEnabled({ timeout: WAIT_MS });
-    await expect(speaking).toContainText(T.needsMic);
-    // 둘째 확인은 소리가 들어옴 → 카드가 열린다
-    await recheck.click();
-    await expect(speaking).toHaveAttribute("href", "/speaking/lessons", {
-      timeout: WAIT_MS,
-    });
-    expect(
-      await page.evaluate((key) => localStorage.getItem(key), MIC_STATE_KEY),
-    ).toBeNull();
-    await expect(page).toHaveURL(/\/$/);
-    expectNoHome(watch);
   });
 });
 
