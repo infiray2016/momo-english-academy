@@ -40,10 +40,19 @@ export async function startLesson(
   return startLessonAfterFeedback(input, { now });
 }
 
-/** 시도 묶음 저장(기기 대기열이 부른다). */
-export async function saveAttempts(batch: unknown): Promise<SaveOutcome> {
+/**
+ * 시도 묶음 저장(기기 대기열이 부른다). childId 는 화면이 그려진 아이다 — 지금 아이와 다르면 아무것도 저장하지 않고 묶음 전체를 notMine 으로
+ * 돌려준다. 옛 화면은 보내지 않으며, 그때는 견주지 않는다.
+ */
+export async function saveAttempts(
+  batch: unknown,
+  childId?: unknown,
+): Promise<SaveOutcome> {
   await requireAccess();
-  return saveSessionAttempts(batch, { now });
+  return saveSessionAttempts(batch, {
+    now,
+    ...(typeof childId === "string" && { screenChildId: childId }),
+  });
 }
 
 /** '홈': 첫 활동이고 시도가 없으면 세션 행을 지운다. */

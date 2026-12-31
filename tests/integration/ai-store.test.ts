@@ -19,15 +19,19 @@ import {
   priceRowsOfSeed,
 } from "@/core/ai/cost";
 import { classifyFailure } from "@/core/ai/failure";
+import { HOME_FAMILY_ID } from "@/core/family/home";
 import { learningDayOf } from "@/core/learning-day";
 import { modelPrices } from "@/db/schema/content";
 import { profiles } from "@/db/schema/learning";
 import { aiCalls, parentAlerts } from "@/db/schema/operations";
 import { createAnthropicClient, sendAttempt } from "@/server/ai/client";
 import {
+  type AiCallFacts,
+  type AiCallOwner,
   type AiCallRow,
+  aiCostsByFamily,
   createAlertOnce,
-  dailyUsage,
+  dailyCallsOf,
   insertAiCall,
   loadPriceBook,
   sameErrorCount,
@@ -82,6 +86,7 @@ async function insertProfile(): Promise<string> {
   const [row] = await testDb.db
     .insert(profiles)
     .values({
+      familyId: HOME_FAMILY_ID,
       displayName: "시험 프로필",
       englishName: "Tester",
       avatar: "fox",
@@ -93,10 +98,18 @@ async function insertProfile(): Promise<string> {
   return row.id;
 }
 
+/** 아이를 적지 않으면 아이 없이 우리 집의 것이다. */
+const ownerOf = (profileId?: string): AiCallOwner =>
+  profileId === undefined
+    ? { profileId: null, familyId: HOME_FAMILY_ID }
+    : { profileId };
 /** 시험 행의 기본값(성공 · 토큰 0 · 비용 0). */
-function callRow(overrides: Partial<AiCallRow>): AiCallRow {
+function callRow({
+  profileId,
+  ...overrides
+}: Partial<AiCallFacts> & { profileId?: string }): AiCallRow {
   return {
-    profileId: null,
+    ...ownerOf(profileId),
     sessionId: null,
     calledAt: CALLED_AT,
     learningDay: DAY,
@@ -318,7 +331,7 @@ describe("6.1 · 5절 기록", () => {
       callRow({ profileId: b, costUsd: "0.002000" }),
     );
     // 프로필이 비어 있는 실시간 호출 행(프로필 삭제 뒤 비워진 행과 같은 꼴, 5.1) — 어느 프로필의 호출 수에도 들지 않는다
-    await insertAiCall(testDb.db, callRow({ profileId: null }));
+    await insertAiCall(testDb.db, callRow({}));
     // 다른 학습일
     await insertAiCall(
       testDb.db,
@@ -326,22 +339,28 @@ describe("6.1 · 5절 기록", () => {
     );
 
     expect(
-      await dailyUsage(testDb.db, { profileId: a, learningDay: DAY }),
-    ).toEqual({ profileCalls: 3, householdCostMicros: 3500 });
+      await dailyCallsOf(testDb.db, { profileId: a, learningDay: DAY }),
+    ).toBe(3);
     expect(
-      await dailyUsage(testDb.db, { profileId: b, learningDay: DAY }),
-    ).toEqual({ profileCalls: 1, householdCostMicros: 3500 });
-    // 프로필 없음(null): 호출 수 0 · 집 비용 합은 프로필 있을 때와 같다(검토 N-3, store.ts 주석의 계약)
+      await dailyCallsOf(testDb.db, { profileId: b, learningDay: DAY }),
+    ).toBe(1);
     expect(
-      await dailyUsage(testDb.db, { profileId: null, learningDay: DAY }),
-    ).toEqual({ profileCalls: 0, householdCostMicros: 3500 });
+      await dailyCallsOf(testDb.db, {
+        profileId: b,
+        learningDay: "2026-01-01",
+      }),
+    ).toBe(0);
     expect(
-      await dailyUsage(testDb.db, { profileId: b, learningDay: "2026-01-01" }),
-    ).toEqual({ profileCalls: 0, householdCostMicros: 0 });
+      await aiCostsByFamily(testDb.db, {
+        learningDay: DAY,
+        month: DAY.slice(0, 7),
+        timeZone: "Asia/Seoul",
+      }),
+    ).toMatchObject([{ familyId: HOME_FAMILY_ID, dayMicros: 3500 }]);
   });
 
   it("C17 같은 오류 세기: 같은 목적 · 학습일의 same_error 만 센다", async () => {
-    const same = (overrides: Partial<AiCallRow>) =>
+    const same = (overrides: Partial<AiCallFacts>) =>
       insertAiCall(
         testDb.db,
         callRow({ status: "error", errorCode: "same_error:400", ...overrides }),
@@ -375,6 +394,7 @@ describe("6.1 · 5절 기록", () => {
   it("알림 한 번: 같은 (종류 · 프로필 · 기준 키 · 학습일)은 동시에 두 번 불러도 한 행", async () => {
     const profileId = await insertProfile();
     const alert = {
+      familyId: HOME_FAMILY_ID,
       kind: "ai_config_check",
       profileId,
       thresholdKey: "ai.model.writing_check",

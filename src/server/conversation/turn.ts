@@ -21,6 +21,7 @@ import { createStageTimer } from "@/core/conversation/timing";
 import { talkCardKindOf } from "@/core/seed/schema/talk";
 import { lessons } from "@/db/schema/content";
 import { sessions } from "@/db/schema/learning";
+import type { AccessFamily } from "@/server/access/family";
 import { maskerFor } from "@/server/ai/run";
 import { type Db, type DbOrTx, getDb } from "@/server/db";
 import { dbErrorTag } from "@/server/db/safe-error";
@@ -127,6 +128,8 @@ export function parseTalkTurnRequest(raw: unknown): ParsedTurnRequest | null {
 }
 
 export type TurnDeps = TalkServerDeps & {
+  /** 끝점의 requireAccess() 가 돌려준 가족. 있으면 다시 읽지 않는다(AI 를 부르기 전의 질의를 줄인다). */
+  family?: AccessFamily;
   /**
    * 이야기 방식 단원 주제 출처(chat-turn ChatTurnDeps.chatTopic 과 같은 선택 칸 — 기본 talkChatTopicOf. 시험이 이야기 방식 재료가 없는 시험 시드
    * 단원으로 이 길을 돌리게 바꾼다, 운영에서는 넘기지 않음. 13절 C243 보완 10 (1) — 시험의 형 변환을 뺀다).
@@ -208,7 +211,7 @@ export async function runTalkTurnRequest(
   // 구간마다 준비 시간(C125 (4)) — 차례로 기다리던 읽기는 서로 기대지 않는 것끼리 함께 돌린다
   const timer = createStageTimer(() => performance.now());
   try {
-    const profile = await readHouseholdProfile({ db });
+    const profile = await readHouseholdProfile({ db, family: deps.family });
     timer.mark("profile");
     if (!profile) {
       write({ t: "error" });
@@ -240,6 +243,7 @@ export async function runTalkTurnRequest(
     }
     const shared = {
       db,
+      familyId: profile.familyId,
       profileId,
       masker,
       settings: s,

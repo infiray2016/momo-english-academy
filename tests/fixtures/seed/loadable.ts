@@ -2,6 +2,7 @@
 // 판 바꾸기 · 풀이 검사 기록 해시 다시 셈 · 프로필 · 세션 넣기 도우미를 둔다.
 // 무작위 · 아이 이름 · 연락처 꼴을 쓰지 않는다(이름은 앱 안 이름 Tori · Momo). 시각은 부르는 쪽이 고정 값을 넘긴다.
 import { eq } from "drizzle-orm";
+import { HOME_FAMILY_ID } from "@/core/family/home";
 import type { LessonFile } from "@/core/seed/schema/lesson";
 import type {
   LevelSpec,
@@ -252,6 +253,7 @@ export async function insertProfileSession(
   const [profile] = await db
     .insert(profiles)
     .values({
+      familyId: HOME_FAMILY_ID,
       displayName: "Momo",
       englishName: "Momo",
       avatar: "tori",

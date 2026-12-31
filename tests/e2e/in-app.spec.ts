@@ -89,3 +89,45 @@ test("AC-5c 네이버 앱에서는 마이크를 먼저 써 보므로 띠가 없�
   await expect(page.locator("[data-in-app-notice]")).toHaveCount(0);
   await context.close();
 });
+
+test("카카오톡 안에서 초대 링크를 열면 다른 브라우저로 넘기는 주소에 # 뒤의 코드가 함께 간다(13절 C367)", async ({
+  browser,
+  baseURL,
+}) => {
+  const context = await browser.newContext({ baseURL, userAgent: KAKAO });
+  const page = await context.newPage();
+  await page.route("**/access/submit", (route) =>
+    route.fulfill({ status: 200, json: { result: "confirm", home: "구름네" } }),
+  );
+  const link = new URL("/join#ABCDEFGH2345", baseURL).href;
+  await page.goto(link);
+  await expect(
+    page.getByRole("heading", { name: "이 이름으로 초대받으셨나요?" }),
+  ).toBeVisible();
+  expect(new URL(page.url()).hash).toBe("");
+  await expect(
+    page.getByRole("link", { name: IN_APP_TEXT.openDefault }),
+  ).toHaveAttribute(
+    "href",
+    `kakaotalk://web/openExternal?url=${encodeURIComponent(link)}`,
+  );
+  await context.close();
+});
+
+test("이미 들어와 있는 기기에서 초대 링크를 열어도 집 이름을 묻고, '아니요'면 홈으로 돌아간다(13절 C367)", async ({
+  page,
+}) => {
+  await insertHousehold();
+  await page.route("**/access/submit", (route) =>
+    route.fulfill({ status: 200, json: { result: "confirm", home: "구름네" } }),
+  );
+  await page.goto("/join#ABCDEFGH2345");
+  await expect(
+    page.getByRole("heading", { name: "이 이름으로 초대받으셨나요?" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "아니요" }).click();
+  await expect(page.locator("[data-home-cards][data-hydrated]")).toHaveCount(1);
+  // 링크 없이 열면 바로 홈이다
+  await page.goto("/join");
+  await expect(page.locator("[data-home-cards][data-hydrated]")).toHaveCount(1);
+});

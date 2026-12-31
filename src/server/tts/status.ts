@@ -5,6 +5,7 @@ import "server-only";
 // 끝점은 상태를 인스턴스 메모리에서 읽는다(TTS_MEMORY_TTL_MS). 이 인스턴스가 상태를 쓰면 메모리도 곧바로 바꾼다.
 import { eq } from "drizzle-orm";
 import type { AiAlertKind } from "@/core/ai/cost-alert";
+import { HOME_FAMILY_ID } from "@/core/family/home";
 import { learningDayOf } from "@/core/learning-day";
 import {
   TTS_STATUS_CLEAR,
@@ -117,7 +118,7 @@ export async function updateTtsStatus(
 }
 
 /**
- * 쉬는 중에 새로 들어갔으면 부모 알림을 그 학습일에 한 번 만든다(집 전체 알림, 값은 까닭만 — 글 · 이름 없음). 부모 화면의 행과 문구는 1-나다.
+ * 쉬는 중에 새로 들어갔으면 부모 알림을 그 학습일에 한 번 만든다(앱 전체의 상태라 요청자의 집에만, 값은 까닭만 — 글 · 이름 없음). 부모 화면의 행과 문구는 1-나다.
  * 만들었으면 true.
  */
 export async function noteTtsRestAlert(
@@ -131,6 +132,7 @@ export async function noteTtsRestAlert(
 ): Promise<boolean> {
   if (!ttsRestStarted(before, after, at)) return false;
   return createAlertOnce(db, {
+    familyId: HOME_FAMILY_ID,
     kind: TTS_REST_ALERT_KIND,
     profileId: null,
     thresholdKey: null,

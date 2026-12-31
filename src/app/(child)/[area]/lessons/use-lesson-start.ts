@@ -32,7 +32,7 @@ export { LESSON_START_TEXT } from "@/components/session/lesson-start-text";
 
 import { LESSON_START_TEXT } from "@/components/session/lesson-start-text";
 
-/** 이 기기에 남은 시도를 서버로 보낸다(닿지 않아도 막지 않음 — 다음에 다시). child: 지금 아이(형제가 남긴 답은 보내지 않는다). */
+/** 이 기기에 남은 시도를 서버로 보낸다(닿지 않아도 막지 않음 — 다음에 다시). child: 지금 아이(다른 아이가 남긴 답은 보내지 않는다). */
 export async function flushAttempts(child?: ScreenChild): Promise<void> {
   let storage: Storage | undefined;
   try {
@@ -44,7 +44,7 @@ export async function flushAttempts(child?: ScreenChild): Promise<void> {
     storage,
     child,
     send: async (batch) => {
-      const out = await saveAttempts(batch);
+      const out = await saveAttempts(batch, child?.id);
       if (!out.ok) throw new Error(out.reason);
       return out;
     },

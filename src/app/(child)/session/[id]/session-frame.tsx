@@ -802,9 +802,9 @@ export function SessionFrame({
       storage: storageOrUndefined(),
       child,
       send: async (batch) => {
-        const out = await saveAttempts(batch);
+        const out = await saveAttempts(batch, child?.id);
         if (!out.ok) throw new Error(out.reason);
-        // 이 수업의 답이 지금 아이의 것이 아니면 다른 창에서 아이를 바꾼 뒤다. 답은 기기에 남고, 그 아이로 돌아오면 다시 보낸다
+        // 이 수업의 답이 지금 아이의 것이 아니면 다른 창에서 아이나 집을 바꾼 뒤다. 답은 기기에 남고, 그 아이로 돌아오면 다시 보낸다
         const notMine = new Set(out.notMine);
         if (
           batch.some(
@@ -820,7 +820,7 @@ export function SessionFrame({
       onlineTarget: window,
     });
     queue.current = created;
-    // 이 기기의 활동 안 입력에서 그 프로필의 진행 세션이 아닌 줄을 지운다(검토 review-p11-2-code M-1)
+    // 이 기기의 활동 안 입력에서 이 아이의 줄 가운데 진행 세션이 아닌 것을 지운다(검토 review-p11-2-code M-1)
     inputs.prune(view.openSessionIds);
     const merged = new Set([...view.finals, ...created.finals(view.sessionId)]);
     setFinals(merged);
@@ -955,15 +955,15 @@ export function SessionFrame({
   };
 
   /**
-   * 서버가 이 세션을 열어 주지 않아 떠난다. 집에 아이가 여럿이면 형제로 바뀐 때에도 없는 세션이라는 답이 오므로, 닫힌 것이 확실하지 않으면(gone 이
-   * 거짓) 쓰던 글을 지우지 않고 홈을 새로 연다. 정말 없는 세션의 줄은 그 아이가 다음 수업을 열 때 지워진다.
+   * 서버가 이 세션을 열어 주지 않아 떠난다. 다른 창에서 형제나 다른 집으로 바뀐 때에도 없는 세션이라는 답이 오므로, 닫힌 것이 확실하지 않으면(gone 이
+   * 거짓) 쓰던 글을 지우지 않는다. 아이가 여럿이거나 바뀐 것을 알면 홈을 새로 연다. 정말 없는 세션의 줄은 그 아이가 다음 수업을 열 때 지워진다.
    */
   function leaveMissing(gone = false) {
-    if ((child?.several || otherChild.current) && !gone) {
+    if (gone) inputs.clear(view.sessionId);
+    else if (child?.several || otherChild.current) {
       openHomeAfresh();
       return;
     }
-    inputs.clear(view.sessionId);
     router.push(`/${view.area}/lessons`);
   }
 

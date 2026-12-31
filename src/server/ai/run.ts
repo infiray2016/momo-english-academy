@@ -36,6 +36,7 @@ import { inlineJsonSchemaRefs } from "@/core/ai/inline-refs";
 import { createMasker, type Masker, nameVariantsOf } from "@/core/ai/mask";
 import { checkOutputFields } from "@/core/ai/output-check";
 import { buildAiRequest } from "@/core/ai/request";
+import { HOME_FAMILY_ID } from "@/core/family/home";
 import { learningDayOf } from "@/core/learning-day";
 import {
   AI_ATTEMPTS_MAX,
@@ -50,7 +51,7 @@ import {
 } from "@/server/ai/client";
 import { noteAiCall, readAiStatus } from "@/server/ai/status";
 import {
-  type AiCallRow,
+  type AiCallFacts,
   createAlertOnce,
   insertAiCall,
   loadPriceBook,
@@ -114,7 +115,8 @@ export type AiOutcome<T> =
   | { ok: false; reason: AiFailureReason; refusals: number };
 
 export type AiCallContext = {
-  profileId: string | null;
+  /** 이 호출을 부른 아이. 기록은 이 아이의 집으로 남는다. */
+  profileId: string;
   sessionId: string | null;
   level: number;
 };
@@ -264,6 +266,8 @@ export async function alertSameError(
   });
   if (count < info.downAfterFailures) return;
   await createAlertOnce(db, {
+    // 설정과 계정은 요청자만 고칠 수 있다. 어느 집의 호출이든 함께 세어 요청자의 집에 알린다
+    familyId: HOME_FAMILY_ID,
     kind: CALL_CONFIG_CHECK,
     profileId: null,
     thresholdKey: `${DOWN_AFTER_FAILURES_KEY}:${info.purpose}`,
@@ -353,7 +357,7 @@ export async function runAiCall<I extends LevelContext, O, R>(
     requestedModel: config.model,
   };
   const record = (
-    row: Partial<AiCallRow> & Pick<AiCallRow, "status" | "calledAt">,
+    row: Partial<AiCallFacts> & Pick<AiCallFacts, "status" | "calledAt">,
   ) =>
     insertAiCall(db, {
       answeredModel: null,

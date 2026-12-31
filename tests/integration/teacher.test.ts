@@ -34,9 +34,14 @@ import { chooseTeacherFor, readHouseholdTeacher } from "@/server/teacher";
 import { NOW, resetHousehold, setupTalkDb, type TalkDb } from "./talk-fixture";
 
 // next/headers 의 cookies() 와 next/navigation 의 unauthorized() 를 시험에서 바꾼다(요청 문맥이 없다 — access.test.ts 와 같은 꼴)
+const device = vi.hoisted(() => ({ signedIn: true }));
 vi.mock("next/headers", async (importOriginal) => ({
   ...(await importOriginal<typeof import("next/headers")>()),
-  cookies: async () => ({ get: () => undefined }),
+  // 우리 집의 접근 쿠키가 있는 기기다. 쿠키 없는 기기를 볼 때만 device.signedIn 을 끈다
+  cookies: async () =>
+    device.signedIn
+      ? (await import("./home-device")).homeCookies()
+      : { get: () => undefined },
 }));
 class UnauthorizedSignal extends Error {}
 vi.mock("next/navigation", async (importOriginal) => ({
@@ -61,6 +66,7 @@ beforeEach(async () => {
   profileId = await resetHousehold(db, 1, null);
 });
 afterEach(() => {
+  device.signedIn = true;
   vi.unstubAllEnvs();
 });
 
@@ -76,7 +82,7 @@ const choose = (input: unknown) => chooseTeacherFor(input, { db });
 
 describe("선생님 고르기 액션(값 6 chooseTeacher)", () => {
   it("AC-19b 선생님 고르기: 접근 쿠키가 없으면 401 이고 teacher_key 는 비어 있다", async () => {
-    vi.stubEnv("ACCESS_CODE_HASH", "x".repeat(64));
+    device.signedIn = false;
     const { chooseTeacher } = await import("@/server/actions/teacher");
     await expect(chooseTeacher({ key: "mina" })).rejects.toBeInstanceOf(
       UnauthorizedSignal,
@@ -204,8 +210,8 @@ const jump = (input: unknown, env: Record<string, string> = PREVIEW) =>
 
 describe("관찰 쪽 선생님 지우기(값 6 clearTeacherForPreview)", () => {
   it("AC-19b 관찰 쪽 지우기: 접근 쿠키가 없으면 401 이고 고른 선생님은 그대로다", async () => {
-    vi.stubEnv("ACCESS_CODE_HASH", "x".repeat(64));
     expect(await choose({ key: "mina" })).toEqual({ ok: true });
+    device.signedIn = false;
     const { clearTeacherForPreview } = await import(
       "@/server/actions/teacher-preview"
     );
@@ -237,7 +243,7 @@ describe("관찰 쪽 선생님 지우기(값 6 clearTeacherForPreview)", () => {
 
 describe("관찰 쪽 단원 바로 가기(컨트롤러 덧 2026-10-23 — 프리뷰 전용)", () => {
   it("AC-19b 단원 바로 가기: 접근 쿠키가 없으면 401 이고 지금 단원은 그대로다", async () => {
-    vi.stubEnv("ACCESS_CODE_HASH", "x".repeat(64));
+    device.signedIn = false;
     const { jumpUnitForPreview } = await import(
       "@/server/actions/teacher-preview"
     );

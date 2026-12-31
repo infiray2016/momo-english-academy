@@ -18,6 +18,7 @@ import {
   aiStatusAfterCall,
   aiStatusAt,
 } from "@/core/ai/down";
+import { HOME_FAMILY_ID } from "@/core/family/home";
 import { learningDayOf } from "@/core/learning-day";
 import { aiStatus, parentAlerts } from "@/db/schema/operations";
 import type { Db, DbOrTx, Tx } from "@/server/db";
@@ -97,9 +98,14 @@ export async function readAiStatus(db: Db, at: Date): Promise<AiStatus> {
   }
 }
 
+/** 'AI 쉬는 중'은 앱 전체의 한 줄이고, 그 알림은 계정을 보는 요청자의 집에만 만든다(13절 C366). */
+const isRestAlert = and(
+  eq(parentAlerts.familyId, HOME_FAMILY_ID),
+  eq(parentAlerts.kind, AI_REST_ALERT_KIND),
+);
 /** 열린 ai_rest 알림(풀린 시각이 빈 행)의 조건. */
 const openRestAlert = and(
-  eq(parentAlerts.kind, AI_REST_ALERT_KIND),
+  isRestAlert,
   sql`${parentAlerts.value} ->> 'clearedAt' is null`,
 );
 
@@ -116,7 +122,7 @@ async function openAlert(
     .set({ value, acknowledgedAt: null })
     .where(
       and(
-        eq(parentAlerts.kind, AI_REST_ALERT_KIND),
+        isRestAlert,
         eq(parentAlerts.thresholdKey, value.reason),
         eq(parentAlerts.learningDay, learningDay),
       ),
@@ -124,6 +130,7 @@ async function openAlert(
     .returning({ id: parentAlerts.id });
   if (again.length > 0) return;
   await tx.insert(parentAlerts).values({
+    familyId: HOME_FAMILY_ID,
     kind: AI_REST_ALERT_KIND,
     profileId: null,
     thresholdKey: value.reason,

@@ -27,6 +27,9 @@ export const TALK_MODE_TEXT = {
     chat: "이야기 방식(실험)으로 바꾸기",
   } satisfies Record<DevTalkMode, string>,
   notice: "진행 중인 수업은 처음 값 그대로이고, 새로 여는 수업부터 바뀌어요.",
+  /** 프리뷰와 운영이 같은 데이터베이스를 쓰고, 이 값은 집마다 따로 있지 않다(다른 가족 spec 설계 4 의 19번). */
+  everyone:
+    "여기서 바꾸면 정식 앱에도 바로 바뀌고, 초대한 다른 집의 수업도 함께 바뀌어요.",
   /** 새 방식이 도는 단원(13절 'C241 보완' — 단원 번호는 적지 않는다, 단원이 늘면 문구가 그대로 맞게). */
   scope:
     "새 방식은 안내문이 준비된 단원에서만 돌아요. 그 밖의 단원 수업은 새 방식을 골라도 기존 방식으로 열려요.",
@@ -92,6 +95,7 @@ export function TalkModePanel({
         ))}
       </div>
       <p>{TALK_MODE_TEXT.notice}</p>
+      <p data-testid="talk-mode-everyone">{TALK_MODE_TEXT.everyone}</p>
       <p data-testid="talk-mode-scope">{TALK_MODE_TEXT.scope}</p>
       <p data-testid="talk-mode-chat-scope">{TALK_MODE_TEXT.chatScope}</p>
       {line !== null && (

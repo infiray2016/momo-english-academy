@@ -1,6 +1,7 @@
 import "server-only";
 // '알림 내역' · '기기와 알림' 칸과 탭 이름 옆 수의 서버 몫(부모 화면 1차 묶음 사 — 정본 03 '알림 목록' · 'AI 쉬는 중' · '선생님 목소리' · '마이크' 행,
-// AC-5c · AC-8e · AC-24d · AC-28j). 이 아이의 알림과 집 전체 알림(profile_id 가 빈 행)만 읽고 고친다.
+// AC-5c · AC-8e · AC-24d · AC-28j). 이 집의 알림 가운데 이 아이의 것과 집 전체의 것(profile_id 가 빈 행)만 읽고
+// 고친다. AI 와 목소리가 쉬는지, AI 가 마지막으로 답한 시각은 모든 집이 함께 쓰는 값이다(13절 C366).
 import {
   and,
   count,
@@ -14,6 +15,7 @@ import {
   sql,
 } from "drizzle-orm";
 import { z } from "zod";
+import { alertFamilyOf } from "@/core/ai/cost-alert";
 import { type AlertView, alertViewOf } from "@/core/parent/text/alerts";
 import { householdPart } from "@/core/parent/text/usage-ai";
 import {
@@ -29,7 +31,7 @@ import {
 import { type TtsRestReason, ttsStatusAt } from "@/core/tts/down";
 import { TTS_MODE_KEY, ttsModeFrom } from "@/core/tts/settings";
 import { VOICE_NOTE_KIND } from "@/core/tts/voice-note";
-import { aiCalls, parentAlerts } from "@/db/schema/operations";
+import { aiCalls, families, parentAlerts } from "@/db/schema/operations";
 import { readAiStatus } from "@/server/ai/status";
 import { type AiRestView, readAiRest } from "@/server/ai/usage";
 import { DEVICE_ALERT_KINDS } from "@/server/alerts/device";
@@ -38,33 +40,37 @@ import { appTimezoneSchema, getSetting, getSettings } from "@/server/settings";
 import { readTtsStatus } from "@/server/tts/status";
 import type { ParentContext } from "./context";
 
-/** 이 아이의 알림과 집 전체 알림. */
-const visibleTo = (profileId: string) =>
-  or(isNull(parentAlerts.profileId), eq(parentAlerts.profileId, profileId));
+/** 이 집의 알림 가운데 이 아이의 것과 집 전체의 것. */
+const visibleTo = ({
+  familyId,
+  profileId,
+}: Pick<ParentContext, "familyId" | "profileId">) =>
+  and(
+    eq(parentAlerts.familyId, familyId),
+    or(isNull(parentAlerts.profileId), eq(parentAlerts.profileId, profileId)),
+  );
 const newestFirst = [desc(parentAlerts.createdAt), desc(parentAlerts.id)];
 
 const timeZoneOf = ({ db }: Pick<ParentContext, "db">) =>
   getSetting("app.timezone", appTimezoneSchema, { db });
 
 /** 확인하지 않은 알림 수. 옛 판이 남긴 하루 상한 행은 상태를 읽을 때 그 알림과 함께 풀리므로(C46 · C343) 상태를 먼저 읽는다. */
-export async function countOpenAlerts({
-  db,
-  profileId,
-  now,
-}: ParentContext): Promise<number> {
+export async function countOpenAlerts(ctx: ParentContext): Promise<number> {
+  const { db, now } = ctx;
   await readAiStatus(db, now);
   const [row] = await db
     .select({ n: count() })
     .from(parentAlerts)
-    .where(and(visibleTo(profileId), isNull(parentAlerts.acknowledgedAt)));
+    .where(and(visibleTo(ctx), isNull(parentAlerts.acknowledgedAt)));
   return row?.n ?? 0;
 }
 
 /** 아이마다 확인하지 않은 그 아이의 알림 수(아이 단추 줄). 집 전체 알림은 어느 아이의 것도 아니라 세지 않는다. 0 인 아이는 들지 않는다. */
 export async function countChildAlerts({
   db,
+  familyId,
   children,
-}: Pick<ParentContext, "db" | "children">): Promise<
+}: Pick<ParentContext, "db" | "familyId" | "children">): Promise<
   ReadonlyMap<string, number>
 > {
   const rows = await db
@@ -72,6 +78,7 @@ export async function countChildAlerts({
     .from(parentAlerts)
     .where(
       and(
+        eq(parentAlerts.familyId, familyId),
         inArray(
           parentAlerts.profileId,
           children.map(({ id }) => id),
@@ -92,7 +99,7 @@ export async function countChildAlerts({
  * '집 전체'를 붙인다. 회화 화면의 목소리 기록(voice_note)은 부모에게 알리는 것이 아니라 뺀다(C363).
  */
 export async function readAlerts(ctx: ParentContext): Promise<AlertView[]> {
-  const { db, profileId, now } = ctx;
+  const { db, now } = ctx;
   await readAiStatus(db, now);
   const [timeZone, recent] = await Promise.all([
     timeZoneOf(ctx),
@@ -102,14 +109,14 @@ export async function readAlerts(ctx: ParentContext): Promise<AlertView[]> {
     db
       .select()
       .from(parentAlerts)
-      .where(and(visibleTo(profileId), isNull(parentAlerts.acknowledgedAt)))
+      .where(and(visibleTo(ctx), isNull(parentAlerts.acknowledgedAt)))
       .orderBy(...newestFirst),
     db
       .select()
       .from(parentAlerts)
       .where(
         and(
-          visibleTo(profileId),
+          visibleTo(ctx),
           isNotNull(parentAlerts.acknowledgedAt),
           ne(parentAlerts.kind, VOICE_NOTE_KIND),
         ),
@@ -117,13 +124,32 @@ export async function readAlerts(ctx: ParentContext): Promise<AlertView[]> {
       .orderBy(...newestFirst)
       .limit(recent),
   ]);
+  const rows = [...open, ...done];
+  const familyNames = await readFamilyNames(ctx, rows);
   const several = ctx.children.length > 1;
-  return [...open, ...done].map((row) => {
-    const view = alertViewOf(row, timeZone);
-    return several && row.profileId === null
+  return rows.map((row) => {
+    const view = alertViewOf(row, timeZone, familyNames);
+    const isOurs = alertFamilyOf(row.thresholdKey).familyId === null;
+    return several && row.profileId === null && isOurs
       ? { ...view, title: householdPart(view.title) }
       : view;
   });
+}
+
+/** 다른 집의 비용 알림에 붙일 별명. 알림에는 집의 id 만 있으므로 보일 때 읽고, 그런 알림이 없으면 읽지 않는다. 지운 집은 들지 않는다. */
+async function readFamilyNames(
+  { db }: Pick<ParentContext, "db">,
+  rows: readonly { thresholdKey: string | null }[],
+): Promise<ReadonlyMap<string, string>> {
+  const ids = rows.flatMap(
+    ({ thresholdKey }) => alertFamilyOf(thresholdKey).familyId ?? [],
+  );
+  if (ids.length === 0) return new Map();
+  const found = await db
+    .select({ id: families.id, label: families.label })
+    .from(families)
+    .where(inArray(families.id, [...new Set(ids)]));
+  return new Map(found.map(({ id, label }) => [id, label]));
 }
 
 export type AcknowledgeOutcome =
@@ -134,9 +160,10 @@ const AcknowledgeInputSchema = z.strictObject({ id: z.uuid() });
 
 /** 알림 하나를 확인한다. 이미 확인한 것이면 처음 시각을 둔다. */
 export async function acknowledgeAlert(
-  { db, profileId, now }: ParentContext,
+  ctx: ParentContext,
   input: unknown,
 ): Promise<AcknowledgeOutcome> {
+  const { db, now } = ctx;
   const parsed = AcknowledgeInputSchema.safeParse(input);
   if (!parsed.success) return { ok: false, reason: "invalid" };
   try {
@@ -145,7 +172,7 @@ export async function acknowledgeAlert(
       .set({
         acknowledgedAt: sql`coalesce(${parentAlerts.acknowledgedAt}, ${now.toISOString()}::timestamptz)`,
       })
-      .where(and(eq(parentAlerts.id, parsed.data.id), visibleTo(profileId)))
+      .where(and(eq(parentAlerts.id, parsed.data.id), visibleTo(ctx)))
       .returning({ id: parentAlerts.id });
     return changed.length > 0
       ? { ok: true }
@@ -175,7 +202,7 @@ export type DeviceStatus = {
   lastMicAlert: AlertView | null;
   /** 쉬지 않으면 null. */
   ai: AiRestView | null;
-  /** AI 가 마지막으로 답한 시각(집 전체). 답한 적이 없으면 null. */
+  /** AI 가 마지막으로 답한 시각(모든 집). 답한 적이 없으면 null. */
   aiAnsweredAt: Date | null;
   voice: VoiceStatus;
 };
@@ -191,7 +218,7 @@ const deviceSettings = Object.fromEntries(
 export async function readDeviceStatus(
   ctx: ParentContext,
 ): Promise<DeviceStatus> {
-  const { db, profileId, now } = ctx;
+  const { db, now } = ctx;
   const [timeZone, values, ai, tts, [mic], [answered]] = await Promise.all([
     timeZoneOf(ctx),
     getSettings(deviceSettings, { db }),
@@ -202,7 +229,7 @@ export async function readDeviceStatus(
       .from(parentAlerts)
       .where(
         and(
-          visibleTo(profileId),
+          visibleTo(ctx),
           inArray(parentAlerts.kind, [...DEVICE_ALERT_KINDS]),
         ),
       )

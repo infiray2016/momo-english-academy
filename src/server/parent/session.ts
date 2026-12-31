@@ -3,7 +3,7 @@ import "server-only";
 // 쿠키는 httpOnly 이고 /parent 경로에만 붙는다. 서명 열쇠는 ACCESS_CODE_HASH 와 지금 PIN 해시를 함께 써서, PIN 을 다시 정하면 다른
 // 기기에 열린 부모 세션도 무효가 된다. 세션 시간은 연 때부터 세고 쓰는 동안 늘어나지 않는다(토큰 안의 만료 시각).
 // 부모 쪽과 부모 서버 액션은 첫 문장 requireAccess(), 둘째 문장 requireParent() 다(tests/unit/access-gate.test.ts 가 훑는다).
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import {
@@ -13,6 +13,7 @@ import {
   verifyAccessToken,
 } from "@/core/access-token";
 import { parentAuth } from "@/db/schema/operations";
+import { currentFamily } from "@/server/access/family";
 import { now as clockNow } from "@/server/clock";
 import { type DbOrTx, getDb } from "@/server/db";
 
@@ -63,19 +64,20 @@ export async function issueParentToken({
   });
 }
 
-/** 토큰을 지금 PIN 해시와 시각으로 판정한다. */
+/** 토큰을 그 가족의 지금 PIN 해시와 시각으로 판정한다. 열쇠에 PIN 해시가 들어가므로 다른 가족의 부모 쿠키는 통하지 않는다. */
 export async function parentSessionOf(
   token: string | undefined,
   {
+    familyId,
     now,
     db = getDb(),
     env = process.env,
-  }: { now: Date; db?: DbOrTx; env?: Env },
+  }: { familyId: string; now: Date; db?: DbOrTx; env?: Env },
 ): Promise<ParentSessionState> {
   const [row] = await db
     .select({ pinHash: parentAuth.pinHash })
     .from(parentAuth)
-    .where(eq(parentAuth.kind, "pin"));
+    .where(and(eq(parentAuth.kind, "pin"), eq(parentAuth.familyId, familyId)));
   if (!row?.pinHash) return "no_pin";
   const signed = {
     keyMaterial: sessionKeyMaterial(env, row.pinHash),
@@ -91,6 +93,7 @@ export async function parentSessionOf(
 export async function readParentSession(): Promise<ParentSessionState> {
   const store = await cookies();
   return parentSessionOf(store.get(PARENT_COOKIE_NAME)?.value, {
+    familyId: (await currentFamily()).id,
     now: clockNow(),
   });
 }
@@ -114,7 +117,7 @@ export function parentCookieOptions({ secure }: { secure: boolean }) {
 }
 
 /** http 로 연 때(로컬 · 시험)만 Secure 를 끈다. 서버 액션 요청에는 늘 Origin 이 있다. */
-async function isSecureRequest(): Promise<boolean> {
+export async function isSecureRequest(): Promise<boolean> {
   return !(await headers()).get("origin")?.startsWith(HTTP_ORIGIN);
 }
 

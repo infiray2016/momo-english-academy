@@ -2,6 +2,7 @@
 // 학습일은 시험용 DB 의 설정 app.timezone · app.day_start_hour 를 읽어 learningDayOf 로 센다.
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { HOME_FAMILY_ID } from "@/core/family/home";
 import { learningDayOf } from "@/core/learning-day";
 import { profiles, sessions } from "@/db/schema/learning";
 import { ClockConfigError, createClock, readShiftDays } from "@/server/clock";
@@ -157,6 +158,7 @@ describe("한 시계 · 시각 당기기", () => {
     const [profile] = await testDb.db
       .insert(profiles)
       .values({
+        familyId: HOME_FAMILY_ID,
         displayName: "시험 프로필",
         englishName: "Tester",
         avatar: "fox",

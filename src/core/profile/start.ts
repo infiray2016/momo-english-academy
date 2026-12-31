@@ -325,6 +325,10 @@ export const FirstRunInputSchema = z.strictObject({
 });
 export type FirstRunInput = z.input<typeof FirstRunInputSchema>;
 export type FirstRunValue = z.output<typeof FirstRunInputSchema>;
+/** 초대받은 집의 첫 실행 입력. PIN 은 앞에서 따로 만들었으므로 받지 않는다(13절 C367). */
+const GuestFirstRunInputSchema = FirstRunInputSchema.omit({ pin: true });
+export type GuestFirstRunInput = z.input<typeof GuestFirstRunInputSchema>;
+export type GuestFirstRunValue = z.output<typeof GuestFirstRunInputSchema>;
 
 /** 첫 실행 입력 확인(시작 단계는 그 영역의 열린 단계, 알파벳 모름이면 읽기 · 쓰기 칸 없음). 까닭은 화면에 내지 않는다. */
 export function checkFirstRunInput(
@@ -332,16 +336,35 @@ export function checkFirstRunInput(
   { open }: { open: OpenLevels },
 ): { ok: true; value: FirstRunValue } | { ok: false } {
   const parsed = FirstRunInputSchema.safeParse(raw);
-  if (!parsed.success) return { ok: false };
-  const value = parsed.data;
-  for (const area of AREAS) {
-    const level = value.startLevels[area];
-    if (level === undefined) continue;
-    if (!open[area].includes(level)) return { ok: false };
-    if (value.alphabetUnknown && ALPHABET_AREAS.includes(area))
-      return { ok: false };
-  }
-  return { ok: true, value };
+  return parsed.success && areStartLevelsOpen(parsed.data, open)
+    ? { ok: true, value: parsed.data }
+    : { ok: false };
+}
+
+/** 초대받은 집의 첫 실행 입력 확인. PIN 이 들어 있으면 받지 않고, 나머지는 checkFirstRunInput 과 같다. */
+export function checkGuestFirstRunInput(
+  raw: unknown,
+  { open }: { open: OpenLevels },
+): { ok: true; value: GuestFirstRunValue } | { ok: false } {
+  const parsed = GuestFirstRunInputSchema.safeParse(raw);
+  return parsed.success && areStartLevelsOpen(parsed.data, open)
+    ? { ok: true, value: parsed.data }
+    : { ok: false };
+}
+
+/** 고른 시작 단계가 모두 열린 단계이고, 알파벳을 모르면 읽기 · 쓰기를 고르지 않았는가. */
+function areStartLevelsOpen(
+  { startLevels, alphabetUnknown }: GuestFirstRunValue,
+  open: OpenLevels,
+): boolean {
+  return AREAS.every((area) => {
+    const level = startLevels[area];
+    return (
+      level === undefined ||
+      (open[area].includes(level) &&
+        !(alphabetUnknown && ALPHABET_AREAS.includes(area)))
+    );
+  });
 }
 
 /** 영어 이름의 조각: 이름 전체와 띄어쓰기 · 붙임표 조각(소문자, 겹침 없이). 거부 검사(name-check)가 금지어 · 선생님 이름과 견준다. */
@@ -506,7 +529,7 @@ export function unitEntryOf(input: {
 
 /** 첫 실행 한 번에 넣을 행 묶음(PIN 해시는 받지 않는다 — 서버가 따로). 입력은 checkFirstRunInput 을 지난 값이다. */
 export function householdRowsOf(
-  input: FirstRunValue | FirstRunInput,
+  input: FirstRunValue | FirstRunInput | GuestFirstRunValue,
   ctx: HouseholdContext,
 ): HouseholdRows {
   const read: SettingRead = (key) => ctx.values[key];

@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { and, eq, isNull, max } from "drizzle-orm";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { AI_STATUS_CLEAR, type AiRestReason } from "@/core/ai/down";
+import { HOME_FAMILY_ID } from "@/core/family/home";
 import { learningDayOf } from "@/core/learning-day";
 import { AVATARS, TOPIC_BUNDLES } from "@/core/profile/start";
 import { LEVEL_MAX } from "@/core/seed/structure";
@@ -23,7 +24,7 @@ import { SEED_REVISION_TABLES } from "@/db/schema/seed-revision";
 import { type AiDeps, checkWriting } from "@/server/ai";
 import { createAnthropicClient } from "@/server/ai/client";
 import { AI_STATUS_ROW_ID } from "@/server/ai/status";
-import type { AiCallRow } from "@/server/ai/store";
+import type { AiCallFacts, AiCallRow } from "@/server/ai/store";
 import type { Db } from "@/server/db";
 import { saveFirstRun } from "@/server/profile";
 import { loadSeed } from "@/server/seed/load";
@@ -99,6 +100,7 @@ async function insertProfile(): Promise<string> {
   const [row] = await testDb.db
     .insert(profiles)
     .values({
+      familyId: HOME_FAMILY_ID,
       displayName: "시험",
       englishName: "Tester",
       avatar: "fox",
@@ -153,9 +155,12 @@ function harness(clock: () => Date = () => new Date()) {
 
 const today = () => learningDayOf(new Date(), TZ, DAY_START);
 
-function pastRow(overrides: Partial<AiCallRow>): AiCallRow {
+function pastRow({
+  profileId,
+  ...overrides
+}: Partial<AiCallFacts> & { profileId: string }): AiCallRow {
   return {
-    profileId: null,
+    profileId,
     sessionId: null,
     calledAt: new Date(),
     learningDay: today(),
@@ -204,6 +209,7 @@ describe("AC-O11 하루 상한이 없음", () => {
     const now = new Date();
     await testDb.db.insert(aiStatus).values(restRow("daily_cap", now));
     await testDb.db.insert(parentAlerts).values({
+      familyId: HOME_FAMILY_ID,
       kind: "ai_rest",
       profileId: null,
       thresholdKey: "daily_cap",

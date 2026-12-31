@@ -2,29 +2,16 @@ import "server-only";
 // 부모 화면 'AI 사용량'의 자료(부모 화면 1차 spec 설계 5 · AC-P11 · AC-8b · AC-8h, 묶음 가). ai_calls 를 (목적 · 모델 · 세션 · 학습일 · 상태)로 묶어 한 번
 // 읽고 나머지는 순수 함수 aiUsageOf 가 센다. 비용과 호출은 집 전체이고, 알림 기준과 견주는 오늘 호출 수만 그 아이의 것이다.
 // 하루는 학습일, 달은 호출 시각의 달력 달이다(C63 (1)). 확인 호출은 호출 수와 비용 합에 넣지 않는다(6.6). 셀 수 없는 값은 null 로 둔다.
-import {
-  and,
-  count,
-  eq,
-  inArray,
-  max,
-  ne,
-  type SQL,
-  sql,
-  sum,
-} from "drizzle-orm";
+import { and, count, eq, inArray, max, type SQL, sql, sum } from "drizzle-orm";
 import { z } from "zod";
 import type { AiPurpose } from "@/core/ai/combo";
 import { sumToMicros, usdToMicros } from "@/core/ai/cost";
 import { monthKeyOf } from "@/core/ai/cost-alert";
 import { type AiRestReason, aiRestingAt } from "@/core/ai/down";
 import type { Area } from "@/core/seed/structure";
-import { ttsCostOf, ttsCostTotal } from "@/core/tts/cost";
-import { ttsPriceOf } from "@/core/tts/settings";
 import { lessons } from "@/db/schema/content";
 import { sessions } from "@/db/schema/learning";
 import { aiCalls } from "@/db/schema/operations";
-import { ttsCalls } from "@/db/schema/tts";
 import type { Db } from "@/server/db";
 import type { ParentContext } from "@/server/parent/context";
 import {
@@ -33,7 +20,7 @@ import {
   getSetting,
   getSettings,
 } from "@/server/settings";
-import { readTtsSettingRows, ttsCostSummary } from "@/server/tts/store";
+import { readVoiceMonth, voiceCostOf } from "@/server/tts/store";
 import { COST_UNKNOWN } from "@/server/tutor/call";
 import { readAiStatus } from "./status";
 import {
@@ -41,7 +28,7 @@ import {
   calledInMonth,
   DAILY_CALL_ALERT_KEY,
   dailyCallAlertSchema,
-  dailyUsage,
+  dailyCallsOf,
 } from "./store";
 
 // ── 순수 셈 ──────────────────────────────────────────────────────
@@ -138,7 +125,7 @@ function slowest(values: readonly (number | null)[]): number | null {
 
 const sentOf = (l: AiUsageLine) =>
   l.inputTokens + l.cacheReadTokens + l.cacheWriteTokens;
-/** 하루 상한이 있던 때 막은 호출(safety_cap)은 부른 것이 아니다(dailyUsage 와 같은 셈). */
+/** 하루 상한이 있던 때 막은 호출(safety_cap)은 부른 것이 아니다(dailyCallsOf 와 같은 셈). */
 const callsOf = (lines: readonly AiUsageLine[]) =>
   total(lines, (l) => (l.status === "safety_cap" ? 0 : l.calls));
 function partOf(lines: readonly AiUsageLine[]): SumPart {
@@ -260,9 +247,11 @@ const sumNumber = (column: Parameters<typeof sum>[0]) =>
 
 const isCostUnknown: SQL = sql`coalesce(${aiCalls.errorCode}, '') like ${`%:${COST_UNKNOWN}`}`;
 
+/** 한 집의 줄만 읽는다. 어느 집인지는 기간 조건에 섞지 않고 따로 꼭 받는다(13절 C366). */
 async function readLines(
   db: Db,
-  within: ReturnType<typeof eq>,
+  familyId: string,
+  within: SQL,
 ): Promise<AiUsageLine[]> {
   const rows = await db
     .select({
@@ -293,7 +282,7 @@ async function readLines(
       firstMaxMs: max(aiCalls.firstSentenceMs),
     })
     .from(aiCalls)
-    .where(within)
+    .where(and(eq(aiCalls.familyId, familyId), within))
     .groupBy(
       aiCalls.purpose,
       aiCalls.answeredModel,
@@ -304,54 +293,6 @@ async function readLines(
   return rows.map(({ cost, ...row }) => ({
     ...row,
     costMicros: sumToMicros(cost),
-  }));
-}
-
-/** 목소리 합성의 날마다 비용과 실패 수. 무료분은 그달 앞의 날이 먼저 쓴 것으로 센다(ttsCostSummary 와 같은 셈). */
-async function readVoiceDays(
-  db: Db,
-  { month, timeZone }: { month: string; timeZone: string },
-): Promise<{ learningDay: string; micros: number; failures: number }[]> {
-  const read = await readTtsSettingRows(db);
-  const rows = await db
-    .select({
-      family: ttsCalls.family,
-      learningDay: ttsCalls.learningDay,
-      chars:
-        sql<number>`coalesce(sum(${ttsCalls.chars}) filter (where ${ttsCalls.result} = 'ok'), 0)`.mapWith(
-          Number,
-        ),
-      failures:
-        sql<number>`count(*) filter (where ${ttsCalls.result} in ('timeout', 'error', 'limit'))`.mapWith(
-          Number,
-        ),
-    })
-    .from(ttsCalls)
-    .where(
-      and(
-        ne(ttsCalls.use, "probe"),
-        sql`to_char(${ttsCalls.calledAt} at time zone ${timeZone}, 'YYYY-MM') = ${month}`,
-      ),
-    )
-    .groupBy(ttsCalls.family, ttsCalls.learningDay);
-  return groupBy(rows, (r) => r.learningDay).map(([learningDay, own]) => ({
-    learningDay,
-    failures: total(own, (r) => r.failures),
-    micros: ttsCostTotal(
-      own.map(({ family, chars }) => ({
-        family,
-        cost: ttsCostOf({
-          charsBefore: total(
-            rows.filter(
-              (r) => r.family === family && r.learningDay < learningDay,
-            ),
-            (r) => r.chars,
-          ),
-          chars,
-          price: ttsPriceOf(read, family),
-        }),
-      })),
-    ).micros,
   }));
 }
 
@@ -374,29 +315,35 @@ async function readLessons(
   return new Map(rows.map(({ id, ...lesson }) => [id, lesson]));
 }
 
-/** 이번 달(달력 달) 또는 오늘(학습일)의 집 전체 AI 사용량. */
+/** 이번 달(달력 달) 또는 오늘(학습일)의 이 집 AI 사용량. 다른 집의 것은 읽지 않는다(13절 C366). */
 export async function readAiUsage(
-  { db, now, today }: ParentContext,
+  { db, familyId, now, today }: ParentContext,
   range: AiUsageRange,
 ): Promise<AiUsage> {
   const timeZone = await getSetting("app.timezone", appTimezoneSchema, { db });
   const month = monthKeyOf(now, timeZone);
-  const [lines, voiceCost, voiceDays] = await Promise.all([
+  const [lines, voiceMonth] = await Promise.all([
     readLines(
       db,
+      familyId,
       range === "day"
         ? eq(aiCalls.learningDay, today)
         : calledInMonth(month, timeZone),
     ),
-    ttsCostSummary(db, { at: now }),
-    readVoiceDays(db, { month, timeZone }),
+    readVoiceMonth(db, { at: now }),
   ]);
   const usage = aiUsageOf(lines);
-  const days =
-    range === "day"
-      ? voiceDays.filter((d) => d.learningDay === today)
-      : voiceDays;
-  const part = range === "day" ? voiceCost.day : voiceCost.monthTotal;
+  const voiceLines = voiceMonth.lines.filter((l) => l.familyId === familyId);
+  const inRange = (day: string) => range === "month" || day === today;
+  const part = voiceCostOf(voiceLines, inRange);
+  const days = groupBy(
+    voiceLines.filter((l) => inRange(l.learningDay)),
+    (l) => l.learningDay,
+  ).map(([learningDay, own]) => ({
+    learningDay,
+    failures: total(own, (l) => l.failures),
+    micros: voiceCostOf(own).micros,
+  }));
   const lessonOf = await readLessons(
     db,
     usage.bySession.flatMap((s) => (s.sessionId === null ? [] : [s.sessionId])),
@@ -494,11 +441,11 @@ export async function readAiUsagePanel(
 ): Promise<AiUsagePanelData> {
   const { db, profileId, now, today } = ctx;
   const s = await getSettings(panelSettings, { db, profileId });
-  const [rest, month, day, own] = await Promise.all([
+  const [rest, month, day, callsToday] = await Promise.all([
     readAiRest(ctx),
     readAiUsage(ctx, "month"),
     readAiUsage(ctx, "day"),
-    dailyUsage(db, { profileId, learningDay: today }),
+    dailyCallsOf(db, { profileId, learningDay: today }),
   ]);
   return {
     rest,
@@ -512,7 +459,7 @@ export async function readAiUsagePanel(
       minDays: s["parent.forecast_min_days"],
     }),
     child: {
-      callsToday: own.profileCalls,
+      callsToday,
       alertCalls: s[DAILY_CALL_ALERT_KEY],
     },
     alerts: {

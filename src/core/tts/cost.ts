@@ -21,27 +21,54 @@ export function ttsBillableChars({
 }
 
 /**
- * 한 계열 · 한 기간의 비용. charsBefore 는 같은 달력 달(한국 시간)에서 그 기간 앞에 쓴 글자 수다: 그달 비용은 0 과 그달 글자 수, 하루
- * 비용은 그날 앞의 그달 글자 수와 그날 글자 수를 넘긴다. 100만 자 값(달러)에 글자 수를 곱하면 마이크로달러다(100만으로 나누고 100만을 곱함).
+ * 한 계열의 그달 글자를 집마다 나눈 값 내는 글자. 무료분은 모든 집이 나눠 쓴다: 그날 모두가 쓴 글자 가운데 무료분을 넘은 몫을 그날 쓴 글자에 견주어 나누고,
+ * 나누어떨어지지 않은 글자는 나머지가 큰 집부터 하나씩 준다. 그래서 집마다의 몫을 더하면 언제나 전체와 같고, 집이 하나면 전체가 그 집의 것이다.
  */
+export function ttsSharedBillableChars<
+  T extends { learningDay: string; chars: number },
+>(
+  lines: readonly T[],
+  freeCharsPerMonth: number,
+): (T & { billableChars: number })[] {
+  const sum = (some: readonly T[]) => some.reduce((n, l) => n + l.chars, 0);
+  const shareOf = new Map<T, number>();
+  for (const day of new Set(lines.map((line) => line.learningDay))) {
+    const own = lines.filter((line) => line.learningDay === day);
+    const chars = sum(own);
+    const billable = ttsBillableChars({
+      charsBefore: sum(lines.filter((line) => line.learningDay < day)),
+      chars,
+      freeCharsPerMonth,
+    });
+    if (billable === 0) continue;
+    for (const line of own)
+      shareOf.set(line, Math.floor((billable * line.chars) / chars));
+    const left =
+      billable - own.reduce((n, line) => n + (shareOf.get(line) ?? 0), 0);
+    const byRemainder = own.toSorted(
+      (a, b) => ((billable * b.chars) % chars) - ((billable * a.chars) % chars),
+    );
+    for (const line of byRemainder.slice(0, left))
+      shareOf.set(line, (shareOf.get(line) ?? 0) + 1);
+  }
+  return lines.map((line) => ({
+    ...line,
+    billableChars: shareOf.get(line) ?? 0,
+  }));
+}
+
+/** 한 계열의 비용. 100만 자 값(달러)에 값을 내는 글자 수를 곱하면 마이크로달러다(100만으로 나누고 100만을 곱함). */
 export function ttsCostOf({
-  charsBefore,
-  chars,
+  billableChars,
   price,
 }: {
-  charsBefore: number;
-  chars: number;
+  billableChars: number;
   price: TtsPrice | null;
 }): TtsCost {
   if (price === null) return { kind: "no_price" };
-  const billable = ttsBillableChars({
-    charsBefore,
-    chars,
-    freeCharsPerMonth: price.freeCharsPerMonth,
-  });
   return {
     kind: "priced",
-    micros: Math.round(billable * price.usdPerMillionChars),
+    micros: Math.round(billableChars * price.usdPerMillionChars),
   };
 }
 

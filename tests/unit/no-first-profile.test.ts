@@ -11,8 +11,22 @@ const HOUSEHOLD_FILE = "src/server/profile/index.ts";
 const TABLE = "profiles";
 /** profiles 를 이어 읽어도 되는 파일과 까닭. 파일마다 한 곳만 된다. */
 const JOINS_ALLOWED: Record<string, string> = {
+  "src/server/access/family.ts":
+    "요청이 말한 세션 하나의 주인만 잇는다. 그 아이의 집이 지금 가족이 아니면 아이의 id 를 돌려주지 않는다(13절 C366)",
+  "src/server/ai/store.ts":
+    "호출 기록을 넣는 문장이 그 아이의 id 로 좁혀 그 아이의 집을 읽는다(13절 C366)",
+  "src/server/alerts/voice-note.ts":
+    "앞 표(sessions)를 받은 세션 id 로 좁히고, 그 아이가 지금 가족의 아이일 때만 남긴다(13절 C366)",
+  "src/server/family/admin.ts":
+    "집마다의 아이 수만 집으로 묶어 센다. 이름과 글은 읽지 않고 요청자의 집에만 준다(13절 C366)",
+  "src/server/family/erase.ts":
+    "지울 집의 아이들을 그 집의 id 로 읽는다. 요청자의 집은 앞에서 거절한다(13절 C366)",
+  "src/server/family/usage.ts":
+    "집마다의 수업 수를 집으로 묶어 센다. 아이의 이름과 글은 읽지 않고 요청자의 집에만 준다(13절 C366)",
   "src/server/home/notice.ts":
     "앞 표(progress_events)를 받은 아이 id 로 좁히고 그 행의 아이에 잇는다",
+  "src/server/writing/composition.ts":
+    "앞 표(attempts)를 받은 시도 id 로 좁히고 그 시도의 아이에 잇는다. 알림을 받을 집을 읽는다(13절 C366)",
 };
 /** id 를 정해진 값으로 좁히는 조건. */
 const NARROWING = new Set(["eq", "inArray"]);

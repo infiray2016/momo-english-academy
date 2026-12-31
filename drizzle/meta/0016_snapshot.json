@@ -3772,6 +3772,12 @@
           "notNull": true,
           "default": 1
         },
+        "own_code_set_at": {
+          "name": "own_code_set_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "invite_expires_at": {
           "name": "invite_expires_at",
           "type": "timestamp with time zone",
@@ -3787,6 +3793,12 @@
         "recovery_expires_at": {
           "name": "recovery_expires_at",
           "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "kept_recovery_lookup": {
+          "name": "kept_recovery_lookup",
+          "type": "text",
           "primaryKey": false,
           "notNull": false
         },

@@ -5,9 +5,9 @@ import { addAccessCookie } from "./access-cookie";
 import { closeE2eDb, resetHousehold } from "./db";
 import { insertHousehold } from "./household";
 
-/** 4절 접근 코드 화면 문구(C57). */
-const ACCESS_TITLE = "부모님이 코드를 넣어 주세요";
-const ACCESS_LABEL = "가족 접근 코드";
+/** 4절 접근 코드 화면 문구(C57 · C372). */
+const ACCESS_TITLE = "부모님이 가족 코드를 넣어 주세요";
+const ACCESS_LABEL = "가족 코드";
 const ACCESS_BUTTON = "들어가기";
 /** 첫 실행 첫 화면 제목(C72). 프로필이 없으면 홈 대신 첫 실행으로 간다(plan-p10a 공용 변경 8). */
 const FIRST_RUN_PIN_TITLE = `부모님 PIN ${PIN_LENGTH}자리를 정해 주세요`;
@@ -18,7 +18,7 @@ test.afterAll(closeE2eDb);
 /** 이 환경 변수가 있으면 접근 코드 화면 사진을 그 경로에 남긴다(화면 검토용, plan-p03b 작업 6). */
 const SCREENSHOT_ENV = "E2E_ACCESS_SCREENSHOT";
 
-test("AC-1a · AC-N5 쿠키 없이 홈을 열면 401 과 접근 코드 화면('부모님이 코드를 넣어 주세요')이 10.9형 화면에 ko 로 열린다", async ({
+test("AC-1a · AC-N5 쿠키 없이 홈을 열면 401 과 접근 코드 화면('부모님이 가족 코드를 넣어 주세요')이 10.9형 화면에 ko 로 열린다", async ({
   page,
 }) => {
   const response = await page.goto("/");
@@ -37,8 +37,9 @@ test("AC-1a · AC-N5 쿠키 없이 홈을 열면 401 과 접근 코드 화면('�
     ACCESS_TITLE,
   );
   const input = page.getByLabel(ACCESS_LABEL);
-  await expect(input).toHaveAttribute("type", "password");
-  await expect(input).toHaveAttribute("autocomplete", "off");
+  // 넣는 글자가 보인다(13절 C367)
+  await expect(input).toHaveAttribute("type", "text");
+  await expect(input).toHaveAttribute("autocomplete", "current-password");
   await expect(page.getByRole("button", { name: ACCESS_BUTTON })).toHaveCount(
     1,
   );

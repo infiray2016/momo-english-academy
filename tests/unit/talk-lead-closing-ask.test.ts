@@ -245,6 +245,7 @@ async function runTurn(): Promise<{
     },
     {
       db,
+      familyId: "family-1",
       profileId: "profile-1",
       masker,
       settings: config.values,

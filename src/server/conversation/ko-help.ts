@@ -35,6 +35,7 @@ import {
 import { isChatSession } from "@/core/conversation/lead-mode";
 import { isLowBand } from "@/core/conversation/lesson-turns";
 import { talkKoHelps } from "@/db/schema/learning";
+import type { AccessFamily } from "@/server/access/family";
 import { type AiOutcome, askKoHelp } from "@/server/ai";
 import { allowedWordsOf, maskerFor } from "@/server/ai/run";
 import { type Db, getDb } from "@/server/db";
@@ -94,6 +95,8 @@ export type KoHelpReply =
   | { t: "error" };
 
 export type KoHelpDeps = TalkServerDeps & {
+  /** 끝점의 requireAccess() 가 돌려준 가족. 있으면 다시 읽지 않는다(AI 를 부르기 전의 질의를 줄인다). */
+  family?: AccessFamily;
   /** 대신 줄 목록(시드 lists/talk-ko-help-lines.json). 시험이 바꾼다. */
   koHelpLines?: () => Readonly<
     Record<TalkKoHelpFallbackShape, readonly string[]>
@@ -395,7 +398,7 @@ export async function runTalkKoHelpRequest(
   if (!request) return { t: "error" };
   const db: Db = deps.db ?? getDb();
   try {
-    const profile = await readHouseholdProfile({ db });
+    const profile = await readHouseholdProfile({ db, family: deps.family });
     if (!profile) return { t: "error" };
     const profileId = profile.id;
     const contact = (deps.ai?.lists ?? getOutputCheckLists)()

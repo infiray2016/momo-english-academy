@@ -39,7 +39,7 @@ import {
 
 const VIEWER_PATH = "/dev/seed-viewer";
 /** 4절 접근 코드 화면 제목(C57). */
-const ACCESS_TITLE = "부모님이 코드를 넣어 주세요";
+const ACCESS_TITLE = "부모님이 가족 코드를 넣어 주세요";
 /** 4절 아이 화면 글자 · 누르는 곳 기준(잠정, 10.9형). AC-N9 는 P10~P12 의 font-size 시험이 맡는다(plan 위험 9). */
 const MIN_GUIDE_PX = 20;
 const MIN_ENGLISH_PX = 24;

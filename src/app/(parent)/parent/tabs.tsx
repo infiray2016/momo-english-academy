@@ -7,6 +7,7 @@ import { after } from "next/server";
 import { type ReactNode, Suspense } from "react";
 import { FOCUS_RING, SmallButton } from "@/components/board/board";
 import { ScreenChildProvider } from "@/components/child/screen-child";
+import { HOME_FAMILY_ID } from "@/core/family/home";
 import { DOOR_TEXT, TAB_TEXT, TROUBLE_TEXT } from "@/core/parent/text/door";
 import { cn } from "@/lib/utils";
 import { closeParentDoor } from "@/server/actions/parent-door";
@@ -22,6 +23,9 @@ import { AlertsPanel } from "./panels/alerts";
 import { ChildPanel } from "./panels/child";
 import { ConditionsPanel } from "./panels/conditions";
 import { DevicesPanel } from "./panels/devices";
+import { FamiliesPanel } from "./panels/families";
+import { FamilyNoticePanel } from "./panels/family-notice";
+import { FamilySelfPanel } from "./panels/family-self";
 import { GoalsPanel } from "./panels/goals";
 import { GrowthPanel } from "./panels/growth";
 import { LevelChangePanel } from "./panels/level-change";
@@ -59,6 +63,8 @@ export type ParentTab = {
   href: string;
   /** 아직 만들지 않은 탭. 빈 화면으로 가지 않게 이름을 보이지 않는다. 조각을 채우는 묶음이 이 줄을 지운다. */
   unbuilt?: true;
+  /** 요청자의 집에만 이름을 보이는 탭(13절 C366). 여는 것은 쪽 파일이 requireHomeFamily() 로 막는다. */
+  homeOnly?: true;
   /** 탭 이름 옆 수. */
   badge?: ParentPanel;
   /** 위에서부터 보이는 차례. */
@@ -73,6 +79,7 @@ export const PARENT_TABS: readonly ParentTab[] = [
     group: "study",
     href: "/parent",
     panels: [
+      ["family-notice", FamilyNoticePanel],
       ["need", NeedPanel],
       ["today", TodayPanel],
       ["week", WeekPanel],
@@ -137,8 +144,16 @@ export const PARENT_TABS: readonly ParentTab[] = [
       ["reading", ReadingPanel],
       ["child", ChildPanel],
       ["pin", PinPanel],
+      ["family-self", FamilySelfPanel],
       ["devices", DevicesPanel],
     ],
+  },
+  {
+    id: "family",
+    group: "manage",
+    href: "/parent/family",
+    homeOnly: true,
+    panels: [["families", FamiliesPanel]],
   },
 ];
 
@@ -186,7 +201,10 @@ function tabNav(current: ParentTabId, ctx: ParentContext): ReactNode {
             className="flex flex-wrap gap-2"
           >
             {PARENT_TABS.filter(
-              (tab) => tab.group === group && !tab.unbuilt,
+              (tab) =>
+                tab.group === group &&
+                !tab.unbuilt &&
+                (!tab.homeOnly || ctx.familyId === HOME_FAMILY_ID),
             ).map((tab) => (
               <li key={tab.id}>
                 <Link
@@ -218,7 +236,7 @@ function tabNav(current: ParentTabId, ctx: ParentContext): ReactNode {
 export async function ParentTabView({ tab }: { tab: ParentTabId }) {
   const ctx = await readParentContext();
   if (!ctx) redirect(FIRST_RUN_PATH);
-  after(() => runEntryWork("parent"));
+  after(() => runEntryWork("parent", { familyId: ctx.familyId }));
   const { panels } = PARENT_TABS.find(({ id }) => id === tab) ?? { panels: [] };
   return (
     <>

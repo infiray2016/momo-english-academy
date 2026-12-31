@@ -15,6 +15,7 @@ import {
 import { leadModeStartField } from "@/core/conversation/lead-mode";
 import { talkMoveOf } from "@/core/conversation/move";
 import { createStageTimer } from "@/core/conversation/timing";
+import { HOME_FAMILY_ID } from "@/core/family/home";
 import { TalkLessonSchema } from "@/core/seed/schema/lesson";
 import { PLACEHOLDER_NAME } from "@/core/seed/structure";
 import { lessons, vocab } from "@/db/schema/content";
@@ -461,6 +462,7 @@ describe("AC-28t 세 방식(기존 · 이야기 · Claude 주도)이 같은 아�
         { ...h.deps(), ...leadDeps, write: (line) => opened.push(line) },
         {
           db,
+          familyId: HOME_FAMILY_ID,
           profileId,
           masker: await maskerFor(db, profileId, contact),
           settings: await getSettings(turnSettings, { db, profileId }),

@@ -3,6 +3,7 @@
 //        [--by area|level|unit|lesson|profile] [--items]
 // 개발 DB(.env.local 의 DATABASE_URL)를 서버 Drizzle 로 읽어 지표 넷(src/core/session/teach-metrics.ts)을 markdown 표로 낸다.
 // 프리뷰 첫 주 보고 · 사용 시험 보고용 개발 도구이고 운영 DB 에는 돌리지 않는다. 앱 화면 · 운영 빌드에는 들지 않는다.
+// 요청자의 집의 수업만 읽는다(13절 C366).
 // 아이 이름 · 프로필 id · 수업 id · 접속 문자열을 내지 않는다(프로필은 첫 세션 차례 번호만). 기간은 이 컴퓨터 시간대의 날짜이고 --to 는 그날까지.
 // 읽는 법(검토 M3 · M4). 스스로 해냄의 '맞힘'은 짝 첫 시도 맞음이고, 첫 답 전에 읽기 도움(읽어 주기 · 낱말 뜻)을 쓴 맞음과 말하기
 // 의사소통 정답(judge.final correct)도 든다 — 되짚기의 독립 해냄(FR-7 · AC-7b)보다 넓다. 짝 시도가 없는 틀린 문항(상한 · 아직 안 함)과
@@ -45,6 +46,7 @@ import { readLevelSpec } from "../src/server/seed/read";
 import { seedHomophones } from "../src/server/seed-lists";
 import { getSettings } from "../src/server/settings";
 import { meaningWordsOf } from "../src/server/speaking/words";
+import { homeSessionIds } from "./home-family";
 
 /** 접속 문자열 환경 변수 이름(앱 서버와 같은 개발 DB). */
 export const DATABASE_URL_ENV = "DATABASE_URL";
@@ -258,12 +260,13 @@ export function formatTeachReport(input: {
 type AppLesson = LessonOf[TeachArea];
 const matchLevelsSchema = z.tuple([z.number(), z.number()]);
 
-/** 기간 · 영역 · 단계에 드는 수업 세션을 읽어 지표 입력으로 만든다. 프로필은 첫 세션 차례 번호로 바꾼다. */
+/** 요청자의 집에서 기간 · 영역 · 단계에 드는 수업 세션을 읽어 지표 입력으로 만든다. 프로필은 첫 세션 차례 번호로 바꾼다. */
 export async function loadTeachSessions(
   db: Db,
   args: TeachMetricsArgs,
 ): Promise<MetricSession[]> {
   const where = [
+    inArray(sessions.id, homeSessionIds(db)),
     isNotNull(sessions.lessonId),
     inArray(sessions.area, args.areas),
     ...(args.from

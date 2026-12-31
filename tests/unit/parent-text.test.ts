@@ -182,7 +182,7 @@ describe("PIN 화면의 글", () => {
     expect(expiredMessage(SESSION_MINUTES)).toContain(`${SESSION_MINUTES}분`);
   });
 
-  it("탭 이름은 여섯이고 학습 · 관리 두 묶음이다(C280)", () => {
+  it("탭 이름은 일곱이고 학습 · 관리 두 묶음이다(C280)", () => {
     expect(Object.values(TAB_TEXT.tabs)).toEqual([
       "학습 현황",
       "분석",
@@ -190,6 +190,7 @@ describe("PIN 화면의 글", () => {
       "사용량",
       "기록",
       "설정",
+      "가족",
     ]);
     expect(Object.values(TAB_TEXT.groups)).toEqual(["학습", "관리"]);
   });

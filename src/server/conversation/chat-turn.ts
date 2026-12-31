@@ -848,6 +848,7 @@ async function chatTeacherTurn(
     );
     if (verdict.alert)
       await createAlertOnce(db, {
+        familyId: shared.familyId,
         kind: SAFETY_ALERT_KIND,
         profileId,
         thresholdKey: SAFETY_ALERT_KEY,

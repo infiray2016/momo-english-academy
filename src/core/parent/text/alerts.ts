@@ -1,6 +1,7 @@
 // '알림 내역' · '기기와 알림' 칸의 글(부모 화면 1차 묶음 사, 13절 C280 · C287 — 목업 판 3 의 꼴). 이름표와 숫자, 짧은 안내만 둔다.
 // 알림의 값은 만드는 코드가 적은 꼴 그대로 읽고, 모르는 종류나 꼴이 다른 값이면 이름표만 보인다. 단계를 바꾸라고 안내하지 않는다(정본 4절 '알림 목록' 행).
 import type { AiPurpose } from "@/core/ai/combo";
+import { alertFamilyOf } from "@/core/ai/cost-alert";
 import type { AiRestReason } from "@/core/ai/down";
 import { areaName } from "@/core/parent/text/home";
 import {
@@ -29,6 +30,8 @@ export const ALERT_TEXT = {
   /** 모르는 종류의 이름표. */
   other: "그 밖의 알림",
   lessonsGoOn: "수업은 계속할 수 있습니다.",
+  /** 지운 집의 비용 알림에서 별명이 있던 자리. */
+  erasedFamily: "지운 집",
 } as const;
 
 export const DEVICE_TEXT = {
@@ -329,15 +332,23 @@ function bodyOf(
   }
 }
 
-/** 알림 한 줄의 글. */
-export function alertViewOf(row: AlertRecord, timeZone: string): AlertView {
-  const { title, lines = [] } = bodyOf(row, timeZone);
+/** 알림 한 줄의 글. 다른 집의 비용 알림이면 별명(familyNames)을 앞에 붙인다. AI 사용량 화면은 우리 집의 것만 보이므로 그리로 잇지 않는다. */
+export function alertViewOf(
+  row: AlertRecord,
+  timeZone: string,
+  familyNames: ReadonlyMap<string, string> = new Map(),
+): AlertView {
+  const { familyId, thresholdKey } = alertFamilyOf(row.thresholdKey);
+  const { title, lines = [] } = bodyOf({ ...row, thresholdKey }, timeZone);
   return {
     id: row.id,
     at: instantText(row.createdAt, timeZone),
-    title,
+    title:
+      familyId === null
+        ? title
+        : named(familyNames.get(familyId) ?? ALERT_TEXT.erasedFamily, title),
     lines,
-    link: LINK.get(row.kind) ?? null,
+    link: familyId === null ? (LINK.get(row.kind) ?? null) : null,
     acknowledged: row.acknowledgedAt !== null,
   };
 }

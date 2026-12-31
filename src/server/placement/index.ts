@@ -810,7 +810,10 @@ async function answerUnsafe(
       ...finish.alerts,
     ];
     // 이 영역 배치는 한 번만 끝난다 — 같은 기준 키의 앞선 알림이 없어 바로 넣는다(첫 실행 저장과 같은 꼴)
-    if (alerts.length > 0) await tx.insert(parentAlerts).values(alerts);
+    if (alerts.length > 0)
+      await tx
+        .insert(parentAlerts)
+        .values(alerts.map((a) => ({ ...a, familyId: profile.familyId })));
     return {
       ok: true,
       screen: {

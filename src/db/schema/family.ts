@@ -40,10 +40,14 @@ export const families = pgTable(
     codeGeneration: integer("code_generation")
       .notNull()
       .default(FIRST_CODE_GENERATION),
+    // 집이 자기 코드를 정한 때. 비어 있으면 링크로만 들어온 집이라 자기 코드를 정하게 한다(요청자의 집은 묻지 않는다). 새 링크를 만들면 비운다
+    ownCodeSetAt: tstz("own_code_set_at"),
     inviteExpiresAt: tstz("invite_expires_at"),
-    // PIN 을 잊은 집에 주는 일회용 복구 코드의 HMAC 과 기한
+    // 요청자가 보내는 'PIN 다시 정하기' 링크의 HMAC 과 기한(한 번)
     recoveryLookup: text("recovery_lookup"),
     recoveryExpiresAt: tstz("recovery_expires_at"),
+    // 부모가 보관하는 복구 코드의 HMAC(C370). 기한이 없고, 쓰면 새 코드로 바뀐다. 링크를 만들어도 그대로 남게 칸을 나눈다
+    keptRecoveryLookup: text("kept_recovery_lookup"),
     createdAt: tstz("created_at").notNull(),
     // 요청자의 집은 시작한 때를 알 수 없어 비어 있다
     startedAt: tstz("started_at"),

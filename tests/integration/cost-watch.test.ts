@@ -10,6 +10,7 @@ import {
   it,
   vi,
 } from "vitest";
+import { HOME_FAMILY_ID } from "@/core/family/home";
 import { learningDayOf } from "@/core/learning-day";
 import {
   aiCalls,
@@ -19,7 +20,11 @@ import {
 } from "@/db/schema/operations";
 import { ttsCalls } from "@/db/schema/tts";
 import { raiseCostAlertsIfDue } from "@/server/ai/cost-watch";
-import { type AiCallRow, insertAiCall } from "@/server/ai/store";
+import {
+  type AiCallFacts,
+  type AiCallRow,
+  insertAiCall,
+} from "@/server/ai/store";
 import type { Db } from "@/server/db";
 import { changeAlertLimit } from "@/server/parent/settings";
 import { aiRestingToday } from "@/server/session/ai-gate";
@@ -85,7 +90,7 @@ const dayOf = (at: Date) =>
     TEST_SETTINGS["app.timezone"].value,
     TEST_SETTINGS["app.day_start_hour"].value,
   );
-const callRow = (at: Date, over: Partial<AiCallRow> = {}): AiCallRow => ({
+const callRow = (at: Date, over: Partial<AiCallFacts> = {}): AiCallRow => ({
   profileId,
   sessionId: null,
   calledAt: at,
@@ -104,10 +109,11 @@ const callRow = (at: Date, over: Partial<AiCallRow> = {}): AiCallRow => ({
   errorCode: null,
   ...over,
 });
-const spend = (at: Date, usd: number, over: Partial<AiCallRow> = {}) =>
+const spend = (at: Date, usd: number, over: Partial<AiCallFacts> = {}) =>
   insertAiCall(db, callRow(at, { costUsd: usd.toFixed(6), ...over }));
 const voice = (at: Date, chars: number) =>
   insertTtsCall(db, {
+    familyId: HOME_FAMILY_ID,
     calledAt: at,
     learningDay: dayOf(at),
     use: "teacher_en",
@@ -133,7 +139,14 @@ const monthKeys = async () =>
 const setLimit = async (kind: "monthlyCost" | "dailyCalls", value: number) =>
   expect(
     await changeAlertLimit(
-      { db, profileId, now: NOW, children: [], today: dayOf(NOW) },
+      {
+        db,
+        familyId: HOME_FAMILY_ID,
+        profileId,
+        now: NOW,
+        children: [],
+        today: dayOf(NOW),
+      },
       { kind, value },
     ),
   ).toEqual({ ok: true });
@@ -147,10 +160,16 @@ const thresholdsOf = async (key: string) =>
 
 describe("기준을 바꾼 때의 비용 알림(C343)", () => {
   const calls = (n: number, at = NOW) =>
-    db.insert(aiCalls).values(Array.from({ length: n }, () => callRow(at)));
+    db.insert(aiCalls).values(
+      Array.from({ length: n }, () => ({
+        ...callRow(at),
+        familyId: HOME_FAMILY_ID,
+      })),
+    );
   /** 앞 버전이 남긴 알림. */
   const oldAlert = (thresholdKey: string, threshold: number, of = {}) =>
     db.insert(parentAlerts).values({
+      familyId: HOME_FAMILY_ID,
       kind: "cost",
       thresholdKey,
       value: { threshold, actual: threshold },
@@ -311,12 +330,15 @@ describe("비용 알림 만들기", () => {
   });
 
   it("AC-8e 하루 호출 수 알림은 그 아이의 알림이고, 확인 호출은 수와 비용에 들지 않는다", async () => {
-    const calls = (n: number, over: Partial<AiCallRow> = {}) =>
-      db
-        .insert(aiCalls)
-        .values(Array.from({ length: n }, () => callRow(NOW, over)));
+    const calls = (n: number, over: Partial<AiCallFacts> = {}) =>
+      db.insert(aiCalls).values(
+        Array.from({ length: n }, () => ({
+          ...callRow(NOW, over),
+          familyId: HOME_FAMILY_ID,
+        })),
+      );
     await calls(CALL_ALERT - 1);
-    await spend(NOW, DAILY, { purpose: "probe", profileId: null });
+    await spend(NOW, DAILY, { purpose: "probe" });
     await watch(NOW);
     expect(await alertKeys()).toEqual([]);
     await calls(1);

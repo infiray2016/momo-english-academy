@@ -3,6 +3,7 @@
 import type { Page } from "@playwright/test";
 import { and, eq, isNull } from "drizzle-orm";
 import { ADD_CHILD_TEXT } from "../../src/app/(setup)/parent/children/new/text";
+import { HOME_FAMILY_ID } from "../../src/core/family/home";
 import { ALERT_TEXT } from "../../src/core/parent/text/alerts";
 import { CHILD_TEXT } from "../../src/core/parent/text/child";
 import { DOOR_TEXT, TAB_TEXT } from "../../src/core/parent/text/door";
@@ -104,6 +105,7 @@ test("AC-K8 아이를 고르지 않은 기기에서 '누가 공부해요?'의 '�
   await e2eDb()
     .insert(parentAlerts)
     .values({
+      familyId: HOME_FAMILY_ID,
       profileId: second,
       kind: "mic_unavailable",
       value: { code: "not-allowed", browser: "iPad Safari 26.1" },
@@ -147,6 +149,7 @@ test("AC-K8 다른 창에서 아이를 바꾸면, 남은 창에서 누른 단계
       await e2eDb()
         .insert(parentAlerts)
         .values({
+          familyId: HOME_FAMILY_ID,
           profileId: first,
           kind: "mic_unavailable",
           value: { code: "not-allowed", browser: "iPad Safari 26.1" },

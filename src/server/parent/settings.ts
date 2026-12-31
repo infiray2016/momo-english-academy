@@ -3,6 +3,7 @@ import "server-only";
 // 두며, 집 전체 값은 기본 행을 고친다. 바꾸면 이전 값과 시각을 settings_history 에 남긴다(12절).
 import { and, eq, inArray, isNull, max, or } from "drizzle-orm";
 import { z } from "zod";
+import { HOME_FAMILY_ID } from "@/core/family/home";
 import {
   ALERT_LIMIT_KINDS,
   ALERT_LIMITS,
@@ -168,11 +169,12 @@ const AlertLimitInputSchema = z
   .strictObject({ kind: z.enum(ALERT_LIMIT_KINDS), value: z.number() })
   .refine(({ kind, value }) => isAlertLimit(kind, value));
 
-/** 알림 기준 하나를 바꾼다. 다음 비용 확인부터 쓰인다. */
+/** 알림 기준 하나를 바꾼다. 다음 비용 확인부터 쓰인다. 비용 기준은 모든 집이 함께 쓰는 값이고 알림도 요청자의 집이 받으므로 요청자의 집만 바꾼다(13절 C366). */
 export async function changeAlertLimit(
   ctx: ParentContext,
   input: unknown,
 ): Promise<ChangeSettingsOutcome> {
+  if (ctx.familyId !== HOME_FAMILY_ID) return { ok: false, reason: "invalid" };
   const parsed = AlertLimitInputSchema.safeParse(input);
   if (!parsed.success) return { ok: false, reason: "invalid" };
   const { kind, value } = parsed.data;

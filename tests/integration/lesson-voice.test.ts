@@ -15,6 +15,7 @@ import {
   ttsRequestOf,
   type VoiceLesson,
 } from "@/components/tutor/voice/voice-page";
+import { HOME_FAMILY_ID } from "@/core/family/home";
 import type { LessonVoice } from "@/core/tts/choice";
 import { ttsRateOf } from "@/core/tts/rate";
 import { sessions } from "@/db/schema/learning";
@@ -26,12 +27,12 @@ import { changeVoiceSettings } from "@/server/parent/voice";
 import { startLessonSession } from "@/server/session";
 import { loadTalkTtsView } from "@/server/tts/config";
 import { resetTtsTokenCache } from "@/server/tts/credentials";
-import { handleTtsSpeak } from "@/server/tts/speak";
 import { resetTtsStatusCache } from "@/server/tts/status";
 import { resetTtsConfigCache } from "@/server/tts/store";
 import type { TutorKit } from "@/server/tutor/source";
 import { TEST_SETTINGS } from "../fixtures/settings";
 import { createFakeGoogle } from "../fixtures/tts/fake-google";
+import { speakAs } from "../fixtures/tts/speak-as";
 import {
   addChild,
   emptyHousehold,
@@ -76,13 +77,14 @@ const fake = createFakeGoogle();
 /** 합성 끝점에 청하고, 가짜 Google 이 받은 이름과 빠르기를 준다. */
 async function heard(body: TtsRequestBody) {
   const before = fake.synthCalls.length;
-  const response = await handleTtsSpeak(
+  const response = await speakAs(
     new Request("https://academy.example/api/tts/speak", {
       method: "POST",
       headers: { origin: "https://academy.example", host: "academy.example" },
       body: JSON.stringify(body),
     }),
     {
+      familyId: HOME_FAMILY_ID,
       db,
       fetch: fake.fetch,
       env: { GOOGLE_TTS_KEY: fake.credentialsJson },
@@ -160,7 +162,14 @@ async function readingSound(childId: string, sessionId: string) {
 const change = async (profileId: string, input: unknown) =>
   expect(
     await changeVoiceSettings(
-      { db, profileId, children: [], now: NOW, today: TODAY },
+      {
+        db,
+        familyId: HOME_FAMILY_ID,
+        profileId,
+        children: [],
+        now: NOW,
+        today: TODAY,
+      },
       input,
     ),
   ).toEqual({ ok: true });

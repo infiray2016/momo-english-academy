@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { ParentCard } from "@/components/parent/card";
 import { ParentTable, type ParentTableRow } from "@/components/parent/table";
+import { HOME_FAMILY_ID } from "@/core/family/home";
 import { rangeText } from "@/core/parent/text/home";
 import {
   AI_REST_TEXT,
@@ -42,7 +43,9 @@ const SESSION_ROWS = 5;
 /** 일별 비용 막대의 가장 긴 길이(rem). */
 const COST_BAR_REM = 5;
 
+/** 초대받은 집에는 보이지 않는다. 비용과 계정은 요청자가 돌본다(13절 C366). */
 export async function UsageAiPanel(ctx: ParentContext): Promise<ReactNode> {
+  if (ctx.familyId !== HOME_FAMILY_ID) return null;
   const data = await readAiUsagePanel(ctx);
   return <UsageAiView data={data} today={ctx.today} />;
 }

@@ -4,21 +4,34 @@ import { redirect } from "next/navigation";
 import { expiredMessage, lockedMessage } from "@/core/parent/text/door";
 import { requireAccess } from "@/server/access/guard";
 import { now } from "@/server/clock";
-import { readDoorView } from "@/server/parent/pin";
+import { canResetPin, readDoorView } from "@/server/parent/pin";
 import { readParentSession } from "@/server/parent/session";
 import { PinForm } from "./pin-form";
+import { PinLinkGate } from "./pin-link";
 import { FIRST_RUN_PATH, ParentTabView } from "./tabs";
 
 export default async function ParentPage() {
-  await requireAccess();
+  const { isHome } = await requireAccess();
   const session = await readParentSession();
-  if (session === "open") return <ParentTabView tab="home" />;
   if (session === "no_pin") redirect(FIRST_RUN_PATH);
+  if (session === "open")
+    return (
+      <PinLinkGate
+        recovery={await canResetPin({ now: now() })}
+        isGuest={!isHome}
+      >
+        <ParentTabView tab="home" />
+      </PinLinkGate>
+    );
   const door = await readDoorView({ now: now() });
   const notice = door.lockedUntil
     ? lockedMessage(door.lockedUntil)
     : session === "expired"
       ? expiredMessage(door.sessionMinutes)
       : "";
-  return <PinForm recovery={door.recovery} notice={notice} />;
+  return (
+    <PinLinkGate recovery={door.recovery} isGuest={!isHome}>
+      <PinForm recovery={door.recovery} isGuest={!isHome} notice={notice} />
+    </PinLinkGate>
+  );
 }

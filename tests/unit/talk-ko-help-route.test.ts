@@ -13,6 +13,10 @@ vi.mock("@/server/access/guard", () => ({
   requireAccess: () => access(),
   isSameOrigin: () => sameOrigin(),
 }));
+// 지금 가족은 우리 집이다(쿠키와 가족 줄 읽기는 통합 시험 family-access 가 본다)
+vi.mock("@/server/access/family", () => ({
+  currentFamily: async () => ({ id: "home", isHome: true }),
+}));
 vi.mock("@/server/conversation/ko-help", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/server/conversation/ko-help")>()),
   runTalkKoHelpRequest: (raw: unknown) => run(raw),

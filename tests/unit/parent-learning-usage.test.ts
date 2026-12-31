@@ -247,7 +247,7 @@ describe("저장 공간 칸", () => {
   it("저장 공간(AC-P11): 쓴 크기 · 한도와 비율 · 저장된 대화 수를 받은 값으로 적는다", () => {
     const html = renderToStaticMarkup(
       createElement(UsageStorageView, {
-        data: { usedMb: 38.4, limitMb: 500, talks: 62 },
+        data: { size: { usedMb: 38.4, limitMb: 500 }, talks: 62 },
       }),
     );
     for (const text of ["38MB", "500MB", "8%", "62개"])
@@ -258,10 +258,18 @@ describe("저장 공간 칸", () => {
     expect(megabytes(0.3)).toBe("1MB 미만");
     const html = renderToStaticMarkup(
       createElement(UsageStorageView, {
-        data: { usedMb: 0.3, limitMb: 500, talks: 0 },
+        data: { size: { usedMb: 0.3, limitMb: 500 }, talks: 0 },
       }),
     );
     expect(html).toContain("1% 미만");
+  });
+
+  it("크기를 받지 못한 집(C366)에는 크기 줄 없이 저장된 대화 수만 적는다", () => {
+    const html = renderToStaticMarkup(
+      createElement(UsageStorageView, { data: { size: null, talks: 62 } }),
+    );
+    expect(html).toContain("62개");
+    expect(html).not.toMatch(/MB|%|data-storage-used/);
   });
 });
 

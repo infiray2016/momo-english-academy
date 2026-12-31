@@ -30,6 +30,7 @@ import { readTalkMove, talkMoveOf } from "@/core/conversation/move";
 import { MORE_PROMPT } from "@/core/conversation/spoken";
 import { safeLineOf } from "@/core/conversation/stream";
 import { createStageTimer } from "@/core/conversation/timing";
+import { HOME_FAMILY_ID } from "@/core/family/home";
 import { TalkLessonSchema } from "@/core/seed/schema/lesson";
 import { LEVEL_MAX } from "@/core/seed/structure";
 import { lessons, levelSpecs } from "@/db/schema/content";
@@ -278,6 +279,7 @@ async function openLead(
     },
     {
       db,
+      familyId: HOME_FAMILY_ID,
       profileId,
       masker: await maskerFor(db, profileId, contact),
       settings: await getSettings(turnSettings, { db, profileId }),
@@ -1095,6 +1097,7 @@ describe("회화 Claude 주도 묶음 S1 새 엔진 턴 길", () => {
     const row = (errorCode: string, status: "error" | "success" = "error") =>
       insertAiCall(db, {
         profileId: null,
+        familyId: HOME_FAMILY_ID,
         sessionId: null,
         calledAt: NOW,
         learningDay,
@@ -1145,6 +1148,7 @@ describe("회화 Claude 주도 묶음 S1 새 엔진 턴 길", () => {
         { ...h.deps(), write: (line) => lines.push(line) },
         {
           db,
+          familyId: HOME_FAMILY_ID,
           profileId,
           masker: await maskerFor(db, profileId, contact),
           settings: await getSettings(turnSettings, { db, profileId }),

@@ -1,5 +1,5 @@
 // 한 기기를 아이 둘이 쓸 때의 기기 저장소(여러 자녀 spec 설계 2 · 4, FR-6 · AC-K6, 13절 C356): 남은 답과 쓰던 입력에 아이 id 를 붙여 형제의 것을
-// 보내지도 지우지도 않고, 화면이 그려진 아이와 기기 표지가 다르면 홈을 새로 연다. 아이가 한 명인 집은 지금과 똑같이 보내고 지운다.
+// 보내지도 지우지도 않고, 화면이 그려진 아이와 기기 표지가 다르면 홈을 새로 연다. 한 기기가 두 집을 오갈 수 있어 아이가 한 명인 집도 같다(C366).
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -92,25 +92,22 @@ describe("남은 답의 아이 표시", () => {
     expect(stored(storage)).toEqual([["old-2", undefined]]);
   });
 
-  it("아이가 한 명이면 표시를 붙이지 않고(저장한 글이 지금과 같다), 남은 것은 표시와 상관없이 모두 보내고 지운다", async () => {
-    const plain = memoryStorage();
-    await createAttemptQueue({
-      storage: plain,
-      child: ONLY,
-      send: offline,
-    }).add(attempt("a-1"));
-    createSessionInputStore(plain, ONLY).write("s-1", 1, { tries: [1] });
-    expect(JSON.parse(plain.getItem(ATTEMPT_QUEUE_KEY) ?? "")).toEqual({
-      items: [attempt("a-1")],
-    });
-    expect(plain.getItem(SESSION_INPUT_KEY)).toBe(
-      '{"s-1":{"1":{"tries":[1]}}}',
-    );
+  it("아이가 한 명이어도 표시를 붙이고, 자기 것과 표시가 없는 옛것만 보낸다. 표시에는 아이 id 만 있다", async () => {
     const storage = memoryStorage();
     await createAttemptQueue({ storage, child: SECOND, send: offline }).add(
       attempt("b-1", "s-2"),
     );
     await createAttemptQueue({ storage, send: offline }).add(attempt("old"));
+    await createAttemptQueue({ storage, child: ONLY, send: offline }).add(
+      attempt("a-1"),
+    );
+    expect(JSON.parse(storage.getItem(ATTEMPT_QUEUE_KEY) ?? "")).toEqual({
+      items: [
+        { ...attempt("b-1", "s-2"), child: SECOND.id },
+        attempt("old"),
+        { ...attempt("a-1"), child: ONLY.id },
+      ],
+    });
     const sent: string[] = [];
     await createAttemptQueue({
       storage,
@@ -121,8 +118,38 @@ describe("남은 답의 아이 표시", () => {
         return { accepted, rejected: [] };
       },
     }).flush();
-    expect(sent).toEqual(["b-1", "old"]);
-    expect(stored(storage)).toEqual([]);
+    expect(sent).toEqual(["old", "a-1"]);
+    expect(stored(storage)).toEqual([["b-1", SECOND.id]]);
+  });
+
+  it("지금 아이를 모르면 표시가 있는 답은 보내지 않는다", async () => {
+    const storage = memoryStorage();
+    await createAttemptQueue({ storage, child: ONLY, send: offline }).add(
+      attempt("a-1"),
+    );
+    const send = vi.fn();
+    await createAttemptQueue({ storage, send }).flush();
+    expect(send).not.toHaveBeenCalled();
+    expect(stored(storage)).toEqual([["a-1", ONLY.id]]);
+  });
+
+  it("서버가 이 집에서 수업을 찾지 못한 답: 표시가 없는 옛것은 남기고 되풀이해 보내지 않으며, 자기 표시가 있는 것은 지운다", async () => {
+    const storage = memoryStorage();
+    await createAttemptQueue({ storage, send: offline }).add(attempt("old"));
+    const sent: string[][] = [];
+    const send = async (batch: QueuedAttempt[]) => {
+      const ids = batch.map((a) => a.clientAttemptId);
+      sent.push(ids);
+      return { accepted: ids, rejected: [], unknown: ids };
+    };
+    const queue = createAttemptQueue({ storage, child: ONLY, send });
+    await queue.add(attempt("a-1"));
+    await queue.add(attempt("a-2"));
+    expect(sent).toEqual([["old", "a-1"], ["a-2"]]);
+    expect(stored(storage)).toEqual([["old", undefined]]);
+    // 다음에 여는 화면이 다시 보내 본다
+    await createAttemptQueue({ storage, child: SECOND, send }).flush();
+    expect(sent.at(-1)).toEqual(["old"]);
   });
 });
 
@@ -142,12 +169,26 @@ describe("쓰던 입력의 아이 표시", () => {
     expect(createSessionInputStore(storage).read("s-1", 3)).toBeUndefined();
   });
 
-  it("표시가 없는 옛 줄은 아이가 여럿이면 누구 것인지 몰라 남기고, 한 명이면 지금처럼 지운다", () => {
+  it("아이가 한 명인 집이 수업을 열어도 다른 아이의 줄은 남고, 자기 줄은 지금처럼 지운다", () => {
+    const storage = memoryStorage();
+    createSessionInputStore(storage, SECOND).write("s-2", 3, { text: "I am" });
+    const only = createSessionInputStore(storage, ONLY);
+    only.write("s-1", 1, { tries: [1] });
+    only.prune([]);
+    expect(JSON.parse(storage.getItem(SESSION_INPUT_KEY) ?? "")).toEqual({
+      "s-2": { child: SECOND.id, "3": { text: "I am" } },
+    });
+  });
+
+  it("표시가 없는 옛 줄은 누구 것인지 몰라 남기고, 그 수업에서 다시 쓰면 표시가 붙는다", () => {
     const storage = memoryStorage();
     createSessionInputStore(storage).write("old", 1, { tries: [1] });
     createSessionInputStore(storage, SECOND).prune([]);
-    expect(createSessionInputStore(storage).read("old", 1)).toBeDefined();
-    createSessionInputStore(storage, ONLY).prune([]);
+    const only = createSessionInputStore(storage, ONLY);
+    only.prune([]);
+    expect(only.read("old", 1)).toEqual({ tries: [1] });
+    only.write("old", 1, { tries: [2] });
+    only.prune([]);
     expect(storage.getItem(SESSION_INPUT_KEY)).toBe("{}");
   });
 
@@ -244,6 +285,19 @@ describe("기기 표지와 낡은 창", () => {
 });
 
 describe("아이 id 가 없는 요청은 화면이 그려진 아이의 id 를 함께 보낸다", () => {
+  it.each([
+    "src/app/(child)/[area]/lessons/use-lesson-start.ts",
+    "src/app/(child)/session/[id]/session-frame.tsx",
+  ])("%s 의 saveAttempts 는 대기열이 표시로 붙인 그 아이의 id 다", (file) => {
+    const source = readFileSync(
+      join(import.meta.dirname, "../..", file),
+      "utf8",
+    );
+    expect(source.match(/(?<!\w)saveAttempts\([^)]*\)/g)).toEqual([
+      "saveAttempts(batch, child?.id)",
+    ]);
+  });
+
   // 부르는 자리마다 마지막 인자가 화면의 아이 id 인지 글로 본다(빠지면 낡은 창에서 둘째에게 적용된다)
   it.each([
     ["src/app/(child)/[area]/lessons/use-lesson-start.ts", "startLesson", 1],

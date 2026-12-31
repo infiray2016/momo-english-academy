@@ -113,7 +113,11 @@ import {
   warnAnswer,
 } from "@/server/ai/run";
 import { noteAiCall, readAiStatus } from "@/server/ai/status";
-import { type AiCallRow, insertAiCall, loadPriceBook } from "@/server/ai/store";
+import {
+  type AiCallFacts,
+  insertAiCall,
+  loadPriceBook,
+} from "@/server/ai/store";
 import { now } from "@/server/clock";
 import { getDb } from "@/server/db";
 import { dbErrorTag } from "@/server/db/safe-error";
@@ -235,7 +239,7 @@ export type TalkDeps = AiDeps & {
 
 /** 시도 하나의 기록(부르는 쪽이 ai_calls 한 행으로). */
 export type TalkAttemptRecord = {
-  status: AiCallRow["status"];
+  status: AiCallFacts["status"];
   errorCode: string | null;
   failureReason: FailureReason | null;
   requestedModel: string;

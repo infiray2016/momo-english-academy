@@ -2,12 +2,17 @@
 // 부모 화면 문 서버 액션(정본 03 PIN 문단, 부모 화면 1차 spec 설계 1). 문을 여닫는 셋에는 둘째 문장 requireParent() 를 두지 않는다
 // (tests/unit/access-gate.test.ts 의 허용 목록). PIN 바꾸기와 그 밖의 부모 액션은 requireAccess() 다음에 requireParent() 를 부른다.
 // PIN 과 복구 코드를 로그에 내지 않는다. DB 오류 글에는 해시가 실릴 수 있어 이름과 코드만 남긴다.
-import { redirect } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 import type { DoorOutcome } from "@/core/parent/door";
 import { requireAccess } from "@/server/access/guard";
 import { now } from "@/server/clock";
 import { dbErrorTag } from "@/server/db/safe-error";
-import { changePin, openWithPin, resetPinWithCode } from "@/server/parent/pin";
+import {
+  changePin,
+  openWithPin,
+  type RecoveryCodeResult,
+  resetPinWithCode,
+} from "@/server/parent/pin";
 import {
   closeParentSession,
   forgetParentChild,
@@ -27,16 +32,18 @@ export async function openParentDoor(pin: unknown): Promise<DoorOutcome> {
     await forgetParentChild();
     return { ok: true };
   } catch (error) {
+    // 그사이 코드가 바뀌거나 집이 멈춘 401 · 403 신호는 실패가 아니다
+    unstable_rethrow(error);
     console.error(`부모 화면 열기 실패(${dbErrorTag(error)})`);
     return { ok: false, reason: "unavailable" };
   }
 }
 
-/** 복구 코드가 맞으면 PIN 을 바꾼다. 새 PIN 으로 여는 것은 따로 한다. */
+/** 복구 코드가 맞으면 PIN 을 바꾸고, 새 보관용 복구 코드를 한 번 돌려준다(C370). 새 PIN 으로 여는 것은 따로 한다. */
 export async function resetParentPin(input: {
   code: unknown;
   newPin: unknown;
-}): Promise<DoorOutcome> {
+}): Promise<RecoveryCodeResult> {
   await requireAccess();
   try {
     return await resetPinWithCode(
@@ -44,6 +51,8 @@ export async function resetParentPin(input: {
       { now: now() },
     );
   } catch (error) {
+    // 그사이 코드가 바뀌거나 집이 멈춘 401 · 403 신호는 실패가 아니다
+    unstable_rethrow(error);
     console.error(`부모 PIN 다시 정하기 실패(${dbErrorTag(error)})`);
     return { ok: false, reason: "unavailable" };
   }
@@ -65,6 +74,8 @@ export async function changeParentPin(input: {
     await giveParentCookie(result.token);
     return { ok: true };
   } catch (error) {
+    // 그사이 코드가 바뀌거나 집이 멈춘 401 · 403 신호는 실패가 아니다
+    unstable_rethrow(error);
     console.error(`부모 PIN 바꾸기 실패(${dbErrorTag(error)})`);
     return { ok: false, reason: "unavailable" };
   }

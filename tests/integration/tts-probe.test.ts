@@ -12,13 +12,14 @@ import {
   it,
   vi,
 } from "vitest";
+import { HOME_FAMILY_ID } from "@/core/family/home";
 import type { TtsRestReason } from "@/core/tts/down";
 import { ttsCalls, ttsStatus } from "@/db/schema/tts";
 import { rosterOf } from "@/server/teacher";
 import { resetTtsTokenCache } from "@/server/tts/credentials";
 import { probeTtsIfDue, TTS_PROBE_TEXT } from "@/server/tts/probe";
 import { readTtsStatus } from "@/server/tts/status";
-import { ttsCostSummary } from "@/server/tts/store";
+import { readVoiceMonth } from "@/server/tts/store";
 import { TEST_SETTINGS } from "../fixtures/settings";
 import { createFakeGoogle } from "../fixtures/tts/fake-google";
 import { createTestDatabase, seedSettings, type TestDatabase } from "./test-db";
@@ -125,13 +126,14 @@ describe("확인 호출", () => {
         textKind: "fixed",
         chars: TTS_PROBE_TEXT.length,
         result: "ok",
+        familyId: HOME_FAMILY_ID,
         profileId: null,
         sessionId: null,
         cacheKey: null,
       },
     ]);
     // 확인 호출은 글자 수 · 비용 셈에 없다
-    expect((await ttsCostSummary(testDb.db, { at: NOW })).day.chars).toBe(0);
+    expect((await readVoiceMonth(testDb.db, { at: NOW })).lines).toEqual([]);
   });
 
   it("AC-28j 확인 호출: 기록 넣기가 실패해도 성공한 확인 호출은 상태를 풀고, 로그는 단계와 오류 이름뿐이다", async () => {

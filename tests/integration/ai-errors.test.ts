@@ -11,6 +11,7 @@ import {
   it,
   vi,
 } from "vitest";
+import { HOME_FAMILY_ID } from "@/core/family/home";
 import { profiles } from "@/db/schema/learning";
 import {
   aiCalls,
@@ -59,6 +60,8 @@ function replyOf(id: string): FakeReply {
 }
 
 let testDb: TestDatabase;
+/** 이름이 견본 글에 나오지 않는 아이. */
+let child: string;
 
 beforeAll(async () => {
   testDb = await createTestDatabase();
@@ -71,6 +74,19 @@ beforeAll(async () => {
     })),
   );
   await seedModelPrices(testDb.db);
+  const [row] = await testDb.db
+    .insert(profiles)
+    .values({
+      familyId: HOME_FAMILY_ID,
+      displayName: "가나다라",
+      englishName: "Zzyzx",
+      avatar: "fox",
+      topicBundle: "animals",
+      alphabetStart: false,
+    })
+    .returning({ id: profiles.id });
+  if (!row) throw new Error("프로필을 넣지 못했다");
+  child = row.id;
 });
 
 afterAll(async () => {
@@ -134,8 +150,8 @@ async function rows() {
   return testDb.db.select().from(aiCalls).orderBy(aiCalls.calledAt);
 }
 
-const check = () => ({ profileId: null, sessionId: null, level: 4 });
-const feedback = () => ({ profileId: null, sessionId: null, level: 6 });
+const check = () => ({ profileId: child, sessionId: null, level: 4 });
+const feedback = () => ({ profileId: child, sessionId: null, level: 6 });
 
 describe("AC-8d · AC-8n", () => {
   it("AC-8d 응답을 늦춘 가짜에서 ai.timeout_seconds.realtime 이 지나면 다시 보내지 않고 타임아웃으로 끝난다", async () => {
@@ -376,6 +392,7 @@ describe("설정 문제", () => {
     const [profile] = await testDb.db
       .insert(profiles)
       .values({
+        familyId: HOME_FAMILY_ID,
         displayName: "시험",
         englishName: "Tester",
         avatar: "fox",
@@ -383,7 +400,7 @@ describe("설정 문제", () => {
         alphabetStart: false,
       })
       .returning({ id: profiles.id });
-    const ctx = { profileId: profile?.id ?? null, sessionId: null, level: 4 };
+    const ctx = { profileId: profile?.id ?? "", sessionId: null, level: 4 };
     // 갈래마다 서버 오류 기록(목적 · 오류 이름만)에 그 오류 이름이 남는다 — 사례가 서로 다른 갈래를 지나는지 본다(검토 N-1)
     const logged = vi.spyOn(console, "error").mockImplementation(() => {});
     const expectConfig = async (

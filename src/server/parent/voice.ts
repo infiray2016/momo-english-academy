@@ -152,7 +152,7 @@ async function talkRateOf({ db, profileId }: VoiceContext): Promise<number> {
 
 /** 고른 목소리와 빠르기로 정해진 문장 하나를 읽은 소리. 명단에 없는 후보이면 400 이다. */
 export async function speakVoiceSample(
-  ctx: VoiceContext,
+  ctx: VoiceContext & Pick<ParentContext, "familyId">,
   { teacher, voice: choice, speed, lang }: VoiceSample,
   deps: Omit<TtsSpeakDeps, "db"> = {},
 ): Promise<Response> {
@@ -188,6 +188,7 @@ export async function speakVoiceSample(
           ? ttsRateOf(rateInputs.rateKo, rateFactorKo)
           : ttsRateOf(await talkRateOf(ctx), rateFactor),
       kind: "fixed",
+      owner: { familyId: ctx.familyId, profileId: null, sessionId: null },
     },
     config,
     run,

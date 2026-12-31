@@ -30,6 +30,7 @@ export default defineConfig({
           include: ["tests/integration/**/*.test.ts"],
           environment: "node",
           globalSetup: ["tests/integration/global-setup.ts"],
+          setupFiles: ["tests/integration/home-device.ts"],
           testTimeout: INTEGRATION_TEST_TIMEOUT_MS,
         },
       },

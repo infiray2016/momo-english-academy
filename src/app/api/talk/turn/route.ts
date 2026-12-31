@@ -39,7 +39,7 @@ function declaredTooLarge(request: Request): boolean {
 }
 
 export async function POST(request: NextRequest) {
-  await requireAccess();
+  const family = await requireAccess();
   if (!isSameOrigin(request)) return json({ t: "error" }, HTTP_FORBIDDEN);
   if (declaredTooLarge(request)) return json({ t: "error" }, HTTP_TOO_LARGE);
   const received = now();
@@ -65,6 +65,7 @@ export async function POST(request: NextRequest) {
   };
   const done = runTalkTurnRequest(body, {
     now,
+    family,
     write,
     requestReceivedAt: received,
     // AI 를 부르기 전 구간마다 준비 시간(13절 C125 (4)) — 구간 이름과 ms 만 남긴다

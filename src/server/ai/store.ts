@@ -7,7 +7,6 @@ import {
   count,
   eq,
   inArray,
-  isNotNull,
   isNull,
   like,
   ne,
@@ -31,6 +30,7 @@ import {
   TALK_CHAT_RECORD_TAG,
 } from "@/core/conversation/lead-call-tags";
 import { modelPrices } from "@/db/schema/content";
+import { profiles } from "@/db/schema/learning";
 import { aiCalls, parentAlerts } from "@/db/schema/operations";
 import type { Db } from "@/server/db";
 
@@ -69,9 +69,16 @@ export function purposeCountsTowardDown(purpose: AiPurpose): boolean {
 
 export type AiCallStatus = (typeof aiCalls.$inferInsert)["status"];
 
+/**
+ * 어느 집의 호출인가. 아이가 있으면 그 아이의 집으로 적고, 아이가 없으면 집을 꼭 받는다. ai_calls 는 가족이 비어도 넣어지므로 형으로 막는다(13절 C366).
+ */
+export type AiCallOwner =
+  | { profileId: string; familyId?: undefined }
+  | { profileId: null; familyId: string };
+
 /** ai_calls 한 행(6.1 · C56 (2) · C63 (3) 의 열). costUsd 는 소수 여섯 자리 글, errorCode 는 값 6. */
-export type AiCallRow = {
-  profileId: string | null;
+export type AiCallRow = AiCallOwner & AiCallFacts;
+export type AiCallFacts = {
   sessionId: string | null;
   calledAt: Date;
   learningDay: string;
@@ -98,6 +105,11 @@ export async function insertAiCall(db: Db, row: AiCallRow): Promise<string> {
     .insert(aiCalls)
     .values({
       profileId: row.profileId,
+      // 회화 한 차례에 질의를 더하지 않게 넣는 문장 안에서 아이의 집을 읽는다
+      familyId:
+        row.profileId === null
+          ? row.familyId
+          : sql`(select ${profiles.familyId} from ${profiles} where ${profiles.id} = ${row.profileId})`,
       sessionId: row.sessionId,
       calledAt: row.calledAt,
       learningDay: row.learningDay,
@@ -160,56 +172,46 @@ export async function loadPriceBook(db: Db, onDay: string): Promise<PriceBook> {
   );
 }
 
-export type DailyUsage = { profileCalls: number; householdCostMicros: number };
-
-/**
- * 같은 학습일 · 확인 호출 밖의 하루 사용량(6.1). 호출 수는 그 프로필 행 가운데 안전 상한(safety_cap) 밖
- * (막힌 호출은 부른 것이 아니다), 비용은 집 전체 합. 한 질의.
- */
-export async function dailyUsage(
+/** 그 학습일에 그 아이가 AI 를 부른 수. 확인 호출과 막힌 호출(safety_cap — 부른 것이 아니다)은 세지 않는다. */
+export async function dailyCallsOf(
   db: Db,
-  // null 이면 호출 수 0 — 확인 호출 · 프로필 없는 호출(SQL 의 = NULL 은 참이 되지 않는다). 비용 합은 그대로 집 전체
-  { profileId, learningDay }: { profileId: string | null; learningDay: string },
-): Promise<DailyUsage> {
+  { profileId, learningDay }: { profileId: string; learningDay: string },
+): Promise<number> {
   const [row] = await db
-    .select({
-      profileCalls:
-        sql<number>`count(*) filter (where ${aiCalls.profileId} = ${profileId} and ${aiCalls.status} <> 'safety_cap')`.mapWith(
-          Number,
-        ),
-      householdCost: sql<string | null>`sum(${aiCalls.costUsd})::text`,
-    })
+    .select({ calls: count() })
     .from(aiCalls)
-    .where(
-      and(eq(aiCalls.learningDay, learningDay), ne(aiCalls.purpose, "probe")),
-    );
-  return {
-    profileCalls: row?.profileCalls ?? 0,
-    householdCostMicros: sumToMicros(row?.householdCost ?? null),
-  };
+    .where(and(eq(aiCalls.profileId, profileId), countedOn(learningDay)));
+  return row?.calls ?? 0;
 }
 
-/** 그 학습일에 AI 를 부른 프로필마다의 호출 수(dailyUsage 의 profileCalls 와 같은 셈 — 확인 호출 · 안전 상한 행 제외). */
+/** 그 학습일에 AI 를 부른 아이마다의 호출 수(dailyCallsOf 와 같은 셈)와 그 아이의 집. */
 export async function dailyCallsByProfile(
   db: Db,
   learningDay: string,
-): Promise<{ profileId: string; calls: number }[]> {
+): Promise<{ familyId: string; profileId: string; calls: number }[]> {
   const rows = await db
-    .select({ profileId: aiCalls.profileId, calls: count() })
+    .select({
+      familyId: aiCalls.familyId,
+      profileId: aiCalls.profileId,
+      calls: count(),
+    })
     .from(aiCalls)
-    .where(
-      and(
-        eq(aiCalls.learningDay, learningDay),
-        ne(aiCalls.purpose, "probe"),
-        ne(aiCalls.status, "safety_cap"),
-        isNotNull(aiCalls.profileId),
-      ),
-    )
-    .groupBy(aiCalls.profileId);
-  return rows.flatMap(({ profileId, calls }) =>
-    profileId === null ? [] : [{ profileId, calls }],
+    .where(countedOn(learningDay))
+    .groupBy(aiCalls.familyId, aiCalls.profileId);
+  // 지운 아이와 지운 집의 줄은 빠진다
+  return rows.flatMap(({ familyId, profileId, calls }) =>
+    familyId === null || profileId === null
+      ? []
+      : [{ familyId, profileId, calls }],
   );
 }
+
+const countedOn = (learningDay: string) =>
+  and(
+    eq(aiCalls.learningDay, learningDay),
+    ne(aiCalls.purpose, "probe"),
+    ne(aiCalls.status, "safety_cap"),
+  );
 
 /** 호출 시각이 그 달력 달(app.timezone)인 행(C63 (1) — 학습일이 아니라 호출 시각의 달). month 는 monthKeyOf 의 값이다. */
 export function calledInMonth(month: string, timeZone: string): SQL {
@@ -217,16 +219,40 @@ export function calledInMonth(month: string, timeZone: string): SQL {
   return sql`(${aiCalls.learningDay} >= (${`${month}-01`}::date - 1) and to_char(${aiCalls.calledAt} at time zone ${timeZone}, 'YYYY-MM') = ${month})`;
 }
 
-/** 그 달력 달의 집 전체 Claude 비용(마이크로달러, 확인 호출 제외). */
-export async function householdMonthCostMicros(
+/** 집마다의 Claude 비용(마이크로달러, 확인 호출 제외). 지운 집들의 비용은 familyId 가 null 인 한 줄이다. */
+export type FamilyAiCost = {
+  familyId: string | null;
+  dayMicros: number;
+  monthMicros: number;
+};
+
+/** 그 학습일과 달력 달의 비용을 집마다 한 질의로 더한다. */
+export async function aiCostsByFamily(
   db: Db,
-  { month, timeZone }: { month: string; timeZone: string },
-): Promise<number> {
-  const [row] = await db
-    .select({ cost: sql<string | null>`sum(${aiCalls.costUsd})::text` })
+  {
+    learningDay,
+    month,
+    timeZone,
+  }: { learningDay: string; month: string; timeZone: string },
+): Promise<FamilyAiCost[]> {
+  const onDay = eq(aiCalls.learningDay, learningDay);
+  const inMonth = calledInMonth(month, timeZone);
+  const costWhen = (when: SQL) =>
+    sql<string | null>`(sum(${aiCalls.costUsd}) filter (where ${when}))::text`;
+  const rows = await db
+    .select({
+      familyId: aiCalls.familyId,
+      day: costWhen(onDay),
+      month: costWhen(inMonth),
+    })
     .from(aiCalls)
-    .where(and(ne(aiCalls.purpose, "probe"), calledInMonth(month, timeZone)));
-  return sumToMicros(row?.cost ?? null);
+    .where(and(ne(aiCalls.purpose, "probe"), or(onDay, inMonth)))
+    .groupBy(aiCalls.familyId);
+  return rows.map((row) => ({
+    familyId: row.familyId,
+    dayMicros: sumToMicros(row.day),
+    monthMicros: sumToMicros(row.month),
+  }));
 }
 
 /** 같은 목적 · 학습일의 '다시 보내도 같은 오류' 행 수(C17). */
@@ -259,6 +285,8 @@ export const DAILY_CALL_ALERT_KEY = "ai.daily_call_alert";
 export const dailyCallAlertSchema = z.int().min(1);
 
 export type AlertOnce = {
+  /** 알림을 받는 집. */
+  familyId: string;
   kind: string;
   /** 집 전체 알림이면 null. */
   profileId: string | null;
@@ -269,7 +297,7 @@ export type AlertOnce = {
   /** 없거나 null 이면 SQL NULL 로 둔다(JSON null 을 뜻으로 쓰지 않는다, P3a 메모). */
   value?: unknown;
   createdAt: Date;
-  /** day: (종류, 프로필, 기준 키, 학습일)마다 한 번. key: (종류, 프로필, 기준 키)마다 한 번(달은 기준 키에 넣는다). */
+  /** day: (집, 종류, 프로필, 기준 키, 학습일)마다 한 번. key: (집, 종류, 프로필, 기준 키)마다 한 번(달은 기준 키에 넣는다). */
   once: "day" | "key";
 };
 
@@ -289,6 +317,7 @@ export async function alertsNotMade(
   ]);
   const rows = await db
     .select({
+      familyId: parentAlerts.familyId,
       kind: parentAlerts.kind,
       profileId: parentAlerts.profileId,
       thresholdKey: parentAlerts.thresholdKey,
@@ -298,6 +327,9 @@ export async function alertsNotMade(
     .from(parentAlerts)
     .where(
       and(
+        inArray(parentAlerts.familyId, [
+          ...new Set(alerts.map((a) => a.familyId)),
+        ]),
         inArray(parentAlerts.kind, [...new Set(alerts.map((a) => a.kind))]),
         or(
           inArray(parentAlerts.thresholdKey, keys),
@@ -313,6 +345,7 @@ export async function alertsNotMade(
     (a) =>
       !made.some(
         (m) =>
+          m.familyId === a.familyId &&
           m.kind === a.kind &&
           m.profileId === a.profileId &&
           m.thresholdKey === a.thresholdKey &&
@@ -322,12 +355,13 @@ export async function alertsNotMade(
 }
 
 /**
- * 알림을 한 번만 만든다. 한 트랜잭션에서 (종류 · 프로필 · 기준 키) 자문 잠금을 잡고, 같은 행이 없을 때만 넣는다.
+ * 알림을 한 번만 만든다. 한 트랜잭션에서 (집 · 종류 · 프로필 · 기준 키) 자문 잠금을 잡고, 같은 행이 없을 때만 넣는다.
  * 넣었으면 true. 하루에 한 번이면 day, 달마다 한 번이면 key 로 쓴다(비용 알림은 cost-watch.ts).
  */
 export async function createAlertOnce(
   db: Db,
   {
+    familyId,
     kind,
     profileId,
     thresholdKey,
@@ -337,7 +371,7 @@ export async function createAlertOnce(
     once,
   }: AlertOnce,
 ): Promise<boolean> {
-  const lockKey = JSON.stringify([kind, profileId, thresholdKey]);
+  const lockKey = JSON.stringify([familyId, kind, profileId, thresholdKey]);
   return db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${lockKey}))`);
     const [existing] = await tx
@@ -345,6 +379,7 @@ export async function createAlertOnce(
       .from(parentAlerts)
       .where(
         and(
+          eq(parentAlerts.familyId, familyId),
           eq(parentAlerts.kind, kind),
           profileId === null
             ? isNull(parentAlerts.profileId)
@@ -360,6 +395,7 @@ export async function createAlertOnce(
       .limit(1);
     if (existing) return false;
     await tx.insert(parentAlerts).values({
+      familyId,
       kind,
       profileId,
       thresholdKey,

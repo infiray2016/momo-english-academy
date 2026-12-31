@@ -1,6 +1,6 @@
 // AC-N5 의 P3b 몫: 함수 안 확인 훑기 · requireAccess · requireCron · proxy(plan-p03b 증명 표).
 // 접근 코드 해시 · 쿠키 · CRON_SECRET 은 실행 때 만든다.
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import {
@@ -12,6 +12,7 @@ import { NextRequest } from "next/server";
 import ts from "typescript";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ACCESS_COOKIE_NAME, issueAccessToken } from "@/core/access-token";
+import { issueFamilyToken } from "@/core/family/token";
 import { proxy, config as proxyConfig } from "@/proxy";
 import { requireAccess, requireCron } from "@/server/access/guard";
 import { now as clockNow } from "@/server/clock";
@@ -28,10 +29,26 @@ import { TEST_SETTINGS } from "../fixtures/settings";
 
 /** requireParent 가 읽는 PIN 해시(시험마다 바꾼다). null 이면 첫 실행 전이다. */
 const pinRow = vi.hoisted(() => ({ hash: null as string | null }));
+/** 접근 확인이 읽는 가족 줄(처음 값은 우리 집). broken 이면 DB 를 읽지 못한다. */
+const familyRow = vi.hoisted(() => {
+  const home = {
+    id: "00000000-0000-4000-8000-000000000001",
+    isHome: true,
+    status: "active",
+    codeGeneration: 1,
+    inviteExpiresAt: null as Date | null,
+  };
+  return { home, rows: [home] as (typeof home)[], broken: false };
+});
 const fakeDb = vi.hoisted(() => ({
-  select: () => ({
+  select: (fields: object) => ({
     from: () => ({
-      where: async () => (pinRow.hash ? [{ pinHash: pinRow.hash }] : []),
+      where: async () => {
+        if (!("codeGeneration" in fields))
+          return pinRow.hash ? [{ pinHash: pinRow.hash }] : [];
+        if (familyRow.broken) throw new Error("DB 를 읽지 못했다");
+        return familyRow.rows;
+      },
     }),
   }),
 }));
@@ -51,8 +68,12 @@ const unauthorizedSpy = vi.fn(() => {
   throw new UnauthorizedSignal("unauthorized");
 });
 class RedirectSignal extends Error {}
+class ForbiddenSignal extends Error {}
 vi.mock("next/navigation", () => ({
   unauthorized: () => unauthorizedSpy(),
+  forbidden: () => {
+    throw new ForbiddenSignal("forbidden");
+  },
   redirect: (path: string) => {
     throw new RedirectSignal(path);
   },
@@ -67,6 +88,8 @@ afterEach(() => {
   cookieJar.clear();
   unauthorizedSpy.mockClear();
   pinRow.hash = null;
+  familyRow.rows = [familyRow.home];
+  familyRow.broken = false;
   vi.unstubAllEnvs();
 });
 
@@ -141,8 +164,18 @@ function isGuardCall(
   statement: ts.Statement | undefined,
   name: "requireAccess" | "requireCron" | "requireParent",
 ): boolean {
-  if (!statement || !ts.isExpressionStatement(statement)) return false;
-  let expr: ts.Expression = statement.expression;
+  // `const … = await requireAccess()` 도 같다(확인이 읽은 가족을 받아 쓰는 끝점, C366). 선언은 하나뿐이어야 한다
+  const declared =
+    statement &&
+    ts.isVariableStatement(statement) &&
+    statement.declarationList.declarations.length === 1
+      ? statement.declarationList.declarations[0].initializer
+      : undefined;
+  let expr =
+    statement && ts.isExpressionStatement(statement)
+      ? statement.expression
+      : declared;
+  if (!expr) return false;
   const awaited = ts.isAwaitExpression(expr);
   if (awaited) expr = (expr as ts.AwaitExpression).expression;
   if (!ts.isCallExpression(expr)) return false;
@@ -397,11 +430,18 @@ describe("함수 안 확인", () => {
     const fileDirective = `"use server";
 import { requireAccess } from "@/server/access/guard";
 export async function good() { await requireAccess(); return 1; }
+export async function goodFamily() { const { id } = await requireAccess(); return id; }
+export async function familyLate() { const x = read(), family = await requireAccess(); return x; }
+export async function familyMaybe() { const family = x ? await requireAccess() : null; return 1; }
+export async function familyNotAwaited() { const family = requireAccess(); return 1; }
 export async function missing() { return 1; }
 export const arrowMissing = async () => { const x = 1; await requireAccess(); return x; };
 export async function notAwaited() { requireAccess(); }
 `;
     expect(findGuardViolations("src/app/actions.ts", fileDirective)).toEqual([
+      "src/app/actions.ts familyLate 파일 지시 'use server'",
+      "src/app/actions.ts familyMaybe 파일 지시 'use server'",
+      "src/app/actions.ts familyNotAwaited 파일 지시 'use server'",
       "src/app/actions.ts missing 파일 지시 'use server'",
       "src/app/actions.ts arrowMissing 파일 지시 'use server'",
       "src/app/actions.ts notAwaited 파일 지시 'use server'",
@@ -524,6 +564,8 @@ const PAGE_ALLOWLIST: Record<string, string> = {
     "루트 틀 — 쿠키 없는 기기의 접근 코드 화면(/access)도 감싼다. DB 를 읽지 않는다",
   "src/app/(setup)/access/page.tsx":
     "접근 코드 화면 — 쿠키 없는 기기의 입구다. hasValidAccess() 로 유효하면 홈으로 보내고 아니면 unauthorized()",
+  "src/app/(setup)/join/page.tsx":
+    "초대 링크를 여는 쪽 — 앞 코드로 들어온 기기와 멈춘 집의 기기도 새 링크를 쓸 수 있어야 한다. 아이의 것을 보이지 않고, 코드는 제출 끝점이 확인한다(C367)",
   "src/app/dev/mic-probe/page.preview.tsx":
     "운영 배포에서 빠지는 관찰 쪽. 빌드 때 그리는 정적 쪽이고 DB 를 읽지 않는다(명단 파일만). 주소가 정해져 proxy 가 거른다",
   "src/app/dev/speech-probe/page.preview.tsx":
@@ -654,6 +696,14 @@ const PARENT_ALLOWLIST: Record<string, string> = {
     "PIN 을 잊어 세션을 열 수 없을 때 복구 코드로 PIN 을 다시 정하는 함수다",
   "src/server/actions/parent-door.ts closeParentDoor":
     "세션을 닫는 함수다. 이미 닫힌 세션도 홈으로 보낸다",
+  "src/server/actions/family-setup.ts agreeAtSetup":
+    "초대받은 집이 PIN 을 만들기 전에 동의하는 함수다. 아이가 있는 집에서는 받지 않는다(C367)",
+  "src/server/actions/family-setup.ts makeFirstPin":
+    "PIN 을 처음 만드는 함수다. PIN 이 이미 있는 집에서는 받지 않는다(C367)",
+  "src/server/actions/family-setup.ts remakeRecoveryAtSetup":
+    "복구 코드를 적기 전에 닫은 집이 새로 만드는 함수다. PIN 을 만든 그 기기에서 자기 코드를 정하기 전에만 되고, PIN 도 맞아야 한다(C370)",
+  "src/server/actions/family-setup.ts chooseFirstCode":
+    "자기 코드를 처음 정하는 함수다. 이미 정한 집에서는 받지 않는다. 요청자가 새 링크를 만들어 준 집은 다시 정한다(C367)",
   "src/app/(parent)/parent/page.tsx default":
     "PIN 화면이다. readParentSession() 이 open 일 때만 탭을 그린다",
 };
@@ -947,6 +997,7 @@ describe("requireParent", () => {
     now = clockNow(),
   } = {}) {
     vi.stubEnv("ACCESS_CODE_HASH", accessHash);
+    cookieJar.set(ACCESS_COOKIE_NAME, await validCookie(accessHash));
     pinRow.hash = pinHash;
     const token = await issueParentToken({
       pinHash,
@@ -962,7 +1013,7 @@ describe("requireParent", () => {
     cookieJar.set(PARENT_COOKIE_NAME, token);
     await expect(requireParent()).resolves.toBeUndefined();
 
-    cookieJar.clear();
+    cookieJar.delete(PARENT_COOKIE_NAME);
     await expect(requireParent()).rejects.toThrow(
       new RedirectSignal(PARENT_PATH),
     );
@@ -989,16 +1040,17 @@ describe("requireParent", () => {
     const at = (minutes: number) =>
       new Date(clockNow().getTime() + minutes * MS_PER_MINUTE);
     const env = { ACCESS_CODE_HASH: accessHash };
+    const familyId = familyRow.home.id;
     const stateAt = (now: Date, over = env) =>
-      parentSessionOf(token, { now, db, env: over });
+      parentSessionOf(token, { familyId, now, db, env: over });
     expect(await stateAt(at(SESSION_MINUTES - 1))).toBe("open");
     expect(await stateAt(at(SESSION_MINUTES + 1))).toBe("expired");
     expect(await stateAt(at(0), { ACCESS_CODE_HASH: randomSecret() })).toBe(
       "closed",
     );
-    expect(await parentSessionOf(token, { now: at(0), db, env: {} })).toBe(
-      "closed",
-    );
+    expect(
+      await parentSessionOf(token, { familyId, now: at(0), db, env: {} }),
+    ).toBe("closed");
     pinRow.hash = randomSecret();
     expect(await stateAt(at(0))).toBe("closed");
     pinRow.hash = null;
@@ -1150,11 +1202,38 @@ describe("requireAccess · requireCron", () => {
     // 유효한 쿠키
     unauthorizedSpy.mockClear();
     cookieJar.set(ACCESS_COOKIE_NAME, await validCookie(keyMaterial));
-    await expect(requireAccess()).resolves.toBeUndefined();
+    await expect(requireAccess()).resolves.toMatchObject({ isHome: true });
     expect(unauthorizedSpy).not.toHaveBeenCalled();
     // ACCESS_CODE_HASH 가 없으면 유효했던 쿠키도 거부한다(닫힌 쪽)
     vi.stubEnv("ACCESS_CODE_HASH", "");
     await expect(requireAccess()).rejects.toBeInstanceOf(UnauthorizedSignal);
+  });
+
+  it("다른 가족: 멈춘 집은 403, 앞 코드로 들어온 기기 · 없는 가족 · 기한이 지난 초대는 401 이고, DB 를 읽지 못하면 401 도 403 도 아닌 오류다", async () => {
+    const keyMaterial = randomSecret();
+    vi.stubEnv("ACCESS_CODE_HASH", keyMaterial);
+    cookieJar.set(ACCESS_COOKIE_NAME, await validCookie(keyMaterial));
+    const { home } = familyRow;
+    familyRow.rows = [{ ...home, status: "paused" }];
+    await expect(requireAccess()).rejects.toBeInstanceOf(ForbiddenSignal);
+    for (const rows of [
+      [],
+      [{ ...home, codeGeneration: 2 }],
+      // 앞 코드의 기기에는 멈춘 것도 알리지 않는다
+      [{ ...home, codeGeneration: 2, status: "paused" }],
+      [{ ...home, status: "invited", inviteExpiresAt: new Date(0) }],
+    ]) {
+      familyRow.rows = rows;
+      await expect(requireAccess()).rejects.toBeInstanceOf(UnauthorizedSignal);
+    }
+    unauthorizedSpy.mockClear();
+    familyRow.broken = true;
+    const failure = await requireAccess().then(
+      () => "열림",
+      (error: unknown) => error,
+    );
+    expect(failure).toEqual(new Error("DB 를 읽지 못했다"));
+    expect(unauthorizedSpy).not.toHaveBeenCalled();
   });
 
   it("AC-N5 requireCron: Authorization 이 'Bearer CRON_SECRET' 과 다르거나 CRON_SECRET 이 비면 unauthorized()", () => {
@@ -1218,6 +1297,29 @@ describe("proxy", () => {
         expect(response.status).toBe(200);
       }
     }
+  });
+
+  it("다른 가족: proxy 는 v2 쿠키도 서명과 만료만 보고 넘기며, 멈춘 집인지는 보지 않는다", async () => {
+    const keyMaterial = randomSecret();
+    vi.stubEnv("ACCESS_CODE_HASH", keyMaterial);
+    familyRow.broken = true;
+    const v2 = (now: Date, key = keyMaterial) =>
+      issueFamilyToken({
+        keyMaterial: key,
+        familyId: randomUUID(),
+        generation: 3,
+        now,
+        ttlSeconds: TTL_SECONDS,
+        nonce: new Uint8Array(randomBytes(NONCE_BYTES)),
+      });
+    const at = async (cookie: string) => proxy(proxyRequest("/", { cookie }));
+    expect(isNext(await at(await v2(clockNow())))).toBe(true);
+    expect(isNext(await at(await validCookie(keyMaterial)))).toBe(true);
+    for (const cookie of [
+      await v2(new Date(clockNow().getTime() - (TTL_SECONDS + 1) * 1000)),
+      await v2(clockNow(), randomSecret()),
+    ])
+      expect(isRewrite(await at(cookie))).toBe(true);
   });
 
   it("AC-N5 proxy: 쿠키 없는 서버 액션 POST(next-action) · /api · 그 밖 메서드는 401 이고 WWW-Authenticate 가 없다", async () => {

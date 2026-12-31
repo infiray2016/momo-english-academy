@@ -40,6 +40,7 @@ export const TAB_TEXT = {
     usage: "사용량",
     records: "기록",
     settings: "설정",
+    family: "가족",
   },
 } as const;
 

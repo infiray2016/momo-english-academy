@@ -241,9 +241,9 @@ describe("마이그레이션 A 의 앞뒤", () => {
       ).toBe(2);
   });
 
-  it("우리 집은 한 줄이고 코드의 찾기값이 비어 있다", async () => {
+  it("우리 집은 한 줄이고 코드의 찾기값과 자기 코드를 정한 때가 비어 있다", async () => {
     const rows = await client`
-      SELECT id, label, status, is_home, code_lookup, code_generation, created_at IS NOT NULL AS made FROM families`;
+      SELECT id, label, status, is_home, code_lookup, code_generation, own_code_set_at, created_at IS NOT NULL AS made FROM families`;
     expect([...rows]).toEqual([
       {
         id: HOME_FAMILY_ID,
@@ -252,6 +252,7 @@ describe("마이그레이션 A 의 앞뒤", () => {
         is_home: true,
         code_lookup: null,
         code_generation: FIRST_CODE_GENERATION,
+        own_code_set_at: null,
         made: true,
       },
     ]);
@@ -363,6 +364,11 @@ describe("가족 표의 제약", () => {
       await family("code_lookup", "NULL")(tx);
       await family("code_lookup", "NULL")(tx);
       await family("code_lookup", "'lookup-a'")(tx);
+      // 링크의 값과 보관용 코드를 함께 둘 수 있다(C370)
+      await family(
+        "recovery_lookup, recovery_expires_at, kept_recovery_lookup",
+        `'lookup-b', '${AT}', 'lookup-c'`,
+      )(tx);
       expect(await rejection(tx, family("code_lookup", "'lookup-a'"))).toEqual({
         code: UNIQUE_VIOLATION,
         constraint: "families_code_lookup_unique",

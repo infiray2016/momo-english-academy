@@ -41,6 +41,7 @@ vi.mock("@/server/clock", async (importOriginal) => ({
   now: () => new Date("2026-10-22T19:00:00+09:00"),
 }));
 
+import { HOME_FAMILY_ID } from "@/core/family/home";
 import { viewParentChild } from "@/server/actions/parent-child";
 import {
   changeParentAlertLimit,
@@ -124,7 +125,9 @@ beforeEach(async () => {
     });
   first = await child("하나", "Hana", 0);
   second = await child("두리", "Duri", 1);
-  await db.insert(parentAuth).values({ kind: "pin", pinHash, updatedAt: NOW });
+  await db
+    .insert(parentAuth)
+    .values({ kind: "pin", familyId: HOME_FAMILY_ID, pinHash, updatedAt: NOW });
   const token = await issueParentToken({
     pinHash,
     sessionMinutes: TEST_SETTINGS["parent.session_minutes"].value,

@@ -3,9 +3,11 @@ import { describe, expect, it } from "vitest";
 import { usdToMicros } from "@/core/ai/cost";
 import {
   AI_ALERT_KINDS,
+  alertFamilyOf,
   type CostAlertSettings,
   costAlertKeyOf,
   dueCostAlerts,
+  familyAlertKeyOf,
   monthKeyOf,
   talkSafetyOf,
 } from "@/core/ai/cost-alert";
@@ -200,5 +202,20 @@ describe("AC-8a 판정", () => {
     // 학습일은 아직 전달 말일(app.day_start_hour 전)이지만 달은 새 달이다(C63 (1))
     expect(learningDayOf(instant, TZ, DAY_START)).toBe("2026-10-31");
     expect(monthKeyOf(new Date("2026-10-31T14:59:59Z"), TZ)).toBe("2026-10");
+  });
+});
+
+describe("다른 집의 비용 알림 열쇠(C366)", () => {
+  const FAMILY = "11111111-1111-4111-8111-111111111111";
+
+  it("가족 id 와 기준을 다시 나눠 읽고, 우리 집의 열쇠와 빈 열쇠는 그대로 돌려준다", () => {
+    for (const key of [CALLS_KEY, monthlyKey(25), "ai.daily_cost_alert_usd"]) {
+      expect(alertFamilyOf(familyAlertKeyOf(FAMILY, key))).toEqual({
+        familyId: FAMILY,
+        thresholdKey: key,
+      });
+      expect(alertFamilyOf(key)).toEqual({ familyId: null, thresholdKey: key });
+    }
+    expect(alertFamilyOf(null)).toEqual({ familyId: null, thresholdKey: null });
   });
 });

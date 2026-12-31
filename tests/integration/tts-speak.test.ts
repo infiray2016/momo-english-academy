@@ -15,6 +15,7 @@ import {
   it,
   vi,
 } from "vitest";
+import { HOME_FAMILY_ID } from "@/core/family/home";
 import { allowedTtsRates } from "@/core/tts/rate";
 import type { TtsRosterTeacher } from "@/core/tts/voice";
 import { profiles, sessions } from "@/db/schema/learning";
@@ -22,11 +23,11 @@ import { aiCalls, aiStatus, settings } from "@/db/schema/operations";
 import { ttsCalls, ttsStatus } from "@/db/schema/tts";
 import { rosterOf } from "@/server/teacher";
 import { resetTtsTokenCache } from "@/server/tts/credentials";
-import { handleTtsSpeak } from "@/server/tts/speak";
 import { resetTtsStatusCache } from "@/server/tts/status";
 import { resetTtsConfigCache, ttsServerConfigOf } from "@/server/tts/store";
 import { TEST_SETTINGS, testSettingValues } from "../fixtures/settings";
 import { createFakeGoogle } from "../fixtures/tts/fake-google";
+import { speakAs } from "../fixtures/tts/speak-as";
 import { createTestDatabase, seedSettings, type TestDatabase } from "./test-db";
 
 // 요청 문맥이 없으므로 cookies() 는 늘 쿠키 없음, unauthorized() 는 던지게 바꾼다(teacher.test.ts 와 같은 꼴)
@@ -57,6 +58,7 @@ const config = () =>
   ttsServerConfigOf((key) => testSettingValues()[key], rosterOf());
 const enRate = () => allowedTtsRates("teacher_en", config().rateInputs)[0] ?? 0;
 const deps = (over: Record<string, unknown> = {}) => ({
+  familyId: HOME_FAMILY_ID,
   db: testDb.db,
   fetch: fake.fetch,
   env,
@@ -157,20 +159,12 @@ describe("합성 끝점 지킴", () => {
 
   it("AC-28d 합성 끝점: 다른 출처 403 · 큰 본문 413 · 허용 밖의 쓰임 · 언어 · 빠르기 400 이고 그때 Google 호출 0 · 기록 0", async () => {
     expect(
-      (
-        await handleTtsSpeak(
-          req(good(), { origin: "http://evil.test" }),
-          deps(),
-        )
-      ).status,
+      (await speakAs(req(good(), { origin: "http://evil.test" }), deps()))
+        .status,
     ).toBe(403);
     expect(
-      (
-        await handleTtsSpeak(
-          req(good(), { "content-length": "1000000" }),
-          deps(),
-        )
-      ).status,
+      (await speakAs(req(good(), { "content-length": "1000000" }), deps()))
+        .status,
     ).toBe(413);
     for (const body of [
       good({ use: "probe" }),
@@ -178,7 +172,7 @@ describe("합성 끝점 지킴", () => {
       good({ rate: 0.71 }),
       good({ teacher: "nobody" }),
     ]) {
-      expect((await handleTtsSpeak(req(body), deps())).status).toBe(400);
+      expect((await speakAs(req(body), deps())).status).toBe(400);
     }
     await settle();
     expect(fake.calls()).toBe(0);
@@ -189,7 +183,7 @@ describe("합성 끝점 지킴", () => {
 describe("합성 끝점 길", () => {
   it("AC-28a 합성 끝점: 목소리 이름은 서버가 명단과 계열로 정하고 가짜 Google 이 받은 본문은 칸 다섯뿐이다", async () => {
     for (const teacher of ["mina", "leo"]) {
-      const response = await handleTtsSpeak(req(good({ teacher })), deps());
+      const response = await speakAs(req(good({ teacher })), deps());
       expect(response.status).toBe(200);
       expect(response.headers.get("content-type")).toBe("audio/mpeg");
       const expected = rosterOf().find((t) => t.key === teacher)?.voice.ai
@@ -204,7 +198,7 @@ describe("합성 끝점 길", () => {
 
   it("고른 후보와 빠르기로 합성하고, 고르지 않았거나 명단에 없는 후보이면 지금 목소리다(13절 C362)", async () => {
     const heard = async (over: Record<string, unknown>) => {
-      const response = await handleTtsSpeak(req(good(over)), deps());
+      const response = await speakAs(req(good(over)), deps());
       expect(response.status).toBe(200);
       const sent = fake.synthCalls.at(-1)?.body as {
         voice: { name: string };
@@ -220,16 +214,13 @@ describe("합성 끝점 길", () => {
     expect(await heard({ rate: 0.98 })).toEqual([now, 0.98]);
     expect(await heard({ voice: "sulafat" })).toEqual([now, enRate()]);
     expect(await heard({ voice: "puck" })).toEqual([now, enRate()]);
-    const bad = await handleTtsSpeak(req(good({ voice: "Leda" })), deps());
+    const bad = await speakAs(req(good({ voice: "Leda" })), deps());
     expect(bad.status).toBe(400);
   });
 
   it("AC-28l 합성 기록: 요청마다 tts_calls 한 행(두 시간 칸 · 갈래 · 글자 수)이고 ai_calls · ai_status 는 그대로다", async () => {
-    await handleTtsSpeak(req(good()), deps());
-    await handleTtsSpeak(
-      req(good({ text: "Good job!", kind: "fixed" })),
-      deps(),
-    );
+    await speakAs(req(good()), deps());
+    await speakAs(req(good({ text: "Good job!", kind: "fixed" })), deps());
     await settle();
     const rows = await testDb.db.select().from(ttsCalls);
     expect(rows).toHaveLength(2);
@@ -258,14 +249,14 @@ describe("합성 끝점 길", () => {
     const answers: string[] = [];
     fake.queueSynth({ kind: "status", status: 500 });
     for (let i = 0; i < 2; i += 1) {
-      const response = await handleTtsSpeak(req(good()), deps());
+      const response = await speakAs(req(good()), deps());
       answers.push(
         response.headers.get("content-type")?.startsWith("audio")
           ? "audio"
           : await response.text(),
       );
     }
-    await handleTtsSpeak(
+    await speakAs(
       req(good({ sessionId: "00000000-0000-4000-8000-000000000000" })),
       deps(),
     );
@@ -297,6 +288,7 @@ describe("합성 끝점 길", () => {
     const [profile] = await testDb.db
       .insert(profiles)
       .values({
+        familyId: HOME_FAMILY_ID,
         displayName: "시험 프로필",
         englishName: "Tester",
         avatar: "fox",
@@ -319,9 +311,15 @@ describe("합성 끝점 길", () => {
         })
         .returning({ id: sessions.id });
       if (!session) throw new Error("세션을 넣지 못했다");
-      const response = await handleTtsSpeak(
+      const response = await speakAs(
         req(good({ sessionId: session.id })),
-        deps(),
+        deps({
+          session: {
+            kind: "own",
+            sessionId: session.id,
+            profileId: profile.id,
+          },
+        }),
       );
       expect(response.status).toBe(200);
       await settle();
@@ -338,7 +336,7 @@ describe("합성 끝점 길", () => {
   });
 
   it("AC-N33 인증 값 없음: 503 '쉬는 중'으로 답하고 Google 호출 0 · tts_status 그대로 · 기록은 config 갈래", async () => {
-    const response = await handleTtsSpeak(req(good()), deps({ env: {} }));
+    const response = await speakAs(req(good()), deps({ env: {} }));
     expect(response.status).toBe(503);
     expect(await response.json()).toEqual({ t: "resting" });
     await settle();
@@ -362,7 +360,7 @@ describe("합성 끝점 길", () => {
     }));
     await setSetting("tts.voice_family", "other_hd");
     try {
-      const response = await handleTtsSpeak(
+      const response = await speakAs(
         req(good()),
         deps({ roster: () => roster }),
       );

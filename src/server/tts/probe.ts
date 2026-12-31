@@ -5,6 +5,7 @@ import "server-only";
 // 셈에 넣지 않는다(store.ts 의 셈이 probe 를 뺀다). 부모 화면 요청 때의 확인 호출은 1-나가 그 화면을 만들 때 이 함수를 부른다.
 // 'AI 쉬는 중'(ai_status)의 확인 호출과 무관하다.
 import { and, eq } from "drizzle-orm";
+import { HOME_FAMILY_ID } from "@/core/family/home";
 import { learningDayOf } from "@/core/learning-day";
 import {
   type TtsCallResult,
@@ -190,6 +191,8 @@ async function probe(deps: TtsProbeDeps): Promise<TtsProbeOutcome> {
   }
   // 기록 넣기는 따로 감싼다: 넣기가 실패해도 성공한 확인 호출이 상태를 풀게(검토 rev-da M-2, 로그는 단계와 오류 이름만)
   await insertProbeCall(db, {
+    // 확인 호출은 앱 전체의 일이라 누가 들어왔든 요청자의 집에 적는다. 비용 합에는 들지 않는다
+    familyId: HOME_FAMILY_ID,
     profileId: null,
     sessionId: null,
     calledAt: at,

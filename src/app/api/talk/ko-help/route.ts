@@ -39,7 +39,7 @@ function declaredTooLarge(request: Request): boolean {
 }
 
 export async function POST(request: NextRequest) {
-  await requireAccess();
+  const family = await requireAccess();
   if (!isSameOrigin(request)) return json({ t: "error" }, HTTP_FORBIDDEN);
   if (declaredTooLarge(request)) return json({ t: "error" }, HTTP_TOO_LARGE);
   const text = await request.text();
@@ -51,7 +51,7 @@ export async function POST(request: NextRequest) {
     return json({ t: "error" }, HTTP_BAD_REQUEST);
   }
   try {
-    return json(await runTalkKoHelpRequest(body, { now }));
+    return json(await runTalkKoHelpRequest(body, { now, family }));
   } catch (error) {
     console.error(
       `한국어 질문 끝점 실패(${error instanceof Error ? error.name : "Error"})`,

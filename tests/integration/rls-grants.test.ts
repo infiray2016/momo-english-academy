@@ -5,6 +5,7 @@ import { getTableColumns, getTableName, inArray, is, sql } from "drizzle-orm";
 import { PgTable } from "drizzle-orm/pg-core";
 import type { Sql } from "postgres";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { HOME_FAMILY_ID } from "@/core/family/home";
 import * as content from "@/db/schema/content";
 import * as learning from "@/db/schema/learning";
 import { profiles, sessions } from "@/db/schema/learning";
@@ -61,6 +62,7 @@ async function insertProfile(): Promise<string> {
   const [row] = await testDb.db
     .insert(profiles)
     .values({
+      familyId: HOME_FAMILY_ID,
       displayName: "시험 프로필",
       englishName: "Tester",
       avatar: "fox",
@@ -331,9 +333,10 @@ describe("스키마 제약", () => {
     expect(after).toEqual({ profileId: null, rate: "0.80" });
   });
 
-  it("스키마: PIN 행은 하나뿐이다", async () => {
+  it("스키마: 한 가족의 PIN 행은 하나뿐이다", async () => {
     const row = (kind: "pin" | "access_ip", ipHash: string | null) => ({
       kind,
+      familyId: kind === "pin" ? HOME_FAMILY_ID : null,
       pinHash: kind === "pin" ? "hash" : null,
       ipHash,
       updatedAt: FIXED_INSTANT,

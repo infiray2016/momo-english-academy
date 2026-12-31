@@ -1,4 +1,4 @@
-// 부모 화면 탭 틀과 PIN 화면(부모 화면 1차 묶음 0, 13절 C280): 탭 여섯과 조각 자리, 조각 하나의 실패, 들어올 때 일, PIN 화면 그림.
+// 부모 화면 탭 틀과 PIN 화면(부모 화면 1차 묶음 0, 13절 C280): 탭 일곱과 조각 자리, 조각 하나의 실패, 들어올 때 일, PIN 화면 그림.
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -66,6 +66,7 @@ import type { ParentContext } from "@/server/parent/context";
 import { runEntryWork } from "@/server/parent/entry";
 
 const CTX = {} as ParentContext;
+const FAMILY = "family-1";
 let errorLog: ReturnType<typeof vi.spyOn>;
 
 beforeEach(() => {
@@ -81,7 +82,7 @@ afterEach(() => {
 const logged = () => errorLog.mock.calls.flat().join("\n");
 
 describe("탭 목록과 조각 배치", () => {
-  it("탭 여섯이 학습 · 관리 두 묶음으로 나뉘고, 기록 탭에만 이름 옆 수의 자리가 있다", () => {
+  it("탭 일곱이 학습 · 관리 두 묶음으로 나뉘고, 기록 탭에만 이름 옆 수의 자리가 있다", () => {
     expect(PARENT_TABS.map(({ id, group, href }) => [group, id, href])).toEqual(
       [
         ["study", "home", "/parent"],
@@ -90,10 +91,15 @@ describe("탭 목록과 조각 배치", () => {
         ["manage", "usage", "/parent/usage"],
         ["manage", "records", "/parent/records"],
         ["manage", "settings", "/parent/settings"],
+        ["manage", "family", "/parent/family"],
       ],
     );
     expect(PARENT_TABS.filter((t) => t.badge).map((t) => t.id)).toEqual([
       "records",
+    ]);
+    // 가족 탭의 이름은 요청자의 집에만 보인다(C366)
+    expect(PARENT_TABS.filter((t) => t.homeOnly).map((t) => t.id)).toEqual([
+      "family",
     ]);
     // 분석은 새 읽기 수업의 기록 방식이 정해진 뒤에 만든다(C337). 그때까지 이름이 보이지 않는다
     expect(PARENT_TABS.filter((t) => t.unbuilt).map((t) => t.id)).toEqual([
@@ -107,6 +113,7 @@ describe("탭 목록과 조각 배치", () => {
     );
     expect(ids).toEqual({
       home: [
+        "family-notice",
         "need",
         "today",
         "week",
@@ -124,7 +131,16 @@ describe("탭 목록과 조각 배치", () => {
       ],
       usage: ["usage-learning", "usage-ai", "usage-storage"],
       records: ["recent", "talks", "alerts"],
-      settings: ["teacher", "voice", "reading", "child", "pin", "devices"],
+      settings: [
+        "teacher",
+        "voice",
+        "reading",
+        "child",
+        "pin",
+        "family-self",
+        "devices",
+      ],
+      family: ["families"],
     });
     const all = Object.values(ids).flat();
     expect(new Set(all).size).toBe(all.length);
@@ -164,7 +180,10 @@ describe("탭 목록과 조각 배치", () => {
 
 describe("들어올 때 일(runEntryWork)", () => {
   it("홈은 여섯 일을 하고 부모 화면은 밀린 첨삭과 떠난 대화 닫기를 뺀 넷을 차례로 한다", async () => {
-    await runEntryWork("home", "profile-1");
+    await runEntryWork("home", {
+      familyId: FAMILY,
+      profileId: "profile-1",
+    });
     expect(work.calls).toEqual([
       "ai-probe",
       "tts-probe",
@@ -174,20 +193,28 @@ describe("들어올 때 일(runEntryWork)", () => {
       "weekly",
     ]);
     work.calls.length = 0;
-    await runEntryWork("parent");
+    await runEntryWork("parent", { familyId: FAMILY });
     expect(work.calls).toEqual(["ai-probe", "tts-probe", "cost", "weekly"]);
   });
 
   it("일 하나가 실패해도 나머지를 하고 던지지 않으며, 오류 글은 로그에 남기지 않는다", async () => {
     for (const name of ["ai-probe", "feedback", "cost"]) work.failing.add(name);
-    await expect(runEntryWork("home", "profile-1")).resolves.toBeUndefined();
+    await expect(
+      runEntryWork("home", {
+        familyId: FAMILY,
+        profileId: "profile-1",
+      }),
+    ).resolves.toBeUndefined();
     expect(work.calls).toHaveLength(6);
     expect(errorLog).toHaveBeenCalledTimes(3);
     expect(logged()).not.toContain("비밀이 든 오류 글");
   });
 
   it("홈에서만 하는 일은 넘겨받은 아이의 것이고, 응답 뒤에 지금 아이를 다시 읽지 않는다", async () => {
-    await runEntryWork("home", "profile-2");
+    await runEntryWork("home", {
+      familyId: FAMILY,
+      profileId: "profile-2",
+    });
     expect(work.children).toEqual(["profile-2", "profile-2"]);
     expect(errorLog).not.toHaveBeenCalled();
   });

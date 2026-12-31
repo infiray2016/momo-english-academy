@@ -1,7 +1,7 @@
 import "server-only";
 // '아이 정보' 칸의 서버 몫(여러 자녀 spec 설계 8, 13절 C356 — AC-K9): 한글 이름 · 영어 이름 · 아바타를 고친다. 프로필의 세 칸만 바꾸고(이름의 앞 값은 가림에 쓰려고 남긴다, C361) 진도와 기록은 두며,
 // 형제와 겹치는지는 아이 더하기와 같은 규칙(core/profile/siblings)으로 본다. 이름은 로그에 내지 않는다(DB 오류 글에는 이름이 실릴 수 있다).
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { nameRejectionOf } from "@/core/profile/name-check";
 import { clashOf, hasSameName } from "@/core/profile/siblings";
@@ -9,6 +9,7 @@ import { type AvatarId, FirstRunInputSchema } from "@/core/profile/start";
 import { resolveTeacher } from "@/core/teacher/roster";
 import { profiles } from "@/db/schema/learning";
 import { parentAuth } from "@/db/schema/operations";
+import { currentFamily } from "@/server/access/family";
 import { type Db, getDb } from "@/server/db";
 import { dbErrorTag } from "@/server/db/safe-error";
 import { nameForbiddenWords, readHouseholdChildren } from "@/server/profile";
@@ -50,10 +51,13 @@ export async function editChild(
   try {
     return await db.transaction(async (tx): Promise<EditChildOutcome> => {
       // 아이 더하기와 같은 행을 잠가, 함께 온 더하기 · 고치기가 같은 이름이나 같은 아바타를 남기지 않게 한다
+      const familyId = (await currentFamily({ db: tx })).id;
       await tx
         .select({ id: parentAuth.id })
         .from(parentAuth)
-        .where(eq(parentAuth.kind, "pin"))
+        .where(
+          and(eq(parentAuth.kind, "pin"), eq(parentAuth.familyId, familyId)),
+        )
         .for("update");
       const children = await readHouseholdChildren({ db: tx });
       const me = children.find(({ id }) => id === childId);

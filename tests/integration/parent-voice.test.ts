@@ -61,6 +61,7 @@ vi.mock("@/server/clock", async (importOriginal) => ({
 }));
 
 import { POST } from "@/app/(parent)/parent/voice-sample/route";
+import { HOME_FAMILY_ID } from "@/core/family/home";
 import { viewParentChild } from "@/server/actions/parent-child";
 import { changeParentVoice } from "@/server/actions/parent-voice";
 import { issueParentToken, PARENT_COOKIE_NAME } from "@/server/parent/session";
@@ -166,7 +167,9 @@ beforeEach(async () => {
     });
   first = await child("하나", "Hana", 0);
   second = await child("두리", "Duri", 1);
-  await db.insert(parentAuth).values({ kind: "pin", pinHash, updatedAt: NOW });
+  await db
+    .insert(parentAuth)
+    .values({ kind: "pin", familyId: HOME_FAMILY_ID, pinHash, updatedAt: NOW });
   const token = await issueParentToken({
     pinHash,
     sessionMinutes: TEST_SETTINGS["parent.session_minutes"].value,

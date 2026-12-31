@@ -3,11 +3,8 @@
 // 401 페이지는 proxy 가 아니라 /access 페이지가 unauthorized() 로 낸다(proxy 는 다시 쓰기만 한다).
 // 서버 액션 · Route Handler 는 이 거르기와 따로 첫 문장 requireAccess() 로 다시 확인한다.
 import { type NextRequest, NextResponse } from "next/server";
-import {
-  ACCESS_COOKIE_NAME,
-  accessKeyMaterial,
-  verifyAccessToken,
-} from "@/core/access-token";
+import { ACCESS_COOKIE_NAME, accessKeyMaterial } from "@/core/access-token";
+import { readFamilyToken } from "@/core/family/token";
 import { now } from "@/server/clock";
 
 const ACCESS_PATH = "/access";
@@ -41,12 +38,13 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
     warnedMissingKey = true;
     console.error("ACCESS_CODE_HASH 가 없어 모든 접근 쿠키를 거부합니다");
   }
-  const valid = await verifyAccessToken(
+  // 서명과 만료만 본다(v1 · v2). 멈춘 집인지, 지금 코드로 들어온 기기인지는 requireAccess() 가 가족 줄을 읽어 본다(13절 C366)
+  const pass = await readFamilyToken(
     request.cookies.get(ACCESS_COOKIE_NAME)?.value,
     { keyMaterial, now: now() },
   );
   // 이미 등록된 기기는 잠금과 관계없이 쓴다(잠금 상태를 보지 않는다)
-  if (valid) return NextResponse.next();
+  if (pass) return NextResponse.next();
 
   const isPageRequest =
     PAGE_METHODS.has(request.method) && !isServerAction && !isApiPath(pathname);

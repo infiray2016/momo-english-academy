@@ -1,6 +1,7 @@
 // 부모 화면 '알림 내역' · '기기와 알림' e2e(부모 화면 1차 묶음 사 — AC-5c 부모 몫 · AC-8e 확인 몫 · AC-24d 부모 몫 · AC-P9). 실제 e2e DB 와
 // 가짜 Web Speech 를 쓴다. 부모 줄이 첫 실행의 글과 같은지는 tests/unit/parent-alert-text 가 본다.
 import type { Page } from "@playwright/test";
+import { HOME_FAMILY_ID } from "../../src/core/family/home";
 import {
   ALERT_TEXT,
   badgeText,
@@ -38,6 +39,7 @@ async function insertAlerts(profileId: string) {
     .insert(parentAlerts)
     .values([
       {
+        familyId: HOME_FAMILY_ID,
         profileId,
         kind: "mic_unavailable",
         value: { code: "not-allowed", browser: "iPad Safari 26.1" },
@@ -45,6 +47,7 @@ async function insertAlerts(profileId: string) {
         createdAt: at,
       },
       {
+        familyId: HOME_FAMILY_ID,
         kind: "cost",
         thresholdKey: "ai.daily_cost_alert_usd",
         value: { threshold: 2_000_000, actual: 2_100_000 },

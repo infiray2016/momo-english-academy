@@ -10,6 +10,11 @@ import {
 } from "@/server/conversation/turn";
 import type { Db } from "@/server/db";
 
+// 지금 가족은 우리 집이다(쿠키와 가족 줄 읽기는 통합 시험 family-access 가 본다)
+vi.mock("@/server/access/family", () => ({
+  currentFamily: async () => ({ id: "home", isHome: true }),
+}));
+
 /** 규격을 지나는 요청(소리 칸 없음). */
 const BASE = {
   sessionId: "00000000-0000-4000-8000-000000000001",

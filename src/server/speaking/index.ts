@@ -391,7 +391,12 @@ export async function evaluateAnswer(
     if (techError !== undefined) {
       const input: QuestionInput = { ...base, techError };
       if (!(await save(input, undefined, null)))
-        return storedAfterRace(db, clientAttemptId, item, callName);
+        return storedAfterRace(
+          db,
+          { sessionId, clientAttemptId },
+          item,
+          callName,
+        );
       return { ok: false, reason: "skipped" };
     }
 
@@ -439,7 +444,12 @@ export async function evaluateAnswer(
         reason: outcome.reason,
       };
       if (!(await save(base, feedback, null)))
-        return storedAfterRace(db, clientAttemptId, item, callName);
+        return storedAfterRace(
+          db,
+          { sessionId, clientAttemptId },
+          item,
+          callName,
+        );
       return { ok: false, reason: "skipped" };
     }
 
@@ -456,7 +466,12 @@ export async function evaluateAnswer(
     const input: QuestionInput = judge ? { ...base, judge } : base;
     const feedback: StoredFeedback = { state: "ok", value: outcome.value };
     if (!(await save(input, feedback, aiAnswerScore(judge?.final ?? ai))))
-      return storedAfterRace(db, clientAttemptId, item, callName);
+      return storedAfterRace(
+        db,
+        { sessionId, clientAttemptId },
+        item,
+        callName,
+      );
     return outcomeOf(feedback, input, item, callName);
   } catch (error) {
     console.error(`말하기 평가 저장 실패(${dbErrorTag(error)})`);
@@ -464,17 +479,25 @@ export async function evaluateAnswer(
   }
 }
 
-/** 같은 시도 id 가 동시에 들어와 먼저 저장된 쪽이 있다 — 그 결과. */
+/** 같은 시도 id 가 동시에 들어와 먼저 저장된 쪽이 있다 — 그 결과. 다른 수업의 답이면 돌려주지 않는다(다른 가족 spec 설계 4). */
 async function storedAfterRace(
   db: Db,
-  clientAttemptId: string,
+  {
+    sessionId,
+    clientAttemptId,
+  }: { sessionId: string; clientAttemptId: string },
   item: QuestionItem,
   englishName: string,
 ): Promise<SpeakingAnswerOutcome> {
   const [first] = await db
     .select({ input: attempts.input, aiFeedback: attempts.aiFeedback })
     .from(attempts)
-    .where(eq(attempts.clientAttemptId, clientAttemptId));
+    .where(
+      and(
+        eq(attempts.clientAttemptId, clientAttemptId),
+        eq(attempts.sessionId, sessionId),
+      ),
+    );
   return (
     (first ? storedOutcome(first, item, englishName) : undefined) ?? {
       ok: false,

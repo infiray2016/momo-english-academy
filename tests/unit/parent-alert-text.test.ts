@@ -22,7 +22,11 @@ import {
   FIRST_RUN_TEXT,
   firstRunDiscardLineOf,
 } from "@/app/(setup)/first-run/first-run-flow";
-import { AI_ALERT_KINDS, dueCostAlerts } from "@/core/ai/cost-alert";
+import {
+  AI_ALERT_KINDS,
+  dueCostAlerts,
+  familyAlertKeyOf,
+} from "@/core/ai/cost-alert";
 import { plainWordsHits } from "@/core/parent/plain-words";
 import {
   ALERT_TEXT,
@@ -665,5 +669,42 @@ describe("기기 칸의 AI 와 선생님 목소리", () => {
     expect(cap).toContain("하루 글자 수 안전 상한");
     expect(cap).toContain("풀리는 시각");
     expect(cap).not.toContain("다음 확인 시각");
+  });
+});
+
+describe("다른 집의 알림(C366)", () => {
+  const FAMILY = "11111111-1111-4111-8111-111111111111";
+  const record: AlertRecord = {
+    id: "alert-1",
+    kind: "cost",
+    createdAt: new Date("2026-12-28T14:02:00+09:00"),
+    acknowledgedAt: null,
+    thresholdKey: "ai.daily_cost_alert_usd",
+    value: { threshold: 1_500_000, actual: 2_000_000 },
+  };
+  const other = {
+    ...record,
+    thresholdKey: familyAlertKeyOf(FAMILY, "ai.daily_cost_alert_usd"),
+  };
+
+  it("별명을 제목 앞에 붙이고, 우리 집만 보이는 AI 사용량으로는 잇지 않는다", () => {
+    const ours = alertViewOf(record, "Asia/Seoul");
+    const view = alertViewOf(
+      other,
+      "Asia/Seoul",
+      new Map([[FAMILY, "시험용 별명"]]),
+    );
+    expect(ours.link).toBe("usage");
+    expect(view).toEqual({
+      ...ours,
+      title: `시험용 별명 · ${ours.title}`,
+      link: null,
+    });
+  });
+
+  it("집을 지웠으면 '지운 집'으로 보인다", () => {
+    expect(alertViewOf(other, "Asia/Seoul").title).toBe(
+      `지운 집 · ${alertViewOf(record, "Asia/Seoul").title}`,
+    );
   });
 });

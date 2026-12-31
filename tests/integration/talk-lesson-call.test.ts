@@ -15,6 +15,7 @@ import {
   priceBookOf,
   priceRowsOfSeed,
 } from "@/core/ai/cost";
+import { HOME_FAMILY_ID } from "@/core/family/home";
 import { learningDayOf } from "@/core/learning-day";
 import { profiles } from "@/db/schema/learning";
 import {
@@ -88,6 +89,8 @@ const book = priceBookOf(
 );
 
 let testDb: TestDatabase;
+/** 이름이 견본 글에 나오지 않는 아이. */
+let plainChild: string;
 
 beforeAll(async () => {
   testDb = await createTestDatabase();
@@ -100,6 +103,10 @@ beforeAll(async () => {
     })),
   );
   await seedModelPrices(testDb.db);
+  plainChild = await insertProfile({
+    displayName: "가나다라",
+    englishName: "Zzyzx",
+  });
 });
 
 afterAll(async () => {
@@ -141,12 +148,17 @@ async function deleteHouseholdSetting(key: keyof typeof TEST_SETTINGS) {
     .where(and(eq(settings.key, key), isNull(settings.profileId)));
 }
 
-async function insertProfile(): Promise<string> {
+async function insertProfile(
+  names = {
+    displayName: SAMPLE_NAMES.displayName,
+    englishName: SAMPLE_NAMES.englishName,
+  },
+): Promise<string> {
   const [row] = await testDb.db
     .insert(profiles)
     .values({
-      displayName: SAMPLE_NAMES.displayName,
-      englishName: SAMPLE_NAMES.englishName,
+      ...names,
+      familyId: HOME_FAMILY_ID,
       avatar: "fox",
       topicBundle: "animals",
       alphabetStart: false,
@@ -207,7 +219,7 @@ function harness(rules: FakeRule[], over: Partial<TalkDeps> = {}) {
     ...over,
   };
   const sentences: string[] = [];
-  const ctxOf = (profileId: string | null, level: number) => ({
+  const ctxOf = (profileId: string, level: number) => ({
     profileId,
     sessionId: null,
     level,
@@ -219,7 +231,7 @@ function harness(rules: FakeRule[], over: Partial<TalkDeps> = {}) {
 }
 
 /** 끝맺음 턴 맥락(흘려 보내지 않음). */
-const closingCtx = (profileId: string | null, level: number) => ({
+const closingCtx = (profileId: string, level: number) => ({
   profileId,
   sessionId: null,
   level,
@@ -248,7 +260,11 @@ describe("AC-8f · AC-8i 새 꼴 회화 턴 요청 꼴", () => {
   it("AC-8f 설정으로 Haiku 를 고른 새 꼴 회화 턴 요청은 effort low · thinking disabled 이고 fallbacks 가 없으며 max_tokens 는 ai.max_tokens.talk_turn 이다", async () => {
     await setHouseholdSetting("ai.model.talk_turn.1-3", HAIKU);
     const { fake, deps, ctxOf } = harness([once(stream(sampleBody(L3_OK)))]);
-    await talkLessonTurn(talkLessonSampleFor(L3_OK), ctxOf(null, 3), deps);
+    await talkLessonTurn(
+      talkLessonSampleFor(L3_OK),
+      ctxOf(plainChild, 3),
+      deps,
+    );
     const body = bodyOf(fake, 0);
     expect(body.model).toBe(HAIKU);
     expect(body.output_config.effort).toBe("low");
@@ -261,7 +277,11 @@ describe("AC-8f · AC-8i 새 꼴 회화 턴 요청 꼴", () => {
 
   it("AC-8f 새 꼴 회화 턴 요청은 1~3단계 기본값이면 claude-sonnet-5-5 · effort low · thinking between_tools 이고 서버 측 대체 모델 재시도를 켠다(C112)", async () => {
     const { fake, deps, ctxOf } = harness([once(stream(sampleBody(L3_OK)))]);
-    await talkLessonTurn(talkLessonSampleFor(L3_OK), ctxOf(null, 3), deps);
+    await talkLessonTurn(
+      talkLessonSampleFor(L3_OK),
+      ctxOf(plainChild, 3),
+      deps,
+    );
     const body = bodyOf(fake, 0);
     expect(body.model).toBe("claude-sonnet-5-5");
     expect(body.output_config.effort).toBe("low");
@@ -274,7 +294,11 @@ describe("AC-8f · AC-8i 새 꼴 회화 턴 요청 꼴", () => {
 
   it("AC-8f 4단계부터 새 꼴 회화 턴 요청은 claude-sonnet-5-5 · effort low · thinking between_tools 이고 서버 측 대체 모델 재시도를 켠다", async () => {
     const { fake, deps, ctxOf } = harness([once(stream(sampleBody(L4_OK)))]);
-    await talkLessonTurn(talkLessonSampleFor(L4_OK), ctxOf(null, 4), deps);
+    await talkLessonTurn(
+      talkLessonSampleFor(L4_OK),
+      ctxOf(plainChild, 4),
+      deps,
+    );
     const body = bodyOf(fake, 0);
     expect(body.model).toBe("claude-sonnet-5-5");
     expect(body.output_config.effort).toBe("low");
@@ -311,7 +335,11 @@ describe("AC-8f · AC-8i 새 꼴 회화 턴 요청 꼴", () => {
   it("AC-8i 4~6 구간 회화 모델을 claude-haiku-5-5 로 바꾸면 그 구간 새 꼴 회화 턴 요청은 thinking disabled 이고 fallbacks 가 없다", async () => {
     await setHouseholdSetting("ai.model.talk_turn.4-6", HAIKU);
     const { fake, deps, ctxOf } = harness([once(stream(sampleBody(L4_OK)))]);
-    await talkLessonTurn(talkLessonSampleFor(L4_OK), ctxOf(null, 4), deps);
+    await talkLessonTurn(
+      talkLessonSampleFor(L4_OK),
+      ctxOf(plainChild, 4),
+      deps,
+    );
     const body = bodyOf(fake, 0);
     expect(body.model).toBe(HAIKU);
     expect(body.thinking).toEqual({ type: "disabled" });
@@ -324,8 +352,16 @@ describe("AC-8f · AC-8i 새 꼴 회화 턴 요청 꼴", () => {
       once(stream(sampleBody(L4_OK))),
       once(stream(sampleBody(L3_OK))),
     ]);
-    await talkLessonTurn(talkLessonSampleFor(L4_OK), ctxOf(null, 4), deps);
-    await talkLessonTurn(talkLessonSampleFor(L3_OK), ctxOf(null, 3), deps);
+    await talkLessonTurn(
+      talkLessonSampleFor(L4_OK),
+      ctxOf(plainChild, 4),
+      deps,
+    );
+    await talkLessonTurn(
+      talkLessonSampleFor(L3_OK),
+      ctxOf(plainChild, 3),
+      deps,
+    );
     expect(bodyOf(fake, 0).output_config.effort).toBe("low");
     expect(bodyOf(fake, 1).output_config.effort).toBe("medium");
   });
@@ -447,7 +483,7 @@ describe("새 꼴 회화 턴 앞머리 · 기록", () => {
     ]);
     const result = await talkLessonTurn(
       talkLessonSampleFor(L3_OK),
-      ctxOf(null, 3),
+      ctxOf(plainChild, 3),
       deps,
     );
     expect(result.ok).toBe(true);
@@ -513,7 +549,7 @@ describe("새 꼴 회화 턴 앞머리 · 기록", () => {
     ]);
     const waitedBefore = 300;
     const ctx = {
-      ...ctxOf(null, 3),
+      ...ctxOf(plainChild, 3),
       requestReceivedAt: new Date(Date.now() - waitedBefore),
     };
     const result = await talkLessonTurn(talkLessonSampleFor(L3_OK), ctx, deps);
@@ -531,7 +567,7 @@ describe("새 꼴 회화 턴 앞머리 · 기록", () => {
     const { fake, deps, ctxOf } = harness([once(stream(sampleBody(L3_OK)))]);
     const result = await talkLessonTurn(
       talkLessonSampleFor(L3_OK),
-      ctxOf(null, 3),
+      ctxOf(plainChild, 3),
       deps,
     );
     expect(result).toEqual({ ok: false, reason: "config", refusals: 0 });

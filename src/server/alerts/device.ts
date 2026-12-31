@@ -55,6 +55,7 @@ export async function recordDeviceAlert(
     );
     const at = now();
     await createAlertOnce(db, {
+      familyId: profile.familyId,
       kind: parsed.data.kind,
       profileId: profile.id,
       thresholdKey: null,

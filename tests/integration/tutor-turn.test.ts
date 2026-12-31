@@ -20,7 +20,7 @@ import { SAVE_GRACE_MS, TURN_LIMIT_MS } from "@/server/tutor/call";
 import { ROUND_LOST_MS } from "@/server/tutor/lesson";
 import { closeTutorLesson } from "@/server/tutor/lesson-row";
 import { consoleLimitBody, errorBody } from "../fixtures/ai/fake-anthropic";
-import { pick } from "./children-fixture";
+import { newDevice, pick } from "./children-fixture";
 import { jar } from "./cookie-jar";
 import { setupTalkDb, type TalkDb } from "./talk-fixture";
 import {
@@ -53,6 +53,7 @@ beforeAll(async () => {
 });
 afterAll(() => bed.testDb.drop());
 beforeEach(async () => {
+  await newDevice();
   bench = benchOf(db);
   ({ sessionId } = await openLesson(db));
 });

@@ -13,13 +13,13 @@ import {
   it,
   vi,
 } from "vitest";
+import { HOME_FAMILY_ID } from "@/core/family/home";
 import { TTS_STATUS_CLEAR } from "@/core/tts/down";
 import { allowedTtsRates } from "@/core/tts/rate";
 import { aiCalls, aiStatus, parentAlerts } from "@/db/schema/operations";
 import { ttsCalls, ttsStatus } from "@/db/schema/tts";
 import { rosterOf } from "@/server/teacher";
 import { resetTtsTokenCache } from "@/server/tts/credentials";
-import { handleTtsSpeak } from "@/server/tts/speak";
 import {
   readTtsStatus,
   resetTtsStatusCache,
@@ -27,13 +27,15 @@ import {
 } from "@/server/tts/status";
 import {
   insertTtsCall,
+  readVoiceMonth,
   resetTtsConfigCache,
   type TtsCallInsert,
-  ttsCostSummary,
   ttsServerConfigOf,
+  voiceCostsByFamily,
 } from "@/server/tts/store";
 import { TEST_SETTINGS, testSettingValues } from "../fixtures/settings";
 import { createFakeGoogle } from "../fixtures/tts/fake-google";
+import { speakAs } from "../fixtures/tts/speak-as";
 import { createTestDatabase, seedSettings, type TestDatabase } from "./test-db";
 
 const NOW = new Date("2026-12-04T19:00:00+09:00");
@@ -68,7 +70,8 @@ const req = () =>
   });
 /** 그때의 요청 하나를 보내고 응답 뒤 작업까지 끝낸다. */
 async function speakAt(at: Date): Promise<Response> {
-  const response = await handleTtsSpeak(req(), {
+  const response = await speakAs(req(), {
+    familyId: HOME_FAMILY_ID,
     db: testDb.db,
     fetch: fake.fetch,
     env,
@@ -173,7 +176,8 @@ describe("'AI 음성 쉬는 중' 들어감", () => {
       fake.queueSynth({ kind: "network-error" });
     const responses = await Promise.all(
       Array.from({ length: overlapping }, (_, i) =>
-        handleTtsSpeak(req(), {
+        speakAs(req(), {
+          familyId: HOME_FAMILY_ID,
           db: testDb.db,
           fetch: fake.fetch,
           env,
@@ -229,6 +233,7 @@ describe("'AI 음성 쉬는 중' 들어감", () => {
 
   it("AC-O11 하루 글자 수 상한이 없음: 그 학습일에 30만 자를 넘긴 기록과 그 상한으로 적힌 지난 행이 있어도 합성하고, 첫 성공 뒤 처음 상태가 되며 알림은 생기지 않는다", async () => {
     await insertTtsCall(testDb.db, {
+      familyId: HOME_FAMILY_ID,
       calledAt: NOW,
       learningDay: "2026-12-04",
       use: "teacher_en",
@@ -260,6 +265,7 @@ describe("'AI 음성 쉬는 중' 들어감", () => {
 
 describe("하루 · 달 합성 비용", () => {
   const row = (over: Partial<TtsCallInsert>): TtsCallInsert => ({
+    familyId: HOME_FAMILY_ID,
     calledAt: NOW,
     learningDay: "2026-12-04",
     use: "teacher_en",
@@ -300,16 +306,18 @@ describe("하루 · 달 합성 비용", () => {
         chars: FREE,
       }),
     );
-    const summary = await ttsCostSummary(testDb.db, { at: NOW });
-    expect(summary.learningDay).toBe("2026-12-04");
-    expect(summary.month).toBe("2026-12");
+    const voiceMonth = await readVoiceMonth(testDb.db, { at: NOW });
+    expect(voiceMonth.learningDay).toBe("2026-12-04");
+    expect(voiceMonth.month).toBe("2026-12");
+    const [summary, ...others] = voiceCostsByFamily(voiceMonth);
+    expect(others).toEqual([]);
     // 그날 2,500자 가운데 무료분을 넘은 2,000자만 값을 낸다(100만 자 값 × 글자 수 = 마이크로달러)
-    expect(summary.day).toEqual({
+    expect(summary?.day).toEqual({
       chars: before + 2000 + 700,
       micros: 2000 * PRICE,
       noPriceFamilies: ["other_hd"],
     });
-    expect(summary.monthTotal).toEqual({
+    expect(summary?.monthTotal).toEqual({
       chars: FREE + 2000 + 700,
       micros: 2000 * PRICE,
       noPriceFamilies: ["other_hd"],

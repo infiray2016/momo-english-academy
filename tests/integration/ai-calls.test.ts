@@ -19,6 +19,7 @@ import {
   priceBookOf,
   priceRowsOfSeed,
 } from "@/core/ai/cost";
+import { HOME_FAMILY_ID } from "@/core/family/home";
 import { SEED_FILES } from "@/core/seed/structure";
 import { profiles } from "@/db/schema/learning";
 import { aiCalls, parentAlerts } from "@/db/schema/operations";
@@ -77,6 +78,8 @@ function once(id: string, reply: FakeReply = replyOf(id)): FakeRule {
 }
 
 let testDb: TestDatabase;
+/** 이름이 견본 글에 나오지 않는 아이. */
+let plainChild: string;
 
 beforeAll(async () => {
   testDb = await createTestDatabase();
@@ -89,6 +92,10 @@ beforeAll(async () => {
     })),
   );
   await seedModelPrices(testDb.db);
+  plainChild = await insertProfile({
+    displayName: "가나다라",
+    englishName: "Zzyzx",
+  });
 });
 
 afterAll(async () => {
@@ -100,12 +107,17 @@ afterEach(async () => {
   await testDb.db.delete(parentAlerts);
 });
 
-async function insertProfile(): Promise<string> {
+async function insertProfile(
+  names = {
+    displayName: SAMPLE_NAMES.displayName,
+    englishName: SAMPLE_NAMES.englishName,
+  },
+): Promise<string> {
   const [row] = await testDb.db
     .insert(profiles)
     .values({
-      displayName: SAMPLE_NAMES.displayName,
-      englishName: SAMPLE_NAMES.englishName,
+      ...names,
+      familyId: HOME_FAMILY_ID,
       avatar: "fox",
       topicBundle: "animals",
       alphabetStart: false,
@@ -144,7 +156,7 @@ function expectedCost(id: string, requested: string) {
   return costOf(billedAttemptsOf(body, requested), book);
 }
 
-const ctxOf = (profileId: string | null, level: number) => ({
+const ctxOf = (profileId: string, level: number) => ({
   profileId,
   sessionId: null,
   level,
@@ -224,14 +236,14 @@ describe("AC-8c 기록", () => {
       once("speaking_eval.answer.ok"),
       once("thinkout.ok"),
     ]);
-    await checkWriting(WRITING_CHECK_SAMPLE, ctxOf(null, 4), deps);
-    await writeFeedback(writingFeedbackSample(6), ctxOf(null, 6), deps);
+    await checkWriting(WRITING_CHECK_SAMPLE, ctxOf(plainChild, 4), deps);
+    await writeFeedback(writingFeedbackSample(6), ctxOf(plainChild, 6), deps);
     await evaluateSpeaking(
       { mode: "answer", ...speakingAnswerSample(4) },
-      ctxOf(null, 4),
+      ctxOf(plainChild, 4),
       deps,
     );
-    await thinkoutTurn(thinkoutSample(1), ctxOf(null, 6), deps);
+    await thinkoutTurn(thinkoutSample(1), ctxOf(plainChild, 6), deps);
     const purposes = [
       "writing_check",
       "writing_feedback",
@@ -260,7 +272,7 @@ describe("AC-8c 기록", () => {
     const { deps } = harness([once("writing_check.fallback")]);
     const result = await checkWriting(
       WRITING_CHECK_SAMPLE,
-      ctxOf(null, 4),
+      ctxOf(plainChild, 4),
       deps,
     );
     expect(result.ok).toBe(true);
@@ -289,7 +301,7 @@ describe("6.1 · 6.4 흐름", () => {
     ]);
     const result = await checkWriting(
       WRITING_CHECK_SAMPLE,
-      ctxOf(null, 4),
+      ctxOf(plainChild, 4),
       deps,
     );
     expect(result).toMatchObject({
@@ -311,7 +323,7 @@ describe("6.1 · 6.4 흐름", () => {
     ]);
     const result = await checkWriting(
       WRITING_CHECK_SAMPLE,
-      ctxOf(null, 4),
+      ctxOf(plainChild, 4),
       deps,
     );
     expect(result.ok).toBe(true);
@@ -332,7 +344,7 @@ describe("6.1 · 6.4 흐름", () => {
     ]);
     const result = await writeFeedback(
       writingFeedbackSample(6),
-      ctxOf(null, 6),
+      ctxOf(plainChild, 6),
       deps,
     );
     expect(result.ok).toBe(true);
@@ -369,7 +381,7 @@ describe("6.1 · 6.4 흐름", () => {
     ]);
     const result = await checkWriting(
       WRITING_CHECK_SAMPLE,
-      ctxOf(null, 4),
+      ctxOf(plainChild, 4),
       deps,
     );
     expect(result).toMatchObject({ ok: true, checked: true });
@@ -385,7 +397,11 @@ describe("6.1 · 6.4 흐름", () => {
         lists: () => getOutputCheckLists({ root }),
       });
       expect(
-        await checkWriting(WRITING_CHECK_SAMPLE, ctxOf(null, 4), missing.deps),
+        await checkWriting(
+          WRITING_CHECK_SAMPLE,
+          ctxOf(plainChild, 4),
+          missing.deps,
+        ),
       ).toEqual({ ok: false, reason: "config", refusals: 0 });
       expect(missing.fake.requests).toHaveLength(0);
       const file = join(root, "seed", SEED_FILES.forbidden);
@@ -395,7 +411,11 @@ describe("6.1 · 6.4 흐름", () => {
         lists: () => getOutputCheckLists({ root }),
       });
       expect(
-        await checkWriting(WRITING_CHECK_SAMPLE, ctxOf(null, 4), invalid.deps),
+        await checkWriting(
+          WRITING_CHECK_SAMPLE,
+          ctxOf(plainChild, 4),
+          invalid.deps,
+        ),
       ).toEqual({ ok: false, reason: "config", refusals: 0 });
       expect(invalid.fake.requests).toHaveLength(0);
       expect(await rows()).toEqual([]);
@@ -461,7 +481,11 @@ describe("6.1 · 6.4 흐름", () => {
 
   it("6.1 흐름: 생각 꺼내기 둘째 턴 요청은 첫 턴 메시지를 글자 그대로 앞에 둔다", async () => {
     const { fake, deps } = harness([once("thinkout.ok"), once("thinkout.ok")]);
-    const first = await thinkoutTurn(thinkoutSample(1), ctxOf(null, 6), deps);
+    const first = await thinkoutTurn(
+      thinkoutSample(1),
+      ctxOf(plainChild, 6),
+      deps,
+    );
     if (!first.ok || first.historyEntry === undefined) {
       throw new Error("첫 턴 기록 글이 없다");
     }
@@ -469,7 +493,7 @@ describe("6.1 · 6.4 흐름", () => {
       thinkoutSample(2, {
         history: [{ assistant: first.historyEntry, answer: "수영했어요" }],
       }),
-      ctxOf(null, 6),
+      ctxOf(plainChild, 6),
       deps,
     );
     expect(second.ok).toBe(true);
@@ -515,7 +539,7 @@ describe("6.1 · 6.4 흐름", () => {
     ]);
     const result = await evaluateSpeaking(
       { mode: "answer", ...speakingAnswerSample(4) },
-      ctxOf(null, 4),
+      ctxOf(plainChild, 4),
       deps,
     );
     expect(result).toMatchObject({ ok: true, normalized: false });
@@ -529,7 +553,7 @@ describe("6.1 · 6.4 흐름", () => {
   it("흐름: 턴 번호 어긋남은 호출부 결함이라 서버 오류로 던지고 ai_calls 행이 없다", async () => {
     const { fake, deps } = harness([once("thinkout.ok")]);
     await expect(
-      thinkoutTurn(thinkoutSample(1, { turn: 3 }), ctxOf(null, 6), deps),
+      thinkoutTurn(thinkoutSample(1, { turn: 3 }), ctxOf(plainChild, 6), deps),
     ).rejects.toBeInstanceOf(RangeError);
     expect(fake.requests).toHaveLength(0);
     expect(await rows()).toEqual([]);

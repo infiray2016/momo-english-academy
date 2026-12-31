@@ -3,6 +3,7 @@
 // 상태 판정, 답 · 기록 · 로그에 글 · 이름 · 인증 값 없음. DB 몫(store · status)은 메모리 가짜로 바꾼다 — 실제 표에 닿는 몫은
 // tests/integration/tts-speak.test.ts 가 본다(이 기기에서 통합 시험이 돌지 않아 처리 길을 단위로 먼저 본다).
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { HOME_FAMILY_ID } from "@/core/family/home";
 import {
   TTS_STATUS_CLEAR,
   type TtsStatus,
@@ -62,7 +63,7 @@ vi.mock("@/server/tts/status", () => ({
   },
 }));
 
-const { handleTtsSpeak } = await import("@/server/tts/speak");
+const { speakAs } = await import("../fixtures/tts/speak-as");
 const { ttsServerConfigOf } = await import("@/server/tts/store");
 
 /** 지어낸 목소리 이름(앱 코드 밖 시험 값 — 언어 몫만 맞으면 된다). */
@@ -98,6 +99,7 @@ const deps = (
     GOOGLE_TTS_KEY: fake.credentialsJson,
   },
 ) => ({
+  familyId: HOME_FAMILY_ID,
   db: fakeDb,
   fetch: fake.fetch,
   env,
@@ -168,7 +170,7 @@ function expectNoLeak(texts: string[]) {
 
 describe("합성 끝점 앞머리", () => {
   it("AC-28d 끝점: 같은 출처가 아니면 403 이고 Google 호출 0 · 기록 0", async () => {
-    const response = await handleTtsSpeak(
+    const response = await speakAs(
       req(good(), { origin: "http://evil.test" }),
       deps(),
     );
@@ -181,10 +183,10 @@ describe("합성 끝점 앞머리", () => {
   it("AC-28d 끝점: 본문이 상한을 넘으면 413(머리글이면 본문을 읽기 전에) 이고 Google 호출 0", async () => {
     const big = req(good(), { "content-length": "1000000" });
     const read = vi.spyOn(big, "text");
-    expect((await handleTtsSpeak(big, deps())).status).toBe(413);
+    expect((await speakAs(big, deps())).status).toBe(413);
     expect(read).not.toHaveBeenCalled();
     const long = req(good({ text: "a".repeat(5000) }));
-    expect((await handleTtsSpeak(long, deps())).status).toBe(413);
+    expect((await speakAs(long, deps())).status).toBe(413);
     expect(fake.calls()).toBe(0);
   });
 
@@ -202,7 +204,7 @@ describe("합성 끝점 앞머리", () => {
     const bytes = Buffer.byteLength(body, "utf8");
     // 바이트 수는 글자 수 상한의 두 배(고치기 전 머리글 견줌의 값)를 넘는다
     expect(bytes).toBeGreaterThan(2 * TTS_TEXT_MAX_CHARS);
-    const response = await handleTtsSpeak(
+    const response = await speakAs(
       req(body, { "content-length": String(bytes) }),
       deps(),
     );
@@ -228,7 +230,7 @@ describe("합성 끝점 앞머리", () => {
       good({ sessionId: "not-a-uuid" }),
     ];
     for (const body of bad) {
-      const response = await handleTtsSpeak(req(body), deps());
+      const response = await speakAs(req(body), deps());
       expect(response.status).toBe(400);
       expect(await response.json()).toEqual({ t: "invalid" });
     }
@@ -240,10 +242,7 @@ describe("합성 끝점 앞머리", () => {
 
 describe("합성 끝점 길", () => {
   it("AC-28a 끝점: 목소리 이름은 서버가 명단과 계열로 정하고 소리 바이트를 그대로 돌려준다(Google 본문은 칸 다섯)", async () => {
-    const response = await handleTtsSpeak(
-      req(good({ teacher: "leo" })),
-      deps(),
-    );
+    const response = await speakAs(req(good({ teacher: "leo" })), deps());
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toBe("audio/mpeg");
     expect(new Uint8Array(await response.arrayBuffer())).toEqual(FAKE_AUDIO);
@@ -256,7 +255,7 @@ describe("합성 끝점 길", () => {
   });
 
   it("AC-28l 끝점: 응답 뒤에 기록 한 행(글 없음 · 두 시간 칸 · 갈래 · 글자 수 · 고정 글만 열쇠)을 남긴다", async () => {
-    const answered = await handleTtsSpeak(req(good()), deps());
+    const answered = await speakAs(req(good()), deps());
     // 응답이 나간 때 기록은 아직 응답 뒤 작업에 있다
     expect(answered.status).toBe(200);
     await settle();
@@ -275,24 +274,19 @@ describe("합성 끝점 길", () => {
       errorCode: null,
       tokenFresh: true,
       learningDay: "2026-12-04",
+      familyId: HOME_FAMILY_ID,
       profileId: null,
       sessionId: null,
     });
     expect(typeof row.googleMs).toBe("number");
     expect(typeof row.prepMs).toBe("number");
     // 고정 글은 열쇠를 남기고 토큰은 메모리의 것을 쓴다
-    await handleTtsSpeak(
-      req(good({ text: "Good job!", kind: "fixed" })),
-      deps(),
-    );
+    await speakAs(req(good({ text: "Good job!", kind: "fixed" })), deps());
     await settle();
     const fixed = mem.rows[1] as TtsCallInsert;
     expect(fixed.cacheKey).toMatch(/^[0-9a-f]{64}$/);
     expect(fixed.tokenFresh).toBe(false);
-    await handleTtsSpeak(
-      req(good({ text: "You said pizza.", kind: "made" })),
-      deps(),
-    );
+    await speakAs(req(good({ text: "You said pizza.", kind: "made" })), deps());
     await settle();
     expect((mem.rows[2] as TtsCallInsert).cacheKey).toBeNull();
     expectNoLeak(mem.rows.map((r) => JSON.stringify(r)));
@@ -302,7 +296,7 @@ describe("합성 끝점 길", () => {
     const answers: string[] = [];
     fake.queueSynth({ kind: "status", status: 500 }, { kind: "network-error" });
     for (let i = 0; i < 3; i += 1) {
-      const response = await handleTtsSpeak(req(good()), deps());
+      const response = await speakAs(req(good()), deps());
       answers.push(
         response.headers.get("content-type")?.startsWith("audio")
           ? "audio"
@@ -311,7 +305,7 @@ describe("합성 끝점 길", () => {
     }
     fake.queueToken({ kind: "status", status: 401 });
     resetTtsTokenCache();
-    const tokenFail = await handleTtsSpeak(req(good()), deps());
+    const tokenFail = await speakAs(req(good()), deps());
     answers.push(await tokenFail.text());
     await settle();
     expect(fake.synthCalls[0]?.body).toMatchObject({ input: { text: TEXT } });
@@ -334,7 +328,7 @@ describe("합성 끝점 길", () => {
       mem.status = TTS_STATUS_CLEAR;
       fake.queueSynth(reply);
       const before = fake.synthCalls.length;
-      const response = await handleTtsSpeak(req(good()), deps());
+      const response = await speakAs(req(good()), deps());
       expect(response.status).toBe(status);
       expect(await response.json()).toEqual({ t });
       expect(fake.synthCalls.length - before).toBe(1);
@@ -351,7 +345,7 @@ describe("합성 끝점 길", () => {
       ROSTER,
     );
     fake.queueSynth({ kind: "hang" });
-    const slow = await handleTtsSpeak(req(good()), deps());
+    const slow = await speakAs(req(good()), deps());
     expect(slow.status).toBe(504);
     expect(await slow.json()).toEqual({ t: "timeout" });
     await settle();
@@ -375,7 +369,7 @@ describe("합성 끝점 길", () => {
       nextCheckAt: new Date(NOW.getTime() + 5 * 60_000),
     };
     mem.status = resting;
-    const response = await handleTtsSpeak(req(good()), deps());
+    const response = await speakAs(req(good()), deps());
     expect(response.status).toBe(503);
     expect(await response.json()).toEqual({ t: "resting" });
     await settle();
@@ -392,7 +386,7 @@ describe("합성 끝점 길", () => {
       { GOOGLE_TTS_KEY: "" },
       { GOOGLE_TTS_KEY: "{broken" },
     ]) {
-      const response = await handleTtsSpeak(req(good()), deps(env));
+      const response = await speakAs(req(good()), deps(env));
       expect(response.status).toBe(503);
       expect(await response.json()).toEqual({ t: "resting" });
     }
@@ -413,12 +407,12 @@ describe("합성 끝점 길", () => {
     );
     for (const at of times) {
       fake.queueSynth({ kind: "status", status: 500 });
-      await handleTtsSpeak(req(good()), { ...deps(), now: () => at });
+      await speakAs(req(good()), { ...deps(), now: () => at });
       await settle();
     }
     expect(mem.status).toMatchObject({ resting: true, reason: "outage" });
     const before = fake.calls();
-    const response = await handleTtsSpeak(req(good()), {
+    const response = await speakAs(req(good()), {
       ...deps(),
       now: () => times[2] ?? NOW,
     });
@@ -434,7 +428,7 @@ describe("합성 끝점 길", () => {
       startedAt: NOW,
       resumesAt: new Date(NOW.getTime() + 60_000),
     };
-    expect((await handleTtsSpeak(req(good()), deps())).status).toBe(200);
+    expect((await speakAs(req(good()), deps())).status).toBe(200);
     await settle();
     expect(fake.synthCalls).toHaveLength(1);
     expect(mem.status).toEqual(TTS_STATUS_CLEAR);
@@ -446,11 +440,11 @@ describe("합성 끝점 길", () => {
     insertError.name = "DrizzleQueryError";
     mem.insertError = insertError;
     fake.queueSynth({ kind: "status", status: 500 });
-    expect((await handleTtsSpeak(req(good()), deps())).status).toBe(502);
+    expect((await speakAs(req(good()), deps())).status).toBe(502);
     await settle();
     expect(mem.rows).toHaveLength(0);
     expect(mem.status).toMatchObject({ resting: false, failures: 1 });
-    expect((await handleTtsSpeak(req(good()), deps())).status).toBe(200);
+    expect((await speakAs(req(good()), deps())).status).toBe(200);
     await settle();
     expect(mem.status).toEqual(TTS_STATUS_CLEAR);
     expect(logs.some((l) => l.includes("DrizzleQueryError"))).toBe(true);
@@ -463,7 +457,7 @@ describe("합성 끝점 길", () => {
     statusError.name = "DrizzleQueryError";
     mem.statusError = statusError;
     fake.queueSynth({ kind: "status", status: 500 });
-    expect((await handleTtsSpeak(req(good()), deps())).status).toBe(502);
+    expect((await speakAs(req(good()), deps())).status).toBe(502);
     await settle();
     expect(mem.rows).toMatchObject([{ result: "error", errorCode: "server" }]);
     expect(mem.status).toEqual(TTS_STATUS_CLEAR);
@@ -474,7 +468,7 @@ describe("합성 끝점 길", () => {
 
   it("AC-28c 한국어 줄: teacher_ko 는 선생님의 한국어 목소리와 speech.rate_ko × tts.rate_factor_ko 빠르기만 받는다", async () => {
     const koRate = allowedTtsRates("teacher_ko", config().rateInputs)[0];
-    const ok = await handleTtsSpeak(
+    const ok = await speakAs(
       req(
         good({
           use: "teacher_ko",
@@ -490,7 +484,7 @@ describe("합성 끝점 길", () => {
     expect(fake.synthCalls.at(-1)?.body).toMatchObject({
       voice: { languageCode: "ko-KR", name: "ko-KR-Test-HD-Mina" },
     });
-    const wrongRate = await handleTtsSpeak(
+    const wrongRate = await speakAs(
       req(good({ use: "teacher_ko", lang: "ko-KR", rate: 0.5 })),
       deps(),
     );
@@ -511,7 +505,7 @@ describe("합성 끝점 길", () => {
       (key) => (key === "tts.voice_family" ? "other_hd" : read(key)),
       roster,
     );
-    const response = await handleTtsSpeak(req(good()), deps());
+    const response = await speakAs(req(good()), deps());
     expect(response.status).toBe(200);
     expect(fake.synthCalls.at(-1)?.body).toMatchObject({
       voice: { name: "en-US-Other-mina" },

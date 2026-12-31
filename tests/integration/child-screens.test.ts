@@ -24,6 +24,7 @@ import {
   addChild,
   addSession,
   emptyHousehold,
+  familyOnlyDb,
   lessonOf,
   newDevice,
   pick,
@@ -172,8 +173,8 @@ describe("누가 공부해요?(AC-K2)", () => {
     expect(jar.written).toEqual([]);
   });
 
-  it("접근 쿠키가 없으면 고를 수 없고, DB 를 읽지 못하면 이름 없이 오류만 남긴다", async () => {
-    stage.db = {};
+  it("접근 쿠키가 없으면 고를 수 없고, 아이를 읽지 못하면 이름 없이 오류만 남긴다", async () => {
+    stage.db = familyOnlyDb(db);
     try {
       expect(await chooseChild(first)).toEqual({
         ok: false,

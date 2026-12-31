@@ -103,7 +103,7 @@ test("AC-N9 · AC-23e 아이 화면(접근 코드 · 홈 · 수업 목록 · 지
   const access = await anonymous.newPage();
   await access.goto("/");
   await expect(access.getByRole("heading", { level: 1 })).toHaveText(
-    "부모님이 코드를 넣어 주세요",
+    "부모님이 가족 코드를 넣어 주세요",
   );
   problems.push(...(await childLookBothWays(access, "접근 코드", "main")));
   await anonymous.close();

@@ -273,7 +273,7 @@ async function lockOrFail(
 
 /** 부모의 단계 변경. 아이는 문맥에서만 받고 입력으로 받지 않는다. */
 export async function changeLevel(
-  { db, profileId, now }: ParentContext,
+  { db, familyId, profileId, now }: ParentContext,
   input: unknown,
 ): Promise<LevelChangeOutcome> {
   const parsed = ChangeSchema.safeParse(input);
@@ -316,7 +316,7 @@ export async function changeLevel(
         );
       return { to, rangeAlert: moved.entry.rangeAlert };
     });
-    if (rangeAlert) await raiseRangeAlert(db, rangeAlert);
+    if (rangeAlert) await raiseRangeAlert(db, familyId, rangeAlert);
     return { ok: true, area, ...to };
   } catch (error) {
     if (error instanceof NotPlacedError)
@@ -329,10 +329,11 @@ export async function changeLevel(
 /** 시드 범위 끝 근접 알림(6.3 — 영역마다 한 번). 단계는 이미 바뀌었으므로 실패해도 변경의 결과를 바꾸지 않는다. */
 async function raiseRangeAlert(
   db: Db,
+  familyId: string,
   alert: NonNullable<UnitEntry["rangeAlert"]>,
 ): Promise<void> {
   try {
-    await createAlertOnce(db, { ...alert, once: "key" });
+    await createAlertOnce(db, { ...alert, familyId, once: "key" });
   } catch (error) {
     console.error(`시드 범위 끝 알림 실패(${dbErrorTag(error)})`);
   }

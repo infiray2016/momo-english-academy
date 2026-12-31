@@ -1,11 +1,16 @@
-// 가족 코드 · PIN 복구 코드의 순수 함수(다른 가족 spec 설계 2 · 6, 13절 C366).
+// 가족 코드 · PIN 복구 코드의 순수 함수(다른 가족 spec 설계 2 · 6, 13절 C366 ~ C371).
 // 견본 코드와 열쇠 재료는 실행 때 만든다.
 import { randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { hashIp } from "@/core/access-token";
+import {
+  ACCESS_CODE_MAX_LENGTH,
+  ACCESS_CODE_MIN_LENGTH,
+  hashIp,
+} from "@/core/access-token";
 import {
   FAMILY_CODE_ALPHABET,
   FAMILY_CODE_LENGTH,
+  FAMILY_CODE_MIN_LENGTH,
   FAMILY_CODE_RANDOM_BYTES,
   familyCodeLookup,
   formatFamilyCode,
@@ -90,18 +95,37 @@ describe("넣은 코드 다듬기와 보이는 꼴", () => {
     }
   });
 
-  it("글자 수가 다르거나 쓰지 않는 글자가 들면 null", () => {
-    const code = randomCode();
+  it("직접 정한 코드는 영문이나 숫자 6자 이상이면 모두 받는다. 숫자만도, 쉬운 것도, 헷갈리는 글자도 받는다", () => {
+    expect(FAMILY_CODE_MIN_LENGTH).toBe(6);
+    for (const [typed, code] of [
+      ["123456", "123456"],
+      ["000000", "000000"],
+      ["abcdef", "ABCDEF"],
+      ["gureum1", "GUREUM1"],
+      ["Gureum-IL0", "GUREUMIL0"],
+      ["a".repeat(ACCESS_CODE_MAX_LENGTH), "A".repeat(ACCESS_CODE_MAX_LENGTH)],
+    ] as const) {
+      expect(parseFamilyCode(typed), typed).toBe(code);
+      expect(parseFamilyCode(typed.toUpperCase()), typed).toBe(code);
+    }
+  });
+
+  it("6자보다 짧거나 영문 · 숫자가 아닌 글자가 들면 null", () => {
     for (const typed of [
       "",
-      code.slice(1),
-      `${code}2`,
-      ...["0", "O", "1", "I", "l", "가", "_", "."].map(
-        (ch) => `${code.slice(1)}${ch}`,
-      ),
+      "12345",
+      "1-2-3-4-5",
+      "     1",
+      // 큰 글자로 바꾸면 영문이 되는 글자도 받지 않는다
+      ...["가", "_", ".", "é", "ß", "ı"].map((ch) => `gureum${ch}`),
+      "a".repeat(ACCESS_CODE_MAX_LENGTH + 1),
     ]) {
       expect(parseFamilyCode(typed), JSON.stringify(typed)).toBeNull();
     }
+  });
+
+  it("우리 집이 쓰던 코드의 길이 규칙은 그대로다", () => {
+    expect(ACCESS_CODE_MIN_LENGTH).toBe(10);
   });
 });
 

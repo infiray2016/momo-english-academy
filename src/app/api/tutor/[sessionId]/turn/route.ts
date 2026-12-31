@@ -15,11 +15,11 @@ export async function POST(
   request: Request,
   { params }: { params: Promise<{ sessionId: string }> },
 ) {
-  await requireAccess();
+  const family = await requireAccess();
   const { response, done } = await answerTurn(
     request,
     (await params).sessionId,
-    tutorDeps(),
+    tutorDeps(family),
   );
   // 브라우저가 닫혀도 응답을 끝까지 받아 저장한다
   if (done) after(done);

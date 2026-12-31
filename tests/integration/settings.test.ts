@@ -3,6 +3,7 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
+import { HOME_FAMILY_ID } from "@/core/family/home";
 import { profiles } from "@/db/schema/learning";
 import { settings } from "@/db/schema/operations";
 import { schema } from "@/server/db";
@@ -47,6 +48,7 @@ beforeAll(async () => {
     .insert(profiles)
     .values(
       ["A", "B"].map((tag) => ({
+        familyId: HOME_FAMILY_ID,
         displayName: `시험 프로필 ${tag}`,
         englishName: `Tester${tag}`,
         avatar: "fox",

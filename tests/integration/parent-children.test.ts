@@ -14,6 +14,7 @@ import {
   it,
   vi,
 } from "vitest";
+import { HOME_FAMILY_ID } from "@/core/family/home";
 import { AVATARS } from "@/core/profile/start";
 import {
   profiles,
@@ -156,6 +157,7 @@ async function addAlert(profileId: string | null): Promise<string> {
   const [row] = await db
     .insert(parentAlerts)
     .values({
+      familyId: HOME_FAMILY_ID,
       profileId,
       kind: "cost",
       thresholdKey: "ai.daily_cost_alert_usd",
@@ -187,7 +189,9 @@ beforeEach(async () => {
     .update(profiles)
     .set({ avatar: AVATARS[1].id })
     .where(eq(profiles.id, second));
-  await db.insert(parentAuth).values({ kind: "pin", pinHash, updatedAt: NOW });
+  await db
+    .insert(parentAuth)
+    .values({ kind: "pin", familyId: HOME_FAMILY_ID, pinHash, updatedAt: NOW });
   await openParent();
   errors = vi.spyOn(console, "error").mockImplementation(() => {});
 });
@@ -568,9 +572,16 @@ describe("PIN 변경(AC-K11)", () => {
     expect(await changeParentPin({ pin: PIN, newPin: NEW_PIN })).toEqual({
       ok: true,
     });
-    expect(await parentSessionOf(otherDevice, { now: NOW, db })).toBe("closed");
+    expect(
+      await parentSessionOf(otherDevice, {
+        familyId: HOME_FAMILY_ID,
+        now: NOW,
+        db,
+      }),
+    ).toBe("closed");
     expect(
       await parentSessionOf(jar.values.get(PARENT_COOKIE_NAME), {
+        familyId: HOME_FAMILY_ID,
         now: NOW,
         db,
       }),

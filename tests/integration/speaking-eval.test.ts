@@ -35,6 +35,7 @@ import {
   devSeedTree,
 } from "../fixtures/seed/dev-tree";
 import { filesOf } from "../fixtures/seed/loadable";
+import { clientRacingWith, OTHER_HOUSE_MARK } from "./same-answer";
 import {
   answerReply,
   appFinals,
@@ -290,6 +291,47 @@ describe("말하기 질문 답 평가(AI 판정 단계)", () => {
       .from(attempts)
       .where(eq(attempts.sessionId, view.sessionId));
     expect(rows).toHaveLength(1);
+  });
+
+  it("말하기 평가: 평가하는 사이에 다른 집의 수업이 같은 답 id 로 먼저 저장되어도 그 답을 돌려주지 않는다", async () => {
+    const view = await openTeachSpeaking(db, NOW);
+    const { fake, deps } = speakingHarness(
+      db,
+      [{ reply: answerReply("correct") }],
+      NOW,
+    );
+    const clientAttemptId = randomUUID();
+    const { out } = await answer(
+      view,
+      0,
+      "No, they eat pizza.",
+      {
+        ...deps,
+        client: clientRacingWith(db, fake, {
+          clientAttemptId,
+          activityNo: questionNo(view, 0),
+          input: {
+            v: INPUT_VERSION,
+            kind: "question",
+            step: "final",
+            heard: ["Yes."],
+            failures: 0,
+          },
+          aiFeedback: {
+            state: "ok",
+            value: {
+              judgement: "retry",
+              feedback: OTHER_HOUSE_MARK,
+              correctSentence: "Yes, they do.",
+              grammarNotes: [],
+            },
+          },
+        }),
+      },
+      clientAttemptId,
+    );
+    expect(fake.requests).toHaveLength(1);
+    expect(out).toEqual({ ok: false, reason: "invalid" });
   });
 
   it("AC-22k '같이 말해 볼까요' 뒤 말: 같은 시도 id 와 echo 로 다시 부르면 AI 를 다시 부르지 않고 저장된 그 끝 시도 행에 echo 가 한 번 들고 단어 수가 늘며, 다시 보내도 한 번이다(echo 만 먼저 오면 invalid)", async () => {

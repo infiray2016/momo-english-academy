@@ -36,7 +36,11 @@ import {
   warnAnswer,
 } from "@/server/ai/run";
 import { noteAiCall, readAiStatus } from "@/server/ai/status";
-import { type AiCallRow, insertAiCall, loadPriceBook } from "@/server/ai/store";
+import {
+  type AiCallFacts,
+  insertAiCall,
+  loadPriceBook,
+} from "@/server/ai/store";
 import type { Db } from "@/server/db";
 import { dbErrorTag } from "@/server/db/safe-error";
 import { getSettings } from "@/server/settings";
@@ -170,7 +174,7 @@ async function prepare(
 
 type Message = MessageLike & { usage: { speed?: string | null } };
 type Usage = Pick<
-  AiCallRow,
+  AiCallFacts,
   | "answeredModel"
   | "inputTokens"
   | "outputTokens"
@@ -253,8 +257,8 @@ export async function callTutor(
   const { config, learningDay } = ready;
   /** 기록에 실패해도 받은 응답을 버리지 않는다. */
   const record = async (
-    row: Pick<AiCallRow, "calledAt" | "status" | "errorCode"> &
-      Partial<AiCallRow>,
+    row: Pick<AiCallFacts, "calledAt" | "status" | "errorCode"> &
+      Partial<AiCallFacts>,
   ): Promise<string | null> => {
     try {
       return await insertAiCall(db, {

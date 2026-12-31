@@ -39,6 +39,7 @@ import {
   COMPOSITION_LEVEL,
   dropChildSettings,
   emptyHousehold,
+  familyOnlyDb,
   lessonOf,
   newDevice,
   pick,
@@ -401,9 +402,10 @@ describe("아이가 한 명인 집(AC-K4)", () => {
     expect(await SessionPage(page({ id: going }))).toBeTruthy();
     expect(jar.read).not.toContain("momo_child");
     expect((await readHouseholdChildren()).map((c) => c.id)).toEqual([first]);
-    // 요청 밖에서도 읽힌다(스크립트 · 시험)
-    jar.closed = true;
     expect((await readHouseholdProfile())?.id).toBe(first);
+    // 어느 가족인지는 요청의 접근 쿠키가 정하므로 아이가 한 명이어도 요청 밖에서는 읽지 않는다(13절 C366)
+    jar.closed = true;
+    await expect(readHouseholdProfile()).rejects.toThrow("요청 밖");
   });
 
   it("아이 화면이 열리면 한 번 적으라고 알리고, 끝점이 아이 id 와 학습일만 적는다. 적힌 뒤에는 알리지도 다시 적지도 않는다", async () => {
@@ -516,8 +518,8 @@ describe("지금 아이를 적는 끝점(고침 1 I-1 · M-2)", () => {
     expect(jar.written.map((c) => c.value)).toEqual([`${first}.${TODAY}`]);
   });
 
-  it("DB 를 읽지 못하면 알리지도 적지도 않고, 화면과 끝점은 오류 없이 답한다", async () => {
-    stage.db = {};
+  it("아이를 읽지 못하면 알리지도 적지도 않고, 화면과 끝점은 오류 없이 답한다", async () => {
+    stage.db = familyOnlyDb(db);
     try {
       expect(await readChildFrame()).toEqual({ remember: false });
       expect((await remember()).status).toBe(204);

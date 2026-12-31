@@ -77,7 +77,7 @@ async function whereOf(
   sessionId: string,
 ): Promise<TutorAt | null> {
   if (!z.uuid().safeParse(sessionId).success) return null;
-  const child = await readTutorChild(deps.db);
+  const child = await readTutorChild(deps.db, deps.family);
   return child ? { child, sessionId } : null;
 }
 

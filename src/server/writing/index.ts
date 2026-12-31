@@ -434,8 +434,15 @@ export async function checkGuided(
           aiFeedback: attempts.aiFeedback,
         })
         .from(attempts)
-        .where(eq(attempts.clientAttemptId, clientAttemptId));
-      const stored = first ? storedOutcome(first, callName) : undefined;
+        .where(
+          and(
+            eq(attempts.clientAttemptId, clientAttemptId),
+            eq(attempts.sessionId, sessionId),
+          ),
+        );
+      // 다른 수업의 답이면 돌려주지 않는다. 내 답도 저장되지 않았다(다른 가족 spec 설계 4)
+      if (!first) return { ok: false, reason: "invalid" };
+      const stored = storedOutcome(first, callName);
       if (stored) return stored;
     }
     return outcomeOf(feedback, clientAttemptId, sentences, callName, judged);

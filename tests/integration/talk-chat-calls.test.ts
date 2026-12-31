@@ -14,6 +14,7 @@ import {
   chatJudgesOf,
   readChatJudge,
 } from "@/core/conversation/chat-judge";
+import { HOME_FAMILY_ID } from "@/core/family/home";
 import { AI_WAIT_TIMEOUT_MULTIPLE } from "@/core/seed/structure";
 import { lessons } from "@/db/schema/content";
 import { attempts, sessions, talkTurns } from "@/db/schema/learning";
@@ -246,6 +247,7 @@ describe("AC-27h 이야기 방식 대화 호출의 ai_calls 표지와 같은 오
     await db.delete(aiCalls);
     const base = {
       profileId: null,
+      familyId: HOME_FAMILY_ID,
       sessionId: null,
       calledAt: NOW,
       learningDay: LEARNING_DAY,
@@ -283,6 +285,7 @@ describe("AC-27h 이야기 방식 대화 호출의 ai_calls 표지와 같은 오
     await db.delete(parentAlerts);
     const base = {
       profileId: null,
+      familyId: HOME_FAMILY_ID,
       sessionId: null,
       calledAt: NOW,
       learningDay: LEARNING_DAY,

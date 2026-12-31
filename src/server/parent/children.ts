@@ -1,8 +1,8 @@
 import "server-only";
 // 아이 더하기(여러 자녀 spec 설계 5, 13절 C356). 새 아이의 행은 첫 실행과 같은 householdRowsOf 가 만들고, 카드의 차례(profile.order) 하나만 더한다.
-// PIN 은 집에 하나라 받지 않는다. PIN 행을 잠근 채 아이를 세어, 함께 온 요청도 집의 아이 수(profile.max_count)를 넘지 않는다.
+// PIN 은 가족마다 하나라 받지 않는다. PIN 행을 잠근 채 아이를 세어, 함께 온 요청도 집의 아이 수(profile.max_count)를 넘지 않는다.
 // 이름 · 닉네임은 로그에 내지 않는다(DB 오류 글에는 이름이 실릴 수 있어 이름과 코드만 남긴다).
-import { eq, max } from "drizzle-orm";
+import { and, eq, max } from "drizzle-orm";
 import { z } from "zod";
 import { nameRejectionOf } from "@/core/profile/name-check";
 import { clashOf, type Sibling } from "@/core/profile/siblings";
@@ -21,6 +21,7 @@ import {
   progressEvents,
   settings,
 } from "@/db/schema/operations";
+import { currentFamily, hasFamilyConsent } from "@/server/access/family";
 import { now as clockNow } from "@/server/clock";
 import { type Db, getDb } from "@/server/db";
 import { dbErrorTag } from "@/server/db/safe-error";
@@ -95,6 +96,11 @@ async function addChildUnsafe(
   const id = childIdSchema.safeParse(childId);
   if (!id.success || typeof raw !== "object" || raw === null)
     return { ok: false, reason: "invalid" };
+  const family = await currentFamily({ db });
+  const familyId = family.id;
+  // 안내가 바뀐 집은 다시 동의한 뒤에 아이를 더한다. 화면이 먼저 안내로 보내므로 여기까지 오는 일은 드물다
+  if (!(await hasFamilyConsent(family, { db })))
+    return { ok: false, reason: "unavailable" };
   const values: Record<string, unknown> = await getSettings(
     Object.fromEntries(firstRunSettingKeys().map((k) => [k, z.unknown()])),
     { db },
@@ -121,7 +127,7 @@ async function addChildUnsafe(
     const [pin] = await tx
       .select({ id: parentAuth.id })
       .from(parentAuth)
-      .where(eq(parentAuth.kind, "pin"))
+      .where(and(eq(parentAuth.kind, "pin"), eq(parentAuth.familyId, familyId)))
       .for("update");
     if (!pin) return { ok: false, reason: "unavailable" };
     const children = await readHouseholdChildren({ db: tx });
@@ -146,7 +152,7 @@ async function addChildUnsafe(
       settingsVersion,
       now: now(),
     });
-    await tx.insert(profiles).values(rows.profile);
+    await tx.insert(profiles).values({ ...rows.profile, familyId });
     await tx.insert(profileTracks).values(rows.tracks);
     await tx.insert(settings).values([
       ...rows.profileSettings,
@@ -163,7 +169,9 @@ async function addChildUnsafe(
     if (rows.events.length > 0)
       await tx.insert(progressEvents).values(rows.events);
     if (rows.alerts.length > 0)
-      await tx.insert(parentAlerts).values(rows.alerts);
+      await tx
+        .insert(parentAlerts)
+        .values(rows.alerts.map((alert) => ({ ...alert, familyId })));
     return { ok: true };
   });
 }

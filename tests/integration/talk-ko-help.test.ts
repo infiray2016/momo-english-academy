@@ -12,7 +12,7 @@ import { LEVEL_MAX } from "@/core/seed/structure";
 import { lessons } from "@/db/schema/content";
 import { sessions, talkKoHelps, talkTurns } from "@/db/schema/learning";
 import { aiCalls, settings } from "@/db/schema/operations";
-import { dailyUsage } from "@/server/ai/store";
+import { dailyCallsOf } from "@/server/ai/store";
 import { loadTalkLessonView } from "@/server/conversation";
 import { runTalkKoHelpRequest } from "@/server/conversation/ko-help";
 import type { Db } from "@/server/db";
@@ -429,13 +429,11 @@ describe("수업 안 한국어 질문 길(통합)", () => {
     const profileId = await resetHousehold(db, 1);
     const sessionId = await openSession(profileId);
     h.fake.push(expressionRule());
-    const usageOf = async () =>
-      (
-        await dailyUsage(db, {
-          profileId,
-          learningDay: learningDayOf(NOW, "Asia/Seoul", 4),
-        })
-      ).profileCalls;
+    const usageOf = () =>
+      dailyCallsOf(db, {
+        profileId,
+        learningDay: learningDayOf(NOW, "Asia/Seoul", 4),
+      });
     const before = await usageOf();
     await ask(sessionId);
     // 도움도 하루 호출 수(알림이 쓰는 셈)에 든다

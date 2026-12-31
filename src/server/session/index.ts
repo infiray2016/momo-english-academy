@@ -848,9 +848,19 @@ async function restoreDraftInto(
   if (copies.length > 0) await tx.insert(attempts).values(copies);
 }
 
-/** notMine: 지금 아이가 아닌 이 집 다른 아이의 세션에 낸 시도 id(여러 자녀 spec 설계 4). 저장하지 않았고 대기열도 지우지 않는다. 있을 때만 싣는다. */
+/**
+ * notMine: 지금 아이가 아닌 이 집 다른 아이의 세션에 낸 시도 id(여러 자녀 spec 설계 4). 저장하지 않았고 대기열도 지우지 않는다.
+ * unknown: accepted 가운데 이 집에서 세션을 찾지 못해 버린 시도 id. 지운 세션과 다른 집의 세션을 가르지 않는다. 화면이 아이 id 를 보낸 때만 싣는다.
+ * 둘 다 있을 때만 싣는다.
+ */
 export type SaveOutcome =
-  | { ok: true; accepted: string[]; rejected: string[]; notMine?: string[] }
+  | {
+      ok: true;
+      accepted: string[];
+      rejected: string[];
+      notMine?: string[];
+      unknown?: string[];
+    }
   | { ok: false; reason: "invalid" | "no_profile" | "unavailable" };
 
 /**
@@ -858,17 +868,24 @@ export type SaveOutcome =
  * 꼴이 틀린 시도 id 는 rejected 로 돌려준다(기기 대기열이 지운다 — 장부 M-2). 받은 시도는 그 세션의 수업 내용으로 다시 채점해
  * score · word_results · word_count 를 쓴다(서버 값이 정본, 화면이 보낸 점수 칸은 꼴이 틀림). 끝나거나 닫힌 세션 · 없는 세션의
  * 늦은 시도는 받은 것으로 치고 버린다(기기 대기열이 비도록, 위험 10). 이 집 다른 아이의 세션에 낸 시도는 받은 것으로 치지 않고 notMine 으로
- * 돌려준다(그 아이로 바꾸면 다시 보내 저장된다).
+ * 돌려준다(그 아이로 바꾸면 다시 보내 저장된다). screenChildId(화면이 그려진 아이)가 지금 아이와 다르면 다른 창에서 아이나 집을 바꾼 뒤이므로 아무것도
+ * 저장하지 않고 묶음 전체를 notMine 으로 돌려준다(다른 가족 13절 C366 — 어느 집의 세션인지는 알려 주지 않는다).
  */
 export async function saveSessionAttempts(
   raw: unknown,
-  { db = getDb(), now, homophones = seedHomophones }: SessionDeps,
+  {
+    db = getDb(),
+    now,
+    homophones = seedHomophones,
+    screenChildId,
+  }: SessionDeps & { screenChildId?: string },
 ): Promise<SaveOutcome> {
   const batch = AttemptBatchSchema.safeParse(raw);
   if (!batch.success) return { ok: false, reason: "invalid" };
   const accepted: string[] = [];
   const rejected: string[] = [];
   const notMine: string[] = [];
+  const unknown: string[] = [];
   const valid: {
     attempt: z.infer<typeof AttemptSchema>;
     input: AttemptInput;
@@ -884,6 +901,13 @@ export async function saveSessionAttempts(
   try {
     const profile = await readHouseholdProfile({ db });
     if (!profile) return { ok: false, reason: "no_profile" };
+    if (screenChildId !== undefined && screenChildId !== profile.id)
+      return {
+        ok: true,
+        accepted: [],
+        rejected: [],
+        notMine: batch.data.map((item) => item.clientAttemptId),
+      };
     const ids = [...new Set(valid.map((v) => v.attempt.sessionId))];
     const open =
       ids.length > 0
@@ -908,25 +932,25 @@ export async function saveSessionAttempts(
         : [];
     const openIds = new Set(open.map(({ session }) => session.id));
     const unknownIds = ids.filter((id) => !openIds.has(id));
-    const siblings =
+    // 이 집 아이들의 세션 가운데 위에서 열지 않은 것(형제의 세션 · 끝난 내 세션)의 주인. 여기에도 없으면 이 집에 없는 세션이다
+    const children =
       unknownIds.length > 0
-        ? (await readHouseholdChildren({ db }))
-            .map(({ id }) => id)
-            .filter((id) => id !== profile.id)
+        ? (await readHouseholdChildren({ db })).map(({ id }) => id)
         : [];
-    const siblingIds = new Set(
-      siblings.length > 0
+    const owners = new Map(
+      children.length > 1 ||
+        (children.length > 0 && screenChildId !== undefined)
         ? (
             await db
-              .select({ id: sessions.id })
+              .select({ id: sessions.id, owner: sessions.profileId })
               .from(sessions)
               .where(
                 and(
                   inArray(sessions.id, unknownIds),
-                  inArray(sessions.profileId, siblings),
+                  inArray(sessions.profileId, children),
                 ),
               )
-          ).map(({ id }) => id)
+          ).map(({ id, owner }) => [id, owner])
         : [],
     );
     const contexts = new Map<
@@ -957,10 +981,15 @@ export async function saveSessionAttempts(
     const at = now();
     const rows: (typeof attempts.$inferInsert)[] = [];
     for (const { attempt, input } of valid) {
-      if (siblingIds.has(attempt.sessionId)) {
+      const owner = openIds.has(attempt.sessionId)
+        ? profile.id
+        : owners.get(attempt.sessionId);
+      if (owner !== undefined && owner !== profile.id) {
         notMine.push(attempt.clientAttemptId);
         continue;
       }
+      if (owner === undefined && screenChildId !== undefined)
+        unknown.push(attempt.clientAttemptId);
       const found = contexts.get(attempt.sessionId);
       // 중단 · 보관된 세션은 쓰기 첫 세션의 초고 진행 시도만 남긴다(다른 수업을 골라 중단된 뒤 대기열이 늦게 닿아도 글이 남게 — 값 9)
       const late =
@@ -1044,6 +1073,7 @@ export async function saveSessionAttempts(
       accepted,
       rejected,
       ...(notMine.length > 0 ? { notMine } : {}),
+      ...(unknown.length > 0 ? { unknown } : {}),
     };
   } catch (error) {
     logFailure("시도 저장", error);

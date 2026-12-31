@@ -284,7 +284,7 @@ export async function writeChatCompare(
 
 /** 평가 호출 하나의 요청(부르는 쪽이 수업 상태에서 채운다). 아이 이름 칸은 없다. */
 export type ChatEvalRequest = {
-  profileId: string | null;
+  profileId: string;
   sessionId: string;
   level: number;
   /** 그 단계의 문장 낱말 상한(runAiCall 의 단계 맥락 — 평가 호출은 출력 검사 칸이 없어 쓰이지 않는다). */

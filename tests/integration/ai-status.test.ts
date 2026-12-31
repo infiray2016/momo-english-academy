@@ -19,6 +19,7 @@ import {
   type AiStatus,
 } from "@/core/ai/down";
 import { talkMoveOf } from "@/core/conversation/move";
+import { HOME_FAMILY_ID } from "@/core/family/home";
 import { sessions, talkTurns } from "@/db/schema/learning";
 import { aiCalls, aiStatus, parentAlerts } from "@/db/schema/operations";
 import { type AiDeps, checkWriting, writeFeedback } from "@/server/ai";
@@ -29,7 +30,7 @@ import {
   type AiRestAlertValue,
   readAiStatus,
 } from "@/server/ai/status";
-import { dailyUsage } from "@/server/ai/store";
+import { dailyCallsOf } from "@/server/ai/store";
 import { readAiRest, readAiUsagePanel } from "@/server/ai/usage";
 import {
   loadTalkLessonView,
@@ -319,6 +320,7 @@ describe("콘솔 한도", () => {
     await harness([{ reply: consoleLimit() }]).check();
     const data = await readAiUsagePanel({
       db,
+      familyId: HOME_FAMILY_ID,
       profileId,
       now: NOW,
       today: TODAY,
@@ -390,7 +392,7 @@ describe("연결 장애", () => {
     } finally {
       await setHouseholdSetting(db, key, TEST_SETTINGS[key].value);
     }
-    const before = await dailyUsage(db, { profileId, learningDay: TODAY });
+    const before = await dailyCallsOf(db, { profileId, learningDay: TODAY });
     const { outcome, requests } = await probeAt(
       minutesAfter(NOW, RETRY[0] ?? 0),
     );
@@ -405,7 +407,7 @@ describe("연결 장애", () => {
     const rows = await probeRows();
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ profileId: null, status: "success" });
-    expect(await dailyUsage(db, { profileId, learningDay: TODAY })).toEqual(
+    expect(await dailyCallsOf(db, { profileId, learningDay: TODAY })).toEqual(
       before,
     );
   });

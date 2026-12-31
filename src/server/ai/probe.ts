@@ -17,6 +17,7 @@ import {
   aiStatusAfterProbe,
 } from "@/core/ai/down";
 import { classifyFailure } from "@/core/ai/failure";
+import { HOME_FAMILY_ID } from "@/core/family/home";
 import { learningDayOf } from "@/core/learning-day";
 import { aiStatus } from "@/db/schema/operations";
 import { now as appNow } from "@/server/clock";
@@ -161,7 +162,9 @@ async function recordProbe(
   },
 ): Promise<void> {
   const base = {
+    // 확인 호출은 앱 전체의 일이라 누가 들어왔든 요청자의 집에 적는다. 비용 합에는 들지 않는다
     profileId: null,
+    familyId: HOME_FAMILY_ID,
     sessionId: null,
     calledAt: at,
     learningDay,

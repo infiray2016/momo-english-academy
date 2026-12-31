@@ -263,7 +263,7 @@ describe("표지 조각: 범위 설정 참거짓(설계 6 (4) · 위험 7 · C26
     }
   });
 
-  it("AC-31g 루트 틀은 지킴 조각과 앱 안 브라우저 안내 띠만 가져온다. 지킴 조각은 문서 표지 · next/navigation · React 만, 안내 띠는 기기 이름을 읽는 순수 모듈과 React 만 가져온다(모든 쪽 묶음에 음성 층이 실리지 않게, 검토 M-1 · C364)", () => {
+  it("AC-31g 루트 틀은 지킴 조각과 앱 안 브라우저 안내 띠만 가져온다. 지킴 조각은 문서 표지 · next/navigation · React 만, 안내 띠는 기기 이름과 링크의 코드를 읽는 작은 모듈과 React 만 가져온다(모든 쪽 묶음에 음성 층이 실리지 않게, 검토 M-1 · C364)", () => {
     /** 파일이 값으로 가져오는 모듈(import type · 형만 가져오기는 빼고). */
     const valueImportsOf = (file: string) =>
       Array.from(
@@ -280,7 +280,10 @@ describe("표지 조각: 범위 설정 참거짓(설계 6 (4) · 위험 7 · C26
     expect(valueImportsOf("src/components/in-app-notice.tsx")).toEqual([
       "react",
       "@/core/speech/in-app",
+      // 초대 링크의 코드를 함께 넘긴다. 아무것도 가져오지 않는 작은 모듈이다(C367)
+      "@/lib/link-code",
     ]);
+    expect(valueImportsOf("src/lib/link-code.ts")).toEqual([]);
     expect(valueImportsOf("src/core/speech/in-app.ts")).toEqual(["./device"]);
     expect(valueImportsOf("src/core/speech/device.ts")).toEqual([]);
     expect(valueImportsOf("src/components/doc-boundary-guard.tsx")).toEqual([

@@ -496,7 +496,7 @@ export function chatHintStoreOf(
  */
 export async function requestChatHint(
   req: ChatHintRequest & {
-    profileId: string | null;
+    profileId: string;
     sessionId: string;
     input: TalkChatHintInput;
   },

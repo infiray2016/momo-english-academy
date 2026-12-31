@@ -2726,6 +2726,8 @@ export function lessonCueOfRows(
 /** turn.ts 가 갈래 앞에서 함께 읽은 값(프로필 · 가림 · 설정 · 하루 안전 상한 확인 · 시간 재기). */
 export type LessonTurnShared = {
   db: Db;
+  /** 이 아이의 집. */
+  familyId: string;
   profileId: string;
   masker: Masker;
   settings: Record<string, unknown>;
@@ -3171,6 +3173,7 @@ async function lessonTurnAfterChild(
     );
     if (verdict.alert)
       await createAlertOnce(db, {
+        familyId: shared.familyId,
         kind: SAFETY_ALERT_KIND,
         profileId,
         thresholdKey: SAFETY_ALERT_KEY,

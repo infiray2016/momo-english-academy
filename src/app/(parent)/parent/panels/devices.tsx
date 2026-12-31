@@ -1,9 +1,12 @@
 // '기기와 알림' 조각(부모 화면 1차 묶음 사 · 정본 03 '마이크' · '선생님 목소리' · 'AI 쉬는 중' 행, AC-5c · AC-24d · AC-28j). 쉬는 상태를 푸는 버튼은
-// 두지 않는다(T1). 까닭마다의 안내와 호출 내역은 사용량 탭에 있어 그리로 잇는다. 알림 기준 둘은 여기서 바꾼다(C343).
+// 두지 않는다(T1). 까닭마다의 안내와 호출 내역은 사용량 탭에 있어 그리로 잇는다. 알림 기준 둘은 여기서 바꾼다(C343). 초대받은 집에는 까닭과 계정 안내,
+// 알림 기준을 보이지 않는다. 그 부모가 할 수 있는 일이 없고 비용 알림은 요청자의 집이 받는다(13절 C366).
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { FOCUS_RING } from "@/components/board/board";
 import { ParentCard } from "@/components/parent/card";
+import { HOME_FAMILY_ID } from "@/core/family/home";
+import { FAMILY_SELF_TEXT } from "@/core/family/text";
 import { ALERT_LIMIT_KINDS } from "@/core/parent/settings";
 import {
   aiOkText,
@@ -31,7 +34,7 @@ import { MicRow } from "../settings/mic-row";
 export async function DevicesPanel(ctx: ParentContext): Promise<ReactNode> {
   const [status, limits] = await Promise.all([
     readDeviceStatus(ctx),
-    readAlertLimits(ctx),
+    ctx.familyId === HOME_FAMILY_ID ? readAlertLimits(ctx) : null,
   ]);
   return <DevicesView status={status} limits={limits} />;
 }
@@ -41,7 +44,8 @@ export function DevicesView({
   limits,
 }: {
   status: DeviceStatus;
-  limits: AlertLimitValues;
+  /** 요청자의 집이 아니면 null. */
+  limits: AlertLimitValues | null;
 }) {
   return (
     <div id={DEVICES_ID}>
@@ -55,17 +59,29 @@ export function DevicesView({
           />
         </Row>
         <Row id="ai" name={DEVICE_TEXT.ai}>
-          <AiState status={status} />
+          {limits === null && status.ai !== null ? (
+            <GuestRest title={DEVICE_TEXT.aiRest} />
+          ) : (
+            <AiState status={status} />
+          )}
         </Row>
         <Row id="voice" name={DEVICE_TEXT.voice}>
-          <VoiceState status={status} />
+          {limits === null && status.voice.state === "rest" ? (
+            <GuestRest title={DEVICE_TEXT.voiceRest} />
+          ) : (
+            <VoiceState status={status} />
+          )}
         </Row>
-        {ALERT_LIMIT_KINDS.map((kind) => (
-          <Row key={kind} id={kind} name={ALERT_LIMIT_NAME[kind]}>
-            <AlertLimitForm kind={kind} value={limits[kind]} />
-          </Row>
-        ))}
-        <p className="text-ink-soft">{SETTINGS_TEXT.alertNote}</p>
+        {limits === null ? null : (
+          <>
+            {ALERT_LIMIT_KINDS.map((kind) => (
+              <Row key={kind} id={kind} name={ALERT_LIMIT_NAME[kind]}>
+                <AlertLimitForm kind={kind} value={limits[kind]} />
+              </Row>
+            ))}
+            <p className="text-ink-soft">{SETTINGS_TEXT.alertNote}</p>
+          </>
+        )}
       </ParentCard>
     </div>
   );
@@ -88,6 +104,16 @@ function Row({
       <h3 className="font-heading text-xl leading-tight">{name}</h3>
       {children}
     </section>
+  );
+}
+
+/** 쉬는 중일 때 초대받은 집에 보이는 글. */
+function GuestRest({ title }: { title: string }) {
+  return (
+    <div data-guest-rest="">
+      <p className="font-bold">{title}</p>
+      <p>{FAMILY_SELF_TEXT.aiRest}</p>
+    </div>
   );
 }
 

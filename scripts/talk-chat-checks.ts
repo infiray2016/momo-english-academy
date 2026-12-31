@@ -523,13 +523,14 @@ type CheckedLesson = {
   input: ChatChecksInput;
 };
 
-/** 이야기 방식 수업을 읽기 전용 거래로 읽는다(글 칸은 되받음 의심을 보는 데만 메모리에서 쓰고 셈 입력 · 출력에 남기지 않는다). */
-async function readDbLessons(
+/** 요청자의 집의 이야기 방식 수업을 읽기 전용 거래로 읽는다(글 칸은 되받음 의심을 보는 데만 메모리에서 쓰고 셈 입력 · 출력에 남기지 않는다). */
+export async function readDbLessons(
   url: string,
   { since, sessions: prefixes }: Pick<ChecksArgs, "since" | "sessions">,
 ): Promise<{ lessons: CheckedLesson[]; skipped: string[] }> {
-  const { asc, eq, inArray, like } = await import("drizzle-orm");
+  const { and, asc, eq, inArray, like } = await import("drizzle-orm");
   const { createDb } = await import("../src/server/db");
+  const { homeSessionIds } = await import("./home-family");
   const { attempts, sessions, talkKoHelps, talkTurns } = await import(
     "../src/db/schema/learning"
   );
@@ -547,7 +548,12 @@ async function readDbLessons(
         const starts = await tx
           .select({ sessionId: attempts.sessionId, input: attempts.input })
           .from(attempts)
-          .where(like(attempts.clientAttemptId, "talk-start:%"));
+          .where(
+            and(
+              like(attempts.clientAttemptId, "talk-start:%"),
+              inArray(attempts.sessionId, homeSessionIds(tx)),
+            ),
+          );
         const startOf = new Map(
           starts.flatMap((s) => {
             const input = parseTalkAttemptInput(s.input);

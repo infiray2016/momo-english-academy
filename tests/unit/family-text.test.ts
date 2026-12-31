@@ -15,6 +15,11 @@ import {
   consentConfirmMessage,
   needsConsent,
 } from "@/core/family/consent";
+import {
+  FAMILY_LABEL_MAX,
+  familyLabelOf,
+  isFamilyLabel,
+} from "@/core/family/label";
 import { inviteExpiryOf } from "@/core/family/state";
 import {
   FAMILY_SELF_TEXT,
@@ -25,7 +30,8 @@ import {
   inviteUntilText,
   messageTitle,
   monthDayText,
-  newCodeMessage,
+  newLinkMessage,
+  OWN_CODE_MESSAGE,
   PAUSED_TEXT,
   recoveryMessage,
 } from "@/core/family/text";
@@ -49,13 +55,19 @@ function stringsOf(value: unknown): string[] {
 
 const MESSAGES = {
   invite: inviteMessage({
+    label: "구름네",
     address: ADDRESS,
     code,
     expiresAt,
     timeZone: TIME_ZONE,
   }),
-  newCode: newCodeMessage({ address: ADDRESS, code }),
-  recovery: recoveryMessage({ code, expiresAt, timeZone: TIME_ZONE }),
+  newLink: newLinkMessage({ address: ADDRESS, code }),
+  recovery: recoveryMessage({
+    address: ADDRESS,
+    code,
+    expiresAt,
+    timeZone: TIME_ZONE,
+  }),
   confirm: consentConfirmMessage({ agreedAt: NOW, timeZone: TIME_ZONE }),
 };
 const CONSENT = [CONSENT_TEXT, CONSENT_SECTIONS, CONSENT_CHECKS];
@@ -66,6 +78,7 @@ describe("글 전체", () => {
       FAMILY_TEXT,
       FAMILY_SELF_TEXT,
       FAMILY_STATE_NAME,
+      OWN_CODE_MESSAGE,
       PAUSED_TEXT,
       CONSENT,
       MESSAGES,
@@ -93,7 +106,7 @@ describe("가족 탭의 글", () => {
   it("집마다의 한 줄: 쓰는 집은 아이 수와 마지막 쓴 날, 시작 전인 집은 기한", () => {
     const base = {
       children: 1,
-      lastUsedAt: new Date("2026-12-28T10:00:00Z"),
+      lastUsedDay: "2026-12-28",
       inviteExpiresAt: expiresAt,
       timeZone: TIME_ZONE,
     };
@@ -103,9 +116,9 @@ describe("가족 탭의 글", () => {
     expect(familyInfoText({ ...base, state: "paused", children: 2 })).toBe(
       "아이 2명 · 마지막 12월 28일",
     );
-    expect(familyInfoText({ ...base, state: "active", lastUsedAt: null })).toBe(
-      "아이 1명 · 쓴 날 없음",
-    );
+    expect(
+      familyInfoText({ ...base, state: "active", lastUsedDay: null }),
+    ).toBe("아이 1명 · 쓴 날 없음");
     expect(familyInfoText({ ...base, state: "invited" })).toBe(
       "1월 12일까지 시작",
     );
@@ -122,30 +135,69 @@ describe("가족 탭의 글", () => {
   });
 });
 
+describe("집 이름", () => {
+  it("빈칸과 한글의 꼴을 모으고, 비었거나 너무 긴 이름은 받지 않는다", () => {
+    expect(familyLabelOf("  구름네   집 ")).toBe("구름네 집");
+    expect(familyLabelOf("구름네".normalize("NFD"))).toBe("구름네");
+    expect(familyLabelOf("가".repeat(FAMILY_LABEL_MAX))).not.toBeNull();
+    for (const typed of [
+      "",
+      " \n ",
+      "가".repeat(FAMILY_LABEL_MAX + 1),
+      null,
+      3,
+    ])
+      expect(familyLabelOf(typed)).toBeNull();
+  });
+
+  it("지우기 앞의 확인은 같은 이름에만 통한다", () => {
+    expect(isFamilyLabel(" 구름네 ", "구름네")).toBe(true);
+    for (const typed of ["구름", "구름네집", "", undefined])
+      expect(isFamilyLabel(typed, "구름네")).toBe(false);
+    expect(isFamilyLabel("", "")).toBe(false);
+  });
+});
+
 describe("보낼 글", () => {
-  it("초대 글은 그림의 차례대로 주소 · 끊어 쓴 코드 · 기한을 담는다", () => {
+  it("초대 글은 링크와 기한을 담는다", () => {
     expect(messageTitle("구름네")).toBe("구름네에 보낼 글");
     expect(MESSAGES.invite).toBe(
       [
         "모모 잉글리시 아카데미에 초대해요.",
-        `1. 아이가 쓸 아이패드의 Safari 에서 이 주소를 열어 주세요.\n${ADDRESS}`,
-        `2. 가족 코드를 넣어 주세요.\n${formatFamilyCode(code)}`,
-        "1월 12일까지 시작해 주세요. 코드는 다른 집에 알려 주지 마세요.",
+        `아이가 쓸 기기에서 이 링크를 열어 주세요.\n${ADDRESS}/join#${code}`,
+        "'구름네'라는 이름이 보이면 '네'를 눌러 주세요.",
+        "1월 12일까지 시작해 주세요. 링크는 다른 집에 알려 주지 마세요.",
       ].join("\n\n"),
     );
+    expect(
+      inviteMessage({
+        label: "우리 동",
+        address: ADDRESS,
+        code,
+        expiresAt,
+        timeZone: TIME_ZONE,
+      }),
+    ).toContain("'우리 동'이라는 이름이 보이면");
   });
 
-  it("주소에는 코드가 들지 않는다", () => {
-    for (const message of [MESSAGES.invite, MESSAGES.newCode]) {
-      const line = message.split("\n").find((l) => l.startsWith("https://"));
-      expect(line).toBe(ADDRESS);
+  it("코드는 링크의 # 뒤에만 있고 따로 적지 않는다", () => {
+    for (const message of [
+      MESSAGES.invite,
+      MESSAGES.newLink,
+      MESSAGES.recovery,
+    ]) {
+      const [link, ...rest] = message
+        .split("\n")
+        .filter((l) => l.startsWith("https://"));
+      expect(rest).toEqual([]);
+      expect(new URL(link ?? "").hash).toBe(`#${code}`);
+      expect(message.split(code)).toHaveLength(2);
+      expect(message).not.toContain(formatFamilyCode(code));
     }
   });
 
-  it("복구 글은 PIN 화면의 이름을 그대로 쓰고 코드와 기한을 담는다", () => {
-    expect(MESSAGES.recovery).toContain(formatFamilyCode(code));
-    expect(MESSAGES.recovery).toContain(`'${DOOR_TEXT.forgot}'`);
-    expect(MESSAGES.recovery).toContain(DOOR_TEXT.recoveryCode);
+  it("PIN 을 다시 정하는 글은 부모 화면의 링크와 기한을 담는다", () => {
+    expect(MESSAGES.recovery).toContain(`${ADDRESS}/parent#${code}`);
     expect(MESSAGES.recovery).toContain("1월 13일 00:00까지");
     expect(MESSAGES.recovery).toContain("한 번만");
   });
@@ -173,7 +225,7 @@ describe("안내와 동의", () => {
       .slice(0, 16);
     expect({ version: CONSENT_VERSION, fingerprint }).toEqual({
       version: 1,
-      fingerprint: "c35ca23acf20483b",
+      fingerprint: "c18383da3c9cc981",
     });
   });
 
@@ -192,10 +244,22 @@ describe("안내와 동의", () => {
     );
   });
 
-  it("받는 회사를 모두 적고, 아직 없는 기능(12개월 뒤 지우기 · 사본의 기한)을 약속하지 않는다", () => {
+  it("초대한 분에게 늘 보이는 것과 나라 밖으로 나가는 말소리를 적는다(C372)", () => {
+    const seen = stringsOf(
+      CONSENT_SECTIONS.find((s) => s.title === "볼 수 있는 사람"),
+    ).join(" ");
+    for (const shown of ["아이 수", "마지막으로 쓴 날", "수업 수", "비용"])
+      expect(seen).toContain(shown);
+    const [, abroad] = CONSENT_CHECKS;
+    for (const text of [abroad.label, abroad.confirmed])
+      expect(text).toContain("글과 말소리를 나라 밖의 회사");
+  });
+
+  it("받는 회사를 모두 적고, 아직 없는 기능(사본을 지우는 기한)을 약속하지 않는다", () => {
     const text = stringsOf(CONSENT).join("\n");
-    for (const name of ["Anthropic", "Google", "Supabase", "Vercel"])
+    for (const name of ["Anthropic", "Google", "Apple", "Supabase", "Vercel"])
       expect(text).toContain(name);
-    expect(text).not.toMatch(/12개월|\d+\s*(개월|주|일) (안|뒤)|GitHub/);
+    expect(text).toContain("12개월이 지나면 지워요");
+    expect(text).not.toMatch(/\d+\s*(개월|주|일) (안|뒤)|GitHub/);
   });
 });

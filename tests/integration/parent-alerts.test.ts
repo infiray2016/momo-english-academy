@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { AI_STATUS_CLEAR } from "@/core/ai/down";
+import { HOME_FAMILY_ID } from "@/core/family/home";
 import { TTS_STATUS_CLEAR } from "@/core/tts/down";
 import { profiles } from "@/db/schema/learning";
 import { aiStatus, parentAlerts } from "@/db/schema/operations";
@@ -62,6 +63,7 @@ async function add(
   const [row] = await db
     .insert(parentAlerts)
     .values({
+      familyId: HOME_FAMILY_ID,
       kind: "cost",
       learningDay: TODAY,
       createdAt: minutesAgo(1),
@@ -150,6 +152,7 @@ describe("알림 내역", () => {
 describe("알림 확인", () => {
   it("AC-8e 마지막 알림까지 확인하면 홈 부모 메뉴의 점과 탭의 수가 사라진다. 알림은 목록에 남는다", async () => {
     await createAlertOnce(db, {
+      familyId: HOME_FAMILY_ID,
       kind: "cost",
       profileId: null,
       thresholdKey: "ai.daily_cost_alert_usd",

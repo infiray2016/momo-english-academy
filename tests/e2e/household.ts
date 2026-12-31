@@ -4,6 +4,7 @@
 import { randomInt, randomUUID } from "node:crypto";
 import { hash } from "@node-rs/argon2";
 import { and, inArray, isNull, max } from "drizzle-orm";
+import { HOME_FAMILY_ID } from "../../src/core/family/home";
 import {
   AVATARS,
   type FirstRunInput,
@@ -90,9 +91,12 @@ export async function insertHousehold(
   });
   const pinHash = await hash(input.pin);
   await db.transaction(async (tx) => {
-    await tx.insert(learning.profiles).values({ ...made.profile, teacherKey });
+    await tx
+      .insert(learning.profiles)
+      .values({ ...made.profile, teacherKey, familyId: HOME_FAMILY_ID });
     await tx.insert(operations.parentAuth).values({
       kind: "pin",
+      familyId: HOME_FAMILY_ID,
       pinHash,
       failedCount: 0,
       updatedAt: at,
@@ -105,7 +109,11 @@ export async function insertHousehold(
     if (made.events.length > 0)
       await tx.insert(operations.progressEvents).values(made.events);
     if (made.alerts.length > 0)
-      await tx.insert(operations.parentAlerts).values(made.alerts);
+      await tx
+        .insert(operations.parentAlerts)
+        .values(
+          made.alerts.map((alert) => ({ ...alert, familyId: HOME_FAMILY_ID })),
+        );
   });
   return { profileId, pin: input.pin };
 }

@@ -1,13 +1,13 @@
 import "server-only";
 // 합성 끝점 POST /api/tts/speak 의 처리(읽어 주기 AI 음성 spec 설계 9 · plan 정한 것 4 · 5 · 접점 바, 13절 C228 · C229 · C255).
-// 끝점(route.ts)은 첫 문장에서 가족 접근을 확인한 뒤 이 함수를 부른다. 차례: 같은 출처(403) → 본문 크기(413) → 값 검증(400) →
+// 끝점(route.ts)은 첫 문장에서 가족 접근을 확인한 뒤 이 함수를 부른다. 접근 확인이 세션의 주인도 함께 읽게, 요청 읽기(readTtsSpeak)를 나눠 두었다.
+// 차례: 같은 출처(403) → 본문 크기(413) → 값 검증(400) → 다른 집의 세션(403) →
 // 'AI 음성 쉬는 중'(503) → 인증 값(없으면 503 '쉬는 중' — 수업은 기기 음성으로 간다) → 접근 토큰 → Google 합성 하나 → 응답.
 // 기록(tts_calls) · 상태 판정 · 알림은 응답 뒤(schedule)에 한다. 목소리 이름은 서버가 명단과 설정값으로 정하고(기기가 아무 목소리나 부르지
 // 못한다), 빠르기는 설정값에서 나올 수 있는 값인지 본다. 받은 글에 새 검사를 더하지 않는다(정본 6.1 (3)).
 // 답 · 기록 · 함수 로그 · 오류 글에 보낸 글 · 이름 · 인증 값을 남기지 않는다(AC-28k · AC-28m · AC-N32 — 로그는 갈래 이름만).
 // 'AI 쉬는 중'(ai_status)과 Claude 호출 기록(ai_calls)은 읽지도 쓰지도 않는다(AC-28j · AC-28l).
 import { createHash } from "node:crypto";
-import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { learningDayOf } from "@/core/learning-day";
 import { VoiceChoiceKey } from "@/core/tts/choice";
@@ -22,7 +22,7 @@ import {
 } from "@/core/tts/rate";
 import { TTS_ENCODING_INFO } from "@/core/tts/settings";
 import { type TtsRosterTeacher, voiceNameOf } from "@/core/tts/voice";
-import { sessions } from "@/db/schema/learning";
+import type { FamilySession, SessionAccess } from "@/server/access/family";
 import { isSameOrigin } from "@/server/access/guard";
 import { now as appNow } from "@/server/clock";
 import { type Db, getDb } from "@/server/db";
@@ -136,28 +136,34 @@ function logFailure(stage: string, name: string): void {
 type AfterRecord = {
   db: Db;
   config: TtsServerConfig;
-  row: Omit<TtsCallInsert, "profileId" | "sessionId">;
-  sessionId: string | undefined;
+  row: TtsCallInsert;
   /** 상태에 적용할 결과(없으면 상태를 건드리지 않는다 — '쉬는 중'으로 답했거나 인증 값이 없을 때). */
   callResult: TtsCallResult | null;
   at: Date;
   nowMs: number;
 };
 
-async function sessionOwner(
-  db: Db,
-  sessionId: string | undefined,
-): Promise<{ profileId: string | null; sessionId: string | null }> {
-  if (sessionId === undefined) return { profileId: null, sessionId: null };
-  const [row] = await db
-    .select({ profileId: sessions.profileId })
-    .from(sessions)
-    .where(eq(sessions.id, sessionId))
-    .limit(1);
-  // 없는 세션이면 둘 다 비운다(참조 칸이라 넣기가 실패하지 않게)
-  return row
-    ? { profileId: row.profileId, sessionId }
-    : { profileId: null, sessionId: null };
+/** 어느 집, 어느 아이의 어느 세션이 부른 소리인가(기록의 칸). */
+export type TtsCallOwner = {
+  familyId: string;
+  profileId: string | null;
+  sessionId: string | null;
+};
+
+/** 이 집의 세션이면 그 아이와 세션, 다른 집의 세션이면 null(부르는 쪽이 거절한다, 13절 C366). */
+function callOwnerOf(
+  familyId: string,
+  session: FamilySession,
+): TtsCallOwner | null {
+  if (session.kind === "other") return null;
+  // 세션이 없는 요청과 이미 지운 세션은 아이와 세션을 비운다(참조 칸이라 넣기가 실패하지 않게)
+  return session.kind === "none"
+    ? { familyId, profileId: null, sessionId: null }
+    : {
+        familyId,
+        profileId: session.profileId,
+        sessionId: session.sessionId,
+      };
 }
 
 /** 로그에 싣는 오류 이름(메시지는 싣지 않는다 — DB 오류 글에는 SQL 과 값이 섞인다). */
@@ -167,10 +173,7 @@ const errorName = (error: unknown) =>
 async function recordAfter(task: AfterRecord): Promise<void> {
   const { db, config, row, at, nowMs } = task;
   try {
-    await insertTtsCall(db, {
-      ...row,
-      ...(await sessionOwner(db, task.sessionId)),
-    });
+    await insertTtsCall(db, row);
   } catch (error) {
     logFailure("기록", errorName(error));
   }
@@ -230,8 +233,8 @@ export const ttsInvalidAnswer = () => json({ t: "invalid" }, HTTP_BAD_REQUEST);
 /** 목소리 이름과 빠르기가 정해진 읽기 하나. */
 export type TtsSynthesis = Pick<
   TtsSpeakRequest,
-  "text" | "use" | "lang" | "rate" | "kind" | "sessionId"
-> & { voice: string };
+  "text" | "use" | "lang" | "rate" | "kind"
+> & { voice: string; owner: TtsCallOwner };
 
 /** '쉬는 중' 확인 → 인증 값 → 접근 토큰 → 합성 하나 → 답. 기록과 상태 판정은 응답 뒤에 한다. 합성 끝점과 부모 화면의 '듣기'가 함께 쓴다. */
 export async function synthesizeSpeech(
@@ -252,6 +255,7 @@ export async function synthesizeSpeech(
   };
   // 기록 한 행의 공통 칸(글 · 이름 없음). 글자 수는 Google 로 보낸(보낼) 글의 길이다
   const baseRow = {
+    ...input.owner,
     calledAt: at,
     learningDay: learningDayOf(
       at,
@@ -268,21 +272,8 @@ export async function synthesizeSpeech(
     chars: input.text.length,
     cacheKey: ttsRecordKeyOf(kind, keyParts, sha256),
   } satisfies Partial<TtsCallInsert>;
-  const later = (
-    row: Omit<TtsCallInsert, "profileId" | "sessionId">,
-    callResult: TtsCallResult | null,
-  ) =>
-    schedule(() =>
-      recordAfter({
-        db,
-        config,
-        row,
-        sessionId: input.sessionId,
-        callResult,
-        at,
-        nowMs,
-      }),
-    );
+  const later = (row: TtsCallInsert, callResult: TtsCallResult | null) =>
+    schedule(() => recordAfter({ db, config, row, callResult, at, nowMs }));
   const prepMs = () => Math.round(monotonic() - started);
 
   // 'AI 음성 쉬는 중'(장애 · 계정): Google 을 부르지 않고 곧바로 답한다
@@ -400,29 +391,48 @@ export async function synthesizeSpeech(
   });
 }
 
-/**
- * 합성 끝점 처리. 접근 확인은 끝점이 먼저 했다. 답은 소리 바이트(200)이거나 JSON 한 줄이다:
- * 503 resting · 504 timeout · 429 limit · 502 error · 400 invalid · 403 · 413.
- */
-export async function handleTtsSpeak(
+/** 읽은 요청. 받을 수 없는 요청이면 input 대신 곧바로 줄 답(403 · 413 · 400)이 있다. started 는 요청을 받은 때(monotonic)다. */
+export type TtsSpeakRead = { started: number; sessionId?: string } & (
+  | { input: TtsSpeakRequest }
+  | { input?: undefined; refusal: Response }
+);
+
+/** 요청 읽기와 값 검증. DB 도 Google 도 부르지 않는다. 답은 접근 확인이 끝난 뒤 handleTtsSpeak 이 준다. */
+export async function readTtsSpeak(
   request: Request,
-  deps: TtsSpeakDeps = {},
-): Promise<Response> {
-  const monotonic = deps.monotonic ?? (() => performance.now());
+  monotonic: () => number = () => performance.now(),
+): Promise<TtsSpeakRead> {
   const started = monotonic();
-  if (!isSameOrigin(request)) return json({ t: "error" }, HTTP_FORBIDDEN);
-  if (declaredTooLarge(request)) return json({ t: "error" }, HTTP_TOO_LARGE);
+  const refused = (t: TtsAnswer["t"], status: number) => ({
+    started,
+    refusal: json({ t }, status),
+  });
+  if (!isSameOrigin(request)) return refused("error", HTTP_FORBIDDEN);
+  if (declaredTooLarge(request)) return refused("error", HTTP_TOO_LARGE);
   const raw = await request.text();
-  if (raw.length > BODY_MAX_CHARS) return json({ t: "error" }, HTTP_TOO_LARGE);
+  if (raw.length > BODY_MAX_CHARS) return refused("error", HTTP_TOO_LARGE);
   let body: unknown;
   try {
     body = JSON.parse(raw);
   } catch {
-    return json({ t: "invalid" }, HTTP_BAD_REQUEST);
+    return refused("invalid", HTTP_BAD_REQUEST);
   }
   const parsed = SpeakRequestSchema.safeParse(body);
-  if (!parsed.success) return json({ t: "invalid" }, HTTP_BAD_REQUEST);
+  if (!parsed.success) return refused("invalid", HTTP_BAD_REQUEST);
   const input = parsed.data;
+  return { started, input, sessionId: input.sessionId };
+}
+
+/**
+ * 합성 끝점 처리. 끝점이 접근을 확인하며 읽은 가족 · 세션의 주인 · 요청을 받는다. 다른 집의 세션이면 Google 을 부르지 않고 403 이다. 답은 소리
+ * 바이트(200)이거나 JSON 한 줄이다: 503 resting · 504 timeout · 429 limit · 502 error · 400 invalid · 403 · 413.
+ */
+export async function handleTtsSpeak(
+  { family, session, request }: SessionAccess<TtsSpeakRead>,
+  deps: TtsSpeakDeps,
+): Promise<Response> {
+  if (request.input === undefined) return request.refusal;
+  const { input, started } = request;
 
   const run = ttsRunOf(deps, started);
   const config = await ttsConfigOf(run);
@@ -442,5 +452,7 @@ export async function handleTtsSpeak(
     !isAllowedTtsRate(input.rate, allowedTtsRates(input.use, config.rateInputs))
   )
     return ttsInvalidAnswer();
-  return synthesizeSpeech({ ...input, voice }, config, run);
+  const owner = callOwnerOf(family.id, session);
+  if (owner === null) return json({ t: "error" }, HTTP_FORBIDDEN);
+  return synthesizeSpeech({ ...input, voice, owner }, config, run);
 }

@@ -8,6 +8,6 @@ export async function POST(
   request: Request,
   { params }: { params: Promise<{ sessionId: string }> },
 ) {
-  await requireAccess();
-  return answerMove(request, (await params).sessionId, tutorDeps());
+  const family = await requireAccess();
+  return answerMove(request, (await params).sessionId, tutorDeps(family));
 }

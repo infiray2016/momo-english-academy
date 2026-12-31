@@ -30,7 +30,7 @@ import {
   THINKOUT_ANSWER_MAX,
 } from "@/core/writing/feedback";
 import { lessons } from "@/db/schema/content";
-import { attempts, sessions } from "@/db/schema/learning";
+import { attempts, profiles, sessions } from "@/db/schema/learning";
 import {
   type AiDeps,
   type AiOutcome,
@@ -368,8 +368,15 @@ export async function thinkoutStep(
       const [first] = await db
         .select()
         .from(attempts)
-        .where(eq(attempts.clientAttemptId, clientAttemptId));
-      const stored = first ? parseAttemptInput(first.input) : undefined;
+        .where(
+          and(
+            eq(attempts.clientAttemptId, clientAttemptId),
+            eq(attempts.sessionId, sessionId),
+          ),
+        );
+      // 다른 수업의 답이면 돌려주지 않는다. 내 답도 저장되지 않았다(다른 가족 spec 설계 4)
+      if (!first) return { ok: false, reason: "invalid" };
+      const stored = parseAttemptInput(first.input);
       const again = stored ? thinkoutOutcomeOf(stored, name) : undefined;
       if (again) return again;
     }
@@ -509,9 +516,14 @@ export async function runFeedback(
   const clock = deps.now ?? deps.clock ?? appNow;
   try {
     const [head] = await db
-      .select({ session: sessions, attempt: attempts })
+      .select({
+        session: sessions,
+        attempt: attempts,
+        familyId: profiles.familyId,
+      })
       .from(attempts)
       .innerJoin(sessions, eq(sessions.id, attempts.sessionId))
+      .innerJoin(profiles, eq(profiles.id, sessions.profileId))
       .where(eq(attempts.id, attemptId));
     if (head?.attempt.status !== "awaiting_feedback") return false;
     // 쓰기 초고 끝 시도만 — 같은 상태 칸을 쓰는 회화 끝맺음 기록을 잡지 않는다(잡기 전에 본다, P13b 차례 4 검토 I-1)
@@ -623,6 +635,7 @@ export async function runFeedback(
     });
     if (next.state === "failed") {
       await createAlertOnce(db, {
+        familyId: head.familyId,
         kind: FEEDBACK_FAILED,
         profileId,
         thresholdKey: `${FEEDBACK_FAILED}:${attemptId}`,

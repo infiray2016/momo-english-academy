@@ -4,6 +4,7 @@ import "server-only";
 // leadMode 그대로 가고(lead-mode.ts), 새로 여는 수업부터 바뀐 값을 읽는다.
 // - 서버 액션 둘(readTalkMode · changeTalkMode)은 함수 안 지시 'use server' 이고 첫 문장이 requireAccess() 다(쿠키 없으면 401). 쪽(page.preview.tsx)이
 //   본체에 넘긴다 — 이 파일은 순수 꼴 · 가짜 저장소 시험을 위해 파일 지시를 두지 않는다.
+// - 요청자의 집에서만 열린다(다른 집이면 404, 13절 C366). 이 값은 모든 집이 함께 쓴다.
 // - 운영 배포(VERCEL_ENV=production)면 읽지도 쓰지도 않는다(쪽이 운영 빌드에 없는 것에 더한 깊이 방어 — previewToolsAllowed).
 // - talk.lead_mode 한 키의 집 행(profile_id 빈 행)만, 설정 값 목록과 같은 app · claude · chat 세 값만 쓴다(DEV_TALK_MODES — 이야기 방식 plan
 //   묶음 E 가 묶음 C 의 두 값 고정을 풀었다. 이 판은 켜기 전 관문 G 를 지난 뒤에 올린다). chat 이 실제로 열리는지(설정 · 1~3단계 · 단원 재료 ·
@@ -21,6 +22,7 @@ import { requireAccess } from "@/server/access/guard";
 import { now as clockNow } from "@/server/clock";
 import { type Db, getDb } from "@/server/db";
 import { safeDbError } from "@/server/db/safe-error";
+import { requireHomeFamily } from "@/server/family/admin";
 import { previewToolsAllowed } from "@/server/preview";
 
 /** settings_history.source 의 개발용 전환 쪽 값(시드 적재 seed_load 와 가른다). */
@@ -203,6 +205,7 @@ export async function changeTalkModeFor(
 export async function readTalkMode(): Promise<TalkModeRead> {
   "use server";
   await requireAccess();
+  await requireHomeFamily();
   return readTalkModeFor();
 }
 
@@ -210,5 +213,6 @@ export async function readTalkMode(): Promise<TalkModeRead> {
 export async function changeTalkMode(input: unknown): Promise<TalkModeOutcome> {
   "use server";
   await requireAccess();
+  await requireHomeFamily();
   return changeTalkModeFor(input);
 }

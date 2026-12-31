@@ -1,11 +1,16 @@
 // 부모 화면 AI 사용량 자료의 통합 몫(부모 화면 1차 spec 설계 5 · AC-P11 · AC-8h, 묶음 가): 기록에서 바로 센 값과 readAiUsage 의 값이 같다. 순수 셈은
 // tests/unit/ai-usage.test.ts 가 본다.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { HOME_FAMILY_ID } from "@/core/family/home";
 import { learningDayOf } from "@/core/learning-day";
 import { sessions } from "@/db/schema/learning";
 import { aiCalls, aiStatus } from "@/db/schema/operations";
 import { ttsCalls } from "@/db/schema/tts";
-import { type AiCallRow, insertAiCall } from "@/server/ai/store";
+import {
+  type AiCallFacts,
+  type AiCallOwner,
+  insertAiCall,
+} from "@/server/ai/store";
 import { readAiUsage, readAiUsagePanel } from "@/server/ai/usage";
 import type { Db } from "@/server/db";
 import { readDeviceStatus } from "@/server/parent/alerts";
@@ -41,9 +46,13 @@ const dayOf = (at: Date) =>
     TEST_SETTINGS["app.timezone"].value,
     TEST_SETTINGS["app.day_start_hour"].value,
   );
-const call = (at: Date, over: Partial<AiCallRow>) =>
+const call = (
+  at: Date,
+  over: Partial<AiCallFacts>,
+  owner: AiCallOwner = { profileId: ctx.profileId },
+) =>
   insertAiCall(db, {
-    profileId: ctx.profileId,
+    ...owner,
     sessionId: null,
     calledAt: at,
     learningDay: dayOf(at),
@@ -63,6 +72,7 @@ const call = (at: Date, over: Partial<AiCallRow>) =>
   });
 const voice = (at: Date, over: Partial<TtsCallInsert>) =>
   insertTtsCall(db, {
+    familyId: HOME_FAMILY_ID,
     calledAt: at,
     learningDay: dayOf(at),
     use: "teacher_en",
@@ -88,7 +98,14 @@ beforeEach(async () => {
   const profileId = await resetHousehold(db, 1);
   await db.delete(aiStatus);
   await db.delete(ttsCalls);
-  ctx = { db, profileId, children: [], now: NOW, today: TODAY };
+  ctx = {
+    db,
+    familyId: HOME_FAMILY_ID,
+    profileId,
+    children: [],
+    now: NOW,
+    today: TODAY,
+  };
   const [session] = await db
     .insert(sessions)
     .values({
@@ -132,7 +149,11 @@ beforeEach(async () => {
     errorCode: "timeout",
     latencyMs: 9000,
   });
-  await call(NOW, { purpose: "probe", profileId: null, costUsd: "0.000100" });
+  await call(
+    NOW,
+    { purpose: "probe", costUsd: "0.000100" },
+    { profileId: null, familyId: HOME_FAMILY_ID },
+  );
   await call(MONTH_EDGE, { purpose: "thinkout", costUsd: "0.030000" });
   await call(LAST_MONTH, { costUsd: "7.000000" });
 });

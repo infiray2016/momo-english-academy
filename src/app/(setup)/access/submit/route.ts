@@ -14,9 +14,14 @@ import {
   isSameOrigin,
 } from "@/server/access/guard";
 import { now } from "@/server/clock";
+import { dbErrorTag } from "@/server/db/safe-error";
 import { SettingMissingError } from "@/server/settings";
 
-const bodySchema = z.object({ code: z.string().max(ACCESS_CODE_MAX_LENGTH) });
+const bodySchema = z.object({
+  code: z.string().max(ACCESS_CODE_MAX_LENGTH),
+  /** 집 이름을 보고 '네'를 눌렀다(13절 C367). */
+  confirmed: z.boolean().optional(),
+});
 const HTTPS = "https:";
 
 const notConfigured = () =>
@@ -42,6 +47,7 @@ export async function POST(request: NextRequest) {
   try {
     result = await submitAccessCode({
       code: parsed.data.code.trim(),
+      confirmed: parsed.data.confirmed,
       ip: clientIp(request.headers),
       now: now(),
     });
@@ -50,7 +56,9 @@ export async function POST(request: NextRequest) {
       console.error(`접근 코드 제출: 설정 ${error.key} 가 없습니다`);
       return notConfigured();
     }
-    throw error;
+    // DB 오류 글에는 코드의 찾기값이 실리므로 이름과 코드만 남긴다(13절 C366)
+    console.error(`접근 코드 제출 실패(${dbErrorTag(error)})`);
+    return NextResponse.json({ result: "unavailable" }, { status: 503 });
   }
 
   switch (result.kind) {
@@ -66,6 +74,9 @@ export async function POST(request: NextRequest) {
       );
       return response;
     }
+    case "confirm":
+      // 쿠키 없이 집 이름만 준다
+      return NextResponse.json({ result: "confirm", home: result.home });
     case "wrong":
       return NextResponse.json({ result: "wrong" }, { status: 401 });
     case "locked":

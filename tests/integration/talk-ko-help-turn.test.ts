@@ -15,6 +15,7 @@ import { KO_HELP_TAUGHT_SPELLING_NOTE } from "@/core/conversation/ko-help";
 import { talkMoveOf } from "@/core/conversation/move";
 import { situationRotationOf } from "@/core/conversation/situation";
 import { createStageTimer } from "@/core/conversation/timing";
+import { HOME_FAMILY_ID } from "@/core/family/home";
 import { learningDayOf } from "@/core/learning-day";
 import { TalkLessonSchema } from "@/core/seed/schema/lesson";
 import { LEVEL_MAX } from "@/core/seed/structure";
@@ -852,6 +853,7 @@ describe("Claude 주도 방식 수업(묶음 4-라 — 대화 토막 · 인사 �
       },
       {
         db,
+        familyId: HOME_FAMILY_ID,
         profileId,
         masker: await maskerFor(db, profileId, contact),
         settings: await getSettings(turnSettings, { db, profileId }),

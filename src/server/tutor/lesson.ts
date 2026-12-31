@@ -20,6 +20,7 @@ import {
   type TutorState,
 } from "@/core/tutor/reading/shape";
 import { sessions, tutorLessons } from "@/db/schema/learning";
+import type { AccessFamily } from "@/server/access/family";
 import type { Db, Tx } from "@/server/db";
 import { dbErrorTag } from "@/server/db/safe-error";
 import type { TutorCallDeps } from "./call";
@@ -37,7 +38,12 @@ import { readTutorSource, type TutorKit, TutorMaterialError } from "./source";
 /** 끝점의 함수 한도(maxDuration)와 여유. 표만 남은 부름이 이보다 오래되면 부르던 서버가 멈춘 것이다. */
 export const ROUND_LOST_MS = 160_000;
 
-export type TutorDeps = TutorCallDeps & { kit: TutorKit; slimOf: SlimOf };
+export type TutorDeps = TutorCallDeps & {
+  kit: TutorKit;
+  slimOf: SlimOf;
+  /** 끝점의 requireAccess() 가 돌려준 가족. 있으면 다시 읽지 않는다. */
+  family?: AccessFamily;
+};
 /** 한 요청이 가리키는 수업. */
 export type TutorAt = { child: TutorChild; sessionId: string };
 export type TutorRefusal = { type: "refused"; body: TutorRefused };

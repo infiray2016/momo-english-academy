@@ -2,17 +2,23 @@ import "server-only";
 // 합성 기록 · 설정 읽기 · 하루와 달의 합성 비용(읽어 주기 AI 음성 spec 설계 8 · 9, plan 정한 것 7 · 10 · 어긋남 ㄴ1 · ㄴ2, 13절 C229 (5) · C255).
 // tts_calls 에는 글 없는 메타데이터만 넣는다(보낸 글 · 받은 소리 · 이름 칸이 없다, AC-28m). 설정값은 인스턴스 메모리에 짧게 두어 문장마다
 // DB 를 읽지 않는다(TTS_MEMORY_TTL_MS). 시각은 부르는 쪽이 한 시계 값으로 넘긴다(SQL 안에 now() 를 쓰지 않는다).
-// Claude 비용과 합친 하루 · 달 알림은 1-나의 비용 알림 묶음이 이 파일의 ttsCostSummary 를 불러 만든다(C255 (ㄴ1)).
-import { and, eq, inArray, isNull, like, ne, or, sql } from "drizzle-orm";
+// Claude 비용과 합친 하루 · 달 알림은 ai/cost-watch.ts 가 이 파일의 readVoiceMonth 를 불러 만든다(C255 (ㄴ1)).
+// 비용은 집마다 더하고, 무료 글자는 모든 집이 나눠 쓴다(13절 C366).
+import { and, inArray, isNull, like, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { monthKeyOf } from "@/core/ai/cost-alert";
 import { learningDayOf } from "@/core/learning-day";
 import { BANDS } from "@/core/level-band";
 import { speedFactorsOf } from "@/core/tts/choice";
-import { type TtsCost, ttsCostOf, ttsCostTotal } from "@/core/tts/cost";
+import {
+  ttsCostOf,
+  ttsCostTotal,
+  ttsSharedBillableChars,
+} from "@/core/tts/cost";
 import type { TtsDownRules } from "@/core/tts/down";
 import type { TtsRateInputs } from "@/core/tts/rate";
 import {
+  type TtsPrice,
   type TtsSettings,
   ttsPriceOf,
   ttsSettingsFrom,
@@ -149,18 +155,88 @@ export function resetTtsConfigCache(db: Db): void {
   configCache.delete(db);
 }
 
-export type TtsCallInsert = typeof ttsCalls.$inferInsert;
+/** 합성 기록 한 행. 가족이 비어도 넣어지는 표라 어느 집의 것인지 형으로 꼭 받는다(13절 C366). 표의 family 칸은 목소리 계열이다. */
+export type TtsCallInsert = Omit<typeof ttsCalls.$inferInsert, "familyId"> & {
+  familyId: string;
+};
 
 /** 합성 기록 한 행(Google 을 부른 호출 · 부르지 않고 '쉬는 중'으로 답한 요청 · 확인 호출). 글 칸은 표에 없다. */
 export async function insertTtsCall(
   db: DbOrTx,
-  row: TtsCallInsert,
+  { familyId, ...call }: TtsCallInsert,
 ): Promise<void> {
-  await db.insert(ttsCalls).values(row);
+  await db.insert(ttsCalls).values({ ...call, familyId });
 }
 
-/** 하루 · 달 셈에 드는 행: 확인 호출이 아니고 Google 이 소리를 돌려준 행(청구되는 글자). */
-const billedRow = and(ne(ttsCalls.use, "probe"), eq(ttsCalls.result, "ok"));
+/** 한 달의 합성을 (집 · 목소리 계열 · 학습일)로 묶은 줄. 확인 호출은 들지 않는다. */
+export type VoiceLine = Readonly<{
+  /** 지운 집이면 null. */
+  familyId: string | null;
+  voiceFamily: string;
+  learningDay: string;
+  /** Google 이 소리를 돌려준(청구되는) 글자 수. */
+  chars: number;
+  /** 그 가운데 모든 집이 나눠 쓰는 무료분을 넘은 이 집의 몫(ttsSharedBillableChars). */
+  billableChars: number;
+  failures: number;
+  /** 단가 설정이 없는 계열이면 null. */
+  price: TtsPrice | null;
+}>;
+export type VoiceMonth = Readonly<{
+  learningDay: string;
+  /** 'YYYY-MM'(app.timezone 달력 달). 달은 호출 시각으로 센다. */
+  month: string;
+  /** 모든 집의 줄. */
+  lines: readonly VoiceLine[];
+}>;
+
+/** 그 순간이 든 달력 달의 합성 기록을 모든 집에서 한 번에 읽는다(spec 설계 8 '비용의 셈', C255 (ㄴ1)). */
+export async function readVoiceMonth(
+  db: DbOrTx,
+  { at }: { at: Date },
+): Promise<VoiceMonth> {
+  const read = await readTtsSettingRows(db);
+  const timeZone = readKey(read, TIMEZONE_KEY, appTimezoneSchema);
+  const dayStartHour = readKey(read, DAY_START_HOUR_KEY, appDayStartHourSchema);
+  const month = monthKeyOf(at, timeZone);
+  const rows = await db
+    .select({
+      familyId: ttsCalls.familyId,
+      voiceFamily: ttsCalls.family,
+      learningDay: ttsCalls.learningDay,
+      chars:
+        sql<number>`coalesce(sum(${ttsCalls.chars}) filter (where ${ttsCalls.result} = 'ok'), 0)`.mapWith(
+          Number,
+        ),
+      failures:
+        sql<number>`count(*) filter (where ${ttsCalls.result} in ('timeout', 'error', 'limit'))`.mapWith(
+          Number,
+        ),
+    })
+    .from(ttsCalls)
+    .where(
+      and(
+        ne(ttsCalls.use, "probe"),
+        sql`to_char(${ttsCalls.calledAt} at time zone ${timeZone}, 'YYYY-MM') = ${month}`,
+      ),
+    )
+    .groupBy(ttsCalls.familyId, ttsCalls.family, ttsCalls.learningDay)
+    // 나누고 남은 글자가 갈 집이 읽을 때마다 바뀌지 않게 한다
+    .orderBy(ttsCalls.familyId, ttsCalls.family, ttsCalls.learningDay);
+  return {
+    learningDay: learningDayOf(at, timeZone, dayStartHour),
+    month,
+    lines: [...new Set(rows.map((row) => row.voiceFamily))]
+      .sort()
+      .flatMap((voiceFamily) => {
+        const price = ttsPriceOf(read, voiceFamily);
+        return ttsSharedBillableChars(
+          rows.filter((row) => row.voiceFamily === voiceFamily),
+          price?.freeCharsPerMonth ?? 0,
+        ).map((line) => ({ ...line, price }));
+      }),
+  };
+}
 
 /** 한 기간의 합성 비용(계열을 더한 값). */
 export type TtsCostPart = Readonly<{
@@ -169,74 +245,51 @@ export type TtsCostPart = Readonly<{
   noPriceFamilies: readonly string[];
 }>;
 
-export type TtsCostSummary = Readonly<{
-  learningDay: string;
-  /** 'YYYY-MM'(app.timezone 달력 달). */
-  month: string;
+/** 한 집의 줄에서 고른 학습일의 비용. 값 행이 없는 계열은 그날 쓰지 않았어도 이름을 돌려준다. */
+export function voiceCostOf(
+  lines: readonly VoiceLine[],
+  onDay: (learningDay: string) => boolean = () => true,
+): TtsCostPart {
+  const picked = lines.filter((line) => onDay(line.learningDay));
+  const families = [
+    ...new Set(
+      lines.filter((line) => line.chars > 0).map((line) => line.voiceFamily),
+    ),
+  ];
+  return {
+    chars: picked.reduce((n, line) => n + line.chars, 0),
+    ...ttsCostTotal(
+      families.map((family) => ({
+        family,
+        cost: ttsCostOf({
+          billableChars: picked
+            .filter((line) => line.voiceFamily === family)
+            .reduce((n, line) => n + line.billableChars, 0),
+          price:
+            lines.find((line) => line.voiceFamily === family)?.price ?? null,
+        }),
+      })),
+    ),
+  };
+}
+
+export type FamilyVoiceCost = Readonly<{
+  familyId: string | null;
   day: TtsCostPart;
   monthTotal: TtsCostPart;
 }>;
 
-/**
- * 그 순간의 학습일과 달력 달의 합성 비용(spec 설계 8 '비용의 셈', C255 (ㄴ1)). 계열마다 그달 글자 수에서 무료분을 뺀 글자 × 100만 자 값이고,
- * 하루 비용은 그날 쓴 글자 가운데 무료분을 넘은 몫이다(그달 그날 앞의 학습일 글자를 무료분에 먼저 셈한다). 값 행이 없는 계열은 '단가 없음'
- * 으로 이름만 돌려준다. 달은 호출 시각의 달력 달이라 하루 몫도 그달의 행만 본다.
- */
-export async function ttsCostSummary(
-  db: DbOrTx,
-  { at }: { at: Date },
-): Promise<TtsCostSummary> {
-  const read = await readTtsSettingRows(db);
-  const timeZone = readKey(read, TIMEZONE_KEY, appTimezoneSchema);
-  const dayStartHour = readKey(read, DAY_START_HOUR_KEY, appDayStartHourSchema);
-  const learningDay = learningDayOf(at, timeZone, dayStartHour);
-  const month = monthKeyOf(at, timeZone);
-  const rows = await db
-    .select({
-      family: ttsCalls.family,
-      learningDay: ttsCalls.learningDay,
-      chars: sql<number>`sum(${ttsCalls.chars})::int8`.mapWith(Number),
-    })
-    .from(ttsCalls)
-    .where(
-      and(
-        billedRow,
-        sql`to_char(${ttsCalls.calledAt} at time zone ${timeZone}, 'YYYY-MM') = ${month}`,
-      ),
-    )
-    .groupBy(ttsCalls.family, ttsCalls.learningDay);
-  const families = [...new Set(rows.map((row) => row.family))].sort();
-  const dayParts: { family: string; cost: TtsCost }[] = [];
-  const monthParts: { family: string; cost: TtsCost }[] = [];
-  let dayChars = 0;
-  let monthChars = 0;
-  for (const family of families) {
-    const mine = rows.filter((row) => row.family === family);
-    const sum = (pick: (day: string) => boolean) =>
-      mine
-        .filter((row) => pick(row.learningDay))
-        .reduce((n, row) => n + row.chars, 0);
-    const today = sum((day) => day === learningDay);
-    const before = sum((day) => day < learningDay);
-    const total = sum(() => true);
-    const price = ttsPriceOf(read, family);
-    dayParts.push({
-      family,
-      cost: ttsCostOf({ charsBefore: before, chars: today, price }),
-    });
-    monthParts.push({
-      family,
-      cost: ttsCostOf({ charsBefore: 0, chars: total, price }),
-    });
-    dayChars += today;
-    monthChars += total;
-  }
-  const dayTotal = ttsCostTotal(dayParts);
-  const monthCost = ttsCostTotal(monthParts);
-  return {
-    learningDay,
-    month,
-    day: { chars: dayChars, ...dayTotal },
-    monthTotal: { chars: monthChars, ...monthCost },
-  };
+/** 집마다의 그 학습일과 그달의 합성 비용. 지운 집들은 familyId 가 null 인 한 줄이다. */
+export function voiceCostsByFamily({
+  learningDay,
+  lines,
+}: VoiceMonth): FamilyVoiceCost[] {
+  return [...new Set(lines.map((line) => line.familyId))].map((familyId) => {
+    const own = lines.filter((line) => line.familyId === familyId);
+    return {
+      familyId,
+      day: voiceCostOf(own, (day) => day === learningDay),
+      monthTotal: voiceCostOf(own),
+    };
+  });
 }

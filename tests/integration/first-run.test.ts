@@ -16,9 +16,14 @@ import {
 } from "vitest";
 
 // next/headers 의 cookies() 와 next/navigation 의 unauthorized() 를 시험에서 바꾼다(요청 문맥이 없다 — teacher.test.ts 와 같은 꼴)
+const device = vi.hoisted(() => ({ signedIn: true }));
 vi.mock("next/headers", async (importOriginal) => ({
   ...(await importOriginal<typeof import("next/headers")>()),
-  cookies: async () => ({ get: () => undefined }),
+  // 우리 집의 접근 쿠키가 있는 기기다. 쿠키 없는 기기를 볼 때만 device.signedIn 을 끈다
+  cookies: async () =>
+    device.signedIn
+      ? (await import("./home-device")).homeCookies()
+      : { get: () => undefined },
 }));
 class UnauthorizedSignal extends Error {}
 vi.mock("next/navigation", async (importOriginal) => ({
@@ -526,7 +531,7 @@ describe("관찰 쪽 호칭 칸(닉네임을 고치는 서버 액션 — AC-28q)
   });
 
   it("AC-28q 호칭 칸: 접근 쿠키가 없으면 401 이고 닉네임은 그대로다", async () => {
-    vi.stubEnv("ACCESS_CODE_HASH", "x".repeat(64));
+    device.signedIn = false;
     try {
       const { saveNicknameForPreview } = await import(
         "@/server/actions/teacher-preview"
@@ -534,10 +539,10 @@ describe("관찰 쪽 호칭 칸(닉네임을 고치는 서버 액션 — AC-28q)
       await expect(
         saveNicknameForPreview({ nickname: "Sky" }),
       ).rejects.toBeInstanceOf(UnauthorizedSignal);
-      expect(await nickname()).toBeNull();
     } finally {
-      vi.unstubAllEnvs();
+      device.signedIn = true;
     }
+    expect(await nickname()).toBeNull();
   });
 
   it("AC-28q 호칭 칸: 운영 배포(VERCEL_ENV=production)에서는 거부하고 쓰지 않는다", async () => {

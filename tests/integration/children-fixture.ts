@@ -4,6 +4,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { and, eq, isNull, max } from "drizzle-orm";
 import { z } from "zod";
 import { ACCESS_COOKIE_NAME, issueAccessToken } from "@/core/access-token";
+import { HOME_FAMILY_ID } from "@/core/family/home";
 import { childCookieText } from "@/core/profile/current-child";
 import {
   AVATARS,
@@ -23,11 +24,13 @@ import {
 import {
   aiCalls,
   aiStatus,
+  families,
   parentAlerts,
   parentAuth,
   progressEvents,
   settings,
 } from "@/db/schema/operations";
+import { hashAccessCode } from "@/server/access/code";
 import type { Db } from "@/server/db";
 import { readOpenLevels } from "@/server/seed/open-levels";
 import { getSettings } from "@/server/settings";
@@ -42,8 +45,10 @@ import { NOW, SAVED_AT, setupTalkDb, type TalkDb } from "./talk-fixture";
 /** 시험의 오늘 · 어제 학습일(NOW 기준). */
 export const TODAY = "2026-10-22";
 export const YESTERDAY = "2026-10-21";
-const ACCESS_KEY = "children-fixture-key";
-const ACCESS_SECONDS = 86_400;
+/** 아무 집의 코드도 아닌 접근 코드의 해시. 코드를 바꾸는 일은 키 재료가 풀려야 한다. */
+const ACCESS_KEY = await hashAccessCode(randomBytes(8).toString("hex"));
+/** 시험이 시계를 어디에 두어도 만료되지 않게 넉넉히 준다. */
+const ACCESS_SECONDS = 10 * 365 * 86_400;
 const NONCE_BYTES = 16;
 
 // ── 기기 ──
@@ -109,6 +114,18 @@ export async function setupChildrenDb(): Promise<TalkDb> {
   return talk;
 }
 
+/** 가족 줄만 읽히고 그 밖의 읽기는 실패하는 DB. 접근 확인은 지났으나 그 뒤의 읽기가 실패한 때를 만든다. */
+export function familyOnlyDb(db: Db): unknown {
+  return {
+    select: (...fields: Parameters<Db["select"]>) => ({
+      from: (table: unknown) => {
+        if (table !== families) throw new Error("DB 를 읽지 못했다");
+        return db.select(...fields).from(families);
+      },
+    }),
+  };
+}
+
 export async function emptyHousehold(db: Db): Promise<void> {
   await db.delete(profiles);
   await db.delete(parentAuth);
@@ -125,6 +142,8 @@ export async function addChild(
     englishName: string;
     startLevels: Partial<Record<Area, number>>;
     order?: number;
+    /** 적지 않으면 우리 집이다. */
+    familyId?: string;
   },
 ): Promise<string> {
   const profileId = randomUUID();
@@ -155,7 +174,11 @@ export async function addChild(
       now: SAVED_AT,
     },
   );
-  await db.insert(profiles).values({ ...rows.profile, teacherKey: "mina" });
+  await db.insert(profiles).values({
+    ...rows.profile,
+    teacherKey: "mina",
+    familyId: child.familyId ?? HOME_FAMILY_ID,
+  });
   await db.insert(profileTracks).values(rows.tracks);
   await db.insert(settings).values([
     ...rows.profileSettings,

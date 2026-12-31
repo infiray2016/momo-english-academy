@@ -11,6 +11,8 @@ import { redirect } from "next/navigation";
 import { after, connection } from "next/server";
 import { z } from "zod";
 import { ChildScreen, PaperBand } from "@/components/board/board";
+import { SETUP_PATH } from "@/core/family/setup";
+import { currentFamily } from "@/server/access/family";
 import { requireAccess } from "@/server/access/guard";
 import { now } from "@/server/clock";
 import { readHome } from "@/server/home";
@@ -31,13 +33,15 @@ export default async function HomePage() {
   const at = now();
   const choice = await readChildChoice({ now: at });
   if (choice.kind === "none") redirect("/first-run");
+  // 새 링크를 받아 다시 들어온 집은 자기 코드부터 다시 정한다(13절 C367). 요청자의 집에는 없는 일이다
+  if ((await currentFamily()).needsCode) redirect(SETUP_PATH);
   if (choice.kind === "pick") redirect("/who");
-  const profileId = choice.child.id;
+  const { id: profileId, familyId } = choice.child;
   const home = await readHome({ now: at });
   if (!home) redirect("/first-run");
   // 응답 뒤 할 일(확인 호출 · 밀린 첨삭 · 떠난 대화 닫기 · 비용 알림 · 주간 평가)은 한 함수에 모았다(부모 화면 1차 묶음 0). 던지지 않는다.
-  // 응답 뒤에는 쿠키를 읽을 수 없어 아이 id 를 여기서 넘긴다
-  after(() => runEntryWork("home", profileId));
+  // 응답 뒤에는 쿠키를 읽을 수 없어 가족과 아이의 id 를 여기서 넘긴다
+  after(() => runEntryWork("home", { familyId, profileId }));
   const waitHintSeconds = home.feedbackReady
     ? (
         await getSettings({

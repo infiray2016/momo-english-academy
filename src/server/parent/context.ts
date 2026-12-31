@@ -21,6 +21,8 @@ import {
 
 export type ParentContext = {
   db: Db;
+  /** 지금 가족. 보는 아이의 집이다. */
+  familyId: string;
   /** 보는 아이. */
   profileId: string;
   /** 집의 아이들(고르는 화면의 차례). */
@@ -61,6 +63,7 @@ export async function readParentContext({
   );
   return {
     db,
+    familyId: profile.familyId,
     profileId: profile.id,
     children,
     now,

@@ -59,7 +59,7 @@ const T = {
   micOk: "마이크가 잘 돼요",
   handoff: "아이에게 넘기기",
   next: "다음",
-  accessLabel: "가족 접근 코드",
+  accessLabel: "가족 코드",
   accessButton: "들어가기",
 } as const;
 const THROUGH_KEY = "seed.complete_through_level";

@@ -1628,10 +1628,10 @@ type DbLesson = {
 };
 
 /**
- * DB 의 이 방식(chat · claude) 1~3단계 회화 수업을 읽기 전용 거래 하나에서 읽는다(행 · 재료 · 표지 행 · 이름 가림). 접속 값은 출력하지 않는다.
+ * DB 에서 요청자의 집의 이 방식(chat · claude) 1~3단계 회화 수업을 읽기 전용 거래 하나에서 읽는다(행 · 재료 · 표지 행 · 이름 가림). 접속 값은 출력하지 않는다.
  * 읽지 못한 수업은 세션 앞 여덟 자와 오류 이름만 남긴다.
  */
-async function readDbLessons(
+export async function readDbLessons(
   url: string,
   {
     mode,
@@ -1645,8 +1645,9 @@ async function readDbLessons(
     contactPatterns: readonly string[];
   },
 ): Promise<{ lessons: DbLesson[]; skipped: string[] }> {
-  const { eq, like, inArray } = await import("drizzle-orm");
+  const { and, eq, like, inArray } = await import("drizzle-orm");
   const { createDb } = await import("../src/server/db");
+  const { homeSessionIds } = await import("./home-family");
   const { attempts, sessions } = await import("../src/db/schema/learning");
   const { parseTalkAttemptInput } = await import(
     "../src/core/conversation/attempt"
@@ -1671,7 +1672,12 @@ async function readDbLessons(
         const starts = await tx
           .select({ sessionId: attempts.sessionId, input: attempts.input })
           .from(attempts)
-          .where(like(attempts.clientAttemptId, "talk-start:%"));
+          .where(
+            and(
+              like(attempts.clientAttemptId, "talk-start:%"),
+              inArray(attempts.sessionId, homeSessionIds(tx)),
+            ),
+          );
         const startOf = new Map(
           starts.flatMap((s) => {
             const input = parseTalkAttemptInput(s.input);

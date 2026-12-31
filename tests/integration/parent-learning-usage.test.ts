@@ -268,8 +268,8 @@ describe("저장 공간", () => {
     await turn(other, 1, "I like tea.");
 
     const storage = await readStorage(ctx);
-    expect(storage.usedMb).toBeGreaterThan(0);
-    expect(storage).toMatchObject({ limitMb: LIMIT_MB, talks: 1 });
+    expect(storage.size?.usedMb).toBeGreaterThan(0);
+    expect(storage).toMatchObject({ size: { limitMb: LIMIT_MB }, talks: 1 });
   });
 });
 

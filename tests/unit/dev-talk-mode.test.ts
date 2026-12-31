@@ -21,6 +21,13 @@ const getDb = vi.fn(() => {
   throw new Error("시험에서 진짜 DB 를 열면 안 된다");
 });
 vi.mock("@/server/db", () => ({ getDb: () => getDb() }));
+class NotFoundSignal extends Error {}
+const isHome = vi.fn(() => true);
+vi.mock("@/server/family/admin", () => ({
+  requireHomeFamily: async () => {
+    if (!isHome()) throw new NotFoundSignal("notFound");
+  },
+}));
 
 import { talkUnitTextOf } from "@/core/ai/calls/talk-lead";
 import {
@@ -111,6 +118,7 @@ function seedRows(mode: unknown = "app"): Row[] {
 
 beforeEach(() => {
   hasAccess.mockReturnValue(true);
+  isHome.mockReturnValue(true);
   getDb.mockClear();
 });
 
@@ -120,6 +128,15 @@ describe("개발용 회화 방식 전환 서버 액션", () => {
     await expect(readTalkMode()).rejects.toBeInstanceOf(UnauthorizedSignal);
     await expect(changeTalkMode("claude")).rejects.toBeInstanceOf(
       UnauthorizedSignal,
+    );
+    expect(getDb).not.toHaveBeenCalled();
+  });
+
+  it("초대받은 집에서는 읽기와 바꾸기가 모두 404 로 끝나고 DB 를 열지 않는다. 이 값은 모든 집이 함께 쓴다", async () => {
+    isHome.mockReturnValue(false);
+    await expect(readTalkMode()).rejects.toBeInstanceOf(NotFoundSignal);
+    await expect(changeTalkMode("claude")).rejects.toBeInstanceOf(
+      NotFoundSignal,
     );
     expect(getDb).not.toHaveBeenCalled();
   });

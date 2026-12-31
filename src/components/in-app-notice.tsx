@@ -3,6 +3,7 @@
 // 메신저(카카오톡 · LINE) 안에서 연 때의 안내 띠(13절 C364). 말하기 · 회화는 마이크가 있어야 하므로 기기의 브라우저로 옮긴다. 카카오톡은
 // 들어오자마자 한 번 저절로 옮기고, LINE 은 단추로 옮긴다. 화면을 막지 않는다(닫을 수 있음). 네이버 같은 다른 앱에는 띠를 두지 않는다 —
 // 마이크가 되는지 먼저 써 보고, 안 될 때 막힘 판이 다른 브라우저를 권한다.
+// 초대 링크로 연 때는 # 뒤의 코드까지 넘긴다. 코드 넣기 화면이 먼저 주소에서 지우므로 lib/link-code 가 다시 붙인다(13절 C367).
 // 모든 쪽에 실리므로 기기 판정과 React 만 가져온다. 접근 코드를 넣기 전 화면에서도 돈다.
 import { useEffect, useState } from "react";
 import {
@@ -10,6 +11,7 @@ import {
   inAppBrowserOf,
   outsideUrlOf,
 } from "@/core/speech/in-app";
+import { hrefWithLinkCode } from "@/lib/link-code";
 
 export const IN_APP_TEXT = {
   title: "말하기와 회화는 여기에서 마이크를 쓸 수 없어요",
@@ -59,7 +61,7 @@ export function InAppNotice() {
     );
     if (browser === null || browser.app === "other" || readMark() === "closed")
       return;
-    const url = outsideUrlOf(browser, window.location.href);
+    const url = outsideUrlOf(browser, hrefWithLinkCode());
     setFound({ browser, url });
     // 표시를 남길 수 없으면 쪽마다 되풀이해 옮기게 되므로 단추로만 옮긴다
     if (browser.app !== "kakaotalk" || url === null || readMark() !== null)
@@ -71,7 +73,7 @@ export function InAppNotice() {
   const { browser, url } = found;
 
   /** 옮기는 주소는 누를 때의 쪽으로 다시 만든다(이 띠는 쪽을 옮겨도 남는다). */
-  const fresh = () => outsideUrlOf(browser, window.location.href);
+  const fresh = () => outsideUrlOf(browser, hrefWithLinkCode());
   return (
     <>
       {/* 띠가 덮는 만큼 쪽 끝을 늘려, 맨 아래 단추도 넘겨서 누를 수 있게 한다 */}
@@ -97,15 +99,15 @@ export function InAppNotice() {
             type="button"
             onClick={() => {
               const copying = navigator.clipboard?.writeText(
-                window.location.href,
+                hrefWithLinkCode(),
               );
               if (copying === undefined) {
-                setStatus(IN_APP_TEXT.copyFailed(window.location.href));
+                setStatus(IN_APP_TEXT.copyFailed(hrefWithLinkCode()));
                 return;
               }
               copying.then(
                 () => setStatus(IN_APP_TEXT.copied),
-                () => setStatus(IN_APP_TEXT.copyFailed(window.location.href)),
+                () => setStatus(IN_APP_TEXT.copyFailed(hrefWithLinkCode())),
               );
             }}
             className={`${BUTTON} border-2 border-ink-soft bg-paper`}

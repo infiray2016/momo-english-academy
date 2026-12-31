@@ -69,6 +69,7 @@ import {
 } from "../fixtures/seed/dev-tree";
 import { filesOf } from "../fixtures/seed/loadable";
 import { TEST_SETTINGS } from "../fixtures/settings";
+import { clientRacingWith, OTHER_HOUSE_MARK } from "./same-answer";
 import { restAi, wakeAi } from "./talk-fixture";
 import { createTestDatabase, type TestDatabase } from "./test-db";
 
@@ -530,6 +531,36 @@ describe("쓰기 6~12 첫 세션", () => {
       state: "done",
       summary: "강아지와 노는 하루를 쓰고 싶어요.",
     });
+  });
+
+  it("생각 꺼내기: 기다리는 사이에 다른 집의 수업이 같은 답 id 로 먼저 저장되어도 그 답을 돌려주지 않는다", async () => {
+    const { fake, deps } = harness([
+      { when: { purpose: "thinkout" }, reply: thinkoutReply(false) },
+    ]);
+    const { sessionId, thinkoutNo } = await openComposition();
+    const clientAttemptId = randomUUID();
+    const out = await thinkoutStep(
+      { sessionId, clientAttemptId, activityNo: thinkoutNo, answer: null },
+      {
+        ...deps,
+        client: clientRacingWith(db, fake, {
+          clientAttemptId,
+          activityNo: thinkoutNo,
+          input: {
+            v: 1,
+            kind: "thinkout",
+            step: "progress",
+            turn: 1,
+            answer: null,
+            question: OTHER_HOUSE_MARK,
+            options: ["가", "나"],
+            historyEntry: "",
+          },
+        }),
+      },
+    );
+    expect(fake.requests).toHaveLength(1);
+    expect(out).toEqual({ ok: false, reason: "invalid" });
   });
 
   it("생각 꺼내기: AI 글의 {NAME} 은 턴 결과 · 다시 연 화면 자료에서 영어 이름으로 채우고 저장은 가린 글 그대로다", async () => {

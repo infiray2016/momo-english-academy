@@ -196,7 +196,7 @@ describe("접근 코드 제출", () => {
     expect((await submit({ code, ip, now: at(LOCK_MINUTES) })).kind).toBe("ok");
   });
 
-  it("AC-1a 맞는 코드를 넣으면 그 IP 의 실패 수가 지워진다", async () => {
+  it("AC-1a 맞는 코드를 사이에 넣어도 그 IP 의 실패 수는 되돌아가지 않는다(다른 집의 코드를 끝없이 맞혀 보지 못하게, C369)", async () => {
     const ip = nextIp();
     for (let i = 1; i < MAX_ATTEMPTS; i += 1) {
       expect((await submit({ code: randomCode(), ip, now: BASE })).kind).toBe(
@@ -204,12 +204,10 @@ describe("접근 코드 제출", () => {
       );
     }
     expect((await submit({ code, ip, now: BASE })).kind).toBe("ok");
-    // 다시 처음부터 센다: max - 1 번 틀려도 잠기지 않는다
-    for (let i = 1; i < MAX_ATTEMPTS; i += 1) {
-      expect((await submit({ code: randomCode(), ip, now: at(1) })).kind).toBe(
-        "wrong",
-      );
-    }
+    // 이어서 센다: 한 번 더 틀리면 잠긴다
+    expect((await submit({ code: randomCode(), ip, now: at(1) })).kind).toBe(
+      "locked",
+    );
   });
 
   it("AC-1a 이미 쿠키가 있는 기기는 그 IP 가 잠겨도 requireAccess 를 통과한다", async () => {
@@ -217,7 +215,7 @@ describe("접근 코드 제출", () => {
     const ip = nextIp();
     const realNow = clockNow();
     expect((await lockIp(ip, realNow)).kind).toBe("locked");
-    vi.stubEnv("ACCESS_CODE_HASH", keyMaterial);
+    routeEnv(testDb.url);
     const token = await issueAccessToken({
       keyMaterial,
       now: realNow,
@@ -225,7 +223,7 @@ describe("접근 코드 제출", () => {
       nonce: crypto.getRandomValues(new Uint8Array(NONCE_BYTES)),
     });
     cookieJar.set(ACCESS_COOKIE_NAME, token);
-    await expect(requireAccess()).resolves.toBeUndefined();
+    await expect(requireAccess()).resolves.toBeDefined();
     cookieJar.clear();
     await expect(requireAccess()).rejects.toBeInstanceOf(UnauthorizedSignal);
   });

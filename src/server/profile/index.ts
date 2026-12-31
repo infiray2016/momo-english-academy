@@ -6,7 +6,7 @@ import "server-only";
 // 시각은 한 시계(now)에서 읽어 순수 함수에 넘긴다. 질의 SQL 안에 now() 를 쓰지 않는다.
 import { randomUUID } from "node:crypto";
 import { hash } from "@node-rs/argon2";
-import { inArray, max } from "drizzle-orm";
+import { and, eq, inArray, max } from "drizzle-orm";
 import { z } from "zod";
 import { learningDayOf } from "@/core/learning-day";
 import {
@@ -21,7 +21,9 @@ import { nameRejectionOf } from "@/core/profile/name-check";
 import {
   canDoExample,
   checkFirstRunInput,
+  checkGuestFirstRunInput,
   firstRunSettingKeys,
+  type GuestFirstRunValue,
   householdRowsOf,
   TOPIC_BUNDLES,
   type TopicBundleId,
@@ -46,9 +48,11 @@ import {
   progressEvents,
   settings,
 } from "@/db/schema/operations";
+import { type AccessFamily, currentFamily } from "@/server/access/family";
 import { now as clockNow } from "@/server/clock";
 import { type Db, type DbOrTx, getDb } from "@/server/db";
 import { dbErrorTag, isUniqueViolation } from "@/server/db/safe-error";
+import { readSetupStep } from "@/server/family/setup";
 import { readOpenLevels } from "@/server/seed/open-levels";
 import { currentSeedRevision, readLevelSpec } from "@/server/seed/read";
 import { loadSeedList } from "@/server/seed-lists";
@@ -67,19 +71,33 @@ const ORDER_KEY = "profile.order";
 export type HouseholdProfile = typeof profiles.$inferSelect;
 export type ProfileReadOptions = { db?: DbOrTx };
 
-/** 집의 모든 아이. 다른 가족을 받게 되면 이 질의에만 조건을 더한다(여러 자녀 spec 설계 9). */
-function householdRows(db: DbOrTx): Promise<HouseholdProfile[]> {
-  return db.select().from(profiles);
+/** 그 가족의 모든 아이. */
+function childrenOf(db: DbOrTx, familyId: string): Promise<HouseholdProfile[]> {
+  return db.select().from(profiles).where(eq(profiles.familyId, familyId));
 }
 
 /**
- * 지금 공부하는 아이. 한 명이면 쿠키를 읽지 않고 그 아이이고, 둘 이상이면 이 기기의 쿠키가 가리키는 아이다. 없으면 undefined — 화면은 첫 실행으로
- * 보내고, 첫 실행과 홈이 고르는 화면으로 잇는다. 아이가 둘 이상일 때 요청 밖에서 부르면 던진다.
+ * 집의 모든 아이. 지금 기기에 들어온 가족의 아이만이다(다른 가족 spec 설계 3 · 4, 13절 C366). 쿠키를 읽으므로 응답 뒤에는 부르지 않는다.
+ * family 는 끝점의 requireAccess() 가 돌려준 가족이다. 있으면 다시 읽지 않는다.
+ */
+async function householdRows(
+  db: DbOrTx,
+  family?: AccessFamily,
+): Promise<HouseholdProfile[]> {
+  return childrenOf(db, (family ?? (await currentFamily({ db }))).id);
+}
+
+/**
+ * 지금 공부하는 아이. 한 명이면 아이 쿠키를 읽지 않고 그 아이이고, 둘 이상이면 이 기기의 쿠키가 가리키는 아이다. 없으면 undefined — 화면은 첫
+ * 실행으로 보내고, 첫 실행과 홈이 고르는 화면으로 잇는다. 요청 밖에서 부르면 던진다.
  */
 export async function readHouseholdProfile({
   db = getDb(),
-}: ProfileReadOptions = {}): Promise<HouseholdProfile | undefined> {
-  const children = await householdRows(db);
+  family,
+}: ProfileReadOptions & { family?: AccessFamily } = {}): Promise<
+  HouseholdProfile | undefined
+> {
+  const children = await householdRows(db, family);
   return currentChildOf(
     children,
     children.length > 1 ? await readChildCookie() : undefined,
@@ -221,7 +239,14 @@ export type FirstRunOutcome =
   | { ok: true }
   | {
       ok: false;
-      reason: "invalid" | "name_rejected" | "already_done" | "unavailable";
+      /** 초대받은 집이 앞의 차례를 마치지 않음: consent_required 안내에 동의하지 않음 · setup_required PIN 이나 자기 코드를 정하지 않음. */
+      reason:
+        | "invalid"
+        | "name_rejected"
+        | "already_done"
+        | "consent_required"
+        | "setup_required"
+        | "unavailable";
     };
 
 export type SaveFirstRunDeps = {
@@ -242,8 +267,9 @@ async function settingValues(
 }
 
 /**
- * 첫 실행 저장. 입력 확인(Zod · 시작 단계는 열린 단계 · 알파벳 규칙) → 영어 이름 · 닉네임 거부 검사(꼴 · 금지어, 걸리면 name_rejected)
- * → PIN 해시(트랜잭션 밖) → 한 트랜잭션: 프로필이 있으면 already_done, 없으면 행을 모두 넣는다.
+ * 첫 실행 저장. 앞의 차례 확인(초대받은 집만: 동의 · PIN · 자기 코드, 다른 가족 spec 설계 2 · 8) → 입력 확인(Zod · 시작 단계는 열린 단계 · 알파벳 규칙) → 영어 이름 · 닉네임 거부 검사(꼴 · 금지어, 걸리면 name_rejected)
+ * → PIN 해시(트랜잭션 밖) → 한 트랜잭션: 프로필이 있으면 already_done, 없으면 행을 모두 넣는다. 초대받은 집은 PIN 을 이미 만들었으므로 받지 않고,
+ * 그 PIN 행을 잠가 두 기기가 함께 끝내도 아이가 한 명이게 한다(우리 집은 PIN 의 유일 색인이 막는다).
  */
 export async function saveFirstRun(
   raw: unknown,
@@ -273,11 +299,17 @@ async function saveFirstRunUnsafe(
     hashPin,
   }: { db: Db; now: () => Date; hashPin: (pin: string) => Promise<string> },
 ): Promise<FirstRunOutcome> {
+  const family = await currentFamily({ db });
+  const step = await readSetupStep(family, { db });
+  if (step === "consent") return { ok: false, reason: "consent_required" };
+  if (step !== "child") return { ok: false, reason: "setup_required" };
   const values = await settingValues(db, firstRunSettingKeys());
   const open = await readOpenLevels({ db });
-  const checked = checkFirstRunInput(raw, { open });
+  const checked = family.isHome
+    ? checkFirstRunInput(raw, { open })
+    : checkGuestFirstRunInput(raw, { open });
   if (!checked.ok) return { ok: false, reason: "invalid" };
-  const input = checked.value;
+  const input: GuestFirstRunValue & { pin?: string } = checked.value;
 
   // 닉네임(별명 칸)은 늘 받는 선택 칸이다. 수업 낱말과 같다는 까닭으로는 거부하지 않고 꼴 · 금지어만 본다(AI 음성 spec 설계 6 · C237)
   const forbidden = nameForbiddenWords();
@@ -288,11 +320,20 @@ async function saveFirstRunUnsafe(
   )
     return { ok: false, reason: "name_rejected" };
 
-  const pinHash = await hashPin(input.pin);
+  const pinHash =
+    input.pin === undefined ? undefined : await hashPin(input.pin);
   const seedRevision = await currentSeedRevision({ db });
   const at = now();
   return db.transaction(async (tx) => {
-    if ((await householdRows(tx)).length > 0)
+    if (pinHash === undefined)
+      await tx
+        .select({ id: parentAuth.id })
+        .from(parentAuth)
+        .where(
+          and(eq(parentAuth.kind, "pin"), eq(parentAuth.familyId, family.id)),
+        )
+        .for("update");
+    if ((await childrenOf(tx, family.id)).length > 0)
       return { ok: false, reason: "already_done" } as const;
     const [version] = await tx
       .select({ v: max(settings.version) })
@@ -305,13 +346,15 @@ async function saveFirstRunUnsafe(
       settingsVersion: Number(version?.v ?? 0),
       now: at,
     });
-    await tx.insert(profiles).values(rows.profile);
-    await tx.insert(parentAuth).values({
-      kind: "pin",
-      pinHash,
-      failedCount: 0,
-      updatedAt: at,
-    });
+    await tx.insert(profiles).values({ ...rows.profile, familyId: family.id });
+    if (pinHash !== undefined)
+      await tx.insert(parentAuth).values({
+        kind: "pin",
+        familyId: family.id,
+        pinHash,
+        failedCount: 0,
+        updatedAt: at,
+      });
     await tx.insert(profileTracks).values(rows.tracks);
     if (rows.profileSettings.length > 0)
       await tx.insert(settings).values(rows.profileSettings);
@@ -321,7 +364,9 @@ async function saveFirstRunUnsafe(
       await tx.insert(progressEvents).values(rows.events);
     // 새 프로필이라 범위 끝 알림(기준 키마다 한 번)은 앞선 행이 없다 — createAlertOnce 의 key 꼴로 바로 넣는다
     if (rows.alerts.length > 0)
-      await tx.insert(parentAlerts).values(rows.alerts);
+      await tx
+        .insert(parentAlerts)
+        .values(rows.alerts.map((a) => ({ ...a, familyId: family.id })));
     return { ok: true } as const;
   });
 }

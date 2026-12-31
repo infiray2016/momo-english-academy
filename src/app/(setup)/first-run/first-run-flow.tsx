@@ -13,6 +13,7 @@
 // 저장도 같은 거부 검사를 다시 한다).
 // 같은 묶음의 안내 문구 단계(spec 설계 6 문구 표 · 13절 C228): 음성 인식 안내에 선생님 목소리 문구를 tts.mode 가 off 가 아닐 때만 더한다
 // (firstRunVoiceNoticeOf). off 이면 화면이 이 단계 전과 같다.
+// 초대받은 집(isGuest)은 PIN 을 앞의 화면(/welcome)에서 만들고 오므로 이름부터 시작한다(다른 가족 spec 설계 2, 13절 C367).
 // 여러 자녀(그 spec 설계 5 · 13절 C356): 이름 ~ 시작 단계의 다섯 화면은 아이 더하기와 함께 쓰는 조각(components/family)이다.
 import { ChevronRight, Mic, Settings, ToggleRight } from "lucide-react";
 import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
@@ -28,7 +29,7 @@ import {
 import { AlphabetStep } from "@/components/family/alphabet-step";
 import { AvatarStep } from "@/components/family/avatar-step";
 import { LevelStep } from "@/components/family/level-step";
-import { FIELD_CLASS, NameStep } from "@/components/family/name-step";
+import { NameStep } from "@/components/family/name-step";
 import { StepTitle } from "@/components/family/step-title";
 import { CHILD_STEP_TEXT } from "@/components/family/text";
 import { TopicStep } from "@/components/family/topic-step";
@@ -37,11 +38,11 @@ import {
   useChildForm,
 } from "@/components/family/use-child-form";
 import { FamilyBoard } from "@/components/session/family-board";
-import {
-  type FirstRunInput,
-  isPin,
-  type MicResult,
-  PIN_LENGTH,
+import { SETUP_PATH } from "@/core/family/setup";
+import type {
+  FirstRunInput,
+  GuestFirstRunInput,
+  MicResult,
 } from "@/core/profile/start";
 import { AREAS, type Area } from "@/core/seed/structure";
 import type { DeviceVerdict } from "@/core/speech/device";
@@ -64,6 +65,7 @@ import {
 import type { SpeechPort } from "@/lib/speech/types";
 import { completeFirstRun } from "@/server/actions/first-run";
 import type { FirstRunView } from "@/server/profile";
+import { PIN_STEP_TEXT, PinStep, usePinPair } from "./pin-step";
 
 const APP_NAME = "모모 잉글리시 아카데미";
 const HOME_PATH = "/";
@@ -72,10 +74,7 @@ const HOME_PATH = "/";
 /** 첫 실행 글(4절 첫 실행 행 · 정본 밖 문구 C72 · C166 — U1-1 · U1-3). */
 export const FIRST_RUN_TEXT = {
   ...CHILD_STEP_TEXT,
-  pinTitle: `부모님 PIN ${PIN_LENGTH}자리를 정해 주세요`,
-  pinLabel: "PIN",
-  pinAgain: "한 번 더 넣어 주세요",
-  pinMismatch: "PIN 이 서로 달라요. 다시 정해 주세요",
+  ...PIN_STEP_TEXT,
   micTitle: "말하기 · 회화는 마이크가 있어야 해요",
   micBody:
     "말소리는 브라우저가 글자로 바꿔요. Chrome 은 소리를 Google 서버로 보내고, 다른 브라우저도 어디에서 바꾸는지 앱이 정할 수 없어요. 앱은 소리를 저장하지 않아요",
@@ -128,6 +127,7 @@ const STEPS = [
   "handoff",
 ] as const;
 type Step = (typeof STEPS)[number];
+const GUEST_STEPS = STEPS.filter((step) => step !== "pin");
 
 /**
  * 음성 인식 안내의 버리는 듣기 부모 줄(순수, spec 설계 3 · FR-4): iOS WebKit 기기이고 그 기기에서 버리는 듣기가 켜질 때만 문구(기기 이름은
@@ -233,11 +233,17 @@ function SettingsPath({ steps }: { steps: readonly string[] }) {
   );
 }
 
-export function FirstRunFlow({ view }: { view: FirstRunView }) {
-  const [step, setStep] = useState<Step>("pin");
-  const [pin, setPin] = useState("");
-  const [pinAgain, setPinAgain] = useState("");
-  const [pinError, setPinError] = useState(false);
+export function FirstRunFlow({
+  view,
+  isGuest = false,
+}: {
+  view: FirstRunView;
+  isGuest?: boolean;
+}) {
+  const steps: readonly Step[] = isGuest ? GUEST_STEPS : STEPS;
+  const [step, setStep] = useState<Step>(isGuest ? "name" : "pin");
+  const pair = usePinPair();
+  const { pinRef } = pair;
   const form = useChildForm(view.nameForbidden);
   const { alphabetUnknown, startLevels } = form;
   const [busy, setBusy] = useState(false);
@@ -247,7 +253,6 @@ export function FirstRunFlow({ view }: { view: FirstRunView }) {
   const [port, setPort] = useState<SpeechPort | undefined>();
   const [saveMessage, setSaveMessage] = useState("");
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const pinRef = useRef<HTMLInputElement>(null);
   // 하이드레이션 끝 표시(e2e 가 채우기 전에 기다린다 — PIN 칸은 autoFocus 라 초점만으로는 하이드레이션을 알 수 없다, 차례 5 CI 7차)
   const [hydrated, setHydrated] = useState(false);
   useEffect(() => setHydrated(true), []);
@@ -264,34 +269,26 @@ export function FirstRunFlow({ view }: { view: FirstRunView }) {
   useEffect(() => {
     if (step === "pin") pinRef.current?.focus();
     else headingRef.current?.focus();
-  }, [step]);
+  }, [step, pinRef]);
 
-  const index = STEPS.indexOf(step);
+  const index = steps.indexOf(step);
   const go = (to: Step) => {
     setSaveMessage("");
     setStep(to);
   };
   const goNext = () => {
-    const next = STEPS[index + 1];
+    const next = steps[index + 1];
     if (next) go(next);
   };
   const goBack = () => {
-    const previous = STEPS[index - 1];
+    const previous = steps[index - 1];
     if (previous) go(previous);
   };
 
   // ── 화면마다 '다음' 조건과 누름 ──
 
   function submitPin() {
-    if (pin !== pinAgain) {
-      setPinError(true);
-      setPin("");
-      setPinAgain("");
-      pinRef.current?.focus();
-      return;
-    }
-    setPinError(false);
-    goNext();
+    if (pair.confirm()) goNext();
   }
 
   async function checkMic() {
@@ -326,7 +323,9 @@ export function FirstRunFlow({ view }: { view: FirstRunView }) {
     if (!answers) return;
     setBusy(true);
     setSaveMessage("");
-    const payload: FirstRunInput = { pin, ...answers, mic };
+    const payload: FirstRunInput | GuestFirstRunInput = isGuest
+      ? { ...answers, mic }
+      : { pin: pair.pin, ...answers, mic };
     try {
       const outcome = await completeFirstRun(payload);
       if (outcome.ok || outcome.reason === "already_done") {
@@ -336,6 +335,14 @@ export function FirstRunFlow({ view }: { view: FirstRunView }) {
       // 저장의 거부 검사에 걸림(화면과 같은 함수라 보통 없다) — 이름 화면으로 돌아가 거부된 칸 아래 줄을 보인다
       if (outcome.reason === "name_rejected") {
         go("name");
+        return;
+      }
+      // 앞의 차례가 남아 있다(그사이 안내가 바뀌었거나 새 링크를 받았다)
+      if (
+        outcome.reason === "consent_required" ||
+        outcome.reason === "setup_required"
+      ) {
+        window.location.assign(SETUP_PATH);
         return;
       }
       setSaveMessage(TEXT.saveFailed);
@@ -363,50 +370,9 @@ export function FirstRunFlow({ view }: { view: FirstRunView }) {
   let onNext: () => void = goNext;
   switch (step) {
     case "pin":
-      canNext = isPin(pin) && isPin(pinAgain);
+      canNext = pair.isReady;
       onNext = submitPin;
-      body = (
-        <>
-          {heading(TEXT.pinTitle)}
-          <label className="flex flex-col gap-2">
-            <span className="sr-only">{TEXT.pinLabel}</span>
-            <input
-              ref={pinRef}
-              // biome-ignore lint/a11y/noAutofocus: 첫 실행 첫 화면의 할 일이 이 칸 하나다(화면 검토 M-3)
-              autoFocus
-              type="password"
-              inputMode="numeric"
-              autoComplete="off"
-              maxLength={PIN_LENGTH}
-              value={pin}
-              aria-label={TEXT.pinLabel}
-              onChange={(e) => {
-                setPin(e.target.value.replace(/\D/g, ""));
-                setPinError(false);
-              }}
-              className={FIELD_CLASS}
-            />
-          </label>
-          <label className="flex flex-col gap-2">
-            <span>{TEXT.pinAgain}</span>
-            <input
-              type="password"
-              inputMode="numeric"
-              autoComplete="off"
-              maxLength={PIN_LENGTH}
-              value={pinAgain}
-              onChange={(e) => {
-                setPinAgain(e.target.value.replace(/\D/g, ""));
-                setPinError(false);
-              }}
-              className={FIELD_CLASS}
-            />
-          </label>
-          <StatusLine tone="error">
-            {pinError ? TEXT.pinMismatch : ""}
-          </StatusLine>
-        </>
-      );
+      body = <PinStep pair={pair} titleRef={headingRef} />;
       break;
     case "name":
       canNext = form.nameState.ready;

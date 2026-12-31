@@ -258,7 +258,12 @@ export async function readHome({
   const [alert] = await db
     .select({ id: parentAlerts.id })
     .from(parentAlerts)
-    .where(isNull(parentAlerts.acknowledgedAt))
+    .where(
+      and(
+        eq(parentAlerts.familyId, profile.familyId),
+        isNull(parentAlerts.acknowledgedAt),
+      ),
+    )
     .limit(1);
 
   const writingLevel = tracks.find((t) => t.area === "writing")?.level;

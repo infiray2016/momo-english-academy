@@ -26,7 +26,7 @@ const MONTHLY_COST_ALERT_KEY = "ai.monthly_cost_alert_usd";
 
 export type CostAlertUsage = {
   profileCallsToday: number;
-  /** 집 전체 비용: Claude 와 읽어 주기 합성의 합(C229 (5) · C255 (ㄴ1)). */
+  /** 그 집의 비용: Claude 와 읽어 주기 합성의 합(C229 (5) · C255 (ㄴ1)). */
   householdCostTodayMicros: number;
   householdCostMonthMicros: number;
   learningDay: string;
@@ -75,6 +75,21 @@ export function costAlertKeyOf(
   if (thresholdKey === DAILY_CALL_ALERT_KEY) return dailyCallKeyOf(threshold);
   const month = FORMER_MONTHLY_KEY.exec(thresholdKey)?.[1];
   return month === undefined ? thresholdKey : monthlyKeyOf(threshold, month);
+}
+
+/** 다른 집의 비용 알림은 요청자의 집이 받는다. 기준 키 앞에 그 집의 id 를 붙여 집마다 따로 만들고, 화면은 이 id 로 별명을 읽는다(13절 C366). */
+const FAMILY_KEY = /^family:([0-9a-f-]{36}):(.+)$/;
+export const familyAlertKeyOf = (familyId: string, thresholdKey: string) =>
+  `family:${familyId}:${thresholdKey}`;
+/** 알림의 기준 키에서 어느 집의 비용인지 가른다. 받은 집 자신의 알림이면 familyId 가 null 이다. */
+export function alertFamilyOf(thresholdKey: string | null): {
+  familyId: string | null;
+  thresholdKey: string | null;
+} {
+  const found = FAMILY_KEY.exec(thresholdKey ?? "");
+  return found?.[1] && found[2]
+    ? { familyId: found[1], thresholdKey: found[2] }
+    : { familyId: null, thresholdKey };
 }
 
 /** 기준에 닿은 알림을 모두 낸다(호출은 막지 않는다, 6.1 · AC-8a). 한 번만 만드는 일은 createAlertOnce 가 한다. */

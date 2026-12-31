@@ -10,9 +10,9 @@ export async function GET(
   request: Request,
   { params }: { params: Promise<{ sessionId: string }> },
 ) {
-  await requireAccess();
+  const family = await requireAccess();
   // 목소리가 쉬는 중이면 홈에 가지 않아도 풀리게 한다(8절 '확인 호출'). 기다리는 동안의 신호는 몇 초마다 오므로 뺀다
   if (new URL(request.url).searchParams.get("pulse") !== "1")
     after(() => probeTtsIfDue());
-  return answerOpen(request, (await params).sessionId, tutorDeps());
+  return answerOpen(request, (await params).sessionId, tutorDeps(family));
 }

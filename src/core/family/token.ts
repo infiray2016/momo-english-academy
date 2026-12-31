@@ -14,6 +14,7 @@ export const FAMILY_KEY_INFO = {
   cookie: "momo/access-cookie/v2",
   code: "momo/family-code/v1",
   recovery: "momo/family-recovery/v1",
+  setup: "momo/family-setup-device/v1",
 } as const;
 type FamilyKeyInfo = (typeof FAMILY_KEY_INFO)[keyof typeof FAMILY_KEY_INFO];
 

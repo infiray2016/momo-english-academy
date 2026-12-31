@@ -68,6 +68,7 @@ import {
 } from "../fixtures/seed/dev-tree";
 import { filesOf } from "../fixtures/seed/loadable";
 import { TEST_SETTINGS } from "../fixtures/settings";
+import { clientRacingWith, OTHER_HOUSE_MARK } from "./same-answer";
 import { restAi } from "./talk-fixture";
 import { createTestDatabase, type TestDatabase } from "./test-db";
 
@@ -869,6 +870,46 @@ describe("쓰기 4~5 확인", () => {
       sessionDeps(),
     );
     expect(queued).toMatchObject({ ok: true, accepted: [] });
+  });
+
+  it("쓰기 4~5: 확인하는 사이에 다른 집의 수업이 같은 답 id 로 먼저 저장되어도 그 답을 돌려주지 않는다", async () => {
+    const view = await openGuided();
+    const guidedNo =
+      view.activities.findIndex((a) => a.kind === "writing-guided") + 1;
+    const { fake, deps } = harness([{ reply: checkReply([true, true, true]) }]);
+    const clientAttemptId = randomUUID();
+    const out = await checkGuided(
+      {
+        sessionId: view.sessionId,
+        clientAttemptId,
+        activityNo: guidedNo,
+        sentences: models,
+      },
+      {
+        ...deps,
+        client: clientRacingWith(db, fake, {
+          clientAttemptId,
+          activityNo: guidedNo,
+          input: {
+            ...final("writing-guided", {
+              sentences: models,
+              correct: models.map(() => true),
+            }),
+            v: INPUT_VERSION,
+          },
+          aiFeedback: {
+            state: "ok",
+            value: {
+              praise: OTHER_HOUSE_MARK,
+              sentences: models.map((_, index) => ({ index, correct: true })),
+              fixes: [],
+            },
+          },
+        }),
+      },
+    );
+    expect(fake.requests).toHaveLength(1);
+    expect(out).toEqual({ ok: false, reason: "invalid" });
   });
 
   it("쓰기 4~5: AI 칭찬 · 고칠 곳 · 이유의 {NAME} 은 프로필 영어 이름으로 채워 돌려주고 고칠 곳 자리는 채운 글로 찾으며 저장은 가린 글 그대로다", async () => {

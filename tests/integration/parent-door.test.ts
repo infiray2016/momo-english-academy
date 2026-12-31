@@ -14,8 +14,9 @@ import {
   vi,
 } from "vitest";
 import { ACCESS_COOKIE_NAME, issueAccessToken } from "@/core/access-token";
+import { HOME_FAMILY_ID } from "@/core/family/home";
 import { PIN_LENGTH } from "@/core/profile/start";
-import { parentAuth } from "@/db/schema/operations";
+import { families, parentAuth } from "@/db/schema/operations";
 import { ACCESS_CODE_MIN_LENGTH, hashAccessCode } from "@/server/access/code";
 import { TEST_SETTINGS } from "../fixtures/settings";
 import {
@@ -127,10 +128,30 @@ afterAll(async () => {
   await testDb?.drop();
 });
 
+/** 이 기기에 우리 집의 접근 쿠키를 준다. */
+async function giveAccess() {
+  request.jar.set(
+    ACCESS_COOKIE_NAME,
+    await issueAccessToken({
+      keyMaterial: env.ACCESS_CODE_HASH,
+      now: BASE,
+      ttlSeconds: SECONDS_PER_HOUR,
+      nonce: new Uint8Array(randomBytes(NONCE_BYTES)),
+    }),
+  );
+}
+
 beforeEach(async () => {
+  // 어느 가족의 PIN 인지는 요청의 접근 쿠키가 정한다(13절 C366). 쿠키 없는 기기를 보는 시험만 지운다
+  vi.stubEnv("ACCESS_CODE_HASH", env.ACCESS_CODE_HASH);
+  request.now = BASE;
+  await giveAccess();
   pin = randomPin();
   await testDb.db.delete(parentAuth);
+  // 앞 시험이 PIN 을 다시 정하며 받은 보관용 코드를 지운다
+  await testDb.db.update(families).set({ keptRecoveryLookup: null });
   await testDb.db.insert(parentAuth).values({
+    familyId: HOME_FAMILY_ID,
     kind: "pin",
     pinHash: await hash(pin),
     failedCount: 0,
@@ -151,7 +172,7 @@ const open = (value: unknown, now = BASE) =>
 const reset = (code: unknown, newPin: unknown, now = BASE) =>
   resetPinWithCode({ code, newPin }, { now, db: testDb.db, env });
 const sessionAt = (token: string, now: Date) =>
-  parentSessionOf(token, { now, db: testDb.db, env });
+  parentSessionOf(token, { familyId: HOME_FAMILY_ID, now, db: testDb.db, env });
 const pinRow = async () => {
   const [row] = await testDb.db
     .select()
@@ -212,13 +233,19 @@ describe("PIN 으로 열기", () => {
   });
 });
 
+/** 다시 정한 뒤의 답. 새 보관용 코드가 함께 온다(C370). */
+const DONE = {
+  ok: true,
+  recoveryCode: expect.stringMatching(/^[2-9A-Z]{4}(?:-[2-9A-Z]{4}){2}$/),
+};
+
 describe("복구 코드(AC-P1)", () => {
   it("복구 코드가 맞으면 새 PIN 으로 바뀌고 잠금이 풀리며 앞서 연 세션이 닫힌다", async () => {
     const opened = await open(pin);
     if (!opened.ok) throw new Error("열리지 않았습니다");
     await lockDoor();
     const next = otherPin(pin);
-    expect(await reset(` ${recoveryCode} `, next, at(1))).toEqual({ ok: true });
+    expect(await reset(` ${recoveryCode} `, next, at(1))).toEqual(DONE);
     expect(await pinRow()).toMatchObject({ failedCount: 0, lockedUntil: null });
     expect(await sessionAt(opened.token, at(1))).toBe("closed");
     expect((await open(next, at(1))).ok).toBe(true);
@@ -276,9 +303,7 @@ describe("복구 코드(AC-P1)", () => {
     }
     // 해시 · 셈 · 풀리는 시각까지 행 전체가 그대로다
     expect(await pinRow()).toEqual(blocked);
-    expect(await reset(recoveryCode, next, at(1 + LOCK_MINUTES))).toEqual({
-      ok: true,
-    });
+    expect(await reset(recoveryCode, next, at(1 + LOCK_MINUTES))).toEqual(DONE);
     expect((await open(next, at(1 + LOCK_MINUTES))).ok).toBe(true);
   });
 
@@ -397,19 +422,8 @@ describe("문 서버 액션", () => {
     request.now = BASE;
   });
 
-  async function giveAccess() {
-    request.jar.set(
-      ACCESS_COOKIE_NAME,
-      await issueAccessToken({
-        keyMaterial: env.ACCESS_CODE_HASH,
-        now: BASE,
-        ttlSeconds: SECONDS_PER_HOUR,
-        nonce: new Uint8Array(randomBytes(NONCE_BYTES)),
-      }),
-    );
-  }
-
   it("AC-N5 접근 쿠키가 없으면 문 액션 셋이 모두 401 이고 셈도 바뀌지 않는다", async () => {
+    request.jar.clear();
     await expect(openParentDoor(otherPin(pin))).rejects.toThrow("401");
     await expect(
       resetParentPin({ code: randomCode(), newPin: randomPin() }),
@@ -420,7 +434,6 @@ describe("문 서버 액션", () => {
   });
 
   it("AC-12a 열면 httpOnly · /parent 쿠키가 생겨 requireParent 를 지나고, '아이 화면으로'가 쿠키를 지워 다시 막힌다", async () => {
-    await giveAccess();
     await expect(requireParent()).rejects.toThrow("/parent");
     expect(await openParentDoor(pin)).toEqual({ ok: true });
     const [cookie] = request.set as SetCookie[];
@@ -439,6 +452,7 @@ describe("문 서버 액션", () => {
 
   it("AC-P1 PIN 바꾸기는 접근 쿠키와 부모 세션이 있어야 하고, 바꾼 기기는 새 쿠키로 열려 있으며 다른 기기는 닫힌다", async () => {
     const next = otherPin(pin);
+    request.jar.clear();
     await expect(changeParentPin({ pin, newPin: next })).rejects.toThrow("401");
     await giveAccess();
     await expect(changeParentPin({ pin, newPin: next })).rejects.toThrow(
@@ -466,7 +480,6 @@ describe("문 서버 액션", () => {
   });
 
   it("틀린 PIN 의 답에는 토큰이 없고 쿠키도 생기지 않는다", async () => {
-    await giveAccess();
     const outcome = await openParentDoor(otherPin(pin));
     expect(outcome).toMatchObject({ ok: false, reason: "wrong" });
     expect(outcome).not.toHaveProperty("token");
@@ -474,7 +487,6 @@ describe("문 서버 액션", () => {
   });
 
   it("http 로 연 때만 Secure 를 끈다", async () => {
-    await giveAccess();
     for (const [origin, secure] of [
       ["http://localhost:3000", false],
       ["https://momo.test", true],
