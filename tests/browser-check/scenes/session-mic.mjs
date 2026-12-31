@@ -31,7 +31,7 @@ const LONG = 2700;
 
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
-async function open({ browser, url }, scene, ua) {
+async function open({ browser, url }, scene, ua, ready = "[data-activity]") {
   const context = await browser.newContext({
     viewport: { width: 1180, height: 820 },
     userAgent: ua,
@@ -46,7 +46,8 @@ async function open({ browser, url }, scene, ua) {
     });
   }, scene);
   await p.goto(url());
-  await p.locator("[data-activity]").waitFor();
+  if (scene.google) await p.locator("#start").click();
+  await p.locator(ready).waitFor();
   const said = p.locator("[data-repeat-activity]");
   const api = {
     p,
@@ -64,10 +65,12 @@ async function open({ browser, url }, scene, ua) {
       const button = said.locator("button", { hasText: "말하기" }).last();
       await button.waitFor();
       // 읽는 도중의 누름은 받지 않는다(지금 앱의 동작) — 본보기를 다 읽은 뒤에 누른다
-      await p.waitForFunction(
-        () =>
-          window.__fakeSpeech.spoken.length > 0 && !speechSynthesis.speaking,
-      );
+      if (scene.google) await wait(1500);
+      else
+        await p.waitForFunction(
+          () =>
+            window.__fakeSpeech.spoken.length > 0 && !speechSynthesis.speaking,
+        );
       await wait(200);
       await button.click();
       await p.locator("[data-repeat-activity][data-listening]").waitFor();
@@ -81,6 +84,13 @@ async function open({ browser, url }, scene, ua) {
     /** 듣기를 열고 말없이 있다가 단추로 끝낸다. */
     async silence() {
       await api.press();
+      await api.stopAfter(LONG);
+    },
+    /** Google 길의 회복: 둘째 무음 뒤 누름 없이 저절로 다시 열린 듣기를, 말없이 있다가 단추로 끝낸다. */
+    async silenceRecovered() {
+      await said
+        .getByRole("button", { name: "듣고 있어요", exact: true })
+        .waitFor();
       await api.stopAfter(LONG);
     },
     /** 시각 차례의 일(인식 start · 끝냄, 읽은 글). */
@@ -112,6 +122,13 @@ async function open({ browser, url }, scene, ua) {
     async open(at = Number.POSITIVE_INFINITY) {
       return openAt(await api.log(), at);
     },
+    /** Google 길: 합성 끝점이 받은 줄 · 소리가 난 수 · 기기 음성이 읽은 수. */
+    sounds: () =>
+      p.evaluate(() => ({
+        asked: window.__tts,
+        sounded: window.__fakeAudio.sounded,
+        device: window.__fakeSpeech.spoken.length,
+      })),
     attempts: () =>
       p.evaluate(() =>
         window.__write.calls
@@ -457,6 +474,206 @@ export async function run({ browserType, url, check }) {
         last.input.skipped === "no_mic" &&
         last.input.clientListen?.listens.length === 3,
       JSON.stringify(last?.input ?? null).slice(0, 400),
+    );
+    await s.close();
+  }
+
+  // 8. Google 소리 길(13절 C378 (2)): 수업 카드의 누름으로 첫 줄부터 소리가 나고, 마이크가 곧바로 열린 뒤 늦게 말해도 듣기가 끊기지 않는다
+  const GOOGLE = { google: true, settings: { "tts.mode": "all" } };
+  {
+    const s = await open(
+      at,
+      speaking(2, {
+        ...GOOGLE,
+        runs: [
+          { as: FAST, hears: SAY[2], after: 4000 },
+          { as: FAST, hears: SAY[3], after: 4000 },
+        ],
+      }),
+      IPAD,
+    );
+    const first = await s.no();
+    await wait(800);
+    const opened = await s.sounds();
+    check(
+      "Google 길: 첫 본보기부터 Google 소리로 나고 기기 음성은 부르지 않음",
+      opened.sounded >= 1 &&
+        opened.asked.some((b) => b.text === SAY[2]) &&
+        opened.device === 0,
+      JSON.stringify(opened),
+    );
+    await s.press();
+    await s.p.locator(`[data-activity-no="${first + 1}"]`).waitFor();
+    await s.press();
+    await s.p.locator('[data-activity="listening"]').waitFor();
+    await wait(2500);
+    const log = await s.log();
+    const after = await s.sounds();
+    check(
+      "Google 길: 빠른 audiostart 뒤 늦게 말한 듣기 둘이 끊기지 않고 누른 수만큼(2)만 열림",
+      log.filter((e) => e.does === "start").length === 2 &&
+        openAt(log, Number.POSITIVE_INFINITY) === 0,
+      order(log),
+    );
+    check(
+      "Google 길: 듣기 이해로 넘어간 뒤에도 기기 음성이 섞이지 않음",
+      after.device === 0 && after.asked.length > opened.asked.length,
+      JSON.stringify(after),
+    );
+    await s.close();
+  }
+
+  // 9. Google 길의 무음: 셋째에 쪽을 한 번 새로 불러오고, 새로 불러온 쪽에서 또 셋이면 안내에 닿는다
+  {
+    const s = await open(
+      at,
+      speaking(1, { ...GOOGLE, runs: SILENT_NIGHT }),
+      IPAD,
+    );
+    const no = await s.no();
+    await s.silence();
+    await wait(1500);
+    await s.silence();
+    const moves = [];
+    s.p.on("framenavigated", (f) => moves.push(new URL(f.url()).search));
+    await s.silenceRecovered();
+    await wait(3000);
+    check(
+      "Google 길 · 무음 셋: 안내 없이 쪽을 한 번 새로 불러옴",
+      moves.join() === "?voice=mic" && !(await s.guide()),
+      `옮김 [${moves.join(" · ")}] · ${order(await s.log())}`,
+    );
+    await s.silence();
+    await wait(1500);
+    await s.silence();
+    await s.silenceRecovered();
+    await s.p.locator("[data-mic-reopen]").waitFor();
+    const [saved] = (await s.attempts()).filter(
+      (a) => a.input.clientListen !== undefined,
+    );
+    check(
+      "Google 길 · 새로 불러온 쪽의 무음 셋: 안내와 기록이 남고 기기 음성은 부르지 않음",
+      saved?.activityNo === no &&
+        saved.input.clientListen.listens.at(-1).tv?.dr === "guide" &&
+        (await s.sounds()).device === 0,
+      JSON.stringify(saved?.input ?? null).slice(0, 400),
+    );
+    await s.close();
+  }
+
+  // 10. Google 길의 끝: 결과 화면의 되짚기도 같은 소리로 나고, '다음 수업'까지 쪽을 한 번도 새로 불러오지 않아 다음 수업의 첫 줄도 소리가 난다
+  {
+    const s = await open(
+      at,
+      speaking(3, {
+        ...GOOGLE,
+        flow: true,
+        runs: [{ as: FAST, hears: SAY[3], after: 1000 }],
+      }),
+      IPAD,
+    );
+    let loads = 0;
+    s.p.on("framenavigated", () => {
+      loads += 1;
+    });
+    await s.press();
+    // 듣는 동안에는 읽지 않으므로 여기까지가 세션의 소리다
+    const reached = await s.sounds();
+    await s.p.locator("[data-result]").waitFor();
+    await wait(6000);
+    const recap = await s.sounds();
+    check(
+      "Google 길 · 결과: 되짚기(마무리 · 단어 · 문장 틀)가 고른 목소리로 나고 기기 음성은 부르지 않음",
+      recap.asked.length - reached.asked.length >= 3 &&
+        recap.sounded - reached.sounded >= 3 &&
+        recap.asked.slice(reached.asked.length).at(0)?.use === "teacher_ko" &&
+        recap.device === 0,
+      JSON.stringify(recap).slice(0, 600),
+    );
+    await s.p.locator('[data-result-next="lesson"]').click();
+    await s.p.locator("[data-activity]").waitFor();
+    await wait(2500);
+    const next = await s.sounds();
+    check(
+      "Google 길 · 결과에서 다음 수업: 새로 불러오지 않고(0) 첫 줄부터 소리가 나며 기기 음성은 부르지 않음",
+      loads === 0 && next.sounded > recap.sounded && next.device === 0,
+      `새로 불러옴 ${loads} · ${JSON.stringify(next).slice(-300)}`,
+    );
+    await s.close();
+  }
+
+  // 11. Google 길의 '선생님을 골라요': 인사는 누른 후보의 목소리로 나간다
+  {
+    const s = await open(
+      at,
+      {
+        area: "speaking",
+        at: { kind: "today" },
+        ...GOOGLE,
+        choose: true,
+        runs: [DEAD],
+      },
+      IPAD,
+      "[data-teacher-choice]",
+    );
+    await s.p
+      .locator('[data-teacher-card="leo"]')
+      .getByRole("button", { name: /인사 듣기/ })
+      .click();
+    await wait(3000);
+    const { asked, sounded, device } = await s.sounds();
+    const wrong = asked.filter(
+      (b) =>
+        b.teacher !==
+        (/Mina|meet you|together|Hello/.test(b.text) ? "mina" : "leo"),
+    );
+    check(
+      "Google 길 · 선생님 고르기: 후보마다 자기 목소리로 받고 누른 인사가 소리로 남",
+      asked.some((b) => b.teacher === "leo") &&
+        asked.some((b) => b.teacher === "mina") &&
+        wrong.length === 0 &&
+        sounded >= 1 &&
+        device === 0,
+      JSON.stringify(asked),
+    );
+    await s.close();
+  }
+
+  // 12. 초고를 쓰던 중 목소리가 쉬게 되어 쪽을 새로 불러옴: 자동 저장 전의 글이 서버로 가고, 새 쪽에 그 글이 있으며, 주소의 표지는 지워진다
+  {
+    const s = await open(
+      at,
+      {
+        area: "writing",
+        at: { kind: "draft" },
+        ...GOOGLE,
+        draft: true,
+        runs: [DEAD],
+      },
+      IPAD,
+    );
+    const moves = [];
+    s.p.on("framenavigated", (f) => moves.push(new URL(f.url()).search));
+    await s.p.locator('[data-draft-word="park"]').click();
+    const written = "I went to the park with my friend";
+    await s.p.locator("[data-draft-text]").fill(written);
+    for (let i = 0; i < 20 && moves.length === 0; i += 1) await wait(200);
+    await s.p.locator("[data-draft-text]").waitFor();
+    await wait(500);
+    const kept = await s.p.evaluate(() => sessionStorage.getItem("saved"));
+    const shown = await s.p.locator("[data-draft-text]").inputValue();
+    const left = new URL(s.p.url()).search;
+    check(
+      "Google 길 · 초고를 쓰던 중 새로 불러옴: 쓰던 글이 서버로 가고 새 쪽에도 있음",
+      moves[0] === "?voice=resting" &&
+        kept?.includes(written) === true &&
+        shown === written,
+      `옮김 [${moves.join(" · ")}] · 보냄 ${kept} · 보임 ${shown}`,
+    );
+    check(
+      "쉬는 중으로 새로 불러온 쪽: 주소의 표지가 남지 않음",
+      left === "",
+      left,
     );
     await s.close();
   }

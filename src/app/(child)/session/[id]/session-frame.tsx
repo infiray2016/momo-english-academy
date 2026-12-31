@@ -91,6 +91,7 @@ import {
   type SessionMic,
   type SessionSpeech,
 } from "@/components/session/session-speech";
+import { openSessionVoice } from "@/components/session/session-voice";
 import {
   JudgedQuestionActivity,
   type JudgedQuestionInput,
@@ -225,6 +226,7 @@ import {
   thinkoutNext,
 } from "@/server/actions/writing";
 import type { SessionView } from "@/server/session";
+import type { SessionTtsView } from "@/server/tts/config";
 
 /** 화면 글(4절 · 7절 네트워크 행 · 정본 밖 문구 표 세션 틀 행). */
 const TEXT = {
@@ -584,13 +586,18 @@ function TogetherSlot({
   );
 }
 
-/** child: 이 쪽이 그려진 아이(쪽이 view 와 함께 읽음). 기기에 남는 답과 쓰던 입력의 표시가 된다. 없으면 표시를 붙이지 않는다. */
+/**
+ * child: 이 쪽이 그려진 아이(쪽이 view 와 함께 읽음). 기기에 남는 답과 쓰던 입력의 표시가 된다. 없으면 표시를 붙이지 않는다.
+ * tts: 말하기 · 쓰기를 회화의 소리 길로 읽을 자료(13절 C378 (2)). 없으면 기기 음성이다.
+ */
 export function SessionFrame({
   view,
   child,
+  tts = null,
 }: {
   view: SessionView;
   child?: ScreenChild;
+  tts?: SessionTtsView | null;
 }) {
   const router = useRouter();
   const screenChild = useScreenChild();
@@ -605,6 +612,8 @@ export function SessionFrame({
   const [speech, setSpeech] = useState<SpeechPort | undefined>();
   /** 말하기 · 쓰기의 마이크 보호(켜지 않은 기기 · 읽기는 없음 — C292). */
   const [mic, setMic] = useState<SessionMic | undefined>();
+  /** Google 길로 연 세션의 미리 받기('선생님을 골라요' — 13절 C378 (2)). */
+  const [choiceTts, setChoiceTts] = useState<SessionSpeech["tts"]>();
   const sessionSpeech = useRef<SessionSpeech | undefined>(undefined);
   /** 못 들은 듣기가 이어져 '이 탭을 닫고 새로 열기' 안내를 보이는가(C292 (3)). */
   const [micReopen, setMicReopen] = useState(false);
@@ -614,7 +623,10 @@ export function SessionFrame({
   const silentOver = useRef<{
     as: () => "guide" | "skip";
     guide: () => void;
-  }>({ as: () => "guide", guide: () => {} });
+    save: () => void;
+  }>({ as: () => "guide", guide: () => {}, save: () => {} });
+  /** 이 세션을 열 때의 AI 음성 자료(도중에 화면 자료를 다시 읽어도 길을 바꾸지 않는다). */
+  const [ttsAtOpen] = useState(tts);
   /** AI 판정 질문에 실어 보낸 듣기 요약(같은 시도를 다시 보낼 때 같은 값 — 한 번 꺼내면 비므로). */
   const sentSummary = useRef<
     | { activityNo: number; key: string; value: ClientListen | undefined }
@@ -861,6 +873,21 @@ export function SessionFrame({
     }
     const speaking = view.area === "speaking";
     const voice = view.teaching?.teacher?.voice;
+    // 어느 소리 길로 여는가(13절 C378 (2)). 쪽을 새로 불러오는 중이면 아무것도 만들지 않는다
+    const opened = openSessionVoice({
+      sessionId: view.sessionId,
+      tts: ttsAtOpen,
+      teacherKey: view.teaching?.teacher?.key,
+      speech: view.config.speech,
+      discard: view.config.discard,
+      rate,
+      onReload: () => {
+        draftFlush.current?.();
+        silentOver.current.save();
+      },
+    });
+    if (opened.kind === "reload") return;
+    const google = opened.kind === "google" ? opened.chain : undefined;
     // 못 들은 듣기는 끝난 그 자리에서 서버로(13절 C378). 앞서 보내지 못한 것도 이때 다시 보낸다
     const unheard = createUnheardSender({
       sessionId: view.sessionId,
@@ -870,9 +897,11 @@ export function SessionFrame({
     const created = createSessionSpeech({
       create: (onTrace) =>
         createBrowserSpeech({ settings: view.config.speech, onTrace }),
+      google,
       speech: view.config.speech,
       discard: view.config.discard,
-      ...(speaking ? { paced } : {}),
+      // Google 길의 요청은 글 길이에 상한이 있어 쓰기도 문장마다 읽는다
+      ...(speaking || google ? { paced } : {}),
       cueOptions: {
         ...(speaking ? { rate } : {}),
         ...(voice ? { pitch: voice.pitch, voicePrefer: voice.prefer } : {}),
@@ -887,6 +916,7 @@ export function SessionFrame({
     sessionSpeech.current = created;
     setSpeech(created.port);
     setMic(created.mic);
+    setChoiceTts(created.tts);
     return () => {
       sessionSpeech.current = undefined;
       created.dispose();
@@ -981,6 +1011,8 @@ export function SessionFrame({
     if (finishing.current) return;
     finishing.current = true;
     sessionSpeech.current?.leave();
+    // 결과로 떠나는 사이에 쪽을 새로 불러오면 결과 화면을 잃는다. 이 활동에 남을 때만 푼다
+    sessionSpeech.current?.hold(true);
     setBusy(true);
     setStatus("");
     try {
@@ -1011,6 +1043,7 @@ export function SessionFrame({
         );
         setCurrent(out.missing[0] ?? current);
         setFinishPending(false);
+        sessionSpeech.current?.hold(false);
         return;
       }
       if (
@@ -1023,6 +1056,7 @@ export function SessionFrame({
       }
       setStatus(navigator.onLine ? TEXT.failed : TEXT.offline);
       setFinishPending(true);
+      sessionSpeech.current?.hold(false);
     } finally {
       finishing.current = false;
       setBusy(false);
@@ -1083,6 +1117,7 @@ export function SessionFrame({
       report("mic_stalled", "deaf");
       saveListenProgress();
     },
+    save: saveListenProgress,
   };
 
   /**
@@ -1203,6 +1238,7 @@ export function SessionFrame({
   async function home() {
     setBusy(true);
     sessionSpeech.current?.leave();
+    sessionSpeech.current?.hold(true);
     // 초고를 쓰던 중이면 마지막 글을 먼저 대기열에(plan-p11b 값 7 · 위험 3)
     draftFlush.current?.();
     // 막힌 안내 · 안전 상한 안내의 '홈'은 세션을 진행으로 남긴다(7절 · C50 (2) — 첫 활동이어도 지우지 않음, 검토 review-p11-4-code M-1)
@@ -2054,6 +2090,8 @@ export function SessionFrame({
           rate={speakRateOf(view.level, view.config.speech)}
           // 새 화면 자료(teaching — 고른 선생님)를 다시 읽는다. 세션 틀은 그대로 남아 지금 활동(오늘 배울 것)을 그린다
           onChosen={() => router.refresh()}
+          // Google 길이면 인사도 그 후보의 목소리로 받는다(회화 틀과 같음)
+          tts={choiceTts}
         />
       </div>
     );

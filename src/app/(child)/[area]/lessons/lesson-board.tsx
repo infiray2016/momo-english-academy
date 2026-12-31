@@ -40,6 +40,7 @@ import type {
 } from "@/core/lesson-list/state";
 import type { Area } from "@/core/seed/structure";
 import { TEACHER_TEXT } from "@/core/teacher/name";
+import { wakeForSession } from "@/lib/tts/session-wake";
 import { cn } from "@/lib/utils";
 import type { LessonListView } from "@/server/lesson-list";
 import {
@@ -324,7 +325,10 @@ export function LessonBoard({
     restAgain,
     waitingSince,
     stillReading,
-  } = useLessonStart(waitHintSeconds, area);
+  } = useLessonStart(waitHintSeconds, area, {
+    level: view.band.level,
+    renew: true,
+  });
   // 확인 쪽지를 연 포스트잇 — 쪽지가 닫히면 초점을 돌려놓는다(화면 검토)
   const opener = useRef<HTMLElement | null>(null);
   useEffect(() => {
@@ -544,6 +548,7 @@ export function LessonBoard({
             if (item.kind === "resume") {
               if (item.ref) setSelected(refKey(item.ref));
               if (tutor) wakeVoice.current();
+              wakeForSession(area, view.band.level);
               router.push(`/session/${item.sessionId}`);
             }
             if (item.kind === "feedback" && item.lessonId && !busy) {

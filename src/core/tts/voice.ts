@@ -22,6 +22,11 @@ export type TtsRosterTeacher = {
 
 /** 회화 수업과 '인사 듣기'가 쓰는 쓰임(spec 설계 7 '켜는 조건'): 선생님 영어 하나. */
 export const TALK_SCREEN_USES: readonly VoiceUse[] = ["teacher_en"];
+/** 말하기 · 쓰기 세션이 쓰는 쓰임(13절 C378 (2)): 선생님 영어와 선생님 한국어 줄. 글 자료도 선생님 영어로 읽는다. */
+export const SESSION_SCREEN_USES: readonly VoiceUse[] = [
+  "teacher_en",
+  "teacher_ko",
+];
 
 const normalizeLang = (lang: string) => lang.toLowerCase().replaceAll("_", "-");
 

@@ -29,11 +29,13 @@ const UNTRIED = "안 해 본 수업";
 
 export function PastLessons({
   area,
+  level,
   items,
   band,
   waitHintSeconds,
 }: {
   area: Area;
+  level: number;
   items: PastItem[];
   /** 종이 띠(쪽이 정함) — 안전 상한 안내 동안은 오른쪽 링크를 숨긴다. */
   band: {
@@ -53,7 +55,7 @@ export function PastLessons({
     resting,
     restAgain,
     waitingSince,
-  } = useLessonStart(waitHintSeconds, area);
+  } = useLessonStart(waitHintSeconds, area, { level, renew: true });
   // 하이드레이션 끝 표시(e2e 가 누르기 전에 기다린다)
   const [hydrated, setHydrated] = useState(false);
   useEffect(() => setHydrated(true), []);

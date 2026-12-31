@@ -3,13 +3,14 @@
 // 찾았지만 결과를 열 수 없는 세션(진행 · 닫힘 · 회화)은 그 영역 수업 목록으로 보낸다(UI · UX 묶음 0-나 · spec 설계 4 N-16 · 8절 '앱 오류'
 // 행 R-52 — 세션 자리와 같은 갈래, 전에는 둘 다 홈으로 보냈다). 갈 곳은 순수 함수 resultDestinationOf 가 고르고 이 쪽은 notFound · redirect 만 한다.
 import { notFound, redirect } from "next/navigation";
-import { connection } from "next/server";
+import { after, connection } from "next/server";
 import { resultDestinationOf } from "@/core/session/destination";
 import { requireAccess } from "@/server/access/guard";
 import { now } from "@/server/clock";
 import { readHouseholdProfile } from "@/server/profile";
 import { readSessionPlace } from "@/server/session";
-import { loadResultView } from "@/server/session/result";
+import { loadResultTts, loadResultView } from "@/server/session/result";
+import { probeTtsIfDue } from "@/server/tts/probe";
 import { ResultView } from "./result-view";
 
 export default async function ResultPage(props: PageProps<"/result/[id]">) {
@@ -17,7 +18,8 @@ export default async function ResultPage(props: PageProps<"/result/[id]">) {
   await requireAccess();
   const { id } = await props.params;
   await connection();
-  if (!(await readHouseholdProfile())) redirect("/first-run");
+  const profile = await readHouseholdProfile();
+  if (!profile) redirect("/first-run");
   const view = await loadResultView({ sessionId: id }, { now });
   if (!view) {
     const destination = resultDestinationOf(
@@ -27,5 +29,12 @@ export default async function ResultPage(props: PageProps<"/result/[id]">) {
     if (destination.kind === "missing") notFound();
     redirect(destination.to);
   }
-  return <ResultView view={view} />;
+  // Google 소리로 읽은 수업은 되짚기도 같은 소리로 읽는다(13절 C378 (2)). 걸지 않는 수업이면 null 이다
+  const voice = await loadResultTts({
+    area: view.area,
+    level: view.level,
+    profileId: profile.id,
+  });
+  if (voice?.tts.resting) after(() => probeTtsIfDue());
+  return <ResultView view={view} voice={voice} />;
 }

@@ -60,6 +60,12 @@ const KEEP_WAIT_KEY = "tts.keep_wait_ms";
 /** keep 에서 다시 청하기 전의 쉼 목록(길이가 곧 다시 청하는 횟수). */
 const KEEP_RETRY_WAITS_KEY = "tts.keep_retry_waits_ms";
 
+/**
+ * 말하기 · 쓰기 세션도 AI 음성으로 읽는 첫 단계(13절 C378 (2)). 13 이면 끈다. 행이 없으면 걸지 않으므로 아래 필수 목록에 넣지 않는다(시드를
+ * 적재하기 전에 새 코드가 먼저 올라가도 회화가 던지지 않게).
+ */
+export const TTS_SESSION_FROM_LEVEL_KEY = "tts.session_from_level";
+
 /** 계열마다 있는 키 셋(글 자료 목소리 · 100만 자 값 · 매달 무료 글자 수). 계열 키를 붙여 쓴다. */
 const materialVoiceKey = (family: string) => `tts.material_voice.${family}`;
 const priceKey = (family: string) =>
@@ -220,6 +226,11 @@ function readOptional<T>(
 /** tts.mode 하나만 읽는다(첫 실행 자료). 없거나 꼴이 틀리면 던진다. */
 export function ttsModeFrom(read: (key: string) => unknown): TtsMode {
   return readSetting(read, TTS_MODE_KEY, z.enum(TTS_MODES));
+}
+
+/** 말하기 · 쓰기 세션의 첫 단계. 행이 없거나 꼴이 틀리면 없음(걸지 않음)이다. */
+export function ttsSessionFromLevelOf(value: unknown): number | undefined {
+  return z.int().min(1).safeParse(value).data;
 }
 
 /** iPad 셈 두 키: 양의 정수이고 deafAfter < switchAfter(deaf 로 돌려준 뒤에 바꾼다). 어기면 deafAfter 키 이름으로 던진다. */

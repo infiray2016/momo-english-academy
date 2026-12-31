@@ -15,16 +15,22 @@
 // 첫 화면 읽어 주기(가르치고 배우는 수업 plan 정한 것 11 · 묶음 마-2): 고르기마다 누름 처리 안(첫 await 앞)에서 문서 단위 읽어 주기 잠금 풀기를
 // 부른다 — 클라이언트 이동으로 연 세션의 오늘 배울 것 첫 줄이 iPad 사파리에서도 읽히게. 새로 고침 · 이어 하기로 연 세션은 감시 길(설계 10)이 받는다.
 // iPad Google 음성(spec 설계 6 (4) · plan 묶음 바 · 어긋남 7): 쓰는 쪽이 수업 영역을 넘기면 회화일 때 잠금 풀기에 알린다(범위 설정이면
-// 소리 없는 발화를 하지 않음). 영역을 넘기지 않은 쪽(홈 · 결과)은 지금 그대로다.
+// 소리 없는 발화를 하지 않음). 목록 · 지난 수업 · 결과는 단계도 넘기며, Google 길로 열릴 말하기 · 쓰기이면(13절 C378 (2)) 잠금 풀기 대신 소리
+// 출력을 깨운다(lib/tts/session-wake). 영역을 넘기지 않는 쪽은 홈뿐이고, 늘 잠금 풀기를 한다.
 // AI 읽기 수업은 기기 음성을 쓰지 않으므로, 같은 자리에서 잠금 풀기 대신 그 수업의 소리를 깨운다(wakeVoice).
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useScreenChild } from "@/components/child/screen-child";
 import type { ScreenChild } from "@/core/profile/current-child";
 import type { Area } from "@/core/seed/structure";
 import { createAttemptQueue } from "@/lib/attempt-queue";
 import { openHomeAfresh } from "@/lib/child-mark";
 import { unlockSpeechInDocument } from "@/lib/speech/unlock";
+import {
+  prepareSessionWake,
+  sessionOnGoogle,
+  wakeSessionVoice,
+} from "@/lib/tts/session-wake";
 import { saveAttempts, startLesson } from "@/server/actions/session";
 
 /** 확인 쪽지 · 오류 문구(4절 '다른 수업 고르기' · plan-p10b 정본 밖 문구 표 · C72 · 7절 네트워크 행). */
@@ -82,11 +88,21 @@ type StartOptions = {
   wakeVoice?: () => void;
 };
 
-/** waitHintSeconds: ui.wait_hint_seconds(쓰는 쪽이 서버에서 읽어 넘김). area: 고르는 수업의 영역(모르면 없음 — 지금 그대로). */
+/**
+ * waitHintSeconds: ui.wait_hint_seconds(쓰는 쪽이 서버에서 읽어 넘김). area: 고르는 수업의 영역(모르면 없음 — 지금 그대로). session: 고르는 수업의
+ * 단계와, 기기 음성을 부른 문서이면 이 화면을 새로 불러와도 되는가(renew — 목록만). Google 길로 열릴 말하기 · 쓰기를 가린다(lib/tts/session-wake).
+ */
 export function useLessonStart(
   waitHintSeconds: readonly [number, number],
   area?: Area,
+  session?: { level: number; renew: boolean },
 ) {
+  const level = session?.level;
+  const renew = session?.renew === true;
+  useEffect(() => {
+    if (sessionOnGoogle(area, level))
+      void prepareSessionWake({ renew }).catch(() => {});
+  }, [area, level, renew]);
   const router = useRouter();
   const screenChild = useScreenChild();
   const [busy, setBusy] = useState(false);
@@ -118,6 +134,7 @@ export function useLessonStart(
     inFlight.current = true;
     // 누름 처리 안(첫 await 앞)이어야 iOS 가 읽어 주기 제약을 푼다(정한 것 11)
     if (wakeVoice) wakeVoice();
+    else if (sessionOnGoogle(area, level)) wakeSessionVoice();
     else
       unlockSpeechInDocument(undefined, undefined, { talk: area === "talk" });
     lastStart.current = { lessonId, confirmAbort, feedback, wakeVoice };

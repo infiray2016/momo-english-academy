@@ -364,11 +364,11 @@ describe("고르기 훅이 영역을 잠금 풀기에 알린다(설계 6 (4) · 
     const read = (file: string) =>
       readFileSync(join(process.cwd(), file), "utf8");
     expect(read("src/app/(child)/[area]/lessons/lesson-board.tsx")).toMatch(
-      /useLessonStart\(waitHintSeconds, area\)/,
+      /useLessonStart\(waitHintSeconds, area, \{\s*level: view\.band\.level,/,
     );
     expect(
       read("src/app/(child)/[area]/lessons/past/past-lessons.tsx"),
-    ).toMatch(/useLessonStart\(waitHintSeconds, area\)/);
+    ).toMatch(/useLessonStart\(waitHintSeconds, area, \{ level,/);
     expect(read("src/components/conversation/closing-cards.tsx")).toMatch(
       /useLessonStart\(waitHintSeconds, "talk"\)/,
     );

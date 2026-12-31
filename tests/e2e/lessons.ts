@@ -58,6 +58,8 @@ async function latestRevision(): Promise<number> {
 export const E2E_LESSON_NO = {
   /** 가르치는 수업 견본(정규 시드 3단계 단원 1 승인 수업, 세 영역 — teach · teach-result · teacher-choice). 배정 1 은 위 복제 · 견본 몫이다. */
   teach: 81,
+  /** 말하기 4단계 단원 1: 정규 시드의 둘째 수업(speaking C378 '다음 수업'). 첫 수업은 위의 81 을 쓴다. */
+  teachNext: 82,
   /** 말하기 1단계 단원 1: 질문 답만(견본 빌더 + 시드 질문 둘 — speaking AC-5f 질문 답). */
   speakingQuestions: 91,
   /** 말하기 1단계 단원 1: 따라 말하기 문장만(speaking AC-5f 일치율 결과 말). */
@@ -197,24 +199,34 @@ export function compositionSample(): LessonSample<"writing"> {
 /**
  * 가르치는 수업 견본(가르치고 배우는 수업 plan 묶음 라-2 · 말하기는 라-3): 생성 브리프 README(seed/prompts/README.md 3단계 행)가 가리키는 3단계
  * 단원 1 승인 수업(배정 1 · 변형 1, seed/lessons/<영역>/3/1.json)을 글자 그대로 쓴다 — teach 칸이 있어 여섯 자리 차례다(정한 것 1). 1단계
- * 견본(견본 빌더)은 teach 가 없어 지금 차례 그대로다.
+ * 견본(견본 빌더)은 teach 가 없어 지금 차례 그대로다. 다른 단계 · 다른 번호의 정규 시드는 level · lessonNo 로 고른다.
  */
 export function teachSample<A extends "reading" | "writing" | "speaking">(
   area: A,
+  { level = 3, lessonNo = 1 }: { level?: number; lessonNo?: number } = {},
 ): LessonSample<A> {
   const file = LessonFileSchema.parse(
     JSON.parse(
       readFileSync(
-        join(__dirname, "..", "..", "seed", "lessons", area, "3", "1.json"),
+        join(
+          __dirname,
+          "..",
+          "..",
+          "seed",
+          "lessons",
+          area,
+          String(level),
+          "1.json",
+        ),
         "utf8",
       ),
     ),
   );
   const lesson = file.lessons.find(
-    (l) => l.kind === "assigned" && l.lessonNo === 1 && l.variant === 1,
+    (l) => l.kind === "assigned" && l.lessonNo === lessonNo && l.variant === 1,
   );
   if (!lesson || !("teach" in lesson) || !lesson.teach)
-    throw new Error(`${area} 3단계 승인 수업 없음`);
+    throw new Error(`${area} ${level}단계 승인 수업 없음`);
   return {
     area,
     level: file.level,

@@ -2,9 +2,11 @@
 // 가짜 Web Speech(P2b)의 대본을 시험 안에서 수업 문장으로 만든다(start() 마다 차례로 하나). 진행 세션을 DB 에 넣고 주소로 연다.
 // 시험 숫자(결과 말 경계 · 저절로 넘김 초 · 끝 조용함 · 재시도 수 · 말소리 없음 수 · 규격 분량)는 시험용 설정 · DB 단계 규격에서 읽는다.
 // 녹음하지 않는다(브라우저 인식만). 화면 검토 사진은 E2E_PHOTOS 때만.
+import { randomUUID } from "node:crypto";
 import type { BrowserContext, Page } from "@playwright/test";
-import { and, asc, eq, gte, ne } from "drizzle-orm";
+import { and, asc, eq, gte, ne, notInArray } from "drizzle-orm";
 import { MIC_NOTICE_TEXT } from "../../src/components/session/mic-notice";
+import { type Activity, activitiesOf } from "../../src/core/session/preview";
 import { matchRate } from "../../src/core/speech/match-rate";
 import type {
   RecognitionRun,
@@ -15,11 +17,13 @@ import {
   VOICE_NOTE_KIND,
 } from "../../src/core/tts/voice-note";
 import { lessons } from "../../src/db/schema/content";
-import { attempts, sessions } from "../../src/db/schema/learning";
+import { attempts, profiles, sessions } from "../../src/db/schema/learning";
 import { aiCalls, parentAlerts } from "../../src/db/schema/operations";
 import type { FakeSpeechRecord } from "../../src/lib/speech/fake-web-speech";
+import { messageBody } from "../fixtures/ai/fake-anthropic";
 import {
   defaultSettings,
+  type LessonSample,
   referenceSet,
   speakingLesson,
 } from "../fixtures/seed/builders";
@@ -32,7 +36,9 @@ import {
   e2eDb,
   insertSessions,
   resetHousehold,
+  withHouseholdSetting,
 } from "./db";
+import { pushFakeAi, resetFakeAi, ruleFor } from "./fake-ai";
 import { expect, loadSpeechScript, speechPage, test } from "./fixtures";
 import { insertHousehold } from "./household";
 import {
@@ -40,9 +46,19 @@ import {
   E2E_LESSON_NO,
   insertSampleLesson,
   levelSpecOf,
+  openLessonSession,
+  teachSample,
 } from "./lessons";
 import { photo } from "./photos";
 import { restAi, wakeAi } from "./talk";
+import {
+  deviceSpoken,
+  fakeAudioRecord,
+  installTts,
+  TTS_MODE_KEY,
+  type TtsRequestSeen,
+  trackLoads,
+} from "./tts";
 
 const T = {
   next: "다음",
@@ -146,6 +162,8 @@ async function openSession(
   runs: RecognitionRun[],
   profileId: string,
   lesson: typeof lessons.$inferSelect,
+  /** 쪽을 열기 전에 할 일(가짜 합성 끝점 걸기). */
+  before: (page: Page) => Promise<void> = async () => {},
 ): Promise<{ page: Page; sessionId: string }> {
   const [sessionId] = await insertSessions([
     {
@@ -163,6 +181,7 @@ async function openSession(
   ]);
   if (!sessionId) throw new Error("세션 없음");
   const page = await speechPage(context, script(runs));
+  await before(page);
   await page.goto(`/session/${sessionId}`);
   await expect(page.locator("[data-activity][data-hydrated]")).toHaveCount(1);
   return { page, sessionId };
@@ -905,6 +924,299 @@ test("AC-N3 network 오류는 '인터넷이 끊겼어요. 연결되면 다시 �
   await speak(page);
   await expect(page.getByText(T.good)).toBeVisible();
   await page.close();
+});
+
+/** 읽기와 평가가 끝나기를 기다리는 여유(시험 값). */
+const READ_WAIT_MS = 30_000;
+/** 시도 꼴 판(core/session/attempt INPUT_VERSION). */
+const INPUT_V2 = 2;
+
+/** 같은 단원의 다른 배정 수업을 끝낸 것으로 둔다. 앞 시험이 넣고 간 수업이 있어도 '다음 수업'이 정한 수업이 되게 한다. */
+async function finishOtherLessons(
+  profileId: string,
+  keep: readonly (typeof lessons.$inferSelect)[],
+) {
+  const [one] = keep;
+  if (!one) return;
+  const rows = await e2eDb()
+    .select()
+    .from(lessons)
+    .where(
+      and(
+        eq(lessons.area, one.area),
+        eq(lessons.level, one.level),
+        eq(lessons.unit, one.unit ?? 1),
+        eq(lessons.kind, "assigned"),
+        notInArray(
+          lessons.id,
+          keep.map((row) => row.id),
+        ),
+      ),
+    );
+  const at = new Date();
+  await insertSessions(
+    rows.map((row) => ({
+      profileId,
+      area: row.area,
+      level: row.level,
+      unit: row.unit ?? 1,
+      lessonId: row.id,
+      kind: "regular" as const,
+      status: "completed" as const,
+      startedAt: at,
+      completedAt: at,
+      learningDay: at.toISOString().slice(0, 10),
+      seedRevision: row.revision,
+      seedCorrection: row.correction,
+      score: 1,
+    })),
+  );
+}
+
+/** 질문 앞의 활동을 모두 맞힌 것으로 넣는다. 세션이 첫 질문에서 이어진다(시험 지름길). */
+async function finishBeforeQuestions(
+  sessionId: string,
+  { level, lesson }: LessonSample<"speaking">,
+) {
+  const { content } = lesson;
+  const activities = activitiesOf({
+    area: "speaking",
+    level,
+    content,
+    ...(lesson.teach ? { teach: lesson.teach } : {}),
+  } as Parameters<typeof activitiesOf>[0]);
+  const inputOf = (a: Activity): Record<string, unknown> => {
+    switch (a.kind) {
+      case "today":
+        return { kind: a.kind };
+      case "preview":
+        return {
+          kind: a.kind,
+          shownWords: lesson.preview.map((p) => p.word),
+        };
+      case "model":
+        return { kind: a.kind, index: a.index };
+      case "together":
+        return { kind: a.kind, index: a.index, tries: [] };
+      case "repeat-word":
+        return {
+          kind: a.kind,
+          heard: [content.repeat.words[a.index] ?? ""],
+          failures: 0,
+        };
+      case "repeat-sentence":
+        return {
+          kind: a.kind,
+          heard: [content.repeat.sentences[a.index] ?? ""],
+          failures: 0,
+        };
+      case "listening":
+        return {
+          kind: a.kind,
+          tries: [content.listening[a.index]?.answerNo ?? 1],
+        };
+      default:
+        throw new Error(`질문 앞에 올 수 없는 활동(${a.kind})`);
+    }
+  };
+  const at = new Date();
+  await e2eDb()
+    .insert(attempts)
+    .values(
+      activities
+        .slice(
+          0,
+          activities.findIndex((a) => a.kind === "question"),
+        )
+        .map((a, i) => ({
+          sessionId,
+          clientAttemptId: randomUUID(),
+          activityNo: i + 1,
+          input: { v: INPUT_V2, step: "final", ...inputOf(a) },
+          attemptedAt: at,
+          status: "done" as const,
+        })),
+    );
+}
+
+test.describe("말하기의 선생님 소리를 회화의 Google 길로(C378 (2))", () => {
+  test.use({ discardMode: "ios" });
+
+  test("C378 iPad 의 말하기 4단계는 선생님 줄을 Google 소리로 받고 기기 음성을 부르지 않으며, 3단계는 지금 그대로 기기 음성이다", async ({
+    context,
+  }) => {
+    test.setTimeout(LONG);
+    await withHouseholdSetting(TTS_MODE_KEY, "all", async () => {
+      for (const level of [4, 3]) {
+        await atLevel({ area: "speaking", level }, async (profileId) => {
+          await cloneLessons({
+            area: "speaking",
+            fromLevel: 1,
+            toLevel: level,
+            unit: 1,
+          });
+          let asked: TtsRequestSeen[] = [];
+          const { page, sessionId } = await openSession(
+            context,
+            [said("hello")],
+            profileId,
+            await devLesson(level),
+            async (opened) => {
+              asked = await installTts(opened);
+            },
+          );
+          // 마이크 안내의 누름이 소리 출력을 깨우고, 그 뒤 첫 본보기를 읽는다. 안내는 이 브라우저에서 처음 한 번만 뜬다
+          await pastPreview(page, { notice: level === 4 });
+          if (level === 4) {
+            await expect
+              .poll(async () => (await fakeAudioRecord(page)).sounded)
+              .toBeGreaterThan(0);
+            expect(await deviceSpoken(page)).toEqual([]);
+            expect(asked.map((r) => r.sessionId)).toEqual(
+              asked.map(() => sessionId),
+            );
+          } else {
+            await expect
+              .poll(async () => (await deviceSpoken(page)).length)
+              .toBeGreaterThan(0);
+            expect(asked).toEqual([]);
+          }
+          await page.close();
+        });
+        await resetHousehold();
+      }
+    });
+  });
+
+  test("C378 iPad 의 말하기 4단계는 세션 → 결과 → 다음 수업을 한 문서에서 Google 소리로 잇고(기기 음성 없음), 홈으로 가면 쪽을 한 번 새로 불러온다", async ({
+    context,
+  }) => {
+    test.setTimeout(LONG);
+    const level = 4;
+    const sample = teachSample("speaking", { level });
+    const nextSample = teachSample("speaking", { level, lessonNo: 2 });
+    const { questions } = sample.lesson.content;
+    const recap = sample.lesson.teach?.recap;
+    if (!recap) throw new Error("되짚기가 없는 수업");
+    await resetFakeAi();
+    await pushFakeAi([
+      ruleFor("speaking_eval.answer", {
+        kind: "message",
+        body: messageBody({
+          model: TEST_SETTINGS["ai.model.speaking_eval"].value,
+          json: {
+            judgement: "correct",
+            feedback: "질문에 알맞게 대답했어요.",
+            correctSentence: questions[0]?.accepted?.[0] ?? "",
+            grammarNotes: [],
+          },
+        }),
+      }),
+    ]);
+    try {
+      await withHouseholdSetting(TTS_MODE_KEY, "all", () =>
+        atLevel({ area: "speaking", level }, async (profileId) => {
+          await e2eDb()
+            .update(profiles)
+            .set({ teacherKey: "mina" })
+            .where(eq(profiles.id, profileId));
+          const lesson = await insertSampleLesson({
+            sample,
+            lessonNo: E2E_LESSON_NO.teach,
+          });
+          const nextLesson = await insertSampleLesson({
+            sample: nextSample,
+            lessonNo: E2E_LESSON_NO.teachNext,
+          });
+          await finishOtherLessons(profileId, [lesson, nextLesson]);
+          const sessionId = await openLessonSession(profileId, lesson);
+          await finishBeforeQuestions(sessionId, sample);
+
+          const page = await speechPage(
+            context,
+            script(questions.map((q) => said(q.accepted?.[0] ?? ""))),
+          );
+          const loads = trackLoads(page);
+          const asked = await installTts(page);
+          const sounded = async () => (await fakeAudioRecord(page)).sounded;
+          await page.goto(`/session/${sessionId}`);
+          await expect(
+            page.locator("[data-activity][data-hydrated]"),
+          ).toHaveCount(1);
+          await expect(activity(page)).toHaveAttribute(
+            "data-activity",
+            "question",
+          );
+          await page.getByRole("button", { name: T.micOk }).click();
+
+          // 질문마다 이야기를 듣고 말한다
+          for (const _ of questions) {
+            const pastStory = page.locator(
+              '[data-teach-story] [data-teach-action="next"]',
+            );
+            await expect(pastStory).toBeEnabled({ timeout: READ_WAIT_MS });
+            await pastStory.click();
+            await expect(speakButton(page)).toBeEnabled({
+              timeout: READ_WAIT_MS,
+            });
+            await speak(page);
+            await expect(page.getByText(T.good)).toBeVisible({
+              timeout: READ_WAIT_MS,
+            });
+            await page.getByRole("button", { name: T.next }).click();
+          }
+
+          // 결과: 같은 문서이고, 되짚기가 Google 소리로 난다
+          await expect(page).toHaveURL(new RegExp(`/result/${sessionId}$`), {
+            timeout: READ_WAIT_MS,
+          });
+          await expect(page.locator("[data-recap-head]")).toBeVisible();
+          const beforeRecap = await sounded();
+          // 되짚기를 끝까지 읽으면 '다시 듣기'가 밝아진다
+          await expect(page.locator("[data-recap-listen]")).toBeEnabled({
+            timeout: READ_WAIT_MS,
+          });
+          expect(await sounded()).toBeGreaterThan(beforeRecap);
+          expect(asked.map((r) => r.text)).toContain(recap.frameEn);
+          expect(await deviceSpoken(page)).toEqual([]);
+          expect(loads.count()).toBe(1);
+
+          // 다음 수업: 결과의 누름이 깨운 소리로 첫 줄이 나고, 쪽을 새로 불러오지 않는다
+          const beforeNext = await sounded();
+          await page.locator('[data-result-next="lesson"]').click();
+          await expect(page).toHaveURL(/\/session\//, {
+            timeout: READ_WAIT_MS,
+          });
+          const nextId = new URL(page.url()).pathname.split("/").at(-1);
+          expect(nextId).not.toBe(sessionId);
+          await expect(activity(page)).toHaveAttribute(
+            "data-activity",
+            "today",
+          );
+          await expect(
+            page.getByText(nextSample.lesson.teach?.todayKo ?? "~"),
+          ).toBeVisible();
+          await expect
+            .poll(sounded, { timeout: READ_WAIT_MS })
+            .toBeGreaterThan(beforeNext);
+          expect(asked.at(-1)?.sessionId).toBe(nextId);
+          expect(await deviceSpoken(page)).toEqual([]);
+          expect(loads.count()).toBe(1);
+
+          // 홈: Google 소리가 난 문서를 떠나므로 한 번 새로 불러온다
+          await page.getByRole("button", { name: T.home }).click();
+          await expect(page).toHaveURL(/\/$/);
+          await expect
+            .poll(() => loads.count(), { timeout: READ_WAIT_MS })
+            .toBe(2);
+          expect(new URL(loads.urls.at(-1) ?? "").pathname).toBe("/");
+          await page.close();
+        }),
+      );
+    } finally {
+      await resetFakeAi();
+    }
+  });
 });
 
 test.describe("처음 들어온 브라우저의 마이크 확인(C364)", () => {

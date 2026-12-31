@@ -89,6 +89,7 @@ export default async function PastLessonsPage(
         // 수업을 고르는 쪽은 띠를 조각이 그린다 — 안전 상한 안내 동안 띠 링크를 숨겨 '홈' 하나만(검토 M-2 · 화면 M-5)
         <PastLessons
           area={area as Area}
+          level={input.level}
           items={pastUnits(input, unit)}
           band={band}
           waitHintSeconds={waitHintSeconds}

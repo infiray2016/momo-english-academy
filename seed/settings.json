@@ -213,6 +213,7 @@
     {"key": "tts.keep_ai", "scope": "household", "value": true, "changeVia": "seed"},
     {"key": "tts.keep_wait_ms", "scope": "household", "value": 8000, "changeVia": "seed"},
     {"key": "tts.keep_retry_waits_ms", "scope": "household", "value": [200, 800], "changeVia": "seed"},
+    {"key": "tts.session_from_level", "scope": "household", "value": 4, "changeVia": "seed"},
     {"key": "lesson.teacher_line_max_chars", "scope": "household", "value": 40, "changeVia": "seed"},
     {"key": "lesson.line_max_sentences", "scope": "household", "value": 2, "changeVia": "seed"},
     {"key": "lesson.models_per_lesson", "scope": "household", "value": [2, 3], "changeVia": "seed"},

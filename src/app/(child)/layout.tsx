@@ -19,22 +19,32 @@ import {
   DISCARD_MODE_KEY,
   discardModeFrom,
 } from "@/core/speech/discard-settings";
-import { TTS_MODE_KEY, ttsModeFrom } from "@/core/tts/settings";
+import {
+  TTS_MODE_KEY,
+  TTS_SESSION_FROM_LEVEL_KEY,
+  ttsModeFrom,
+  ttsSessionFromLevelOf,
+} from "@/core/tts/settings";
 import { requireAccess } from "@/server/access/guard";
 import { readChildFrame } from "@/server/profile";
 import { getSettings } from "@/server/settings";
 import { householdTeacher } from "@/server/teacher";
 import { ChildWatch } from "./child-watch";
 
-/** 범위 설정의 재료 두 값(질의 한 번). 읽지 못하면 null. */
+/** 범위 설정의 재료 두 값과 말하기 · 쓰기에 거는 첫 단계(질의 한 번, 13절 C378 (2)). 읽지 못하면 null. */
 async function scopeSettingsInput(): Promise<ScopeSettingsInput> {
   try {
     const values: Record<string, unknown> = await getSettings({
       [TTS_MODE_KEY]: z.unknown(),
       [DISCARD_MODE_KEY]: z.unknown(),
+      [TTS_SESSION_FROM_LEVEL_KEY]: z.unknown().optional(),
     });
     const read = (key: string) => values[key];
-    return { ttsMode: ttsModeFrom(read), discardMode: discardModeFrom(read) };
+    return {
+      ttsMode: ttsModeFrom(read),
+      discardMode: discardModeFrom(read),
+      sessionFromLevel: ttsSessionFromLevelOf(read(TTS_SESSION_FROM_LEVEL_KEY)),
+    };
   } catch (error) {
     console.error(
       `음성 범위 설정 읽기 실패(${error instanceof Error ? error.name : "unknown"})`,

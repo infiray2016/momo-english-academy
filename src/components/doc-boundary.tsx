@@ -11,12 +11,17 @@ import type { DiscardMode } from "@/core/speech/discard-settings";
 import { iosScopeSettingsOf } from "@/core/tts/ios-voice";
 import type { TtsMode } from "@/core/tts/settings";
 import { deviceFacts } from "@/lib/speech/device-facts";
-import { registerScopeSettings } from "@/lib/tts/doc-marks";
+import {
+  registerScopeSettings,
+  registerSessionFromLevel,
+} from "@/lib/tts/doc-marks";
 
-/** 아이 화면 틀이 넘기는 설정 두 값(읽지 못했으면 null). */
+/** 아이 화면 틀이 넘기는 설정 값(읽지 못했으면 null). */
 export type ScopeSettingsInput = {
   ttsMode: TtsMode;
   discardMode: DiscardMode;
+  /** tts.session_from_level(13절 C378 (2)). 행이 없으면 없음. */
+  sessionFromLevel?: number | undefined;
 } | null;
 
 /** 범위 설정 참거짓(순수). 설정을 읽지 못했으면 거짓(지금 동작 — 잠금 풀기 그대로 · 새로 불러오기 없음, C263 (3)). */
@@ -40,6 +45,11 @@ export function ScopeSettingsMark({
 }) {
   const ttsMode = settings?.ttsMode;
   const discardMode = settings?.discardMode;
+  const sessionFromLevel = settings?.sessionFromLevel;
+  useEffect(
+    () => registerSessionFromLevel(sessionFromLevel),
+    [sessionFromLevel],
+  );
   useEffect(() => {
     let on = false;
     try {

@@ -21,4 +21,5 @@ export const checkGuidedWriting = call("checkGuidedWriting");
 export const thinkoutNext = call("thinkoutNext");
 export const submitDraft = call("submitDraft");
 export const submitRewrite = call("submitRewrite");
+export const draftFeedbackStatus = call("draftFeedbackStatus");
 export const chooseTeacher = call("chooseTeacher");

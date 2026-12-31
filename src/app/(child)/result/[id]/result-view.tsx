@@ -39,6 +39,7 @@ import {
   REWARD_TEXT,
   RewardStar,
 } from "@/components/session/reward";
+import { openResultVoice } from "@/components/session/session-voice";
 import {
   RecapFrame,
   RecapHead,
@@ -50,9 +51,13 @@ import { speakRateOf } from "@/core/speech/pace";
 import { createBrowserSpeech } from "@/lib/speech/browser";
 import { pacedSpeech } from "@/lib/speech/paced";
 import type { SpeechPort } from "@/lib/speech/types";
+import { wakeForSession } from "@/lib/tts/session-wake";
 import { cn } from "@/lib/utils";
 import { draftFeedbackStatus } from "@/server/actions/writing";
-import type { ResultView as ResultData } from "@/server/session/result";
+import type {
+  ResultView as ResultData,
+  ResultTts,
+} from "@/server/session/result";
 import {
   LESSON_START_TEXT,
   useLessonStart,
@@ -149,7 +154,14 @@ function useDraftFeedback(
   return "waiting";
 }
 
-export function ResultView({ view }: { view: ResultData }) {
+export function ResultView({
+  view,
+  voice,
+}: {
+  view: ResultData;
+  /** 세션과 같은 Google 소리로 읽을 자료. 없으면 기기 음성이다. */
+  voice?: ResultTts | null;
+}) {
   const router = useRouter();
   const {
     start,
@@ -162,7 +174,10 @@ export function ResultView({ view }: { view: ResultData }) {
     retryRest,
     stillReading,
     waitingSince,
-  } = useLessonStart(view.waitHintSeconds);
+  } = useLessonStart(view.waitHintSeconds, view.area, {
+    level: view.level,
+    renew: false,
+  });
   // 하이드레이션 끝 표시(e2e 가 누르기 전에 기다린다)
   const [hydrated, setHydrated] = useState(false);
   useEffect(() => setHydrated(true), []);
@@ -174,16 +189,41 @@ export function ResultView({ view }: { view: ResultData }) {
   const side = resultRewardSideOf(view);
   // 음성 접점은 렌더 뒤에 만든다(SpeechPort.device 는 useEffect 에서만, P2b) — 오늘 만난 말 소리 단추 · 되짚기 읽기
   const [speech, setSpeech] = useState<SpeechPort | undefined>();
+  /** 결과를 연 때의 Google 소리 자료(화면 자료를 다시 읽어도 소리의 길은 바꾸지 않는다 — 세션 틀과 같음). */
+  const [voiceAtOpen] = useState(voice ?? null);
   useEffect(() => {
+    const rate = speakRateOf(view.level, view.speech);
+    // 세션과 같은 Google 소리(13절 C378 (2)). 걸지 않는 수업 · 기기 음성을 부른 문서는 아래의 기기 음성이다
+    const opened = voiceAtOpen
+      ? openResultVoice({
+          sessionId: view.sessionId,
+          tts: voiceAtOpen.tts,
+          teacherKey: view.recapView?.teacher?.key,
+          speech: view.speech,
+          discard: voiceAtOpen.discard,
+          rate,
+        })
+      : undefined;
+    if (opened?.kind === "reload") return;
+    if (opened?.kind === "google") {
+      setSpeech(opened.port);
+      return opened.dispose;
+    }
     const created = createBrowserSpeech({ settings: view.speech });
     setSpeech(
       pacedSpeech(created, {
-        rate: speakRateOf(view.level, view.speech),
+        rate,
         pauseMs: view.speech.sentencePauseMs,
       }),
     );
     return () => created.dispose();
-  }, [view.speech, view.level]);
+  }, [
+    view.speech,
+    view.level,
+    view.sessionId,
+    view.recapView?.teacher?.key,
+    voiceAtOpen,
+  ]);
   const { recapView } = view;
   const recap = useRecap({
     // 다시 하기 결과는 오늘 만난 말이 없어 마무리 한 줄만 읽는다(서버가 frame 을 null 로 싣는다 — 정본 03:26, fix 1 I1)
@@ -314,9 +354,10 @@ export function ResultView({ view }: { view: ResultData }) {
                   data-result-next={next.kind}
                   disabled={busy}
                   onClick={() => {
-                    if (next.kind === "resume")
+                    if (next.kind === "resume") {
+                      wakeForSession(view.area, view.level);
                       router.push(`/session/${next.sessionId}`);
-                    else void start(next.lessonId);
+                    } else void start(next.lessonId);
                   }}
                 >
                   {TEXT.nextLesson}

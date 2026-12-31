@@ -29,7 +29,11 @@ import {
 } from "@/server/conversation";
 import { readScreenChild } from "@/server/profile";
 import { loadSessionView, readSessionPlace } from "@/server/session";
-import { loadTalkTtsView, type TalkTtsView } from "@/server/tts/config";
+import {
+  loadSessionTtsView,
+  loadTalkTtsView,
+  type TalkTtsView,
+} from "@/server/tts/config";
 import { probeTtsIfDue } from "@/server/tts/probe";
 import { readTutorFrame } from "@/server/tutor/settings";
 import { SessionFrame } from "./session-frame";
@@ -76,7 +80,14 @@ export default async function SessionPage(props: PageProps<"/session/[id]">) {
       );
     go(sessionDestinationOf(id, place));
   }
-  return <SessionFrame view={view} child={child} />;
+  // 4단계부터 말하기 · 쓰기의 선생님 소리도 회화의 길로(13절 C378 (2)). 걸지 않는 수업이면 null 이라 틀이 고치기 전과 같다
+  const tts = await loadSessionTtsView({
+    area: view.area,
+    level: view.level,
+    profileId: child.id,
+  });
+  if (tts?.resting) after(() => probeTtsIfDue());
+  return <SessionFrame view={view} child={child} tts={tts} />;
 }
 
 /**

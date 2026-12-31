@@ -23,6 +23,11 @@ import { parseAttemptInput } from "@/core/session/attempt";
 import { type RecapResult, recapLineOf } from "@/core/session/recap";
 import { firstFinalsOf } from "@/core/session/spares";
 import {
+  DISCARD_SETTING_KEYS,
+  type DiscardSettings,
+  discardSettingsFrom,
+} from "@/core/speech/discard-settings";
+import {
   SPEECH_SETTING_KEYS,
   type SpeechSettings,
   speechSettingsFrom,
@@ -43,6 +48,7 @@ import {
 import { getSettings } from "@/server/settings";
 import { meaningWordsOf } from "@/server/speaking/words";
 import { readHouseholdTeacher } from "@/server/teacher";
+import { loadSessionTtsView, type SessionTtsView } from "@/server/tts/config";
 import { draftFeedbackOf } from "@/server/writing/status";
 
 type LessonArea = Exclude<Area, "talk">;
@@ -258,6 +264,30 @@ async function resultSpeechOf(
     { db, profileId },
   );
   return speechSettingsFrom((key) => values[key]);
+}
+
+/** 결과 화면이 되짚기를 세션과 같은 Google 소리로 읽을 때의 자료(13절 C378 (2)). discard 는 이 기기가 범위 안인지 가리는 데 쓴다. */
+export type ResultTts = { tts: SessionTtsView; discard: DiscardSettings };
+
+/** 그 자료. 세션에 걸지 않는 수업이면(읽기 · 문턱 아래 단계 · 끔) null 이고 기기 음성이다. 읽지 못해도 결과 화면은 연다. */
+export async function loadResultTts(
+  of: { area: LessonArea; level: number; profileId: string },
+  { db = getDb() }: { db?: Db } = {},
+): Promise<ResultTts | null> {
+  const tts = await loadSessionTtsView(of, { db });
+  if (tts === null) return null;
+  try {
+    const values = await getSettings(
+      Object.fromEntries(DISCARD_SETTING_KEYS.map((key) => [key, z.unknown()])),
+      { db, profileId: of.profileId },
+    );
+    return { tts, discard: discardSettingsFrom((key) => values[key]) };
+  } catch (error) {
+    console.error(
+      `결과 AI 음성 자료 읽기 실패(${error instanceof Error ? error.name : "Error"})`,
+    );
+    return null;
+  }
 }
 
 const sameRef = (a: LessonRef, b: LessonRef) =>

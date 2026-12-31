@@ -294,6 +294,8 @@ export const TEST_SETTINGS = {
   "tts.keep_ai": { scope: "household", value: true },
   "tts.keep_wait_ms": { scope: "household", value: 8000 },
   "tts.keep_retry_waits_ms": { scope: "household", value: [200, 800] },
+  // 말하기 · 쓰기 세션도 회화의 소리 길로 읽는 첫 단계(13절 C378 (2))
+  "tts.session_from_level": { scope: "household", value: 4 },
   // 가르치고 배우는 수업 spec 설계 4 · 10 · 12 — 선생님 한국어 줄(읽기 켬 · 한국어 감시 글자 수 · 한국어 빠르기)
   "speech.read_ko": { scope: "household", value: true },
   "speech.speak_chars_per_second_ko": { scope: "household", value: 6 },

@@ -30,9 +30,14 @@ import type {
 } from "@/lib/speech/types";
 import type { TtsArm, TtsDocument, TtsLine } from "./document";
 
+/** 한국어 줄도 AI 음성으로 읽는 화면이 넘긴다(말하기 · 쓰기 세션 — 13절 C378 (2)). rate 는 speech.rate_ko 다. */
+export type TtsKorean = Readonly<{ rate: number }>;
+
 export type TtsGateOptions = {
   document: TtsDocument;
   settings: TtsClientSettings;
+  /** 없으면 한국어 줄은 AI 음성으로 읽지 않는다(회화). */
+  korean?: TtsKorean | undefined;
   /** 틀의 선생님 키(읽기 선택 칸 tts.teacher 가 없을 때 — '인사 듣기'는 후보마다 tts.teacher 로 넘긴다). */
   teacherKey: string | undefined;
   /** 선생님별 고른 목소리의 후보 key(그 수업에 적힌 값, 13절 C362). 고르지 않았으면 칸이 없다. */
@@ -51,7 +56,7 @@ export type TtsGatedPort = SpeechPort & {
 
 /**
  * 읽기 하나를 이 판의 AI 음성 줄로 바꾼다(감싸개와 화면의 미리 받기가 같은 줄 열쇠를 내게 같은 함수를 쓴다). AI 음성으로 읽지 않는 읽기면
- * 없음: 한국어 줄 · 글 자료(켜는 판 3), 빠르기를 넘기지 않은 읽기, 선생님 키가 없는 읽기. 쓰임은 선생님 영어다(회화 화면의 쓰임 — 접점 나
+ * 없음: 한국어 줄(korean 을 넘긴 화면은 선생님 한국어로 읽음) · 글 자료(켜는 판 3), 빠르기를 넘기지 않은 읽기, 선생님 키가 없는 읽기. 쓰임은 선생님 영어다(회화 화면의 쓰임 — 접점 나
  * TALK_SCREEN_USES): 선생님 감싸개가 넣는 높이 · 목소리 순서나 읽기 선택 칸 tts 가 있으면 선생님 영어로 본다(화면의 미리 받기는 선생님
  * 감싸개 밖에서 부르므로 tts 칸으로 가른다). 빠르기는 기기가 넘긴 값 × tts.rate_factor 를 한 번에 맞춘다(중간에 반올림하지 않는다).
  */
@@ -61,25 +66,34 @@ export function ttsLineFor(
   {
     teacherKey,
     voices,
+    korean,
     settings,
     speech,
   }: {
     teacherKey: string | undefined;
     voices?: Readonly<Record<string, string>> | undefined;
-    settings: Pick<TtsClientSettings, "rateFactor">;
+    korean?: TtsKorean | undefined;
+    settings: Pick<TtsClientSettings, "rateFactor"> &
+      Partial<Pick<TtsClientSettings, "rateFactorKo">>;
     speech: Pick<SpeechSettings, "lang">;
   },
 ): TtsLine | undefined {
   const lang = options?.lang ?? speech.lang;
-  if (isKoreanLang(lang)) return undefined;
+  const inKorean = isKoreanLang(lang);
+  if (inKorean && korean === undefined) return undefined;
   const teacherLine =
     options?.tts !== undefined ||
     options?.pitch !== undefined ||
     options?.voicePrefer !== undefined;
   if (!teacherLine) return undefined;
-  const use: VoiceUse = "teacher_en";
+  const use: VoiceUse = inKorean ? "teacher_ko" : "teacher_en";
   const teacher = options?.tts?.teacher ?? teacherKey;
-  if (teacher === undefined || options?.rate === undefined) return undefined;
+  // 한국어 줄의 빠르기는 기기 음성처럼 speech.rate_ko 하나다(넘긴 빠르기는 영어의 것)
+  const [rate, factor] = inKorean
+    ? [korean?.rate, settings.rateFactorKo]
+    : [options?.rate, settings.rateFactor];
+  if (teacher === undefined || rate === undefined || factor === undefined)
+    return undefined;
   const voice = voices?.[teacher];
   return {
     text,
@@ -87,10 +101,10 @@ export function ttsLineFor(
     lang,
     teacher,
     ...(voice === undefined ? {} : { voice }),
-    rate: ttsRateOf(options.rate, settings.rateFactor),
+    rate: ttsRateOf(rate, factor),
     kind: ttsTextKindOf({
-      kind: options.tts?.kind ?? "fixed",
-      named: options.tts?.named ?? false,
+      kind: options?.tts?.kind ?? "fixed",
+      named: options?.tts?.named ?? false,
     }),
   };
 }
@@ -103,6 +117,7 @@ export function ttsGate(
   const lineContext = {
     teacherKey: options.teacherKey,
     voices: options.voices,
+    korean: options.korean,
     settings,
     speech: options.speech,
   };

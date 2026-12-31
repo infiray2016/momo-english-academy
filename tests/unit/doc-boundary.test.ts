@@ -67,6 +67,46 @@ describe("지킴 조각: 회화 세션 길을 떠날 때 새로 불러오기(설
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
+  it("Google 소리로 연 세션은 자기 결과와 거기서 누른 다음 수업까지 새로 불러오지 않고, 결과에서 다른 쪽으로 가면 한 번 부른다(C378 (2))", async () => {
+    const { guard, marks } = await freshDocument();
+    const reload = vi.fn();
+    const watch = guard.createDocBoundaryWatch({ reload });
+    watch.visit("/speaking/lessons");
+    marks.markNextOnGoogle();
+    watch.visit("/session/s-1");
+    marks.markScopeTalk();
+    marks.markGoogleSession("s-1");
+    watch.visit("/result/s-1");
+    watch.visit("/result/s-1/");
+    // '다음 수업'의 누름이 소리 출력을 깨웠다
+    marks.markNextOnGoogle();
+    watch.visit("/session/s-2");
+    marks.markGoogleSession("s-2");
+    watch.visit("/result/s-2");
+    expect(reload).not.toHaveBeenCalled();
+    watch.visit("/");
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("누름 없이 결과에서 다른 세션으로 가거나 남의 결과로 가면 지금처럼 새로 불러온다(C378 (2))", async () => {
+    for (const path of [
+      // 앞서 목록에서 누른 것은 그 세션에서 쓰였다
+      ["/session/s-1", "/result/s-1", "/session/s-0"],
+      ["/session/s-1", "/result/s-9"],
+      ["/session/s-1", "/session/s-2"],
+    ]) {
+      const { guard, marks } = await freshDocument();
+      const reload = vi.fn();
+      const watch = guard.createDocBoundaryWatch({ reload });
+      marks.markNextOnGoogle();
+      watch.visit(path[0] ?? "");
+      marks.markScopeTalk();
+      marks.markGoogleSession("s-1");
+      for (const next of path.slice(1)) watch.visit(next);
+      expect(reload, path.join(" → ")).toHaveBeenCalledTimes(1);
+    }
+  });
+
   it("AC-31g 회화 세션 길 안에서 옮기면(같은 길 다시 그림) 새로 불러오지 않는다", async () => {
     const { guard, marks } = await freshDocument();
     const reload = vi.fn();
@@ -371,7 +411,11 @@ describe("아이 화면 틀: tts.mode · speech.discard_mode 읽기(어긋남 7 
     const asked: string[][] = [];
     layoutCalls.settings = async (schemas) => {
       asked.push(Object.keys(schemas));
-      return { "tts.mode": "all", "speech.discard_mode": "ios" };
+      return {
+        "tts.mode": "all",
+        "speech.discard_mode": "ios",
+        "tts.session_from_level": 4,
+      };
     };
     const { ChildLayout, ScopeSettingsMark } = await layout();
     const pending = ChildLayout({ children: null } as never);
@@ -380,7 +424,9 @@ describe("아이 화면 틀: tts.mode · speech.discard_mode 읽기(어긋남 7 
     expect(layoutCalls.order).toContain("teacher");
     releaseTeacher(null);
     const tree = await pending;
-    expect(asked).toEqual([["tts.mode", "speech.discard_mode"]]);
+    expect(asked).toEqual([
+      ["tts.mode", "speech.discard_mode", "tts.session_from_level"],
+    ]);
     // 접근 쿠키 확인이 설정 읽기보다 먼저다(지금 차례 그대로)
     expect(layoutCalls.order.indexOf("access")).toBeLessThan(
       layoutCalls.order.indexOf("settings"),
@@ -388,7 +434,25 @@ describe("아이 화면 틀: tts.mode · speech.discard_mode 읽기(어긋남 7 
     expect(markSettingsOf(tree, ScopeSettingsMark)).toEqual({
       ttsMode: "all",
       discardMode: "ios",
+      sessionFromLevel: 4,
     });
+  });
+
+  it("세션 문턱 행이 없거나 꼴이 틀려도 범위 설정은 그대로 넘기고 문턱만 없다(C378 (2))", async () => {
+    for (const row of [{}, { "tts.session_from_level": "4" }]) {
+      layoutCalls.settings = async () => ({
+        "tts.mode": "all",
+        "speech.discard_mode": "ios",
+        ...row,
+      });
+      const { ChildLayout, ScopeSettingsMark } = await layout();
+      const tree = await ChildLayout({ children: null } as never);
+      expect(markSettingsOf(tree, ScopeSettingsMark)).toEqual({
+        ttsMode: "all",
+        discardMode: "ios",
+        sessionFromLevel: undefined,
+      });
+    }
   });
 
   it("AC-31g 설정을 읽지 못하면(키 없음 · 꼴이 틀림 · DB 오류) 표지 조각에 null 을 넘겨 범위 설정 아님(지금 동작)이 되고 쪽은 그대로 그린다", async () => {
