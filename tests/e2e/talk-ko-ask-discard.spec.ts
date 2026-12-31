@@ -4,12 +4,13 @@
 // 가짜 AI(규격 제목 talk_ko_help)가 받는다. 숫자는 시험용 설정에서 읽는다. 녹음하지 않는다. 이 Mac 에서는 e2e DB 가 뜨지 않아 CI 에서 처음 돈다.
 import { readFileSync } from "node:fs";
 import type { BrowserContext, Page } from "@playwright/test";
-import { eq } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import { KO_ASK_NOTICE } from "../../src/core/conversation/ko-ask";
 import type { TalkLesson } from "../../src/core/seed/schema/lesson";
 import { TalkShortLinesFileSchema } from "../../src/core/seed/schema/reference";
 import type { TalkCard } from "../../src/core/seed/schema/talk";
 import { bandOf } from "../../src/core/seed/structure";
+import { VOICE_NOTE_KIND } from "../../src/core/tts/voice-note";
 import { parentAlerts } from "../../src/db/schema/operations";
 import { TEST_SETTINGS } from "../fixtures/settings";
 import { closeE2eDb, e2eDb, resetHousehold } from "./db";
@@ -219,13 +220,18 @@ async function micShortsSpoken(page: Page): Promise<number> {
     .length;
 }
 
-/** 그 프로필의 부모 알림 종류. */
+/** 그 프로필의 부모 알림 종류. 같은 표에 남지만 부모 화면에 보이지 않는 듣기 · 목소리 기록(voice_note)만 뺀다(server/parent/alerts 와 같게). */
 async function alertKindsOf(profileId: string): Promise<string[]> {
   return (
     await e2eDb()
       .select({ kind: parentAlerts.kind })
       .from(parentAlerts)
-      .where(eq(parentAlerts.profileId, profileId))
+      .where(
+        and(
+          eq(parentAlerts.profileId, profileId),
+          ne(parentAlerts.kind, VOICE_NOTE_KIND),
+        ),
+      )
   ).map((r) => r.kind);
 }
 

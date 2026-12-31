@@ -37,9 +37,15 @@ export function silenceKindOf(
     outcome.kind === "result" ||
     outcome.kind === "deaf" ||
     (outcome.kind === "error" && outcome.code === NO_SPEECH_CODE);
-  if (!quiet || audioAt === undefined || pressedAt === undefined)
-    return "other";
-  return pressedAt - audioAt > at.buttonMinMs ? "silent" : "other";
+  if (!quiet || pressedAt === undefined) return "other";
+  // 인식이 답하지 않아 audiostart 도 없으면 듣기를 연 때부터 잰다(회화의 iosHeardOf 와 같게 — C378)
+  const openMs =
+    audioAt === undefined
+      ? outcome.kind === "no-result"
+        ? outcome.unanswered
+        : undefined
+      : pressedAt - audioAt;
+  return openMs !== undefined && openMs > at.buttonMinMs ? "silent" : "other";
 }
 
 /**

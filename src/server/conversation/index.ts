@@ -123,6 +123,8 @@ import {
   discardSettingsFrom,
 } from "@/core/speech/discard-settings";
 import {
+  LISTEN_FIX_SCHEMAS,
+  listenFixFrom,
   SPEECH_SETTING_KEYS,
   type SpeechSettings,
   speechSettingsFrom,
@@ -1507,6 +1509,7 @@ async function lessonViewSettingsOf(
           ...KO_ASK_SETTING_KEYS,
         ].map((key) => [key, z.unknown()]),
       ),
+      ...LISTEN_FIX_SCHEMAS,
       "speech.max_retries": count,
       "speech.silent_items_max": count,
       "ui.wait_hint_seconds": z.tuple([positive, positive]),
@@ -1531,7 +1534,7 @@ async function lessonViewSettingsOf(
   const num = (key: string) => values[key] as number;
   return {
     view: {
-      speech: speechSettingsFrom(read),
+      speech: { ...speechSettingsFrom(read), ...listenFixFrom(read) },
       talkSpeech: talkSpeechSettingsFrom(read),
       discard: discardSettingsFrom(read),
       maxRetries: num("speech.max_retries"),

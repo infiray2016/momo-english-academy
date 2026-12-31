@@ -157,7 +157,11 @@ describe("오류 갈래 — 두 언어(spec 설계 3 표 · plan 정한 것 2)",
 
 describe("한국어 질문 끝 규칙(spec 설계 3 '끝 규칙' · 접점 나)", () => {
   it("AC-25d 한국어 질문 끝 규칙은 한 문장 답 꼴이고 상한은 speech.max_listen_seconds, 마이크 안 잡힘 감지와 듣기 언어를 싣는다", () => {
-    const rule = koAskEndRuleOf(speech, { endSilenceMs: 2500, lang: KO });
+    const rule = koAskEndRuleOf(speech, {
+      level: 1,
+      endSilenceMs: 2500,
+      lang: KO,
+    });
     expect(rule).toEqual({
       endSilenceMs: 2500,
       capMs: speech.maxListenMs,
@@ -171,10 +175,10 @@ describe("한국어 질문 끝 규칙(spec 설계 3 '끝 규칙' · 접점 나)"
     });
     expect(endRuleSchema.parse(rule)).toEqual(rule);
     expect(() =>
-      koAskEndRuleOf(speech, { endSilenceMs: 0, lang: KO }),
+      koAskEndRuleOf(speech, { level: 1, endSilenceMs: 0, lang: KO }),
     ).toThrow();
     expect(() =>
-      koAskEndRuleOf(speech, { endSilenceMs: 2500, lang: "" }),
+      koAskEndRuleOf(speech, { level: 1, endSilenceMs: 2500, lang: "" }),
     ).toThrow();
   });
 
@@ -320,7 +324,11 @@ describe("음성 접점의 듣기 언어(FR-4 · plan 바뀌는 파일 browser.t
   it("AC-25d 다른 언어 듣기 안에서 조용히 다시 연 객체(마이크 안 잡힘 의심)도 같은 언어다", async () => {
     install([deafRun, realRun(KO_TEXT)]);
     const { port } = openPort();
-    const base = koAskEndRuleOf(speech, { endSilenceMs: 1000, lang: KO });
+    const base = koAskEndRuleOf(speech, {
+      level: 1,
+      endSilenceMs: 1000,
+      lang: KO,
+    });
     // 조용히 다시 여는 수(시험용 설정은 0)를 하나로 둔 규칙
     const deaf = base.deaf;
     if (deaf === undefined) throw new Error("deaf 없음");
@@ -489,13 +497,14 @@ describe("한국어 질문 끝 규칙의 언어 꼴 — 요약의 lg 와 함께 
     for (const bad of ["ko_KR", " ko-KR", "ko-KR ", "KO-KR", "한국어"]) {
       expect(LISTEN_LANG_PATTERN.test(bad), bad).toBe(false);
       expect(
-        () => koAskEndRuleOf(speech, { endSilenceMs: 2500, lang: bad }),
+        () =>
+          koAskEndRuleOf(speech, { level: 1, endSilenceMs: 2500, lang: bad }),
         bad,
       ).toThrow(RangeError);
     }
     expect(LISTEN_LANG_PATTERN.test(KO)).toBe(true);
-    expect(koAskEndRuleOf(speech, { endSilenceMs: 2500, lang: KO }).lang).toBe(
-      KO,
-    );
+    expect(
+      koAskEndRuleOf(speech, { level: 1, endSilenceMs: 2500, lang: KO }).lang,
+    ).toBe(KO);
   });
 });

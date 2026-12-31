@@ -1,6 +1,10 @@
 // 회화 화면의 목소리 기록 꼴(13절 C363, 04절 parent_alerts 의 종류 voice_note). 회화 화면을 열 때와 소리 · 듣기의 계기가 걸릴 때 기기가
 // 보내고(lib/tts/voice-note), 끝점(api/voice-note)이 이 규격으로만 받아 서버가 한 행을 남긴다. 글 · 이름 · 소리 칸은 없다. 순수 모듈.
+//
+// 못 들은 듣기(13절 C378)도 같은 길로 온다: 회화 · 말하기 · 쓰기에서 인식 글 없이 끝난 듣기 하나가 한 줄(did unheard)이고, 요약 칸은 다음 기록에 실리는
+// 것과 같다(core/conversation/client-listen).
 import { z } from "zod";
+import { ClientListenEntrySchema } from "@/core/conversation/client-listen";
 import { MIC_BROWSER_MAX } from "@/core/profile/start";
 import { IOS_AUDIO_STATES, IOS_SWITCH_WHYS } from "./ios-voice";
 
@@ -48,6 +52,15 @@ export const VoiceNoteSchema = z
     path: ["why"],
   });
 export type VoiceNote = z.infer<typeof VoiceNoteSchema>;
+
+/** 못 들은 듣기 한 줄: l 은 그 듣기의 요약(어느 문서의 언제 것인지는 l.dt · l.at). 앞 차례의 시간 묶음(tm)은 싣지 않는다. */
+export const UnheardNoteSchema = z.strictObject({
+  s: z.uuid(),
+  did: z.literal("unheard"),
+  br: z.string().min(1).max(MIC_BROWSER_MAX),
+  l: ClientListenEntrySchema.omit({ tm: true }),
+});
+export type UnheardNote = z.infer<typeof UnheardNoteSchema>;
 
 /** 화면 쪽이 알리는 몫(세션 id · 기기 이름은 보내는 함수가 채운다). */
 export type VoiceNoteEvent = Pick<VoiceNote, "did" | "why" | "ae">;

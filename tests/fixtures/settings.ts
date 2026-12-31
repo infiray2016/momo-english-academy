@@ -245,6 +245,8 @@ export const TEST_SETTINGS = {
   "speech.deaf_skip_after": { scope: "household", value: 3 },
   // 단추로 끝낸 듣기가 audiostart 뒤 이만큼 넘게 열려 있었는데 소리 · 결과가 없으면 못 들은 듣기로 셈(13절 C292 (1), 잠정)
   "speech.deaf_button_min_ms": { scope: "household", value: 2000 },
+  // 듣기 고침(단추로 끝낸 듣기를 다시 열지 않음 · 마이크가 열린 뒤 '듣고 있어요')을 거는 첫 단계(13절 C378)
+  "speech.listen_fix_from_level": { scope: "household", value: 4 },
   // 버리는 듣기(iPad 버리는 듣기 spec 설계 4 · 13절 C213 · C216 — 켤 기기 · 쉰 문턱 · 죽은 버림 문턱 · 버림 하한 · 소리 끝 여유 · 진짜까지 간격 · 소리 받은 세션 뒤 버림까지, 잠정).
   // 기본 ios 지만 본 e2e 는 tests/e2e/fixtures.ts 의 discardMode("off", playwright.config)로 돈다(plan 정한 것 7)
   "speech.discard_mode": { scope: "household", value: "ios" },

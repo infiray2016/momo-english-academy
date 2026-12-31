@@ -36,6 +36,7 @@ import type {
   DiscardSoundLine,
 } from "@/lib/speech/discard-layer";
 import { createListenLog } from "@/lib/speech/listen-log";
+import type { ListenPage } from "@/lib/speech/listen-page";
 import { pacedSpeech } from "@/lib/speech/paced";
 import type {
   ListenCallbacks,
@@ -44,6 +45,7 @@ import type {
   SpeechPort,
   SpeechTraceSink,
 } from "@/lib/speech/types";
+import { watchUnheard } from "@/lib/speech/unheard-watch";
 
 /** 활동 조각이 듣기에 쓰는 마이크 보호. 켜지 않은 기기면 틀이 넘기지 않는다. */
 export type SessionMic = {
@@ -100,6 +102,10 @@ export type SessionSpeechOptions = {
    */
   overAs(): "guide" | "skip";
   onGuide(): void;
+  /** 듣기 기록에 적을 문서 표지와 시각(13절 C378 — 틀은 listenPage). */
+  listenPage?: ListenPage;
+  /** 못 들은 듣기가 끝난 그 자리에서 받는다(글 없음 — 틀은 unheard-send). */
+  onUnheard?(entry: ClientListenEntry): void;
   /** 시험이 넘기는 문서 사실(기본은 이 문서). */
   page?: MicPage;
   /** 시험이 넘기는 쪽 숨김 알림. */
@@ -144,8 +150,11 @@ export function createSessionSpeech(
   options: SessionSpeechOptions,
 ): SessionSpeech {
   const { speech, discard } = options;
-  const log = createListenLog();
-  const created = options.create(log.record);
+  const log = createListenLog(
+    options.listenPage ? { page: options.listenPage } : {},
+  );
+  const watch = watchUnheard(log, (entry) => options.onUnheard?.(entry));
+  const created = options.create(watch.record);
   const verdict = created.device();
   let cue = "";
   const line: DiscardSoundLine = {
@@ -163,7 +172,7 @@ export function createSessionSpeech(
     speech,
     verdict,
     fallbackLines: { again: line, mic: line },
-    onTrace: log.record,
+    onTrace: watch.record,
     ...(options.visibility ? { visibility: options.visibility } : {}),
   });
   const base = gate?.port ?? created;
@@ -208,7 +217,7 @@ export function createSessionSpeech(
                 : gate?.layer() && facts.outcome.kind === "deaf"
                   ? ("recover" as const)
                   : undefined;
-              log.record({
+              watch.record({
                 at: performance.now(),
                 kind: "voice-note",
                 tv: {
@@ -230,7 +239,11 @@ export function createSessionSpeech(
     scene: log.scene,
     leave: () => gate?.leave(),
     takeListens: log.take,
-    dispose: () => port.dispose(),
+    dispose() {
+      port.dispose();
+      // 닫으며 끊긴 듣기까지 넘긴다(떠난 뒤에는 다음 기록이 없다)
+      watch.flush();
+    },
   };
 }
 
@@ -238,12 +251,56 @@ export function createSessionSpeech(
 export type SessionListenOn = {
   /** 지금 손잡이(듣는 중 누름 · 떠남). 끝나면 없음. */
   handle(handle: ListenHandle | undefined): void;
-  /** 누름이 진짜 듣기를 기다린다('준비 중이에요' — 층이 있을 때만). */
+  /** 누름이 진짜 듣기를 기다린다('준비 중이에요' — 층이 있을 때, 그리고 듣기 고침(EndRule.firm)이 걸린 단계). */
   preparing(): void;
-  /** 진짜 듣기가 열렸다. */
+  /**
+   * 진짜 듣기가 열렸다. firm 이면 마이크가 정말 열린 때(audiostart · 소리 · 인식 글 · 기다림의 상한 firm.openWaitMs 가운데 먼저)이고, 아니면 듣기를
+   * 시작한 때다.
+   */
   opened(): void;
   sound(): void;
 };
+
+/**
+ * 마이크가 정말 열린 것을 처음 안 때 한 번 opened 를 부르는 알림(EndRule.firm). 앞의 알림(before)도 그대로 부른다. 열렸다는 알림을 내지 않는 기기에서
+ * '준비 중이에요'에 머물지 않게, 진짜 듣기를 시작한 때(begin)부터 waitMs 가 지나면 그때 부른다. 듣기가 끝나면 end 로 거둔다.
+ */
+function openedByMic(
+  on: SessionListenOn,
+  waitMs: number,
+  before: ListenCallbacks,
+): { callbacks: ListenCallbacks; begin(): void; end(): void } {
+  let shown = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const show = () => {
+    clearTimeout(timer);
+    if (shown) return;
+    shown = true;
+    on.opened();
+  };
+  return {
+    callbacks: {
+      ...before,
+      audio() {
+        before.audio?.();
+        show();
+      },
+      sound() {
+        before.sound?.();
+        show();
+        on.sound();
+      },
+      text(text) {
+        before.text?.(text);
+        if (text.trim() !== "") show();
+      },
+    },
+    begin() {
+      if (!shown) timer ??= setTimeout(show, waitMs);
+    },
+    end: () => clearTimeout(timer),
+  };
+}
 
 /**
  * 한 번 듣기. 보호가 없으면 지금 그대로 음성 접점의 듣기 하나다. 보호가 있으면 못 들은 듣기를 세고, 띠 감지가 가른 것은(층이 있을 때) 누름 없이 다시
@@ -268,11 +325,16 @@ export async function sessionListen({
   | { kind: "over" }
   | { kind: "skip" }
 > {
+  const { firm } = rule;
   if (!mic) {
-    on.opened();
-    const handle = speech.listen(rule, { sound: on.sound });
+    const shown = firm && openedByMic(on, firm.openWaitMs, {});
+    if (shown) on.preparing();
+    else on.opened();
+    shown?.begin();
+    const handle = speech.listen(rule, shown?.callbacks ?? { sound: on.sound });
     on.handle(handle);
     const outcome = await handle.outcome;
+    shown?.end();
     on.handle(undefined);
     return { kind: "outcome", outcome };
   }
@@ -285,12 +347,13 @@ export async function sessionListen({
     let pressedAt: number | undefined;
     const opened = () => {
       open = true;
-      on.opened();
+      if (shown) shown.begin();
+      else on.opened();
     };
-    const callbacks: ListenCallbacks = {
+    const watched: ListenCallbacks = {
       sound: () => {
         sound = true;
-        on.sound();
+        if (!firm) on.sound();
       },
       text: (text) => {
         if (text.trim() !== "") sound = true;
@@ -300,8 +363,10 @@ export async function sessionListen({
       },
       started: opened,
     };
-    if (mic.listenAuto) on.preparing();
-    else opened();
+    const shown = firm && openedByMic(on, firm.openWaitMs, watched);
+    const callbacks = shown?.callbacks ?? watched;
+    if (shown || mic.listenAuto) on.preparing();
+    if (!mic.listenAuto) opened();
     const inner =
       auto && mic.listenAuto
         ? mic.listenAuto(guarded, callbacks)
@@ -319,6 +384,7 @@ export async function sessionListen({
       },
     });
     const outcome = await inner.outcome;
+    shown?.end();
     on.handle(undefined);
     const { kind, over } = mic.count({ outcome, audioAt, pressedAt, sound });
     if (kind !== "silent")

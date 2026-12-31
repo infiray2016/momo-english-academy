@@ -168,10 +168,11 @@ export function iosHeardOf(
     outcome.partialText !== ""
   )
     return "heard";
-  if (
-    heard.button &&
-    (heard.openMs === undefined || heard.openMs <= buttonMinMs)
-  )
+  // 인식이 답하지 않아 audiostart 도 없으면 듣기를 연 때부터 잰다(C378)
+  const openMs =
+    heard.openMs ??
+    (outcome.kind === "no-result" ? outcome.unanswered : undefined);
+  if (heard.button && (openMs === undefined || openMs <= buttonMinMs))
     return "other";
   if (outcome.kind === "no-result" || outcome.kind === "deaf") return "silent";
   if (outcome.kind === "error" && outcome.code === NO_SPEECH_CODE)

@@ -5,7 +5,7 @@
 // 묶음 12). 녹음하지 않는다.
 import { readFileSync } from "node:fs";
 import type { BrowserContext, Locator, Page } from "@playwright/test";
-import { eq } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import type { TalkLessonOutput } from "../../src/core/ai/calls/talk-lesson";
 import type { TalkLesson } from "../../src/core/seed/schema/lesson";
 import {
@@ -14,6 +14,7 @@ import {
 } from "../../src/core/seed/schema/reference";
 import type { TalkCard } from "../../src/core/seed/schema/talk";
 import type { RecognitionRun } from "../../src/core/speech/script";
+import { VOICE_NOTE_KIND } from "../../src/core/tts/voice-note";
 import { sessions } from "../../src/db/schema/learning";
 import { parentAlerts } from "../../src/db/schema/operations";
 import { TEST_SETTINGS } from "../fixtures/settings";
@@ -1103,12 +1104,18 @@ test.describe("회화 묶음 10 — 대화 기록 · 말풍선 · 소리 줄 단
 
 // ── 0c664c3 고침(C148 · 7절 N3)의 화면 몫 — 옛 conversation.spec 에서 새 꼴로 옮김(회화 plan 묶음 12 · 위험 12) ──
 
+/** 그 프로필의 부모 알림 종류. 같은 표에 남지만 부모 화면에 보이지 않는 듣기 · 목소리 기록(voice_note)만 뺀다(server/parent/alerts 와 같게). */
 async function alertKindsOf(profileId: string) {
   return (
     await e2eDb()
       .select({ kind: parentAlerts.kind })
       .from(parentAlerts)
-      .where(eq(parentAlerts.profileId, profileId))
+      .where(
+        and(
+          eq(parentAlerts.profileId, profileId),
+          ne(parentAlerts.kind, VOICE_NOTE_KIND),
+        ),
+      )
   ).map((r) => r.kind);
 }
 

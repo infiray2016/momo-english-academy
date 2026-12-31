@@ -3,13 +3,17 @@
 // 시험 숫자(결과 말 경계 · 저절로 넘김 초 · 끝 조용함 · 재시도 수 · 말소리 없음 수 · 규격 분량)는 시험용 설정 · DB 단계 규격에서 읽는다.
 // 녹음하지 않는다(브라우저 인식만). 화면 검토 사진은 E2E_PHOTOS 때만.
 import type { BrowserContext, Page } from "@playwright/test";
-import { and, eq, gte } from "drizzle-orm";
+import { and, asc, eq, gte, ne } from "drizzle-orm";
 import { MIC_NOTICE_TEXT } from "../../src/components/session/mic-notice";
 import { matchRate } from "../../src/core/speech/match-rate";
 import type {
   RecognitionRun,
   SpeechScript,
 } from "../../src/core/speech/script";
+import {
+  type UnheardNote,
+  VOICE_NOTE_KIND,
+} from "../../src/core/tts/voice-note";
 import { lessons } from "../../src/db/schema/content";
 import { attempts, sessions } from "../../src/db/schema/learning";
 import { aiCalls, parentAlerts } from "../../src/db/schema/operations";
@@ -67,6 +71,13 @@ const MS = 1000;
 const MAX_RETRIES = TEST_SETTINGS["speech.max_retries"].value;
 const SILENT_ITEMS = TEST_SETTINGS["speech.silent_items_max"].value;
 const AUTO_NEXT_MS = TEST_SETTINGS["ui.auto_next_seconds"].value * MS;
+/** 단추로 끝낸 듣기가 끝나는 상한(speech.watchdog_extra_seconds 와 여유, C378). */
+const PRESS_END_MS =
+  TEST_SETTINGS["speech.watchdog_extra_seconds"].value * MS + 2 * MS;
+/** 못 들은 듣기로 세는 기다림(speech.deaf_button_min_ms 를 넘김). */
+const SILENT_PRESS_MS = TEST_SETTINGS["speech.deaf_button_min_ms"].value + 300;
+/** 마이크가 늦게 열리는 장면의 audiostart(대본 안 ms, '준비 중이에요'를 볼 틈). */
+const LATE_AUDIOSTART_MS = 2500;
 /** 결과가 오는 때(대본 안 ms). */
 const RESULT_AT = 400;
 
@@ -223,12 +234,18 @@ async function sessionStatus(sessionId: string) {
   return row;
 }
 
+/** 그 프로필의 부모 알림 종류. 같은 표에 남지만 부모 화면에 보이지 않는 듣기 · 목소리 기록(voice_note)만 뺀다(server/parent/alerts 와 같게). */
 async function alertKinds(profileId: string) {
   return (
     await e2eDb()
-      .select({ kind: parentAlerts.kind, value: parentAlerts.value })
+      .select({ kind: parentAlerts.kind })
       .from(parentAlerts)
-      .where(eq(parentAlerts.profileId, profileId))
+      .where(
+        and(
+          eq(parentAlerts.profileId, profileId),
+          ne(parentAlerts.kind, VOICE_NOTE_KIND),
+        ),
+      )
   ).map((r) => r.kind);
 }
 
@@ -508,6 +525,95 @@ test("AC-5e 말하기 1단계 따라 말하기는 마지막 중간 결과 뒤 3�
       await page.close();
     });
   }
+});
+
+/** 그 세션의 못 들은 듣기 줄 그대로(넣은 차례대로, 13절 C378). 같은 듣기가 두 줄이면 두 줄로 보인다. */
+async function unheardOf(sessionId: string): Promise<UnheardNote[]> {
+  const rows = await e2eDb()
+    .select({ value: parentAlerts.value })
+    .from(parentAlerts)
+    .where(eq(parentAlerts.kind, VOICE_NOTE_KIND))
+    .orderBy(asc(parentAlerts.createdAt));
+  return rows
+    .map((row) => row.value as UnheardNote)
+    .filter((note) => note.did === "unheard" && note.s === sessionId);
+}
+
+test("C378 말하기 4단계는 마이크가 열린 뒤에 '듣고 있어요'가 보이고, 단추로 끝낸 듣기를 다시 열지 않으며, 못 들은 듣기는 듣는 도중 새로 고쳐도 서버에 남는다", async ({
+  context,
+}) => {
+  test.setTimeout(LONG);
+  await atLevel({ area: "speaking", level: 4 }, async (profileId) => {
+    await cloneLessons({
+      area: "speaking",
+      fromLevel: 1,
+      toLevel: 4,
+      unit: 1,
+    });
+    const lesson = await devLesson(4);
+    const hang: RecognitionRun = { events: [], hang: true };
+    const quiet: RecognitionRun = {
+      events: [
+        { at: 50, type: "start" },
+        { at: LATE_AUDIOSTART_MS, type: "audiostart" },
+      ],
+      onStop: [{ at: 50, type: "end" }],
+    };
+    const { page, sessionId } = await openSession(
+      context,
+      [hang, quiet],
+      profileId,
+      lesson,
+    );
+    await pastPreview(page);
+    const preparing = page.locator("[data-activity] [data-speak-preparing]");
+    const listening = page.locator("[data-activity] [data-listening]");
+    // 답하지 않는 인식: '준비 중이에요'에 머물고, 누르면 새로 열지 않고 끝난다. 못 들은 듣기로 세게 충분히 기다렸다 누른다
+    await page.waitForTimeout(SETTLE_MS);
+    await speakButton(page).click();
+    await expect(preparing).toBeVisible();
+    await expect(listening).toHaveCount(0);
+    await page.waitForTimeout(SILENT_PRESS_MS);
+    await speakButton(page).click();
+    // 끝난 뒤에 본다('준비 중이에요'는 끝나기 전에도 tts.ios_open_wait_ms 에 '듣고 있어요'로 바뀔 수 있다)
+    await expect
+      .poll(async () => (await unheardOf(sessionId)).map((n) => n.l.by), {
+        timeout: PRESS_END_MS,
+      })
+      .toEqual(["button"]);
+    await expect(preparing).toHaveCount(0);
+    await expect(listening).toHaveCount(0);
+    expect((await fakeRecord(page)).created).toBe(1);
+    // 늦게 열리는 마이크: 열린 뒤에 바뀐다. 그 도중에 새로 고친다
+    await speakButton(page).click();
+    await expect(preparing).toBeVisible();
+    await expect(listening).not.toHaveCount(0);
+    await expect(preparing).toHaveCount(0);
+    await page.reload();
+    await expect(page.locator("[data-activity][data-hydrated]")).toHaveCount(1);
+    const cutOf = (notes: UnheardNote[]) =>
+      notes.filter((n) => n.l.o === "interrupted:hidden");
+    await expect
+      .poll(async () => cutOf(await unheardOf(sessionId)).length)
+      .toBeGreaterThan(0);
+    const all = await unheardOf(sessionId);
+    const cut = cutOf(all);
+    const [first, ...others] = all.filter((n) => !cut.includes(n));
+    // 서버의 답을 받은 듣기는 그 뒤로도 한 줄뿐이다. 선생님이 읽은 때(k0)와 못 들은 듣기의 셈(tv)이 함께 든 줄이라야 저장소를 거치며 칸의 차례가
+    // 바뀌므로(검토 I-1) 그것까지 본다
+    expect(others).toEqual([]);
+    expect(first?.l).toMatchObject({ o: "no-result", tv: { dn: 1 } });
+    expect(first?.l).toHaveProperty("k0");
+    expect(first?.l.dt).toBeDefined();
+    // 새로 고침에 끊긴 듣기만, 답을 받지 못한 옛 쪽의 줄을 새 쪽이 한 번 더 보낼 수 있다: 같은 듣기 하나의 줄이다
+    expect(cut.length).toBeLessThanOrEqual(2);
+    for (const { l } of cut) {
+      expect([l.dt, l.at]).toEqual([cut[0]?.l.dt, cut[0]?.l.at]);
+      expect(l.dt).toBe(first?.l.dt);
+      expect(l.at ?? 0).toBeGreaterThan(first?.l.at ?? 0);
+    }
+    await page.close();
+  });
 });
 
 test("AC-5f 말하기 1단계 질문 답은 AI 호출 0회로 판정되고 다시면 바른 답 문장이 들리며 '같이 말해 볼까요' 뒤 한 번 말하면 결과 말 없이 다음 질문으로 간다", async ({

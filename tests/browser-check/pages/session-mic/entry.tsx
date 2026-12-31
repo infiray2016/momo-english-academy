@@ -12,7 +12,7 @@ import {
   discardSessionFrom,
   discardSettingsFrom,
 } from "@/core/speech/discard-settings";
-import { speechSettingsFrom } from "@/core/speech/listen";
+import { listenFixFrom, speechSettingsFrom } from "@/core/speech/listen";
 import { markMicNoticeSeen } from "@/lib/mic-state";
 import { installFakeWebSpeech } from "@/lib/speech/fake-web-speech";
 import type { SessionView } from "@/server/session";
@@ -138,7 +138,7 @@ const view = {
   finals: Array.from({ length: current - 1 }, (_, i) => i + 1),
   micGuided: scene.guided ? [current] : [],
   config: {
-    speech: speechSettingsFrom(read),
+    speech: { ...speechSettingsFrom(read), ...listenFixFrom(read) },
     discard: discardSettingsFrom(read),
     discardSession: discardSessionFrom(read),
     maxRetries: setting("speech.max_retries"),

@@ -72,6 +72,8 @@ import {
 } from "@/core/speech/discard-settings";
 import {
   type AnswerShape,
+  LISTEN_FIX_SCHEMAS,
+  listenFixFrom,
   SPEECH_SETTING_KEYS,
   type SpeechSettings,
   speechSettingsFrom,
@@ -259,6 +261,7 @@ async function readSessionSettings(
           DISCARD_SESSION_KEY,
         ].map((key) => [key, z.unknown()]),
       ),
+      ...LISTEN_FIX_SCHEMAS,
       "speech.max_retries": z.int().min(1),
       "speech.silent_items_max": z.int().min(1),
       "ui.wait_hint_seconds": z.tuple([
@@ -280,7 +283,10 @@ async function readSessionSettings(
   const num = (key: string) => values[key] as number;
   const pair = (key: string) => values[key] as [number, number];
   return {
-    speech: speechSettingsFrom((key) => values[key]),
+    speech: {
+      ...speechSettingsFrom((key) => values[key]),
+      ...listenFixFrom((key) => values[key]),
+    },
     discard: discardSettingsFrom((key) => values[key]),
     discardSession: discardSessionFrom((key) => values[key]),
     maxRetries: num("speech.max_retries"),

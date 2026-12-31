@@ -21,7 +21,11 @@ import {
   IOS_SWITCH_WHYS,
   IOS_VOICE_STORE_KEY,
 } from "../../src/core/tts/ios-voice";
-import { VOICE_NOTE_KIND, type VoiceNote } from "../../src/core/tts/voice-note";
+import {
+  type UnheardNote,
+  VOICE_NOTE_KIND,
+  type VoiceNote,
+} from "../../src/core/tts/voice-note";
 import { lessons } from "../../src/db/schema/content";
 import { sessions } from "../../src/db/schema/learning";
 import { parentAlerts } from "../../src/db/schema/operations";
@@ -907,11 +911,12 @@ test.describe("iPad 범위 안 수업 — 듣기 · 첫 듣기 기다림", () =>
       // 새 쪽의 첫 진짜에만 sw mic(p device)
       const lastTv = tvOf(rows.at(-1)).filter((tv) => tv !== undefined);
       // 바꿈 직전의 요약(셈 · 단계)이 새로 불러온 뒤의 첫 기록 앞에 붙는다(13절 C292).
-      // 못 들은 듣기에는 그 듣기가 끝난 때의 소리 출력 상태(ae)가 함께 실린다(13절 C301 보완 1)
+      // 못 들은 듣기에는 그 듣기를 연 때(ac · ck — 13절 C378)와 끝난 때(ae — C301 보완 1)의 소리 출력 상태가 함께 실린다
+      const sound = { ac: "running", ck: true, ae: "running" };
       expect(lastTv.filter((tv) => tv?.p === "ai")).toEqual([
-        { p: "ai", dn: 1, ae: "running" },
-        { p: "ai", dn: 2, dr: "recover", ae: "running" },
-        { p: "ai", dn: 3, dr: "switch", ae: "running" },
+        { p: "ai", ...sound, dn: 1 },
+        { p: "ai", ...sound, dn: 2, dr: "recover" },
+        { p: "ai", ...sound, dn: 3, dr: "switch" },
       ]);
       const switchedTv = lastTv.filter((tv) => tv?.p === "device");
       expect(switchedTv[0]).toEqual({ p: "device", sw: "mic" });
@@ -1523,7 +1528,7 @@ test.describe("iPad 범위 안 수업 — 마무리 카드 · 문서 경계", ()
   });
 });
 
-/** 그 세션의 목소리 기록(넣은 차례대로 [한 일, 까닭]). */
+/** 그 세션의 목소리 기록(넣은 차례대로 [한 일, 까닭]). 같은 길로 오는 못 들은 듣기(did unheard, 13절 C378)는 뺀다. */
 async function voiceNotesOf(sessionId: string): Promise<string[]> {
   const rows = await e2eDb()
     .select({ value: parentAlerts.value, seen: parentAlerts.acknowledgedAt })
@@ -1532,7 +1537,8 @@ async function voiceNotesOf(sessionId: string): Promise<string[]> {
     .orderBy(asc(parentAlerts.createdAt));
   for (const row of rows) expect(row.seen, "확인 시각").not.toBeNull();
   return rows
-    .map((row) => row.value as VoiceNote)
+    .map((row) => row.value as VoiceNote | UnheardNote)
+    .filter((note) => note.did !== "unheard")
     .filter((note) => note.s === sessionId)
     .map((note) => [note.did, note.why].filter(Boolean).join(" "));
 }

@@ -65,22 +65,29 @@ describe("되살림 직전의 듣기 요약(listen-stash)", () => {
     ).toBe(true);
   });
 
-  it("길이 · 종류 · 셈 · 단계만 담는다: 그 밖 칸과 섞여 온 글은 저장소에 닿지 않는다", () => {
+  it("못 들은 듣기를 가르는 칸만 담는다(언어 · 앞 버림 · 말 끝과의 간격 · 소리 출력 · 문서와 시각 포함 — C378): 그 밖 칸과 섞여 온 글은 저장소에 닿지 않는다", () => {
     const { items, store } = memory();
-    const leaky = {
+    const cells: ClientListenEntry = {
       ...entry(2, "recover"),
       tc: 20,
+      dc: { g: "rest", d: 100, n: 0 },
+      lg: "ko-KR",
+      dt: "0a1b2c3d",
+      at: NOW,
+      tv: { p: "ai", ac: "running", ck: true, dn: 2, dr: "recover" },
+    };
+    const leaky = {
+      ...cells,
       cf: 0.5,
-      dc: { g: "rest", d: 100 },
       text: SECRET,
-      tv: { p: "ai", ac: "running", dn: 2, dr: "recover", text: SECRET },
+      tv: { ...cells.tv, text: SECRET },
     } as unknown as ClientListenEntry;
     stashListens("s-1", [leaky], { store, now: NOW });
     const raw = items.get(LISTEN_STASH_KEY) ?? "";
     expect(raw).not.toContain(SECRET);
     const value = JSON.parse(raw);
     expect(Object.keys(value)).toEqual(["s", "at", "l"]);
-    expect(value.l).toEqual([entry(2, "recover")]);
+    expect(value.l).toEqual([cells]);
   });
 
   it("바꿈과 안내가 잇달으면 앞에 둔 것 뒤에 붙이고 최근 것만 상한까지 남긴다. 빈 목록은 쓰지 않는다", () => {

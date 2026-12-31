@@ -35,6 +35,8 @@ export const CLIENT_SPEAKS_MAX = 1000;
 export const CLIENT_UNHEARD_MAX = 1000;
 /** 인식기 후보 수(na) 상한(기술 값 — 꼴 검사, 화면이 여는 maxAlternatives 는 설정값 talk.chat_alternatives). 화면은 이 값으로 잘라 보낸다. */
 export const CLIENT_ALTERNATIVES_MAX = 100;
+/** 문서 표지(dt)의 꼴: 문서를 새로 불러올 때마다 정하는 난수(lib/speech/listen-page). 글 칸이 되지 않게 열여섯 갈래 글자 여덟만 받는다. */
+export const LISTEN_PAGE_TAG_PATTERN = /^[0-9a-f]{8}$/;
 /** 듣기 · 인식 세션의 차례(fn · sn) 상한(기술 값 — 꼴 검사). 화면은 이 값으로 잘라 보낸다. */
 export const CLIENT_ORDER_MAX = 10_000;
 
@@ -240,6 +242,12 @@ export const ClientListenEntrySchema = z.strictObject({
   be: ms.optional(),
   /** 앞서 보낸 아이 차례의 시간 묶음(이 듣기의 것이 아니다 — id 로 맞춘다). */
   tm: TurnTimeSchema.optional(),
+  // ── 아래 두 칸은 2026-12-31 에 더함(13절 C378 — 옛 기록에는 없다). 앞 화면의 듣기가 뒤의 다른 기록에 붙어 와도 가른다. 이 칸이 있는 기록에서 lg 가
+  // 없으면 영어(speech.lang) 듣기다 ──
+  /** 문서 표지: 문서를 새로 불러올 때마다 바뀐다. */
+  dt: z.string().regex(LISTEN_PAGE_TAG_PATTERN).optional(),
+  /** 듣기를 연 때(기기 시계, 1970년부터의 ms). dt 와 함께면 듣기 하나를 가리킨다. */
+  at: z.int().min(0).optional(),
 });
 export type ClientListenEntry = z.infer<typeof ClientListenEntrySchema>;
 

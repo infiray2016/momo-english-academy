@@ -7,6 +7,7 @@ import { PLACEHOLDER_NAME } from "@/core/seed/structure";
 import {
   deafRuleOf,
   type EndRule,
+  firmPartOf,
   type SpeechSettings,
 } from "@/core/speech/listen";
 import {
@@ -18,6 +19,18 @@ import {
 /** 회화 대화에서 두세 문장으로 답하는 턴이 시작되는 단계(3.3 단계표 8단계 · 7절 · C37 — 화면 구조 수, 12절 키가 아니다). */
 export const TALK_LONG_ANSWER_FROM_LEVEL = 8;
 const MS_PER_SECOND = 1000;
+
+/** 듣기 끝 규칙이 읽는 음성 설정. */
+type ListenRuleSettings = Pick<
+  SpeechSettings,
+  | "maxListenMs"
+  | "deafAudiostartMs"
+  | "deafSilenceMs"
+  | "deafRetryMax"
+  | "watchdogExtraMs"
+  | "listenFixFromLevel"
+  | "listenOpenWaitMs"
+>;
 
 export type TalkSpeechSettings = {
   /** speech.end_silence_seconds.talk.<구간>(ms). */
@@ -65,25 +78,25 @@ export function talkSpeechSettingsFrom(
  */
 export function talkEndRuleFor(
   { level, mode }: { level: number; mode: "dialogue" | "follow" | "test" },
-  speech: Pick<
-    SpeechSettings,
-    "maxListenMs" | "deafAudiostartMs" | "deafSilenceMs" | "deafRetryMax"
-  >,
+  speech: ListenRuleSettings,
   talk: TalkSpeechSettings,
 ): EndRule {
   const deaf = deafRuleOf(speech);
+  const firm = firmPartOf(level, speech);
   if (mode === "dialogue" && level >= TALK_LONG_ANSWER_FROM_LEVEL)
     return {
       endSilenceMs: talk.longSilenceMs,
       capMs: talk.maxAnswerMs,
       chunkMs: speech.maxListenMs,
       deaf,
+      ...firm,
     };
   return {
     endSilenceMs: talk.endSilenceMs[bandOf(level)],
     capMs: speech.maxListenMs,
     chunkMs: speech.maxListenMs,
     deaf,
+    ...firm,
   };
 }
 
@@ -94,11 +107,12 @@ export function talkEndRuleFor(
  * 언어가 비었으면 던진다.
  */
 export function koAskEndRuleOf(
-  speech: Pick<
-    SpeechSettings,
-    "maxListenMs" | "deafAudiostartMs" | "deafSilenceMs" | "deafRetryMax"
-  >,
-  { endSilenceMs, lang }: { endSilenceMs: number; lang: string },
+  speech: ListenRuleSettings,
+  {
+    level,
+    endSilenceMs,
+    lang,
+  }: { level: number; endSilenceMs: number; lang: string },
 ): EndRule {
   if (!(endSilenceMs > 0))
     throw new RangeError(
@@ -114,6 +128,7 @@ export function koAskEndRuleOf(
     capMs: speech.maxListenMs,
     chunkMs: speech.maxListenMs,
     deaf: deafRuleOf(speech),
+    ...firmPartOf(level, speech),
     lang,
   };
 }

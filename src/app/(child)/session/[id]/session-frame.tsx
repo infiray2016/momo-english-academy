@@ -206,8 +206,10 @@ import {
 } from "@/lib/mic-state";
 import { createSessionInputStore } from "@/lib/session-input";
 import { createBrowserSpeech } from "@/lib/speech/browser";
+import { listenPage } from "@/lib/speech/listen-page";
 import { pacedSpeech } from "@/lib/speech/paced";
 import type { SpeechPort } from "@/lib/speech/types";
+import { createUnheardSender } from "@/lib/speech/unheard-send";
 import {
   finishSession,
   leaveSession,
@@ -859,6 +861,12 @@ export function SessionFrame({
     }
     const speaking = view.area === "speaking";
     const voice = view.teaching?.teacher?.voice;
+    // 못 들은 듣기는 끝난 그 자리에서 서버로(13절 C378). 앞서 보내지 못한 것도 이때 다시 보낸다
+    const unheard = createUnheardSender({
+      sessionId: view.sessionId,
+      browser: readDeviceVerdict().name,
+    });
+    void unheard.resend();
     const created = createSessionSpeech({
       create: (onTrace) =>
         createBrowserSpeech({ settings: view.config.speech, onTrace }),
@@ -873,6 +881,8 @@ export function SessionFrame({
       spoken: spokenNow,
       overAs: () => silentOver.current.as(),
       onGuide: () => silentOver.current.guide(),
+      listenPage: listenPage(),
+      onUnheard: unheard.send,
     });
     sessionSpeech.current = created;
     setSpeech(created.port);

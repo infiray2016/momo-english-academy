@@ -28,6 +28,7 @@ import {
   IOS_SWITCH_WHYS,
   type IosVoiceNote,
 } from "@/core/tts/ios-voice";
+import type { ListenPage } from "./listen-page";
 import type { OpenedSession, SpeechTraceEntry } from "./types";
 
 /** 남겨 두는 사건 수 상한(기술 값 — 오래된 것부터 버림. 한 기록 사이의 듣기 CLIENT_LISTENS_MAX 개를 넉넉히 덮는다). */
@@ -150,6 +151,8 @@ type Kept =
       /** 이 기록에서 몇 번째 듣기인가(fn) · 앞 듣기를 연 뒤 장면이 바뀌었는가(sc). */
       order?: number;
       moved?: boolean;
+      /** 어느 문서의 언제 것인가(dt · at). */
+      page?: Pick<ClientListenEntry, "dt" | "at">;
     }
   | {
       at: number;
@@ -164,8 +167,14 @@ type Kept =
   | { at: number; k: "rec-start"; listen: number; recognizer: number }
   | { at: number; k: "audio"; listen: number }
   | { at: number; k: "sound"; listen: number }
-  /** changed 는 앞 결과와 글이 달라졌는가(tm 의 lr — 글은 남기지 않는다). */
-  | { at: number; k: "result"; listen: number; changed?: true }
+  /** changed 는 앞 결과와 글이 달라졌는가(tm 의 lr), worded 는 빈 글이 아니었는가(takeUnheard). 글은 남기지 않는다. */
+  | {
+      at: number;
+      k: "result";
+      listen: number;
+      changed?: true;
+      worded?: true;
+    }
   /** 인식 객체 end(pe — 앞 객체 end 뒤 경과). 버림 객체의 end 는 듣기 번호가 없다(그 듣기의 사건으로 세지 않게). */
   | { at: number; k: "rec-end"; listen?: number; recognizer?: number }
   /** 버리는 듣기 층이 진짜 앞에 남긴 '그 앞 버림' 칸(다음 진짜 요약의 dc). */
@@ -593,6 +602,7 @@ function summaryOf(
           ...(info.mx === true ? { mx: true } : {}),
         }),
     ...markCellsOf(mine, begin),
+    ...begin.page,
   };
 }
 
@@ -657,6 +667,8 @@ export type ListenLog = {
   record(entry: SpeechTraceEntry, opened?: OpenedSession): void;
   /** 지난번 꺼낸 뒤 끝난 듣기의 요약을 차례대로 꺼낸다(최근 CLIENT_LISTENS_MAX 개). */
   take(): ClientListenEntry[];
+  /** 지난번 부른 뒤 인식 글 없이 끝난 듣기의 요약(그 자리에서 보내는 몫 — unheard-watch). take 가 꺼낼 것에는 닿지 않는다. */
+  takeUnheard(): ClientListenEntry[];
   /** 활동이나 토막이 바뀜(다음 듣기의 sc). */
   scene(): void;
   /** 아이 차례를 보냄: 앞 차례의 시간 묶음을 닫고 새 묶음을 잰다. 앞 차례 묶음을 실어 보내는 take 보다 뒤에 부른다. */
@@ -669,11 +681,17 @@ export type ListenLog = {
   turnDrop(id: string): void;
 };
 
-/** 듣기 사건 기록 하나(회화 틀이 세션 동안 하나). */
-export function createListenLog(): ListenLog {
+/** 듣기 사건 기록 하나(회화 틀이 세션 동안 하나). page 를 넘기면 듣기마다 문서 표지와 시각을 적는다. */
+export function createListenLog({
+  page,
+}: {
+  page?: ListenPage;
+} = {}): ListenLog {
   let kept: Kept[] = [];
   /** 이 번호까지의 듣기는 꺼냈다. */
   let takenThrough = 0;
+  /** 이 번호까지의 못 들은 듣기는 그 자리에서 보냈다. */
+  let sentThrough = 0;
   let begins = 0;
   /** 장면이 바뀐 수와, 앞 듣기를 연 때의 그 수. */
   let scenes = 0;
@@ -702,7 +720,12 @@ export function createListenLog(): ListenLog {
       sceneAtBegin = scenes;
       heardText = "";
       turnClose();
-      return { ...k, order: begins, ...(moved ? { moved } : {}) };
+      return {
+        ...k,
+        order: begins,
+        ...(moved ? { moved } : {}),
+        ...(page ? { page: { dt: page.tag, at: page.wall(k.at) } } : {}),
+      };
     }
     if (k.k === "done") heardText = "";
     if (k.k === "hidden") turnClose();
@@ -714,9 +737,27 @@ export function createListenLog(): ListenLog {
       const text = entry.event.results.map((r) => r.transcript).join(" ");
       if (text === heardText) return k;
       heardText = text;
-      return { ...k, changed: true };
+      return {
+        ...k,
+        changed: true,
+        ...(text.trim() === "" ? {} : { worded: true }),
+      };
     }
     return k;
+  }
+
+  /** 이 번호 뒤에 끝난 듣기(차례대로)와 그 요약. */
+  function endedAfter(through: number) {
+    return kept.flatMap((e) => {
+      if (e.k !== "done" || e.listen <= through) return [];
+      const begin = kept.find(
+        (b): b is Extract<Kept, { k: "begin" }> =>
+          b.k === "begin" && b.listen === e.listen,
+      );
+      return [
+        { no: e.listen, entry: begin ? summaryOf(kept, begin, e) : undefined },
+      ];
+    });
   }
 
   /** 잰 묶음을 뒤 항목부터 하나씩 붙인다. 항목이 모자라면 앞선 묶음을 다음 기록까지 들고 있는다. */
@@ -744,17 +785,21 @@ export function createListenLog(): ListenLog {
       if (kept.length > KEPT_MAX) kept = kept.slice(kept.length - KEPT_MAX);
     },
     take() {
-      const out: ClientListenEntry[] = [];
-      for (const e of kept) {
-        if (e.k !== "done" || e.listen <= takenThrough) continue;
-        const begin = kept.find(
-          (b): b is Extract<Kept, { k: "begin" }> =>
-            b.k === "begin" && b.listen === e.listen,
-        );
-        if (begin) out.push(summaryOf(kept, begin, e));
-        takenThrough = Math.max(takenThrough, e.listen);
-      }
-      return withTurns(out.slice(-CLIENT_LISTENS_MAX));
+      const ended = endedAfter(takenThrough);
+      takenThrough = Math.max(takenThrough, ...ended.map((e) => e.no));
+      return withTurns(
+        ended.flatMap((e) => e.entry ?? []).slice(-CLIENT_LISTENS_MAX),
+      );
+    },
+    takeUnheard() {
+      const ended = endedAfter(sentThrough);
+      sentThrough = Math.max(sentThrough, ...ended.map((e) => e.no));
+      // 중간 글이 온 뒤 끊긴 듣기는 들은 것이다(회화의 iosHeardOf 와 같게)
+      const worded = (no: number) =>
+        kept.some((k) => k.k === "result" && k.listen === no && k.worded);
+      return ended.flatMap(({ no, entry }) =>
+        entry === undefined || entry.o === "result" || worded(no) ? [] : entry,
+      );
     },
     scene() {
       scenes += 1;

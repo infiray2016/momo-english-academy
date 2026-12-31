@@ -175,6 +175,7 @@
     {"key": "speech.deaf_detect", "scope": "household", "value": "ios", "changeVia": "advanced"},
     {"key": "speech.deaf_skip_after", "scope": "household", "value": 3, "changeVia": "advanced"},
     {"key": "speech.deaf_button_min_ms", "scope": "household", "value": 2000, "changeVia": "advanced"},
+    {"key": "speech.listen_fix_from_level", "scope": "household", "value": 4, "changeVia": "seed"},
     {"key": "speech.discard_mode", "scope": "household", "value": "ios", "changeVia": "seed"},
     {"key": "speech.discard_session", "scope": "household", "value": "after_silence", "changeVia": "seed"},
     {"key": "speech.discard_rest_ms", "scope": "household", "value": 45000, "changeVia": "seed"},

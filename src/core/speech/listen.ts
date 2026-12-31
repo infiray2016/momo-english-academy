@@ -56,6 +56,13 @@ export type SpeechSettings = {
    * 13절 C292 (1), 잠정). 그보다 짧은 누름은 세지 않는다. 회화의 되살림(core/tts/ios-voice)과 말하기 · 쓰기의 듣기가 함께 읽는다.
    */
   deafButtonMinMs: number;
+  /**
+   * speech.listen_fix_from_level — 듣기 고침(FirmRule)을 거는 첫 단계(13절 C378). 회화 · 세션 화면 자료에만 있고(listenFixFrom), 없으면 걸지
+   * 않는다.
+   */
+  listenFixFromLevel?: number;
+  /** tts.ios_open_wait_ms — 마이크가 열렸다는 알림을 기다리는 상한(FirmRule.openWaitMs). listenFixFromLevel 과 함께만 있다. */
+  listenOpenWaitMs?: number;
 };
 
 /** speech.deaf_detect 의 값. */
@@ -81,6 +88,18 @@ const DEAF_RETRY_MAX_KEY = "speech.deaf_retry_max";
 const DEAF_DETECT_KEY = "speech.deaf_detect";
 const DEAF_SKIP_AFTER_KEY = "speech.deaf_skip_after";
 const DEAF_BUTTON_MIN_KEY = "speech.deaf_button_min_ms";
+/**
+ * 듣기 고침(FirmRule)을 거는 첫 단계(13절 C378 — 1 이면 모든 단계, 13 이면 끔). 회화 · 세션 화면 자료만 읽으므로 모든 영역이 읽는
+ * SPEECH_SETTING_KEYS 에는 넣지 않는다.
+ */
+export const LISTEN_FIX_FROM_LEVEL_KEY = "speech.listen_fix_from_level";
+/** 회화의 층이 진짜의 audiostart 를 기다리는 상한(core/tts/settings 의 iosOpenWaitMs 와 같은 행). */
+const OPEN_WAIT_KEY = "tts.ios_open_wait_ms";
+/** listenFixFrom 이 읽는 두 행의 꼴(getSettings 에 그대로 펼친다). 없어도 던지지 않게 optional 이다. */
+export const LISTEN_FIX_SCHEMAS = {
+  [LISTEN_FIX_FROM_LEVEL_KEY]: z.int().min(1).optional(),
+  [OPEN_WAIT_KEY]: z.int().positive().optional(),
+};
 
 /**
  * speechSettingsFrom 이 읽는 12절 키(듣기 · 읽어 주기 빠르기 · 문장 사이 쉼 · 읽어 주기 감시 · 건너뜀 안내 · 선생님 한국어 줄 · 못 듣는
@@ -221,6 +240,25 @@ export function speechSettingsFrom(
   };
 }
 
+/** 듣기 고침의 두 행을 읽는다. 하나라도 아직 없으면 걸지 않는다(코드가 설정보다 먼저 나가도 수업이 열린다). 꼴이 틀리면 던진다. */
+export function listenFixFrom(
+  read: (key: string) => unknown,
+): Pick<SpeechSettings, "listenFixFromLevel" | "listenOpenWaitMs"> {
+  const from = readSetting(
+    read,
+    LISTEN_FIX_FROM_LEVEL_KEY,
+    LISTEN_FIX_SCHEMAS[LISTEN_FIX_FROM_LEVEL_KEY],
+  );
+  const wait = readSetting(
+    read,
+    OPEN_WAIT_KEY,
+    LISTEN_FIX_SCHEMAS[OPEN_WAIT_KEY],
+  );
+  return from === undefined || wait === undefined
+    ? {}
+    : { listenFixFromLevel: from, listenOpenWaitMs: wait };
+}
+
 // ── 듣기 끝 규칙 ──
 
 /**
@@ -237,7 +275,30 @@ export type EndRule = {
   chunkMs: number;
   deaf?: DeafRule;
   lang?: string;
+  /** 단추로 끝낸 듣기를 다시 열지 않음(FirmRule). 없으면 지금 동작이다. */
+  firm?: FirmRule;
 };
+
+/**
+ * 듣기 고침(13절 C378, speech.listen_fix_from_level 단계부터): 아이가 단추로 끝낸 듣기는 인식이 답하지 않아도 다시 열지 않고 누름 뒤 endWaitMs
+ * 안에 끝낸다(그 사이에 온 결과는 살린다). 말하기 · 쓰기의 단추는 이 규칙이 있으면 마이크가 정말 열린 뒤에 '듣고 있어요'를 보이고, 열렸다는 알림이
+ * 오지 않으면 회화와 같이 openWaitMs 에 보인다(회화의 표시는 버리는 듣기 층이 맡아 이 칸을 보지 않는다).
+ */
+export type FirmRule = { endWaitMs: number; openWaitMs: number };
+
+/** 그 단계의 듣기 고침 규칙(순수). 걸지 않는 단계 · 설정 행이 없는 때는 빈 칸이다. */
+export function firmPartOf(
+  level: number,
+  settings: Pick<
+    SpeechSettings,
+    "watchdogExtraMs" | "listenFixFromLevel" | "listenOpenWaitMs"
+  >,
+): Pick<EndRule, "firm"> {
+  const { listenFixFromLevel: from, listenOpenWaitMs: openWaitMs } = settings;
+  return from === undefined || openWaitMs === undefined || level < from
+    ? {}
+    : { firm: { endWaitMs: settings.watchdogExtraMs, openWaitMs } };
+}
 
 /**
  * 못 듣는 마이크 감지(iPad WebKit 326069 · 321436 꼴, 분석 task-ipad-listen-analysis 5절 (c) 의 감지 절반 · 잠정 11-06): 이 듣기에서 아직
@@ -312,20 +373,24 @@ export function endRuleFor(
 ): EndRule {
   const band = bandOf(input.level);
   const chunkMs = settings.maxListenMs;
+  // 배치 평가는 문항의 단계가 높아도 지금 그대로다(C378 (3))
+  const firm =
+    input.area === "placement" ? {} : firmPartOf(input.level, settings);
   if (input.answer === "one-sentence") {
     return {
       endSilenceMs: settings.endSilenceMs[band],
       capMs: settings.maxListenMs,
       chunkMs,
+      ...firm,
     };
   }
-  if (input.capSeconds === undefined) return { chunkMs };
+  if (input.capSeconds === undefined) return { chunkMs, ...firm };
   if (!(input.capSeconds > 0)) {
     throw new RangeError(
       `활동 시간 상한은 0 보다 커야 한다: ${input.capSeconds}`,
     );
   }
-  return { capMs: input.capSeconds * MS_PER_SECOND, chunkMs };
+  return { capMs: input.capSeconds * MS_PER_SECOND, chunkMs, ...firm };
 }
 
 // ── 오류 갈래(7절 · 8절 · C53) ──
@@ -425,7 +490,8 @@ export type ListenOutcome =
       /** 감시 타이머가 새 객체를 연 수(0 또는 1). */
       watchdogRestarts: number;
     }
-  | { kind: "no-result" }
+  /** unanswered 는 단추를 눌렀는데 인식이 끝내 답하지 않은 때(FirmRule)만: 듣기를 연 때부터 그 누름까지(ms). */
+  | { kind: "no-result"; unanswered?: number }
   | { kind: "error"; code: string; group: ErrorGroup; partialText: string }
   | { kind: "stalled"; partialText: string }
   | { kind: "interrupted"; reason: CancelReason; partialText: string }
@@ -460,6 +526,8 @@ export type ListenState = Readonly<{
   rule: EndRule;
   /** speech.max_listen_seconds + speech.watchdog_extra_seconds. */
   watchdogMs: number;
+  /** 듣기를 연 때(begin). 감시 타이머가 다시 시작해도 그대로다. */
+  beganAt: number;
   /** capAt 을 재는 처음. begin 때, 감시 타이머가 다시 시작할 때 정한다. */
   windowStartAt: number;
   /** 지금 인식 객체의 번호. 이 번호가 아닌 객체의 일은 버린다. */
@@ -483,6 +551,8 @@ export type ListenState = Readonly<{
   deafAudiostartMs: number | undefined;
   /** 못 듣는 마이크로 조용히 다시 연 수. */
   deafRetries: number;
+  /** 아이가 단추로 끝낸 때(FirmRule 이 있는 듣기만). */
+  pressedAt: number | undefined;
 }>;
 
 export type ListenStep = {
@@ -498,6 +568,7 @@ type Deadlines = {
   chunk?: number;
   watchdog?: number;
   deaf?: number;
+  press?: number;
 };
 
 function deadlinesOf(s: ListenState): Deadlines {
@@ -519,6 +590,9 @@ function deadlinesOf(s: ListenState): Deadlines {
     };
   }
   if (s.phase === "stopping") {
+    // 단추로 끝냄(FirmRule): 다른 기한을 보지 않고 누름에서만 잰다(감시 타이머가 새 객체를 열지 않게)
+    if (rule.firm !== undefined && s.pressedAt !== undefined)
+      return { press: s.pressedAt + rule.firm.endWaitMs };
     // chunk 로 멈추는 중에는 듣기가 이어지므로 상한도 본다.
     return s.stopReason === "chunk" ? { cap, watchdog } : { watchdog };
   }
@@ -647,6 +721,23 @@ function onWatchdog(s: ListenState, now: number): ListenStep {
   return finish(s, { kind: "stalled", partialText: joinedText(s) }, [abort]);
 }
 
+/** 단추로 끝낸 듣기의 기한이 지났다(FirmRule): 모은 글로, 없으면 답이 없었다는 표지를 달아 끝낸다. */
+function onPressDue(s: ListenState): ListenStep {
+  const outcome: ListenOutcome =
+    joinedText(s) === ""
+      ? {
+          kind: "no-result",
+          unanswered: Math.max(
+            0,
+            Math.round((s.pressedAt ?? s.beganAt) - s.beganAt),
+          ),
+        }
+      : resultOutcome(s, "stall-after-stop");
+  return finish(s, outcome, [
+    { type: "abort-recognizer", recognizer: s.recognizer },
+  ]);
+}
+
 /** 못 듣는 마이크로 끝냄(DeafRule): 지금 객체를 abort 하고 deaf. */
 function finishDeaf(s: ListenState): ListenStep {
   return finish(
@@ -708,6 +799,7 @@ function onTimer(s: ListenState, now: number): ListenStep {
     if (due(d.watchdog)) return onWatchdog(s, now);
     return stepOf(s);
   }
+  if (due(d.press)) return onPressDue(s);
   if (due(d.cap)) return stepOf({ ...s, stopReason: "cap" });
   if (due(d.watchdog)) return onWatchdog(s, now);
   return stepOf(s);
@@ -805,6 +897,7 @@ export function stepListen(state: ListenState, input: ListenInput): ListenStep {
       {
         ...state,
         phase: "listening",
+        beganAt: input.now,
         windowStartAt: input.now,
         recognizer,
         recognizerStartAt: input.now,
@@ -826,11 +919,16 @@ export function stepListen(state: ListenState, input: ListenInput): ListenStep {
         },
         [{ type: "abort-recognizer", recognizer: state.recognizer }],
       );
-    case "button":
-      if (state.phase === "listening") return stop(state, "button");
+    case "button": {
+      const pressed: ListenState =
+        state.rule.firm === undefined
+          ? state
+          : { ...state, pressedAt: state.pressedAt ?? input.now };
+      if (state.phase === "listening") return stop(pressed, "button");
       return state.stopReason === "chunk"
-        ? stepOf({ ...state, stopReason: "button" })
-        : stepOf(state);
+        ? stepOf({ ...pressed, stopReason: "button" })
+        : stepOf(pressed);
+    }
     case "timer":
       return onTimer(state, input.now);
     default:
@@ -852,6 +950,7 @@ export function startListen(
     phase: "idle",
     rule,
     watchdogMs: settings.maxListenMs + settings.watchdogExtraMs,
+    beganAt: now,
     windowStartAt: now,
     recognizer: 0,
     recognizerStartAt: now,
@@ -867,6 +966,7 @@ export function startListen(
     deafAt: undefined,
     deafAudiostartMs: undefined,
     deafRetries: 0,
+    pressedAt: undefined,
   };
   return stepListen(idle, { type: "begin", now });
 }

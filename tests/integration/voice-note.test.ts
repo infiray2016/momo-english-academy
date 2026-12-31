@@ -2,7 +2,11 @@
 // 알림 내역 · 아이마다의 수와 홈의 점에 들지 않는다.
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { VOICE_NOTE_KIND, type VoiceNote } from "@/core/tts/voice-note";
+import {
+  type UnheardNote,
+  VOICE_NOTE_KIND,
+  type VoiceNote,
+} from "@/core/tts/voice-note";
 import { parentAlerts } from "@/db/schema/operations";
 import { recordVoiceNote } from "@/server/alerts/voice-note";
 import type { Db } from "@/server/db";
@@ -74,6 +78,41 @@ describe("목소리 기록", () => {
       ),
     ).toBe(false);
     expect(await rows()).toEqual([]);
+  });
+
+  it("C378 못 들은 듣기는 말하기 · 쓰기 수업에서도 듣기마다 한 줄이고, 알림 수에 들지 않는다", async () => {
+    for (const [i, area] of (
+      ["speaking", "writing", "talk"] as const
+    ).entries()) {
+      const s = await addSession(db, ctx.profileId, area);
+      const note: UnheardNote = {
+        s,
+        did: "unheard",
+        br: "iPad Safari 27.0",
+        l: {
+          o: "no-result",
+          by: "button",
+          d: 4100,
+          snd: false,
+          tv: { p: "device", dn: 1 },
+          dt: "0a1b2c3d",
+          at: NOW.getTime(),
+        },
+      };
+      expect(await recordVoiceNote(note, deps())).toBe(true);
+      const saved = await rows();
+      expect(saved).toHaveLength(i + 1);
+      expect(saved.find((r) => (r.value as UnheardNote).s === s)).toMatchObject(
+        {
+          profileId: ctx.profileId,
+          thresholdKey: null,
+          value: note,
+          acknowledgedAt: NOW,
+        },
+      );
+    }
+    expect(await countOpenAlerts(ctx)).toBe(0);
+    expect(await readAlerts(ctx)).toEqual([]);
   });
 
   it("AC-31q 알림 수 · 알림 내역 · 아이마다의 수 · 홈의 점에 들지 않는다", async () => {

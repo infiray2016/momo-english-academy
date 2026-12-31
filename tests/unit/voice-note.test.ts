@@ -169,9 +169,44 @@ describe("끝점 POST /api/voice-note", () => {
       400,
     );
     expect((await send("{")).status).toBe(400);
-    expect((await send("x".repeat(1001))).status).toBe(413);
+    expect((await send("x".repeat(2001))).status).toBe(413);
     stage.sameOrigin = false;
     expect((await send(JSON.stringify(NOTE))).status).toBe(403);
+    expect(stage.record).not.toHaveBeenCalled();
+  });
+
+  it("C378 못 들은 듣기도 같은 끝점이 받고, 칸을 다 채운 요약도 길이에 걸리지 않으며, 글이 섞이면 400 이다", async () => {
+    const ms = 600_000;
+    const l = {
+      o: "error:language-not-supported",
+      by: "stall-after-stop",
+      d: ms,
+      as: ms,
+      snd: false,
+      fr: ms,
+      tc: ms,
+      pe: ms,
+      ss: ms,
+      rs: 100,
+      ts: "speaking",
+      te: "timeout",
+      hid: false,
+      dc: {
+        ...{ g: "discard", sr: false, as: ms, d: ms, s0: ms, s1: ms, w: ms },
+        ...{ np: 1000, n: 1000, qa: ms, ql: false },
+      },
+      ...{ k0: ms, ks: ms, kd: ms, kn: 1000, cf: 0.55, na: 100, int: false },
+      ...{ mx: false, lg: "ko-KR" },
+      tv: { p: "ai", ac: "interrupted", ck: false, dn: 1000, dr: "recover" },
+      ...{ fn: 10_000, sn: 10_000, sc: true, hm: ms, os: ms, ov: true, be: ms },
+      ...{ dt: "0a1b2c3d", at: 1_798_702_572_000 },
+    };
+    const note = { s: S, did: "unheard", br: "x".repeat(MIC_BROWSER_MAX), l };
+    expect((await send(JSON.stringify(note))).status).toBe(204);
+    expect(stage.record.mock.calls[0]?.[0]).toEqual(note);
+    stage.record.mockClear();
+    const leaky = { ...note, l: { ...l, text: "I like apples" } };
+    expect((await send(JSON.stringify(leaky))).status).toBe(400);
     expect(stage.record).not.toHaveBeenCalled();
   });
 

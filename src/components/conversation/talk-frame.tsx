@@ -169,6 +169,7 @@ import {
   discardLayerFor,
 } from "@/lib/speech/discard-layer";
 import { createListenLog } from "@/lib/speech/listen-log";
+import { listenPage } from "@/lib/speech/listen-page";
 import { stashListens, takeStashedListens } from "@/lib/speech/listen-stash";
 import { teacherSpeech } from "@/lib/speech/teacher";
 import type {
@@ -177,6 +178,8 @@ import type {
   SpeechPort,
   SpeechTraceSink,
 } from "@/lib/speech/types";
+import { createUnheardSender } from "@/lib/speech/unheard-send";
+import { watchUnheard } from "@/lib/speech/unheard-watch";
 import {
   chatExplainOfRaw,
   chatHintReplyOfRaw,
@@ -2372,7 +2375,7 @@ function TalkLessonFrameBody({
 
   const speechSettings = useRef(view.settings.speech);
   const teacherVoice = useRef(view.teacher?.voice);
-  const [listenLog] = useState(createListenLog);
+  const [listenLog] = useState(() => createListenLog({ page: listenPage() }));
   // 버리는 듣기 층(켠 기기에서만 — 없으면 null 이고 아래 discard 몫이 모두 넘어가지 않는다, AC-11)
   const [discardLayer, setDiscardLayer] = useState<DiscardLayer | null>(null);
   const discardRef = useRef<DiscardLayer | null>(null);
@@ -2530,6 +2533,13 @@ function TalkLessonFrameBody({
       });
       if (why !== null) noteVoice({ did: "open_device", why });
     }
+    // 못 들은 듣기는 끝난 그 자리에서 서버로(13절 C378 — 새로 고침 · '홈' · 다른 수업으로 옮긴 뒤에도 남게). 앞서 보내지 못한 것도 이때 다시 보낸다
+    const unheard = createUnheardSender({
+      sessionId: sessionIdRef.current,
+      browser: verdict.name,
+    });
+    void unheard.resend();
+    const watch = watchUnheard(listenLog, unheard.send);
     const chain = talkVoiceChainOf({
       path,
       doc,
@@ -2539,9 +2549,10 @@ function TalkLessonFrameBody({
       sw: voiceStart.sw,
       lead: leadRef.current,
       closed: openedClosed.current,
-      onTrace: listenLog.record,
+      onTrace: watch.record,
       onStuck: () => {
         // 안내대로 탭을 닫으면 아직 보내지 못한 듣기 요약이 사라진다 — 두었다가 같은 세션의 다음 기록에 붙인다
+        watch.flush();
         stashListens(sessionIdRef.current, listenLog.take());
         setBlocked("mic-reopen");
       },
@@ -2556,6 +2567,7 @@ function TalkLessonFrameBody({
       if (state.why === null || state.closing) return;
       noteVoice({ did: "reload", why: state.why });
       // 쪽을 새로 불러오기 전에(관리자가 이 알림 뒤에 부른다) 아직 보내지 못한 듣기 요약을 둔다(안내 때와 같음)
+      watch.flush();
       stashListens(sessionIdRef.current, listenLog.take());
       window.setTimeout(() => queueRef.current.cancel(), 0);
     });
@@ -2590,7 +2602,7 @@ function TalkLessonFrameBody({
             again: lineOf(fallback.again),
             mic: lineOf(fallback.mic),
           },
-          onTrace: listenLog.record,
+          onTrace: watch.record,
           ...(chain.startedOnAudio
             ? { startedOnAudio: chain.startedOnAudio }
             : {}),
@@ -2676,6 +2688,8 @@ function TalkLessonFrameBody({
       gate?.dispose();
       layer?.dispose();
       chain.port.dispose();
+      // 닫으며 끊긴 듣기까지 넘긴다(떠난 뒤에는 다음 기록이 없다)
+      watch.flush();
       noter?.release();
     };
   }, [listenLog]);
@@ -3979,6 +3993,7 @@ function TalkLessonFrameBody({
   const childKoAsk: ChildKoAsk | undefined = koTurn
     ? {
         rule: koAskEndRuleOf(view.settings.speech, {
+          level: view.level,
           endSilenceMs: koSet.endSilenceMs,
           lang: koSet.lang,
         }),

@@ -85,6 +85,7 @@ import { repeatActionOf } from "@/core/speaking/mic-silence";
 import {
   type AnswerShape,
   endRuleFor,
+  firmPartOf,
   type SpeechSettings,
 } from "@/core/speech/listen";
 import { bestMatchRate } from "@/core/speech/match-rate";
@@ -185,10 +186,15 @@ function useTeacherEnglish(
  * 버림 안에서 다시 읽을 것). "silent" 는 못 들은 듣기 — 기기 쪽 일이라 셈에 넣지 않고 다시 말할 차례만 보인다(C292 (2)). "skip" 은 그것이
  * 이어져 이 활동만 기술 사유로 끝낼 듣기다(다시 연 뒤에도 이어진 때 — 보완 2 (3)).
  */
-function useListen({ speech, mic }: Pick<SpeakingEnv, "speech" | "mic">) {
+function useListen({
+  speech,
+  mic,
+  level,
+  speechSettings,
+}: Pick<SpeakingEnv, "speech" | "mic" | "level" | "speechSettings">) {
   const handle = useRef<ListenHandle | undefined>(undefined);
   const [listening, setListening] = useState(false);
-  /** 누름이 진짜 듣기를 기다리는 중(버리는 듣기를 켠 기기만 — '준비 중이에요', C215). */
+  /** 누름이 진짜 듣기를 기다리는 중('준비 중이에요' — 버리는 듣기를 켠 기기 C215, 그리고 듣기 고침이 걸린 단계의 모든 기기 C378). */
   const [preparing, setPreparing] = useState(false);
   /** 이 듣기에서 소리가 들어왔는가(단추의 소리 들어옴 표시 — U4-2). */
   const [soundIn, setSoundIn] = useState(false);
@@ -232,13 +238,15 @@ function useListen({ speech, mic }: Pick<SpeakingEnv, "speech" | "mic">) {
   }
   /** 지금 듣기의 상한 시각(남은 시간 고리 — P2b ListenHandle.capAt). */
   const capAt = () => handle.current?.capAt;
-  /** 말하기 단추에 그대로 넘기는 것(steady 는 회화와 같이 층이 있을 때 단추 너비를 붙든다). */
+  /** 말하기 단추에 그대로 넘기는 것(steady 는 회화와 같이 '준비 중이에요'가 나올 수 있을 때 단추 너비를 붙든다). */
   const button = {
     listening,
     soundIn,
     capAt,
     preparing,
-    steady: mic?.listenAuto !== undefined,
+    steady:
+      mic?.listenAuto !== undefined ||
+      firmPartOf(level, speechSettings).firm !== undefined,
   };
   return { listen, listening, button };
 }
