@@ -1,5 +1,7 @@
 // 앱 안 브라우저(카카오톡)로 연 때(13절 C364): 안내 띠가 보이고, 카드는 막히지 않으며, 닫으면 그 창에서는 다시 보이지 않는다.
 // 카카오톡 앱이 없는 시험 기계에서는 옮기는 주소가 열리지 않으므로 주소와 표시만 본다.
+
+import type { BrowserContext } from "@playwright/test";
 import { IN_APP_KEY, IN_APP_TEXT } from "../../src/components/in-app-notice";
 import { addAccessCookie } from "./access-cookie";
 import { closeE2eDb, resetHousehold } from "./db";
@@ -13,6 +15,32 @@ test.afterAll(closeE2eDb);
 const KAKAO =
   "Mozilla/5.0 (Linux; Android 14; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36 KAKAOTALK 11.0.0";
 
+/**
+ * 이미 한 번 저절로 옮긴 창으로 시작한다. 시험 기계에는 카카오톡이 없어 옮기는 주소가 열리지 않은 채 남고, 그 뒤의 화면 찍기와 쪽 열기가
+ * 끝나지 않는 때가 있다(리눅스 WebKit). 저절로 옮기는 것은 바로 아래 시험이 따로 본다.
+ */
+const startOpened = (context: BrowserContext) =>
+  context.addInitScript((key) => {
+    if (sessionStorage.getItem(key) === null)
+      sessionStorage.setItem(key, "opened");
+  }, IN_APP_KEY);
+
+test("AC-5c 카카오톡 안에서 처음 열면 저절로 한 번 옮기고 그 표시를 창에 남긴다", async ({
+  browser,
+  baseURL,
+}) => {
+  await insertHousehold();
+  const context = await browser.newContext({ baseURL, userAgent: KAKAO });
+  await addAccessCookie(context, baseURL);
+  const page = await speechPage(context, "default-ok");
+  // 옮기는 주소가 쪽 열기를 끊을 수 있어 쪽이 온 것까지만 기다린다
+  await page.goto("/", { waitUntil: "commit" });
+  await expect
+    .poll(() => page.evaluate((key) => sessionStorage.getItem(key), IN_APP_KEY))
+    .toBe("opened");
+  await context.close();
+});
+
 test("AC-5c 카카오톡 안에서 열면 브라우저로 여는 띠가 보이고 네 카드는 열려 있으며, 닫으면 다시 보이지 않는다", async ({
   browser,
   baseURL,
@@ -22,6 +50,7 @@ test("AC-5c 카카오톡 안에서 열면 브라우저로 여는 띠가 보이�
   });
   const context = await browser.newContext({ baseURL, userAgent: KAKAO });
   await addAccessCookie(context, baseURL);
+  await startOpened(context);
   const page = await speechPage(context, "default-ok");
   await page.goto("/");
   const notice = page.locator('[data-in-app-notice="kakaotalk"]');
@@ -32,10 +61,6 @@ test("AC-5c 카카오톡 안에서 열면 브라우저로 여는 띠가 보이�
     "href",
     `kakaotalk://web/openExternal?url=${encodeURIComponent(page.url())}`,
   );
-  // 저절로 옮기기는 이 창에서 한 번이다
-  expect(
-    await page.evaluate((key) => sessionStorage.getItem(key), IN_APP_KEY),
-  ).toBe("opened");
   await photo(page, "in-app-notice");
   for (const area of ["reading", "writing", "speaking", "talk"])
     await expect(
@@ -95,6 +120,7 @@ test("카카오톡 안에서 초대 링크를 열면 다른 브라우저로 넘�
   baseURL,
 }) => {
   const context = await browser.newContext({ baseURL, userAgent: KAKAO });
+  await startOpened(context);
   const page = await context.newPage();
   await page.route("**/access/submit", (route) =>
     route.fulfill({ status: 200, json: { result: "confirm", home: "구름네" } }),
