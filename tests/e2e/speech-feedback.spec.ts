@@ -18,7 +18,7 @@ import type {
 } from "../../src/core/speech/script";
 import { lessons } from "../../src/db/schema/content";
 import { attempts } from "../../src/db/schema/learning";
-import { MIC_STATE_KEY } from "../../src/lib/mic-state";
+import { MIC_NOTICE_KEY, MIC_STATE_KEY } from "../../src/lib/mic-state";
 import {
   defaultSettings,
   referenceSet,
@@ -861,5 +861,48 @@ test.describe("처음 들어온 브라우저의 마이크 확인(C364)", () => {
     });
     await page.getByRole("button", { name: MIC_NOTICE_TEXT.skip }).click();
     await expect(childSpeak(page)).toBeVisible({ timeout: WAIT_MS });
+  });
+
+  test("AC-5c 전부터 쓰던 브라우저(안내를 본 표시만 있음)에는 확인 화면이 나오지 않는다", async ({
+    context,
+  }) => {
+    const { page } = await openTalk(context, talkScript([]), {
+      beforeGoto: async (next) => {
+        await next.addInitScript(
+          (key) => localStorage.setItem(key, "e2e"),
+          MIC_NOTICE_KEY,
+        );
+      },
+    });
+    await page.getByRole("button", { name: T.start }).click();
+    await expect(childSpeak(page)).toBeVisible({ timeout: WAIT_MS });
+    await expect(notice(page)).toHaveCount(0);
+  });
+
+  test.describe("네이버 앱", () => {
+    test.use({
+      userAgent:
+        "Mozilla/5.0 (Linux; Android 14; K; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/143.0.0.0 Mobile Safari/537.36 NAVER(inapp; search; 2000; 12.0.0)",
+    });
+    test("AC-5c 인터넷은 되는데 음성 인식이 연결되지 않으면 되는 브라우저로 여는 단추가 보인다", async ({
+      context,
+    }) => {
+      const { page } = await openTalk(
+        context,
+        talkScript([failingRun("network", 100)]),
+      );
+      await enter(page);
+      await checkMic(page);
+      await expect(notice(page)).toHaveAttribute(
+        "data-mic-notice",
+        "not-working",
+        { timeout: WAIT_MS },
+      );
+      await expect(page.locator("[data-mic-help]")).toHaveText(
+        MIC_HELP_LINE.openChrome,
+      );
+      await expect(page.locator("[data-mic-open-outside]")).toBeVisible();
+      await photo(page, "mic-notice-not-working");
+    });
   });
 });

@@ -20,26 +20,31 @@ export const MIC_NOTICE_TEXT = {
   ok: "마이크가 잘 돼요!",
   go: "시작해요",
   notHeard: "소리가 안 들렸어요. 한 번 더 해 볼까요?",
+  notWorking: "마이크가 잘 안 돼요. 한 번 더 해 볼까요?",
   skip: "그냥 시작할래요",
 } as const;
 
-/** ask 묻기 전 · checking 듣는 중 · ok 소리가 들어옴 · not-heard 소리가 없음 · offline 인터넷 끊김. */
+/** ask 묻기 전 · checking 듣는 중 · ok 소리가 들어옴 · not-heard 소리가 없음 · not-working 인터넷은 되는데 음성 인식이 연결되지 않음 · offline 인터넷 끊김. */
 export type MicNoticePhase =
   | "ask"
   | "checking"
   | "ok"
   | "not-heard"
+  | "not-working"
   | "offline";
 
 /** 확인 한 번 뒤의 화면(순수). blocked 는 이 화면을 떠나 막힘 판으로 간다. */
 export function micNoticeNextOf(
   check: MicrophoneCheck,
+  online: boolean,
 ): Exclude<MicNoticePhase, "checking"> | "blocked" {
   if (check.ok) return "ok";
   // 화면을 떠나거나 선생님 말이 끼어든 끊김은 실패가 아니다
   if (check.code.startsWith(MIC_CHECK_INTERRUPTED_PREFIX)) return "ask";
   if (check.group === "mic-unavailable") return "blocked";
-  return check.group === "network" ? "offline" : "not-heard";
+  if (check.group !== "network") return "not-heard";
+  // 인터넷이 되는데 network 로 끝나면 그 브라우저의 음성 인식이 연결되지 않는 것이다
+  return online ? "not-working" : "offline";
 }
 
 export function MicNotice({
@@ -62,8 +67,14 @@ export function MicNotice({
     // 누름 처리 안에서 인식 객체를 시작한다(iPad Safari — await 전에 start 까지 부른다)
     speech.unlockFromGesture();
     setPhase("checking");
-    const result = await speech.checkMicrophone();
-    const next = micNoticeNextOf(result);
+    const result = await speech.checkMicrophone().catch(
+      (): MicrophoneCheck => ({
+        ok: false,
+        code: "start-failed",
+        group: "retry",
+      }),
+    );
+    const next = micNoticeNextOf(result, navigator.onLine);
     if (next === "blocked") {
       onUnavailable(result.ok ? "" : result.code);
       return;
@@ -78,8 +89,10 @@ export function MicNotice({
     checking: MIC_BLOCKED_TEXT.retrySpeak,
     ok: MIC_NOTICE_TEXT.ok,
     "not-heard": MIC_NOTICE_TEXT.notHeard,
+    "not-working": MIC_NOTICE_TEXT.notWorking,
     offline: SPEAKING_TEXT.offline,
   }[phase];
+  const failed = phase === "not-heard" || phase === "not-working";
   return (
     <div
       data-mic-notice={phase}
@@ -97,7 +110,7 @@ export function MicNotice({
         </p>
       ) : null}
       {/* 음성 인식이 되는 것으로 알려지지 않은 브라우저면 되는 브라우저도 알린다 */}
-      {phase === "not-heard" ? <MicHelpLines kind="stalled" /> : null}
+      {failed ? <MicHelpLines kind="stalled" /> : null}
       {phase === "checked" ? (
         <BigButton onClick={onOk}>{SPEAKING_TEXT.micOk}</BigButton>
       ) : phase === "ok" ? (
@@ -113,7 +126,7 @@ export function MicNotice({
             : MIC_BLOCKED_TEXT.retry}
         </BigButton>
       )}
-      {phase === "not-heard" || phase === "offline" ? (
+      {failed || phase === "offline" ? (
         <SmallButton onClick={onOk}>{MIC_NOTICE_TEXT.skip}</SmallButton>
       ) : null}
     </div>
