@@ -157,12 +157,13 @@ function turnBodiesOf(page: Page): Record<string, unknown>[] {
   return bodies;
 }
 
-/** 켬 · 끔에서 달라도 되는 칸: 세션마다 · 시도마다 새 값, 체감 대기 · 끝 조용함(시각). */
+/** 켬 · 끔에서 달라도 되는 칸: 세션마다 · 시도마다 · 문서를 불러올 때마다(듣기 기록의 dt, 13절 C378) 새 값, 체감 대기 · 끝 조용함(시각). */
 const RUN_FIELDS = new Set([
   "sessionId",
   "clientAttemptId",
   "prevPerceivedWaitMs",
   "listenEndSeconds",
+  "dt",
 ]);
 /**
  * 듣기 요약에서 빼는 칸(묶음 라 검토 rev-ra 3절 5 · M-1): 읽기와 듣기 사이의 시간 칸 k0 · ks · kd · tc 와 읽기 상태 ts 는 AI 길에서 값이 다르다

@@ -20,6 +20,13 @@ import speakSeed from "../../../../seed/lessons/speaking/4/1.json";
 import writeSeed from "../../../../seed/lessons/writing/4/1.json";
 import settingsSeed from "../../../../seed/settings.json";
 
+// 이 쪽에는 서버가 없다. 못 들은 듣기의 기록(13절 C378)을 보내면 받았다고 답한다. WebKit 은 file:// 에서 못 보낸 요청을 쪽 오류로 낸다.
+const pageFetch = window.fetch.bind(window);
+window.fetch = async (input, init) =>
+  input === "/api/voice-note"
+    ? new Response(null, { status: 204 })
+    : pageFetch(input, init);
+
 type Scene = {
   area: "speaking" | "writing";
   /** 여는 활동(그 앞 활동은 끝난 것으로 둔다). */
