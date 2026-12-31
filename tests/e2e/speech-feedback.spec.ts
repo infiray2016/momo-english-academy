@@ -884,7 +884,7 @@ test.describe("처음 들어온 브라우저의 마이크 확인(C364)", () => {
       userAgent:
         "Mozilla/5.0 (Linux; Android 14; K; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/143.0.0.0 Mobile Safari/537.36 NAVER(inapp; search; 2000; 12.0.0)",
     });
-    test("AC-5c 인터넷은 되는데 음성 인식이 연결되지 않으면 되는 브라우저로 여는 단추가 보인다", async ({
+    test("AC-5c 인터넷은 되는데 음성 인식이 연결되지 않으면 되는 브라우저를 알린다", async ({
       context,
     }) => {
       const { page } = await openTalk(
@@ -901,7 +901,7 @@ test.describe("처음 들어온 브라우저의 마이크 확인(C364)", () => {
       await expect(page.locator("[data-mic-help]")).toHaveText(
         MIC_HELP_LINE.openChrome,
       );
-      await expect(page.locator("[data-mic-open-outside]")).toBeVisible();
+      // 여는 단추는 https 주소에서만 나온다(주소는 단위 시험 in-app 이 본다). 시험 주소는 http 라 글만 본다
       await photo(page, "mic-notice-not-working");
     });
   });
