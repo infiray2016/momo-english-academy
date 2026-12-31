@@ -175,13 +175,16 @@ describe("Data API 확인", () => {
     }
   });
 
-  it("Data API 확인: 테이블 목록은 스키마의 테이블 34개다(한국어 도움 talk_ko_helps · 읽어 주기 AI 음성 tts_calls · tts_status · AI 읽기 수업 tutor_lessons · tutor_turns 포함)", () => {
+  it("Data API 확인: 테이블 목록은 스키마의 테이블 36개다(한국어 도움 talk_ko_helps · 읽어 주기 AI 음성 tts_calls · tts_status · AI 읽기 수업 tutor_lessons · tutor_turns · 가족 families · family_consents 포함)", () => {
     const tables = schemaTableNames();
-    expect(tables).toHaveLength(34);
+    expect(tables).toHaveLength(36);
     expect(tables).toContain("talk_ko_helps");
     expect(tables).toEqual(expect.arrayContaining(["tts_calls", "tts_status"]));
     expect(tables).toEqual(
       expect.arrayContaining(["tutor_lessons", "tutor_turns"]),
+    );
+    expect(tables).toEqual(
+      expect.arrayContaining(["families", "family_consents"]),
     );
     expect(new Set(tables).size).toBe(tables.length);
     expect(tables).toContain("parent_auth");

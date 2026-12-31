@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { getTableColumns, getTableName } from "drizzle-orm";
 import { getTableConfig } from "drizzle-orm/pg-core";
 import { describe, expect, it } from "vitest";
+import { families } from "@/db/schema/family";
 import { profiles, sessions } from "@/db/schema/learning";
 import * as operations from "@/db/schema/operations";
 import {
@@ -43,6 +44,8 @@ const CALL_COLUMNS: readonly [string, string, boolean][] = [
   ["token_fresh", "boolean", true],
   ["result", "tts_result", false],
   ["error_code", "text", true],
+  // 가족 칸(다른 가족 plan 가2, 마이그레이션 0016)
+  ["family_id", "uuid", true],
 ];
 
 /** tts_status 칸 표(ai_status 와 같은 꼴, 집 전체 한 행). */
@@ -77,7 +80,7 @@ describe("표 tts_calls · tts_status(plan 접점 아 · 5절)", () => {
     ).toEqual([]);
   });
 
-  it("AC-28l tts_calls 는 프로필 · 세션을 지울 때 그 칸만 비우고(행과 글자 수 합은 남음) 학습일 색인을 두며 RLS 를 켠다", () => {
+  it("AC-28l tts_calls 는 프로필 · 세션 · 가족을 지울 때 그 칸만 비우고(행과 글자 수 합은 남음) 학습일 색인을 두며 RLS 를 켠다", () => {
     const config = getTableConfig(ttsCalls);
     const refs = config.foreignKeys.map((fk) => {
       const ref = fk.reference();
@@ -90,6 +93,7 @@ describe("표 tts_calls · tts_status(plan 접점 아 · 5절)", () => {
     expect(refs).toEqual([
       [["profile_id"], getTableName(profiles), "set null"],
       [["session_id"], getTableName(sessions), "set null"],
+      [["family_id"], getTableName(families), "set null"],
     ]);
     expect(
       config.indexes.map((i) => [

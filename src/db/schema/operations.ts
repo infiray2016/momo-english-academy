@@ -17,6 +17,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import { HOME_FAMILY_ID } from "../../core/family/home";
 import {
   aiCallStatusEnum,
   aiPurposeEnum,
@@ -32,9 +33,12 @@ import {
   reportStatusEnum,
   settingScopeEnum,
 } from "./content";
+import { families } from "./family";
 import { jsonb } from "./jsonb";
 import { profiles, sessions } from "./learning";
 
+// 가족 표 둘(families · family_consents)은 family.ts 에 두고 아래 tts 와 같은 까닭으로 다시 내보낸다(다른 가족 plan 가2).
+export * from "./family";
 // 읽어 주기 AI 음성 표 둘(tts_calls · tts_status)은 tts.ts 에 두고 여기서 다시 내보낸다 — 이 모듈을 읽는 스키마 목록
 // (서버 DB · 마이그레이션 생성 · 식별자 대조 · 접근 제어 시험)이 고침 없이 함께 본다(AI 음성 plan 묶음 가).
 export * from "./tts";
@@ -94,10 +98,23 @@ export const parentAuth = pgTable(
     failedCount: smallint("failed_count").notNull().default(0),
     lockedUntil: tstz("locked_until"),
     updatedAt: tstz("updated_at").notNull(),
+    // PIN 의 가족. 접근 코드의 IP 행은 코드를 맞히기 전이라 가족에 속하지 않는다. 옛 앱이 넣는 IP 행은 기본값(우리 집)이 되지만 아무도 읽지 않는다
+    familyId: uuid("family_id")
+      .default(HOME_FAMILY_ID)
+      .references(() => families.id, { onDelete: "cascade" }),
   },
   (t) => [
     unique("parent_auth_ip_hash_unique").on(t.ipHash),
-    // PIN 은 집에 하나(10절)
+    // 가족마다 PIN 하나(다른 가족 spec 설계 4 의 3)
+    uniqueIndex("parent_auth_family_pin_unique")
+      .on(t.familyId)
+      .where(sql`${t.kind} = 'pin'`),
+    // 빈 값끼리는 겹침으로 보지 않으므로 PIN 의 가족은 비울 수 없게 한다
+    check(
+      "parent_auth_pin_family_check",
+      sql`${t.kind} <> 'pin' OR ${t.familyId} IS NOT NULL`,
+    ),
+    // 앱 전체에 PIN 하나이던 옛 색인. 마이그레이션 B 에서 없앤다
     uniqueIndex("parent_auth_one_pin_unique")
       .on(t.kind)
       .where(sql`${t.kind} = 'pin'`),
@@ -144,6 +161,10 @@ export const aiCalls = pgTable(
     errorCode: text("error_code"),
     // 응답이 실제로 나온 속도(API 의 usage.speed — standard · fast). 빠른 출력을 쓰지 않는 호출과 이 칸이 생기기 전의 행은 비어 있다
     speed: text("speed"),
+    // 가족을 지울 때 비우고 비용 합계는 남긴다
+    familyId: uuid("family_id")
+      .default(HOME_FAMILY_ID)
+      .references(() => families.id, { onDelete: "set null" }),
   },
   // 하루 합 질의가 호출마다 학습일로 돈다(C63 (3))
   (t) => [index("ai_calls_learning_day_idx").on(t.learningDay)],
@@ -195,6 +216,10 @@ export const parentAlerts = pgTable("parent_alerts", {
   learningDay: day("learning_day").notNull(),
   createdAt: tstz("created_at").notNull(),
   acknowledgedAt: tstz("acknowledged_at"),
+  familyId: uuid("family_id")
+    .notNull()
+    .default(HOME_FAMILY_ID)
+    .references(() => families.id, { onDelete: "cascade" }),
 }).enableRLS();
 
 export const seedReports = pgTable("seed_reports", {

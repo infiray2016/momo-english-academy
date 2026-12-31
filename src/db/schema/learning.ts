@@ -19,6 +19,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import { HOME_FAMILY_ID } from "../../core/family/home";
 import {
   areaEnum,
   askKindEnum,
@@ -39,6 +40,7 @@ import {
   vocabStateEnum,
   writingPartEnum,
 } from "./content";
+import { families } from "./family";
 import { jsonb } from "./jsonb";
 
 const tstz = (name: string) =>
@@ -70,6 +72,12 @@ export const profiles = pgTable("profiles", {
   noticesSeen: jsonb("notices_seen").notNull().default({}),
   // 고른 회화 선생님(seed/teachers.json 키). 비었으면 아직 고르지 않음 — 5절 · C130, 선생님 화면 plan 값 7
   teacherKey: text("teacher_key"),
+  // 어느 가족의 아이인가. 기본값(우리 집)은 옛 앱이 도는 동안만 두고 마이그레이션 B 에서 없앤다(다른 가족 spec 설계 6).
+  // 아이가 남은 가족은 지울 수 없다. 가족을 지울 때는 아이를 먼저 지운다
+  familyId: uuid("family_id")
+    .notNull()
+    .default(HOME_FAMILY_ID)
+    .references(() => families.id, { onDelete: "restrict" }),
 }).enableRLS();
 
 const profileRef = () =>

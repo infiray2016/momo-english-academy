@@ -16,6 +16,8 @@ import {
   timestamp,
   uuid,
 } from "drizzle-orm/pg-core";
+import { HOME_FAMILY_ID } from "../../core/family/home";
+import { families } from "./family";
 import { profiles, sessions } from "./learning";
 
 const tstz = (name: string) =>
@@ -84,6 +86,10 @@ export const ttsCalls = pgTable(
     result: ttsResultEnum("result").notNull(),
     // 실패 갈래 이름만(오류 글 · 받은 본문은 남기지 않는다). 성공은 비운다
     errorCode: text("error_code"),
+    // 가족을 지울 때 비우고 글자 수 합계는 남긴다. 위의 family 는 목소리의 갈래이고 이것과 다르다
+    familyId: uuid("family_id")
+      .default(HOME_FAMILY_ID)
+      .references(() => families.id, { onDelete: "set null" }),
   },
   // 하루 글자 수 합 질의가 학습일로 돈다
   (t) => [index("tts_calls_learning_day_idx").on(t.learningDay)],
