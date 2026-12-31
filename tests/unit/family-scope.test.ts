@@ -80,8 +80,7 @@ describe("가족이 걸린 표를 만지는 문장", () => {
     ).toEqual([]);
     // 허용한 자리가 늘거나 사라지면 목록을 다시 본다
     expect(found.map(keyOf).sort()).toEqual(Object.keys(ALLOWED).sort());
-    // 코드 전체를 읽으므로 다른 시험과 함께 돌 때는 기본 5초를 넘긴다
-  }, 60_000);
+  });
 
   it("family_id 칸이 있는 표가 새로 생기면 훑을 표에 들어 있다", () => {
     const withFamily = Object.entries(schema)

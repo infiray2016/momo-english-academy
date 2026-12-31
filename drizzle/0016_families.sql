@@ -1,3 +1,5 @@
+-- 앞에 열린 거래를 오래 기다리면 뒤의 읽기도 줄을 선다. 5초 안에 잠그지 못하면 전부 되돌리고, 쓰는 사람이 없을 때 다시 넣는다.
+SET LOCAL lock_timeout = '5s';--> statement-breakpoint
 CREATE TYPE "public"."family_status" AS ENUM('invited', 'active', 'paused');--> statement-breakpoint
 CREATE TABLE "families" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,

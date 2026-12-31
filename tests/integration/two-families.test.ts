@@ -1323,9 +1323,14 @@ describe("따로 보는 것", () => {
           expect(sent, name).toBe("[[],[]][]");
         }
         const own = await run(me, async () => send(call, me.familyId));
-        expect(JSON.parse(own.out), name).toMatchObject({ ok: true });
-        // 동의는 이미 한 판이라 줄이 늘지 않는다
-        if (name !== "agreeAsParent") expect(own.after).not.toEqual(before);
+        // 우리 집은 동의를 받지 않는다. 초대받은 집은 이미 동의한 판이라 줄이 늘지 않는다
+        const isConsent = name === "agreeAsParent";
+        expect(JSON.parse(own.out), name).toMatchObject(
+          isConsent && me.isHome
+            ? { ok: false, reason: "invalid" }
+            : { ok: true },
+        );
+        if (!isConsent) expect(own.after, name).not.toEqual(before);
         expectApart(me, other, own);
       }
     },
