@@ -27,11 +27,14 @@
 // 직접 여는(getUserMedia) 라운드이고(S 도 같은 재기를 쓴다), 크기 숫자만 읽고 3초 뒤 끈다.
 // S 라운드(같은 브리프 묶음, 혼자 도는 점검): 맨 위. 한 번 누르면 듣기를 수백 번 되풀이하고 무음 상태면 되살림을 차례로 해 본다. 러너는 s-round.ts,
 // 화면과 브라우저 잇기는 s-section.tsx 다. 도는 동안에는 그 구역만 보인다.
+// L 라운드(브리프 2026-12-31-마이크/brief-listen-long, 긴 듣기): 맨 위. 둘째 기기가 읽는 45 ~ 60초의 말을 세 방식으로 들어 견준다. 셈은 l-count.ts, 듣는
+// 쪽과 말하는 쪽의 러너는 l-round.ts · l-sound.ts, 화면은 l-section.tsx 다. 도는 동안과 '말해 주는 화면'에서는 그 구역만 보인다.
 // DB 에 쓰지 않고 녹음하지 않는다(7절 — MediaRecorder 없음, K 는 0 음량 재생만). audioSession 은 L 과 V4 만 바꾸고 끝나면 되돌린다.
 import { useEffect, useRef, useState } from "react";
 import { type ARoundDeps, ARoundRunner, type ARoundView } from "./a-round";
 import { ElementPath, WebAudioPath } from "./a-sound";
 import { DSection, useDRound } from "./d-section";
+import { LSection, useLRound } from "./l-section";
 import {
   A_COUNT_DEFAULT,
   A_COUNTS,
@@ -165,7 +168,13 @@ const nextLogStats = (prev: LogStats, ok: boolean): LogStats =>
 const NEW_TAB_HASH = "#newtab";
 
 /** I 가 읽는 선생님 말(첫 선생님의 영어 인사 · 목소리 높이 · 목소리 순서 — seed/teachers.json, 쪽 몸이 넘김). */
-export type TeacherLine = { text: string; pitch: number; prefer: string[] };
+export type TeacherLine = {
+  text: string;
+  pitch: number;
+  prefer: string[];
+  /** 명단의 열쇠(긴 듣기의 말해 주는 화면이 합성 끝점에 준다). */
+  key: string;
+};
 
 type RecognitionAlternativeLike = { transcript: string };
 type RecognitionResultLike = {
@@ -2143,6 +2152,19 @@ export function MicProbe({ teacherLine }: { teacherLine: TeacherLine | null }) {
         reply(ok);
       }),
   });
+  const lRound = useLRound({
+    createRecognition: () => {
+      const { ctor } = recognitionCtor();
+      return ctor === undefined ? null : new ctor();
+    },
+    env: () => envRef.current,
+    teacher: teacherLine?.key ?? null,
+    send: (body, reply) =>
+      postLog(body, (ok) => {
+        countLog(ok);
+        reply(ok);
+      }),
+  });
   useEffect(() => {
     envRef.current = env;
   }, [env]);
@@ -2304,6 +2326,7 @@ export function MicProbe({ teacherLine }: { teacherLine: TeacherLine | null }) {
   const busy =
     roundRunning ||
     sRound.holds ||
+    lRound.holds ||
     autoProgress !== null ||
     status.kind === "speaking" ||
     status.kind === "pausing" ||
@@ -2541,6 +2564,13 @@ export function MicProbe({ teacherLine }: { teacherLine: TeacherLine | null }) {
   }
 
   const startDisabled = !ready || busy || status.kind === "no-recognition";
+  const roundLSection = !newTab && !roundRunning && (
+    <LSection
+      round={lRound}
+      ready={ready && !busy}
+      canListen={status.kind !== "no-recognition"}
+    />
+  );
   const roundSSection = !newTab && !roundRunning && (
     <SSection
       round={sRound}
@@ -2868,14 +2898,14 @@ export function MicProbe({ teacherLine }: { teacherLine: TeacherLine | null }) {
       </section>
     );
 
-  if (sRound.holds) {
+  if (sRound.holds || lRound.holds) {
     return (
       <main
         data-testid="mic-probe"
         data-ready={ready ? "true" : undefined}
         className="mx-auto max-w-4xl space-y-5 bg-neutral-50 p-5 text-lg text-neutral-900"
       >
-        {roundSSection}
+        {lRound.holds ? roundLSection : roundSSection}
       </main>
     );
   }
@@ -2914,6 +2944,8 @@ export function MicProbe({ teacherLine }: { teacherLine: TeacherLine | null }) {
           </span>
         )}
       </h1>
+
+      {roundLSection}
 
       {roundSSection}
 

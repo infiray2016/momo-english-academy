@@ -13,6 +13,9 @@ import type {
   DVerdict,
   DWay,
 } from "./d-round";
+import type { LSummary, LWay, LWordCount } from "./l-count";
+import type { LView } from "./l-round";
+import type { LSayView } from "./l-sound";
 import {
   type AHeard,
   type AVolume,
@@ -822,4 +825,147 @@ export function sSummaryText(summary: SSummary): string {
     ...(summary.src === "self" ? [S_TEXT.selfCompare] : []),
     ...(summary.failed > 0 ? [`기록 보내기 실패 ${summary.failed}번`] : []),
   ].join(" · ");
+}
+
+// ---- 긴 듣기(L 라운드, 브리프 2026-12-31-마이크/brief-listen-long) ----
+
+export const L_TEXT = {
+  title: "긴 듣기",
+  open: "말해 주는 화면",
+  listen: "긴 듣기",
+  say: "말해 주기",
+  sayTitle: "말해 주는 화면",
+  sayGuide:
+    "소리를 보통 말하는 크기로 키우고 '말해 주기'를 눌러요. 그다음에는 이 화면을 켜 둔 채 iPad 옆에 그대로 두면 돼요. '그만하기'를 누를 때까지 계속 읽으니, iPad 가 끝난 뒤에 멈춰 주세요.",
+  stop: "그만하기",
+  back: "돌아가기",
+  wake: "소리 다시 켜기",
+  trouble:
+    "바로 앞 차례에 소리를 내지 못했어요. '소리 다시 켜기'를 눌러 주세요.",
+  again: "기록 다시 보내기",
+  sending: "기록을 보내고 있어요. 조금만 그대로 두세요.",
+  tableNote:
+    "낱말의 수는 통째로 놓친 판을 빼고 셌어요. 말해 주는 화면이 멈춰 있던 판도 놓친 판으로 세니, 그쪽 화면도 끝까지 돌았는지 함께 봐 주세요. '만 빠짐'은 앞뒤 낱말은 적혔는데 그 낱말만 빠진 수이고, '이웃도 빠짐'은 앞이나 뒤의 낱말까지 함께 빠진 수예요.",
+  appNote:
+    "'나'는 15초마다 이어 붙이는 방법만 앱과 같아요. 앱은 듣기가 도중에 끝나면 답을 끝내지만 여기서는 다시 열어요. 앱에 있는 선생님 소리와 버리는 듣기도 여기에는 없어요. 그래서 이 값은 앱의 값이 아니고, 앱보다 좋게 나올 수 있어요.",
+} as const;
+
+/** 쓰는 법 세 줄. */
+export const lGuideOf = (minutes: number): readonly string[] => [
+  "Mac 이나 휴대전화에서 이 쪽을 열고, '말해 주는 화면'에 들어가 '말해 주기'를 먼저 눌러요.",
+  "iPad 를 그 옆에 두고 여기에서 '긴 듣기'를 눌러요. 마이크를 써도 되는지 물으면 '허용'을 눌러요.",
+  `두 화면을 켜 둔 채 iPad 가 끝날 때까지 두면 돼요(${minutes}분쯤). iPad 설정의 '자동 잠금'은 '안 함'으로 바꿔 둬요.`,
+];
+
+export const L_WAY_TEXT: Record<LWay, string> = {
+  ga: "가. 하나를 끝까지",
+  na: "나. 15초마다 이어 붙임",
+  da: "다. 문장마다 새로",
+};
+
+const clockText = (wall: number) => {
+  const at = new Date(wall);
+  return [at.getHours(), at.getMinutes()]
+    .map((part) => String(part).padStart(2, "0"))
+    .join(":");
+};
+
+export function lStatusText(view: LView): string {
+  const count = `${view.played}/${view.total}`;
+  switch (view.step) {
+    case "ready":
+      return "마이크를 준비하고 있어요.";
+    case "wait":
+      return `쉬고 있어요. 다음은 ${clockText(view.nextAt ?? 0)}에 시작해요(${count}).`;
+    case "listen":
+      return `듣고 있어요(${count}).`;
+    case "sending":
+      return L_TEXT.sending;
+    case "denied":
+      return `마이크를 열지 못했어요(${view.error ?? "-"}). 이 사이트의 마이크를 '허용'으로 바꾸고 다시 눌러 주세요.`;
+    case "done":
+      return view.error === null
+        ? `끝났어요(${count}).`
+        : `마이크를 쓸 수 없게 되어 멈췄어요(${view.error}, ${count}).`;
+  }
+}
+
+export function lSayStatusText(view: LSayView): string {
+  const count = `${view.played}번 지남`;
+  switch (view.step) {
+    case "loading":
+      return "읽을 소리를 받고 있어요.";
+    case "wait":
+      return `다음은 ${clockText(view.nextAt ?? 0)}에 읽어요(${count}).`;
+    case "say":
+      return `읽고 있어요(${count}).`;
+    case "done":
+      return `끝났어요(${count}).`;
+    case "failed":
+      return "소리를 받지 못했어요. 조금 뒤에 '말해 주기'를 다시 눌러 주세요.";
+  }
+}
+
+export const lAgainText = (sent: number, all: number) =>
+  `기록을 다시 보냈어요(${sent}/${all}줄).`;
+
+export const L_COLUMNS = [
+  "방식",
+  "돈 판",
+  "버린 판",
+  "통째로 놓침",
+  "도중에 끝남",
+  "적힌 낱말",
+  "적힌 문장",
+  "because",
+  "because 만 빠짐",
+  "because 이웃도 빠짐",
+  "Don't",
+  "Don't 만 빠짐",
+  "Don't 이웃도 빠짐",
+  "첫 낱말 빠짐",
+  "첫 낱말만 빠짐",
+  "첫 낱말 이웃도 빠짐",
+  "마지막 글(초)",
+  "스스로 끝남",
+  "새로 엶",
+  "오류",
+] as const;
+
+const PERCENT = 100;
+const partText = (part: number, whole: number) =>
+  whole === 0 ? "-" : `${part}/${whole}`;
+/** '만 빠짐'과 '이웃도 빠짐'. */
+const missedTexts = ({ only, near, inWritten }: LWordCount) => [
+  partText(only, inWritten),
+  partText(near, inWritten),
+];
+
+/** 한 방식의 값(L_COLUMNS 의 차례). */
+export function lCellsOf(s: LSummary): string[] {
+  const { words, sentences, because, dont, firsts } = s;
+  const errors = Object.entries(s.errors)
+    .map(([name, times]) => `${name} ${times}`)
+    .join(", ");
+  return [
+    L_WAY_TEXT[s.way],
+    String(s.plates),
+    String(s.dropped),
+    s.plates === 0 ? "-" : `${s.plates}번에 ${s.none}번`,
+    s.way === "da" ? "-" : partText(s.cut, s.plates),
+    words.said === 0
+      ? "-"
+      : `${Math.round((words.wrote / words.said) * PERCENT)}%`,
+    partText(sentences.wrote, sentences.said),
+    partText(because.wrote, because.said),
+    ...missedTexts(because),
+    partText(dont.wrote, dont.said),
+    ...missedTexts(dont),
+    partText(firsts.said - firsts.wrote, firsts.said),
+    ...missedTexts(firsts),
+    s.lastMs === null ? "-" : String(Math.round(s.lastMs / 1_000)),
+    String(s.selfEnds),
+    String(Math.max(0, s.opens - s.plates)),
+    errors === "" ? "-" : errors,
+  ];
 }

@@ -1,7 +1,15 @@
 // 마이크 점검 쪽(/dev/mic-probe, 브리프 task-mic-probe 2026-11-06)이 접근 쿠키 뒤에서 뜨고 '자동 W 라운드 2'(fix 8) · '자동 W 라운드'(fix 7) · 전략 단추 전부 · '지금 눌러 말하기'(꺼짐) · 지금 한 일 고르기 · 기록 복사 단추가 있다(fix 1 F · G, fix 2 H~M).
 // 실제 듣기 확인은 요청자 iPad 몫이다(이 시험은 가짜 음성으로 쪽이 뜨는지만 본다).
+
+import type { Page } from "@playwright/test";
+import {
+  L_SLOT_MS,
+  L_SPEAK_AT_MS,
+  lSlotAt,
+} from "../../src/app/dev/mic-probe/l-round";
 import { BUTTON_STRATEGIES } from "../../src/app/dev/mic-probe/probe-log";
 import {
+  L_TEXT,
   MIC_TEXT,
   S_ARM_TEXT,
   S_TEXT,
@@ -203,4 +211,105 @@ test("fresh · hop 은 쪽을 새로 불러오고 다른 화면에 갔다 온 �
   );
   expect([record.contexts, record.suspends]).toEqual([1, 0]);
   expect(errors).toEqual([]);
+});
+
+// '긴 듣기'의 연기 시험(브리프 2026-12-31-마이크/brief-listen-long): 두 화면이 벽시계의 칸에 맞춰 혼자 도는지만 본다(실제로 들리는지는 요청자 iPad 몫).
+// 2분짜리 칸은 가짜 시계로 넘긴다.
+const L_START = lSlotAt(5_000_000).startAt + 60_000;
+
+/** 보낸 기록을 모은다. 가짜 시계와 실제 응답의 때가 섞이지 않게 여기서 답한다(끝점은 단위 mic-probe-log-route.test.ts 가 덮는다). */
+async function collectLogs(page: Page): Promise<Record<string, unknown>[]> {
+  const logs: Record<string, unknown>[] = [];
+  await page.route("**/api/dev/mic-probe-log", (route) => {
+    logs.push(JSON.parse(route.request().postData() ?? "{}"));
+    return route.fulfill({ status: 204 });
+  });
+  return logs;
+}
+
+test("'긴 듣기'는 한 번 누르면 칸마다 방식을 바꿔 듣고, 끝에 방식마다의 표를 보이며 기록을 보낸다", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(String(error)));
+  const logs = await collectLogs(page);
+  await page.clock.install({ time: L_START });
+  await page.goto("/dev/mic-probe?ln=1");
+  const section = page.getByTestId("mic-round-l");
+  await expect(section.getByRole("listitem")).toHaveCount(3);
+  await page.getByTestId("mic-round-l-start").click();
+  await page.clock.runFor(1_000);
+  await expect(section).toHaveAttribute("data-step", "wait");
+  // 도는 동안에는 이 구역만 보인다
+  await expect(page.getByTestId("mic-round-s")).toHaveCount(0);
+  await page.clock.runFor(L_SLOT_MS);
+  await expect(section).toHaveAttribute("data-step", "listen");
+  for (const played of [1, 2, 3]) {
+    await page.clock.runFor(L_SLOT_MS);
+    await expect(section).toHaveAttribute("data-played", String(played));
+  }
+  await expect
+    .poll(async () => {
+      await page.clock.runFor(1_000);
+      return section.getAttribute("data-step");
+    })
+    .toBe("done");
+  await expect(
+    page.getByTestId("mic-round-l-table").getByRole("columnheader"),
+  ).toHaveCount(4);
+  await expect(page.getByTestId("mic-round-l-again")).toBeVisible();
+  const first = logs.filter((line) => line.resent === undefined);
+  expect(first.map((line) => line.part)).toEqual([
+    "begin",
+    "plate",
+    "plate",
+    "plate",
+    "end",
+  ]);
+  expect(first.map((line) => line.drop)).toEqual([
+    undefined,
+    null,
+    null,
+    null,
+    undefined,
+  ]);
+  expect(logs).toHaveLength(first.length * 2);
+  expect(errors).toEqual([]);
+});
+
+test("'말해 주는 화면'은 한 번 누르면 칸마다 글을 소리 내어 읽고, 돌아가면 점검 쪽이 다시 보인다", async ({
+  page,
+}) => {
+  await page.addInitScript(installFakeAudio, {
+    ...FAKE_AUDIO_DEFAULTS,
+    durationMs: 4_000,
+  });
+  const asked: Record<string, unknown>[] = [];
+  await page.route("**/api/tts/speak", (route) => {
+    asked.push(route.request().postDataJSON());
+    return route.fulfill({ contentType: "audio/mpeg", body: "sound" });
+  });
+  const logs = await collectLogs(page);
+  await page.clock.install({ time: L_START });
+  await page.goto("/dev/mic-probe?ln=1");
+  await page.getByTestId("mic-round-l-open-say").click();
+  await expect(
+    page.getByRole("heading", { name: L_TEXT.sayTitle }),
+  ).toBeVisible();
+  const screen = page.getByTestId("mic-round-l-say");
+  await page.getByTestId("mic-round-l-say-start").click();
+  await expect(screen).toHaveAttribute("data-step", "wait");
+  expect(asked).toHaveLength(20);
+  expect(asked[0]).toMatchObject({ use: "teacher_en", kind: "fixed" });
+  await page.clock.runFor(60_000 + L_SPEAK_AT_MS);
+  await expect(screen).toHaveAttribute("data-step", "say");
+  await page.clock.runFor(L_SLOT_MS - 10_000);
+  await expect(screen).toHaveAttribute("data-step", "wait");
+  const said = logs.find((line) => line.part === "said");
+  expect(said).toMatchObject({ silent: null, failed: [] });
+  expect(said?.lines).toHaveLength(10);
+  await page.getByTestId("mic-round-l-say-close").click();
+  await expect(screen).toHaveAttribute("data-step", "done");
+  await page.getByTestId("mic-round-l-say-close").click();
+  await expect(page.getByTestId("mic-round-l")).toBeVisible();
 });
